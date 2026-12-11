@@ -1,24 +1,31 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from paprish_api import main
 from paprish_api.main import app
+from paprish_api.settings import Settings
+from paprish_pipeline import JobRunner
 
 
 def test_healthz() -> None:
     assert TestClient(app).get("/healthz").json() == {"status": "ok"}
 
 
-@pytest.mark.parametrize(("pg", "vk", "code"), [(True, True, 200), (False, True, 503), (True, False, 503)])
-def test_readyz(monkeypatch: pytest.MonkeyPatch, pg: bool, vk: bool, code: int) -> None:
+def test_lifespan_owns_job_runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(main, "get_settings", lambda: Settings(data_dir=tmp_path / "data"))
+    with TestClient(main.create_app()) as client:
+        assert isinstance(client.app.state.jobs, JobRunner)  # type: ignore[attr-defined]
+    assert (tmp_path / "data").is_dir()
+
+
+@pytest.mark.parametrize(("pg", "code"), [(True, 200), (False, 503)])
+def test_readyz(monkeypatch: pytest.MonkeyPatch, pg: bool, code: int) -> None:
     async def fake_pg(_: str) -> bool:
         return pg
 
-    async def fake_vk(_: str) -> bool:
-        return vk
-
     monkeypatch.setattr(main, "_postgres_ok", fake_pg)
-    monkeypatch.setattr(main, "_valkey_ok", fake_vk)
     res = TestClient(app).get("/readyz")
     assert res.status_code == code
     assert res.json()["status"] == ("ok" if code == 200 else "down")

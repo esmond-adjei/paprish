@@ -5,9 +5,6 @@ requires-python = ">=3.14"
 dependencies = [
   "paprish-schema",
   "paprish-llm",
-  "taskiq>=0.13",
-  "taskiq-redis>=1.2",
-  "pydantic-settings>=2.16",
   "structlog>=26.1",
 ]
 

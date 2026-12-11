@@ -6,17 +6,16 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
-    "gen:types": "turbo run gen:types",
+    "dev": "pnpm --filter @paprish/web dev",
+    "build": "pnpm --filter @paprish/web build",
+    "typecheck": "pnpm --filter @paprish/web typecheck",
+    "test": "pnpm --filter @paprish/web test",
+    "gen:types": "pnpm --filter @paprish/web gen:types",
     "lint": "biome check .",
     "format": "biome check --write ."
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "lefthook": "2.3.2",
-    "turbo": "2.11.14"
+    "lefthook": "2.3.2"
   }
 }

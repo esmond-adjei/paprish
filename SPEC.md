@@ -77,18 +77,18 @@ Browser (Next.js app)
         |  REST + Server-Sent Events
 FastAPI service (Python 3.14, Pydantic v2)
   auth, papers, graphs, view states, shares, search
-        |  job queue (Valkey + Taskiq)
-Pipeline workers (Python)
+        |  in-process background jobs
+Pipeline (Python, runs inside the API process)
   parse (PyMuPDF + GROBID) -> extract (model selector) -> verify -> layout precompute
         |
-Postgres 18 + pgvector     S3-compatible storage (PDFs, parsed docs; SeaweedFS in dev)
+Postgres 18 + pgvector     local data folder (PDFs, parsed docs)
 ```
 
 Why these choices:
 
 - **FastAPI, Pydantic, Next.js, TypeScript.** Esmond's primary stack, so reviews stay fast and the schema stays a single Pydantic source of truth.
 - **One WebGL engine for 2D and 3D.** The 3D option is a camera change, not a second renderer. An orthographic camera gives the 2D views, a perspective camera gives 3D, and the scene graph is shared. PixiJS was considered and rejected because it is 2D only. DOM and SVG were rejected because they slow down past a few hundred nodes, and the library atlas will have thousands.
-- **Taskiq on Valkey.** Async-native, typed job queue that fits FastAPI; the pipeline is long-running and must not block requests. arq was the first choice but is in maintenance-only mode, and Valkey is the BSD-licensed Redis fork. See `docs/decisions/002-stack.md`.
+- **Local first.** Paprish runs on one machine for one user until the core idea is proven (`docs/decisions/005-local-first.md`). The pipeline runs as asyncio tasks in the API process, with CPU-heavy parsing in a thread or process pool, so there is no queue, broker or separate worker. Files live in a local data folder. Only Postgres and GROBID run in containers.
 - **Postgres with pgvector.** One store for graphs (JSONB), search over node text, and embeddings for later cross-paper features.
 - **GROBID and PyMuPDF together.** GROBID gives sections, references and citation contexts. PyMuPDF gives exact text with bounding boxes for highlighting. Neither does both well.
 
@@ -105,20 +105,20 @@ apps/web/                 Next.js (App Router), TypeScript, strict mode
   src/ui/                 inspector, toolbar, search palette, outline
   src/types/papergraph.ts generated, never edited by hand
 apps/api/                 FastAPI, package paprish_api (src layout)
-workers/pipeline/         Taskiq jobs: parse, extract, verify, references, layout
+packages/pipeline/        job runner and stages: parse, extract, verify, references, layout
   prompts/                versioned prompt files, one per stage
 packages/schema/          papergraph package: schema.py (source of truth) + export
 packages/llm/             paprish_llm: provider-neutral model selector
 eval/                     coverage benchmark, golden papers, reports
 fixtures/                 sample-papergraph.v2.json and recorded API responses
-infra/                    docker-compose: postgres+pgvector, valkey, grobid, seaweedfs
+compose.yaml              postgres+pgvector and grobid, the only containers
 ```
 
 ## 6. Schema as the contract
 
 `schema.py` defines PaperGraph v2. Rules the code must keep:
 
-- `schema.py` is the only definition. CI exports JSON Schema and regenerates `apps/web/src/types/papergraph.ts` (json-schema-to-typescript). CI fails if the generated file differs from the committed one.
+- `schema.py` is the only definition. `make gen` exports JSON Schema and regenerates `apps/web/src/types/papergraph.ts` (json-schema-to-typescript). `make check` fails if the generated file differs from the committed one.
 - Every non-synthetic node has at least one `SourceSpan`. Quotes are copied by code from the parsed document using sentence ids. The model never writes a quote.
 - The `contains` edges form one tree rooted at `root_id`. Depth is derived with `compute_depths`, never stored.
 - Each view picks its own pivot. The mind map centres on the question node, while the depth layers start at the gist.
@@ -151,7 +151,7 @@ Before writing any code that calls the API, load the official claude-api skill o
 - Put the DocModel text first and keep it byte-identical across calls, so prompt caching works. Check `usage.cache_read_input_tokens`.
 - Use Message Batches for the verify judge when latency does not matter. It costs half as much.
 - Check `stop_reason` before reading content. Handle `refusal` and enable the server-side fallback the docs describe for this model.
-- Prompts live in `workers/pipeline/prompts/` with a version string written into `Provenance.prompt_version`.
+- Prompts live in `packages/pipeline/prompts/` with a version string written into `Provenance.prompt_version`.
 - Tests never call the live API. Record responses once into `fixtures/` and replay them.
 - Any run that spends API money (eval sweeps, batch regeneration) needs Esmond's go-ahead first, with an estimated cost.
 
@@ -210,7 +210,7 @@ This is the product's core claim, so it needs a number, tracked from M4 on.
 - 60 fps pan and zoom in 2D with 2,000 nodes and 5,000 edges on a mid-range laptop. 30 fps or better in 3D.
 - First meaningful paint of a cached paper's graph under 1.5 s on a fast connection.
 - Worker layout under 500 ms for 300 nodes.
-- Include a synthetic graph generator in `fixtures/` (seeded, 100 to 5,000 nodes) and track the budgets in CI with a headless benchmark.
+- Include a synthetic graph generator in `fixtures/` (seeded, 100 to 5,000 nodes) and track the budgets with a headless benchmark run by `make bench`.
 
 ### Accessibility
 
@@ -291,7 +291,7 @@ Tables: `users`, `papers` (sha256 unique per user), `documents` (DocModel JSON),
 
 ## 13. Quality bar and engineering rules
 
-- Python: ruff, mypy in strict mode, pytest. TypeScript: strict mode (TypeScript 7), Biome for lint and format, vitest, Playwright. Turborepo runs the JS tasks; `make check` runs everything.
+- Python: ruff, mypy in strict mode, pytest. TypeScript: strict mode (TypeScript 7), Biome for lint and format, vitest, Playwright. `make check` runs everything, and lefthook runs the fast checks on commit.
 - Every pipeline stage has unit tests on recorded fixtures. Schema validators have tests for each rule, including the failure cases.
 - Playwright visual tests render each view from `sample-papergraph.v2.json` in both themes and at 400 px, 720 px and 1440 px widths.
 - Use feature branches and small PRs. Esmond reviews and merges. Each PR description says what changed in plain words, with before and after notes for anything visible, and why the change was made.
@@ -301,18 +301,18 @@ Tables: `users`, `papers` (sha256 unique per user), `documents` (DocModel JSON),
 
 ## 14. Milestones
 
-Each milestone ends with a demo Esmond can click through, and the acceptance checks pass in CI.
+Each milestone ends with a demo Esmond can click through, and the acceptance checks pass in `make check`.
 
-| #   | Milestone                              | Accepted when                                                                                                                                           |
-| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0  | Repo, infra, schema pipeline           | `docker compose up` runs everything. `schema.py` exports JSON Schema and TS types in CI. The fixture validates in Python and type-checks in TS.         |
-| M1  | Canvas engine and Mind map in 2D       | Fixture renders. Pan, zoom, select, focus, semantic zoom tiers, inspector and the DOM outline all work. The perf benchmark passes at 2,000 nodes.       |
-| M2  | The other three 2D views               | Depth layers, Argument graph and Citation context render the fixture. Selection and filters carry across views. Visual tests pass in both themes.       |
-| M3  | Ingest and Reader                      | PDF or arXiv id in, DocModel out, with sentence ids and bboxes. The reader highlights spans and syncs selection both ways.                              |
-| M4  | Extraction and verify with Claude      | Five real papers produce valid v2 graphs end to end, with SSE progress. The coverage eval runs (with Esmond's go-ahead on cost) and reports a baseline. |
-| M5  | Quality loop                           | Coverage reaches 0.85 or more on the golden set, then 0.90 or more. Faithfulness is 95 percent verified or better.                                      |
-| M6  | 3D mode and the Depth stack view       | Camera tween, orbit controls, depth stack dive. 30 fps at 2,000 nodes.                                                                                  |
-| M7  | Accounts, library, share links, deploy | Sign in, library, private share links. Web on Vercel and API plus workers on a container host.                                                          |
+| #   | Milestone                              | Accepted when                                                                                                                                                                               |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0  | Repo, infra, schema pipeline           | `make up` starts Postgres and GROBID, `make dev` runs API and web. `make check` exports JSON Schema and TS types and fails on drift. The fixture validates in Python and type-checks in TS. |
+| M1  | Canvas engine and Mind map in 2D       | Fixture renders. Pan, zoom, select, focus, semantic zoom tiers, inspector and the DOM outline all work. The perf benchmark passes at 2,000 nodes.                                           |
+| M2  | The other three 2D views               | Depth layers, Argument graph and Citation context render the fixture. Selection and filters carry across views. Visual tests pass in both themes.                                           |
+| M3  | Ingest and Reader                      | PDF or arXiv id in, DocModel out, with sentence ids and bboxes. The reader highlights spans and syncs selection both ways.                                                                  |
+| M4  | Extraction and verify with Claude      | Five real papers produce valid v2 graphs end to end, with SSE progress. The coverage eval runs (with Esmond's go-ahead on cost) and reports a baseline.                                     |
+| M5  | Quality loop                           | Coverage reaches 0.85 or more on the golden set, then 0.90 or more. Faithfulness is 95 percent verified or better.                                                                          |
+| M6  | 3D mode and the Depth stack view       | Camera tween, orbit controls, depth stack dive. 30 fps at 2,000 nodes.                                                                                                                      |
+| M7  | Accounts, library, share links, deploy | Deferred until the core idea is proven locally (decision 005). Then: sign in, library, private share links, hosting.                                                                        |
 
 ## 15. Open decisions for Esmond
 

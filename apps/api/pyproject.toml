@@ -5,11 +5,11 @@ requires-python = ">=3.14"
 dependencies = [
   "paprish-schema",
   "paprish-llm",
+  "paprish-pipeline",
   "fastapi>=0.167",
   "uvicorn[standard]>=0.56",
   "pydantic-settings>=2.16",
   "asyncpg>=0.32",
-  "redis>=8.2",
   "structlog>=26.1",
 ]
 

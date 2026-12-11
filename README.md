@@ -26,8 +26,12 @@ make dev                 # API on :8000 and web on :3000, reloading on save
 
 ```sh
 make check   # lint, types, tests and generated-file drift, Python and TypeScript
+make e2e     # browser tests in your installed Chrome
+make bench   # 60 fps check at 2,000 nodes on a production build
 make gen     # after editing packages/schema/src/papergraph/schema.py
 ```
+
+The map opens on the sample paper. `/?synthetic=2000&seed=3` loads a generated graph of that size instead.
 
 `schema.py` is the single source of truth. `make gen` exports the JSON Schemas and regenerates `apps/web/src/types/`. Never edit generated files by hand; `make check` fails on drift.
 

@@ -99,8 +99,7 @@ Monorepo, pnpm workspaces for the web side and uv for Python.
 ```
 apps/web/                 Next.js (App Router), TypeScript, strict mode
   src/canvas/             engine: scene, cameras, picking, LOD, text, edges, minimap
-  src/views/              mind, layers, argument, citations, stack3d, reader
-  src/layout/             layout algorithms, run in a Web Worker
+  src/views/              mind, layers, argument, citations, stack3d, reader; each with its layout (Web Worker)
   src/state/              zustand store: selection, filters, view, camera
   src/ui/                 inspector, toolbar, search palette, outline
   src/types/papergraph.ts generated, never edited by hand
@@ -169,11 +168,11 @@ This is the product's core claim, so it needs a number, tracked from M4 on.
 ### Rendering
 
 - three.js through react-three-fiber. WebGL2, one scene per open paper.
-- Nodes: rounded-rectangle cards drawn with instanced meshes. Text with troika-three-text (SDF), so labels stay sharp at any zoom.
-- Edges: one batched line geometry per edge type, with dash patterns done in the shader. Curves are cubic Béziers in 2D and arcs in 3D.
-- Picking: GPU picking or a BVH raycast. It must stay under 2 ms on 2,000 nodes.
+- Nodes: square cards drawn with one instanced mesh and a custom shader. Text with troika-three-text (SDF), batched per font, so labels stay sharp at any zoom.
+- Edges: one batched line geometry, with dash patterns per edge type done in the shader. Curves are cubic Béziers in 2D and arcs in 3D.
+- Picking: a CPU grid over card rects in 2D (decision 006). It must stay under 2 ms on 2,000 nodes.
 - DOM overlay for anything rich or editable: inspector, hover preview, search palette, context menus. The canvas never draws paragraphs of body text.
-- Layout runs in a Web Worker: elkjs for trees and layered graphs (mind map, argument graph), d3-force-3d for force layouts and 3D, and a custom lane layout for the citation view. Animate between layouts with position tweens.
+- Layout runs in a Web Worker: a custom two-sided tidy tree for the mind map (decision 006), elkjs for layered graphs (argument graph), d3-force-3d for force layouts and 3D, and a custom lane layout for the citation view. Animate between layouts with position tweens.
 
 ### Cameras and the 3D option
 
@@ -210,7 +209,7 @@ This is the product's core claim, so it needs a number, tracked from M4 on.
 - 60 fps pan and zoom in 2D with 2,000 nodes and 5,000 edges on a mid-range laptop. 30 fps or better in 3D.
 - First meaningful paint of a cached paper's graph under 1.5 s on a fast connection.
 - Worker layout under 500 ms for 300 nodes.
-- Include a synthetic graph generator in `fixtures/` (seeded, 100 to 5,000 nodes) and track the budgets with a headless benchmark run by `make bench`.
+- Include a synthetic graph generator (seeded, 100 to 5,000 nodes; `apps/web/src/lib/synthetic.ts`) and track the budgets with a headless benchmark run by `make bench`.
 
 ### Accessibility
 

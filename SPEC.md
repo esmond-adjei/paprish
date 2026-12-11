@@ -5,13 +5,13 @@ Product name: Paprish (decided 11 December 2026, see `docs/decisions/001-product
 
 This document is the brief for the engineering agent that builds the product. Read all of it before writing code. Files in this pack:
 
-| File | What it is |
-|---|---|
-| `SPEC.md` | This document. |
-| `schema.py` | PaperGraph schema v2 in Pydantic. The contract between pipeline, API and frontend. |
-| `papergraph.schema.json` | JSON Schema exported from `schema.py`. Generate TypeScript types from it. |
+| File                        | What it is                                                                                                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `SPEC.md`                   | This document.                                                                                                                |
+| `schema.py`                 | PaperGraph schema v2 in Pydantic. The contract between pipeline, API and frontend.                                            |
+| `papergraph.schema.json`    | JSON Schema exported from `schema.py`. Generate TypeScript types from it.                                                     |
 | `sample-papergraph.v2.json` | Hand-built PaperGraph of "Attention Is All You Need" (44 nodes, 80 edges). Validates against v2. Use it as the first fixture. |
-| `mockup.html` | Clickable DOM mockup of the four views. Visual and interaction reference only, not a code base. Open it in a browser. |
+| `mockup.html`               | Clickable DOM mockup of the four views. Visual and interaction reference only, not a code base. Open it in a browser.         |
 
 ---
 
@@ -39,6 +39,7 @@ Three promises the product makes to every reader. They decide trade-offs:
 ## 3. Scope by release
 
 **v1 (MVP), the thing to build first**
+
 - Upload a PDF or paste an arXiv id. Show live progress while it processes.
 - Pipeline produces a validated PaperGraph v2 with a verify pass.
 - One canvas engine with four 2D views: Mind map, Depth layers, Argument graph, Citation context.
@@ -47,6 +48,7 @@ Three promises the product makes to every reader. They decide trade-offs:
 - Personal library, accounts, private share links.
 
 **v2**
+
 - 3D mode for every view, plus the "Depth stack" view: the depth layers as stacked planes you orbit and dive through.
 - Ask the paper: grounded questions whose answers are made of nodes and quotes.
 - Reading lenses: newcomer or expert wording of the same nodes, generated on demand and cached.
@@ -54,6 +56,7 @@ Three promises the product makes to every reader. They decide trade-offs:
 - Export: Markdown outline, Obsidian vault, JSON, PNG and SVG of any view.
 
 **v3 and beyond (the big dreams)**
+
 - Library atlas: all your papers as one 3D space, clustered by topic, with citation edges between papers and shared concepts merged.
 - Compare two papers: claims aligned side by side, agreements and contradictions drawn between them.
 - Literature review builder: pick papers, get a field-level argument graph with its open questions.
@@ -72,20 +75,20 @@ Browser (Next.js app)
   DOM overlay (inspector, menus, search, accessible outline)
   PDF reader (pdf.js)
         |  REST + Server-Sent Events
-FastAPI service (Python 3.12, Pydantic v2)
+FastAPI service (Python 3.14, Pydantic v2)
   auth, papers, graphs, view states, shares, search
-        |  job queue (Redis + arq)
+        |  job queue (Valkey + Taskiq)
 Pipeline workers (Python)
-  parse (PyMuPDF + GROBID) -> extract (Claude) -> verify -> layout precompute
+  parse (PyMuPDF + GROBID) -> extract (model selector) -> verify -> layout precompute
         |
-Postgres 16 + pgvector     S3-compatible storage (PDFs, parsed docs)
+Postgres 18 + pgvector     S3-compatible storage (PDFs, parsed docs; SeaweedFS in dev)
 ```
 
 Why these choices:
 
 - **FastAPI, Pydantic, Next.js, TypeScript.** Esmond's primary stack, so reviews stay fast and the schema stays a single Pydantic source of truth.
 - **One WebGL engine for 2D and 3D.** The 3D option is a camera change, not a second renderer. An orthographic camera gives the 2D views, a perspective camera gives 3D, and the scene graph is shared. PixiJS was considered and rejected because it is 2D only. DOM and SVG were rejected because they slow down past a few hundred nodes, and the library atlas will have thousands.
-- **arq on Redis.** Async-native job queue that fits FastAPI; the pipeline is long-running and must not block requests.
+- **Taskiq on Valkey.** Async-native, typed job queue that fits FastAPI; the pipeline is long-running and must not block requests. arq was the first choice but is in maintenance-only mode, and Valkey is the BSD-licensed Redis fork. See `docs/decisions/002-stack.md`.
 - **Postgres with pgvector.** One store for graphs (JSONB), search over node text, and embeddings for later cross-paper features.
 - **GROBID and PyMuPDF together.** GROBID gives sections, references and citation contexts. PyMuPDF gives exact text with bounding boxes for highlighting. Neither does both well.
 
@@ -101,14 +104,14 @@ apps/web/                 Next.js (App Router), TypeScript, strict mode
   src/state/              zustand store: selection, filters, view, camera
   src/ui/                 inspector, toolbar, search palette, outline
   src/types/papergraph.ts generated, never edited by hand
-apps/api/                 FastAPI
-  app/routes/  app/services/  app/db/  app/auth/
-workers/pipeline/         arq jobs: parse, extract, verify, references, layout
+apps/api/                 FastAPI, package paprish_api (src layout)
+workers/pipeline/         Taskiq jobs: parse, extract, verify, references, layout
   prompts/                versioned prompt files, one per stage
-packages/schema/          schema.py (source of truth) + export script
+packages/schema/          papergraph package: schema.py (source of truth) + export
+packages/llm/             paprish_llm: provider-neutral model selector
 eval/                     coverage benchmark, golden papers, reports
 fixtures/                 sample-papergraph.v2.json and recorded API responses
-infra/                    docker-compose: postgres+pgvector, redis, grobid, minio
+infra/                    docker-compose: postgres+pgvector, valkey, grobid, seaweedfs
 ```
 
 ## 6. Schema as the contract
@@ -141,7 +144,7 @@ Each stage writes its output to storage and emits progress events (stage, percen
 
 Before writing any code that calls the API, load the official claude-api skill or read the current docs. Do not code from memory, because the API changed a lot in 2025 and 2026. Points that matter for this pipeline, current as of December 2026:
 
-- Model: `claude-opus-5-5` for every stage. Do not swap in a cheaper model to save money unless Esmond decides to after measuring cost per paper. Set `output_config.effort` explicitly, because the default on this model is `medium`: use `high` for the synthesis pass and test `medium` against `low` for the section and verify passes. Thinking cannot be turned off on this model. Use adaptive thinking.
+- Model: every stage goes through the model selector in `packages/llm` (`docs/decisions/004-model-selection.md`). The default is the local `qwen4:35b-a3b` on `http://ollama-server.home:11434/v1`; any stage can be pointed at another provider with `PAPRISH_LLM_STAGES__<STAGE>__MODEL=provider:model`. The rest of this list applies when a stage runs on Claude, where `claude-opus-5-5` is the model to use. Do not swap in a cheaper Claude model to save money unless Esmond decides to after measuring cost per paper. Set `output_config.effort` explicitly, because the default on this model is `medium`: use `high` for the synthesis pass and test `medium` against `low` for the section and verify passes. Thinking cannot be turned off on this model. Use adaptive thinking.
 - Use the official `anthropic` Python SDK. Use structured outputs (`client.messages.parse()` or `output_config.format`) with Pydantic models built for each stage (a smaller "candidate" schema, not the whole PaperGraph).
 - The API's own citations feature cannot be combined with structured outputs. That is one more reason to cite by sentence id in the structured output and copy quotes in code.
 - Long outputs: stream and use `get_final_message()`.
@@ -219,13 +222,13 @@ This is the product's core claim, so it needs a number, tracked from M4 on.
 
 Use `mockup.html` as the reference for content and behaviour. It was hand-coded in DOM. Rebuild it on the canvas engine rather than porting it.
 
-| View | Pivot | Shows | Layout |
-|---|---|---|---|
-| Mind map | question node | branches (claims, method, results, limits, key terms) and their children | two-sided tree, branches balanced by child count |
-| Depth layers | gist | the contains tree, opened level by level, ending at the source quotes | indented tree on canvas. The DOM outline doubles as its accessible form |
-| Argument graph | gist (thesis) | claims, methods, results and limitations, joined by supports, contradicts, mitigates and builds_on | layered left to right: evidence, mechanisms, claims, thesis. Arrows show direction |
-| Citation context | the paper | prior work in theme lanes by year, tagged builds on, departs from or compared with, plus the paper's contributions | lanes with a time axis |
-| Reader | none | PDF with highlights | pdf.js |
+| View             | Pivot         | Shows                                                                                                              | Layout                                                                             |
+| ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Mind map         | question node | branches (claims, method, results, limits, key terms) and their children                                           | two-sided tree, branches balanced by child count                                   |
+| Depth layers     | gist          | the contains tree, opened level by level, ending at the source quotes                                              | indented tree on canvas. The DOM outline doubles as its accessible form            |
+| Argument graph   | gist (thesis) | claims, methods, results and limitations, joined by supports, contradicts, mitigates and builds_on                 | layered left to right: evidence, mechanisms, claims, thesis. Arrows show direction |
+| Citation context | the paper     | prior work in theme lanes by year, tagged builds on, departs from or compared with, plus the paper's contributions | lanes with a time axis                                                             |
+| Reader           | none          | PDF with highlights                                                                                                | pdf.js                                                                             |
 
 Inspector panel (DOM, right side, a bottom sheet on mobile) shows: type, label, summary, importance bar, verification status with its note, metrics with units and baselines, the source quote with page, section and figure, connections grouped by edge type (clickable), the views the node appears in, and an "Open in PDF" button.
 
@@ -233,42 +236,54 @@ Inspector panel (DOM, right side, a bottom sheet on mobile) shows: type, label, 
 
 Esmond's taste, which applies everywhere:
 
-- White-dominant surfaces. One monochrome accent, cobalt `#1240e0` (`#7d97ff` in dark mode), used in shades only. No second hue.
-- No shadows. No gradients on UI chrome. Flat, clean and consistent across every screen.
-- Type: Space Grotesk 600 for headings, Inter for everything else. 16 px body. Nothing smaller than 13 px.
-- No emojis anywhere in the product. No em dashes in UI copy or docs.
+The visual language takes its cues from OpenCode's brand system (Anomaly), adapted to Paprish's own accent and type. Rationale in `docs/decisions/003-design-language.md`.
+
+- One neutral grey scale of 11 steps, each with one job, the same in light and dark. No warm or tinted greys. Pages are off-white or off-black, never pure.
+- One accent, cobalt `#1240e0` (`#7d97ff` in dark mode), for links, focus rings, selection and open states only. No second hue, no large accent fills.
+- No shadows. No gradients. Square corners everywhere; only dots, pills and avatars are round. Hairline dividers (step 5) instead of boxes where possible.
+- Type: IBM Plex Mono 400 for headings, titles, labels and numbers, never bold. Labels and eyebrows are uppercase mono at 13 px with light letter spacing. Inter for body and UI text, 16 px. Source Serif 4 only for verbatim quotes from the paper, so source text always reads as source text. Nothing smaller than 13 px.
+- Copy: statements, not rhetorical questions. No colons in headings, buttons or captions. No emojis anywhere in the product. No em dashes in UI copy or docs.
 
 Tokens (light / dark):
 
-| Token | Light | Dark |
-|---|---|---|
-| `bg` | `#ffffff` | `#0a0d18` |
-| `ink` | `#0f1115` | `#e8ebf5` |
-| `muted` | `#596070` | `#9aa3b8` |
-| `line` | `#d3d8e3` | `#2b3253` |
-| `accent` | `#1240e0` | `#7d97ff` |
-| `accent-pale` | `#eef2ff` | `#141b38` |
+| Step | Token         | Job                                   | Light     | Dark      |
+| ---- | ------------- | ------------------------------------- | --------- | --------- |
+| 1    | `page`        | Page background                       | `#fbfbfb` | `#0c0c0c` |
+| 2    | `surface`     | Cards, panels, popovers, canvas nodes | `#ffffff` | `#161616` |
+| 3    | `subtle`      | Inline code, search fields, bands     | `#f5f5f5` | `#1a1a1a` |
+| 4    | `hover`       | Hover fill, chips, selected tab       | `#eeeeee` | `#242424` |
+| 5    | `line`        | Borders and dividers                  | `#e0e0e0` | `#2e2e2e` |
+| 6    | `line-strong` | Strong borders, decoration            | `#d2d2d2` | `#4b4b4b` |
+| 7    | `icon`        | Meaningful icons, disabled text       | `#888888` | `#6a6a6a` |
+| 8    | `muted`       | Captions, labels, meta                | `#6b6b6b` | `#8f8f8f` |
+| 9    | `body`        | Body text                             | `#5c5c5c` | `#aeaeae` |
+| 10   | `emphasis`    | Emphasis text                         | `#3a3a3a` | `#dbdbdb` |
+| 11   | `ink`         | Headings, strong text, primary button | `#161616` | `#fafafa` |
+|      | `accent`      | Links, focus, selection               | `#1240e0` | `#7d97ff` |
+|      | `accent-pale` | Pale fill for gist and question nodes | `#eef2ff` | `#141b38` |
+
+Steps 5 and 6 are never used for text. The primary button is ink (step 11) with page (step 1) text.
 
 Encoding on the canvas, never by colour alone:
 
-- **Node type:** a small type label above the node label, plus a shape variant: gist and question get a pale accent fill, results a squared corner, and prior work a thinner outline.
+- **Node type:** a small type label above the node label, plus a shape variant: gist and question get a pale accent fill, results a heavy top rule, and prior work a thinner outline. Cards are square-cornered like the rest of the UI.
 - **Selected:** accent fill with inverted text. **Neighbour:** accent outline. **Unverified or partial:** dashed outline. **Contribution:** a small accent dot. **Importance:** size and label priority under level of detail.
 - **Edges:** supports is solid, contradicts is dashed, mitigates is dash-dot, builds_on is thin, departs_from is dashed and thin, compared_with is dotted, contains is a light line. The selected node's edges turn accent.
 - **Motion:** 150 to 200 ms for UI state changes and 400 to 600 ms for camera flights, ease in-out. Reduced motion is respected.
 
 ## 12. API (v1)
 
-| Method and path | Purpose |
-|---|---|
-| `POST /papers` | Upload a PDF (multipart) or `{arxiv_id}`. Returns `paper_id`, `job_id`. |
-| `GET /jobs/{id}/events` | SSE progress: stage, percent, message. Ends with done or failed. |
-| `GET /papers` | The user's library, paginated, searchable. |
-| `GET /papers/{id}` | Metadata and status. |
-| `GET /papers/{id}/graph?version=` | PaperGraph v2 (latest by default). |
-| `GET /papers/{id}/pdf` | Short-lived signed URL. |
-| `GET` and `PUT /papers/{id}/views/{view}` | The user's ViewState. |
-| `POST /papers/{id}/share` | Creates or revokes a read-only share link. |
-| `GET /search?q=` | Full-text and vector search over the user's nodes. |
+| Method and path                           | Purpose                                                                 |
+| ----------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /papers`                            | Upload a PDF (multipart) or `{arxiv_id}`. Returns `paper_id`, `job_id`. |
+| `GET /jobs/{id}/events`                   | SSE progress: stage, percent, message. Ends with done or failed.        |
+| `GET /papers`                             | The user's library, paginated, searchable.                              |
+| `GET /papers/{id}`                        | Metadata and status.                                                    |
+| `GET /papers/{id}/graph?version=`         | PaperGraph v2 (latest by default).                                      |
+| `GET /papers/{id}/pdf`                    | Short-lived signed URL.                                                 |
+| `GET` and `PUT /papers/{id}/views/{view}` | The user's ViewState.                                                   |
+| `POST /papers/{id}/share`                 | Creates or revokes a read-only share link.                              |
+| `GET /search?q=`                          | Full-text and vector search over the user's nodes.                      |
 
 Errors use RFC 7807 problem JSON. Every route has typed Pydantic request and response models, so the OpenAPI spec is complete and the frontend client can be generated from it.
 
@@ -276,7 +291,7 @@ Tables: `users`, `papers` (sha256 unique per user), `documents` (DocModel JSON),
 
 ## 13. Quality bar and engineering rules
 
-- Python: ruff, mypy in strict mode, pytest. TypeScript: strict mode, eslint, vitest, Playwright.
+- Python: ruff, mypy in strict mode, pytest. TypeScript: strict mode (TypeScript 7), Biome for lint and format, vitest, Playwright. Turborepo runs the JS tasks; `make check` runs everything.
 - Every pipeline stage has unit tests on recorded fixtures. Schema validators have tests for each rule, including the failure cases.
 - Playwright visual tests render each view from `sample-papergraph.v2.json` in both themes and at 400 px, 720 px and 1440 px widths.
 - Use feature branches and small PRs. Esmond reviews and merges. Each PR description says what changed in plain words, with before and after notes for anything visible, and why the change was made.
@@ -288,16 +303,16 @@ Tables: `users`, `papers` (sha256 unique per user), `documents` (DocModel JSON),
 
 Each milestone ends with a demo Esmond can click through, and the acceptance checks pass in CI.
 
-| # | Milestone | Accepted when |
-|---|---|---|
-| M0 | Repo, infra, schema pipeline | `docker compose up` runs everything. `schema.py` exports JSON Schema and TS types in CI. The fixture validates in Python and type-checks in TS. |
-| M1 | Canvas engine and Mind map in 2D | Fixture renders. Pan, zoom, select, focus, semantic zoom tiers, inspector and the DOM outline all work. The perf benchmark passes at 2,000 nodes. |
-| M2 | The other three 2D views | Depth layers, Argument graph and Citation context render the fixture. Selection and filters carry across views. Visual tests pass in both themes. |
-| M3 | Ingest and Reader | PDF or arXiv id in, DocModel out, with sentence ids and bboxes. The reader highlights spans and syncs selection both ways. |
-| M4 | Extraction and verify with Claude | Five real papers produce valid v2 graphs end to end, with SSE progress. The coverage eval runs (with Esmond's go-ahead on cost) and reports a baseline. |
-| M5 | Quality loop | Coverage reaches 0.85 or more on the golden set, then 0.90 or more. Faithfulness is 95 percent verified or better. |
-| M6 | 3D mode and the Depth stack view | Camera tween, orbit controls, depth stack dive. 30 fps at 2,000 nodes. |
-| M7 | Accounts, library, share links, deploy | Sign in, library, private share links. Web on Vercel and API plus workers on a container host. |
+| #   | Milestone                              | Accepted when                                                                                                                                           |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0  | Repo, infra, schema pipeline           | `docker compose up` runs everything. `schema.py` exports JSON Schema and TS types in CI. The fixture validates in Python and type-checks in TS.         |
+| M1  | Canvas engine and Mind map in 2D       | Fixture renders. Pan, zoom, select, focus, semantic zoom tiers, inspector and the DOM outline all work. The perf benchmark passes at 2,000 nodes.       |
+| M2  | The other three 2D views               | Depth layers, Argument graph and Citation context render the fixture. Selection and filters carry across views. Visual tests pass in both themes.       |
+| M3  | Ingest and Reader                      | PDF or arXiv id in, DocModel out, with sentence ids and bboxes. The reader highlights spans and syncs selection both ways.                              |
+| M4  | Extraction and verify with Claude      | Five real papers produce valid v2 graphs end to end, with SSE progress. The coverage eval runs (with Esmond's go-ahead on cost) and reports a baseline. |
+| M5  | Quality loop                           | Coverage reaches 0.85 or more on the golden set, then 0.90 or more. Faithfulness is 95 percent verified or better.                                      |
+| M6  | 3D mode and the Depth stack view       | Camera tween, orbit controls, depth stack dive. 30 fps at 2,000 nodes.                                                                                  |
+| M7  | Accounts, library, share links, deploy | Sign in, library, private share links. Web on Vercel and API plus workers on a container host.                                                          |
 
 ## 15. Open decisions for Esmond
 

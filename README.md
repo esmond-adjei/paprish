@@ -31,7 +31,7 @@ make bench   # 60 fps check at 2,000 nodes on a production build
 make gen     # after editing packages/schema/src/papergraph/schema.py
 ```
 
-The map opens on the sample paper. `/?synthetic=2000&seed=3` loads a generated graph of that size instead.
+`/demo` shows the sample map without the API. `/demo?synthetic=2000&seed=3` loads a generated graph of that size.
 
 ## Using the map
 
@@ -52,21 +52,17 @@ The outline (top left) lists every topic as a tree. Key (top right) explains the
 
 `schema.py` is the single source of truth. `make gen` exports the JSON Schemas and regenerates `apps/web/src/types/`. Never edit generated files by hand; `make check` fails on drift.
 
-## Adding papers
+## Using the app
 
-There is no library page yet (decision [009](docs/decisions/009-pdf-reader.md)), so papers are added through the API:
+Everything is done in the browser at http://localhost:3000.
 
-```sh
-curl -X POST localhost:8000/papers/arxiv -H 'content-type: application/json' -d '{"url": "https://arxiv.org/abs/1706.03762"}'
-curl -X POST localhost:8000/papers -F file=@paper.pdf
-curl -N localhost:8000/papers/<id>/events   # follow progress
-```
-
-The map then builds with the configured model. Expect several minutes on the local default.
+- **Library** (`/`): paste an arXiv link, or add or drop PDFs. The paper opens at once and its map builds behind it. Find, rename, stop, retry and delete papers here.
+- **Paper** (`/p/<id>`): the map and the PDF side by side, or either one alone. Source quotes are highlighted in their branch colour. Click a highlight to open its topic, or a topic to see its quote. Select text to highlight it or write a note. Hover a citation to see the work. The menu builds a new map, and earlier versions stay available.
+- **Settings** (`/settings`): the model that builds maps, the theme, and which services are running.
 
 ## Models
 
-Every LLM stage goes through `packages/llm`. The default is `qwen4:35b-a3b` on the local Ollama server; switch any stage in `.env`:
+Every LLM stage goes through `packages/llm`. The default is `qwen4:35b-a3b` on the local Ollama server; change it in Settings, or switch a single stage in `.env`:
 
 ```sh
 PAPRISH_LLM_STAGES__SYNTHESIS__MODEL=anthropic:claude-opus-5-5

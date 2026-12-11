@@ -1,6 +1,6 @@
 # 009: Our own PDF reader on pdf.js
 
-Date: 11 December 2026. Status: decided, not built yet.
+Date: 11 December 2026. Status: built.
 
 Esmond wants the original PDF in a side view, with each source quote shown as an annotation, in a reader as good as Zotero's.
 
@@ -8,18 +8,23 @@ Esmond wants the original PDF in a side view, with each source quote shown as an
 
 Zotero's reader is AGPL, so embedding it would put Paprish under AGPL. Esmond chose to build a similar reader on pdf.js (`pdfjs-dist`, Apache 2.0).
 
-## What it should do
+## Everything in the app
 
-- Library page: paste an arXiv link or drop a PDF, see progress, open a paper. Pasting a link opens the PDF at once while the map builds.
-- Split view of map and PDF with a draggable divider, plus map-only and read-only layouts.
-- Sidebar with highlights, page thumbnails and outline. Toolbar with page number, zoom, fit and find.
-- Page themes: original, sepia and dark.
-- Map highlights in their branch colour, with filters by branch.
-- Selecting a topic scrolls the PDF to its quote; clicking a highlight selects its topic.
-- Hovering a citation marker shows a card for the cited work.
-- The reader's own highlights and notes, saved through the API.
+Esmond: a user has no terminal, so every feature they need must be in the interface. That covers adding papers, progress, stop, retry, rename, delete, new map versions, choosing the model and seeing which services are down. Two things follow:
 
-The API already serves what this needs: `/pdf`, `/document` (sentences, sections, citations and references with boxes), `/graph` (quotes with boxes), `/annotations` and `/events`.
+- Errors say what happened and what comes next. When the server or database is away the app keeps trying by itself, and so does the API when Postgres starts late.
+- API keys stay in the environment (SPEC 13). Settings lists a paid provider only when its key is set there, and says it costs money.
+
+## How the reader works
+
+- The pdf.js viewer draws the pages, the selectable text and find. Marks are our own layer between the page image and the text, so text can be selected across a highlight. Clicks are matched to marks by position.
+- Map quotes use their branch colour. Filters by branch, and "Main points only" (importance 0.7 and up), keep dense pages readable. The reader's own highlights are stronger, in the usual highlighter colours, with one note each, and can be saved as Markdown.
+- Selecting a topic scrolls the PDF to its quote; clicking a highlight selects its topic. With the PDF alone, a click shows a small card that leads back to the map.
+- Hovering a citation shows the cited work, with a button that adds it to the library when its arXiv id is known.
+- Beside the PDF the map is narrow, so topic details dock at the bottom instead of on the right.
+- Page colours are original, sepia and dark. The reading position, layout and divider are remembered in the browser.
+- Progress is polled, not streamed, so it survives an API restart.
+- The sample map and benchmark moved to `/demo`.
 
 ## Sources behind the design
 

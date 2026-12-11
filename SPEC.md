@@ -273,10 +273,13 @@ Encoding on the canvas, never by colour alone:
 | `POST /papers`                            | Upload a PDF (multipart). Returns the paper and its `job_id`.    |
 | `POST /papers/arxiv`                      | Add a paper from an arXiv id or any abs, pdf or html link.       |
 | `GET /papers?q=`                          | The user's library, searchable.                                  |
-| `GET` and `DELETE /papers/{id}`           | Metadata and status; remove a paper.                             |
+| `GET`, `PATCH` and `DELETE /papers/{id}`  | Metadata and status; rename; remove.                             |
 | `GET /papers/{id}/events`                 | SSE progress: stage, percent, message. Ends with done or failed. |
 | `POST /papers/{id}/retry`                 | Continue a failed paper from its last finished stage.            |
 | `POST /papers/{id}/extract`               | Build a new map version; earlier versions are kept.              |
+| `POST /papers/{id}/cancel`                | Stop the running job. A paper that has a map keeps it.           |
+| `GET /papers/{id}/versions`               | Stored map versions.                                             |
+| `GET /status`, `PUT /settings/model`      | Which services answer, and the model that builds maps.           |
 | `GET /papers/{id}/pdf`                    | The PDF file.                                                    |
 | `GET /papers/{id}/document`               | The DocModel: sentences, sections and references with boxes.     |
 | `GET /papers/{id}/graph?version=`         | PaperGraph v2 (latest by default).                               |

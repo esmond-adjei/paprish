@@ -22,4 +22,4 @@ Tests never call arXiv, GROBID or a model. They use a small hand-written TEI fil
 
 ## Known weakness
 
-The local model places only some of the candidate points itself (8 in one measured run on the sample paper). The rest are filed under the branch that matches their type, so the tree is flatter than intended. The synthesis prompt is the place to fix this.
+How many candidate points the local model places itself varies between runs: 8 in one run on the sample paper, 41 in another. The rest are filed under the branch that matches their type, so the tree is flatter than intended. The synthesis prompt is the place to fix this.

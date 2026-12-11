@@ -1,0 +1,2384 @@
+{
+  "schema_version": "2.0",
+  "profile": "research_paper",
+  "paper": {
+    "id": "arxiv:1706.03762",
+    "title": "Attention Is All You Need",
+    "authors": [
+      "Ashish Vaswani",
+      "Noam Shazeer",
+      "Niki Parmar",
+      "Jakob Uszkoreit",
+      "Llion Jones",
+      "Aidan N. Gomez",
+      "Lukasz Kaiser",
+      "Illia Polosukhin"
+    ],
+    "year": 2017,
+    "venue": "NeurIPS",
+    "arxiv_id": "1706.03762",
+    "doi": null,
+    "pdf_sha256": null,
+    "page_count": 15
+  },
+  "root_id": "g0",
+  "nodes": [
+    {
+      "id": "g0",
+      "type": "gist",
+      "label": "Attention alone beats recurrent and convolutional translators, and trains far faster",
+      "summary": "The Transformer drops recurrence and convolution entirely, sets new BLEU records on two WMT 2014 translation tasks, and needs a fraction of the training time.",
+      "importance": 1,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
+          "page": 1,
+          "section": "Abstract",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "q1",
+      "type": "question",
+      "label": "Can translation drop recurrence to train in parallel without losing quality?",
+      "summary": "Recurrent models read tokens one after another, which limits how much of training can run in parallel.",
+      "importance": 0.95,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "This inherently sequential nature precludes parallelization within training examples, which becomes critical at longer sequence lengths, as memory constraints limit batching across examples.",
+          "page": 2,
+          "section": "1 Introduction",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "a1",
+      "type": "claim",
+      "label": "Claims",
+      "summary": "Grouping node made for the map. It has no sentence of its own in the paper.",
+      "importance": 0.85,
+      "synthetic": true,
+      "contribution": false,
+      "spans": [],
+      "verification": {
+        "status": "not_applicable",
+        "quote_match": null,
+        "support": null,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "m1",
+      "type": "method",
+      "label": "Method: the Transformer",
+      "summary": "An encoder-decoder built only from stacked self-attention and point-wise feed-forward layers.",
+      "importance": 0.9,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "The Transformer follows this overall architecture using stacked self-attention and point-wise, fully connected layers for both the encoder and decoder",
+          "page": 2,
+          "section": "3 Model Architecture",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "r1",
+      "type": "result",
+      "label": "Results: better translation, less training",
+      "summary": "Higher BLEU than every earlier model on both WMT 2014 tasks, at a fraction of the training cost.",
+      "importance": 0.9,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train.",
+          "page": 1,
+          "section": "Abstract",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "l1",
+      "type": "limitation",
+      "label": "Limits and trade-offs",
+      "summary": "Grouping node made for the map. The paper has no limitations section, so these are gathered from across the text.",
+      "importance": 0.7,
+      "synthetic": true,
+      "contribution": false,
+      "spans": [],
+      "verification": {
+        "status": "not_applicable",
+        "quote_match": null,
+        "support": null,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "k1",
+      "type": "definition",
+      "label": "Key terms",
+      "summary": "Grouping node made for the map.",
+      "importance": 0.5,
+      "synthetic": true,
+      "contribution": false,
+      "spans": [],
+      "verification": {
+        "status": "not_applicable",
+        "quote_match": null,
+        "support": null,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "p0",
+      "type": "prior_work",
+      "label": "Prior work",
+      "summary": "Grouping node for the works the paper builds on, departs from or compares against.",
+      "importance": 0.45,
+      "synthetic": true,
+      "contribution": false,
+      "spans": [],
+      "verification": {
+        "status": "not_applicable",
+        "quote_match": null,
+        "support": null,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "c1",
+      "type": "claim",
+      "label": "Convolutional models need more steps to link distant words",
+      "summary": "In ConvS2S the steps grow linearly with distance, in ByteNet with its logarithm, which makes long-range dependencies harder to learn.",
+      "importance": 0.75,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "In these models, the number of operations required to relate signals from two arbitrary input or output positions grows in the distance between positions, linearly for ConvS2S and logarithmically for ByteNet.",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "c4",
+      "type": "claim",
+      "label": "Self-attention links any two positions in a constant number of steps",
+      "summary": "This short path is the main argument for why the model learns long-range dependencies and trains in parallel.",
+      "importance": 0.9,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "a self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.",
+          "page": 6,
+          "section": "4 Why Self-Attention",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "c2",
+      "type": "claim",
+      "label": "First transduction model built entirely on self-attention",
+      "summary": "The novelty claim: no recurrence and no convolution anywhere in the model.",
+      "importance": 0.85,
+      "synthetic": false,
+      "contribution": true,
+      "spans": [
+        {
+          "quote": "To the best of our knowledge, however, the Transformer is the first transduction model relying entirely on self-attention to compute representations of its input and output without using sequence-aligned RNNs or convolution.",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "c5",
+      "type": "claim",
+      "label": "Attention heads may make the model easier to interpret",
+      "summary": "The paper hedges this with \"could\", so the verify pass leaves it unconfirmed.",
+      "importance": 0.3,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "As side benefit, self-attention could yield more interpretable models.",
+          "page": 7,
+          "section": "4 Why Self-Attention",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "partial",
+        "quote_match": 1,
+        "support": 0.55,
+        "numbers_checked": null,
+        "note": "The paper hedges this with \"could\", so the verify pass leaves it unconfirmed."
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "m2",
+      "type": "method",
+      "label": "Scaled dot-product attention",
+      "summary": "Queries are compared with keys by dot product, scaled by the square root of the key size, then passed through a softmax to weight the values.",
+      "importance": 0.85,
+      "synthetic": false,
+      "contribution": true,
+      "spans": [
+        {
+          "quote": "We compute the dot products of the query with all keys, divide each by √dk, and apply a softmax function to obtain the weights on the values.",
+          "page": 4,
+          "section": "3.2.1 Scaled Dot-Product Attention",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Equation 1"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "c3",
+      "type": "claim",
+      "label": "Scaling keeps the softmax gradients from vanishing",
+      "summary": "Without the scaling, large dot products push the softmax into flat regions.",
+      "importance": 0.5,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "We suspect that for large values of dk, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.",
+          "page": 4,
+          "section": "3.2.1 Scaled Dot-Product Attention",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "m3",
+      "type": "method",
+      "label": "Multi-head attention with 8 heads",
+      "summary": "Several attention functions run side by side, so the model can attend to different kinds of relation at once.",
+      "importance": 0.8,
+      "synthetic": false,
+      "contribution": true,
+      "spans": [
+        {
+          "quote": "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions. With a single attention head, averaging inhibits this.",
+          "page": 5,
+          "section": "3.2.2 Multi-Head Attention",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {
+        "heads": 8
+      },
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "m4",
+      "type": "method",
+      "label": "Sinusoidal positional encoding",
+      "summary": "With no recurrence, word order has to be added to the input explicitly.",
+      "importance": 0.6,
+      "synthetic": false,
+      "contribution": true,
+      "spans": [
+        {
+          "quote": "Since our model contains no recurrence and no convolution, in order for the model to make use of the order of the sequence, we must inject some information about the relative or absolute position of the tokens in the sequence.",
+          "page": 6,
+          "section": "3.5 Positional Encoding",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "m5",
+      "type": "method",
+      "label": "Six-layer encoder and decoder stacks",
+      "summary": "Each layer wraps its sub-layers in residual connections and layer normalisation.",
+      "importance": 0.5,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "The encoder is composed of a stack of N = 6 identical layers.",
+          "page": 3,
+          "section": "3.1 Encoder and Decoder Stacks",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {
+        "layers": 6
+      },
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "m6",
+      "type": "method",
+      "label": "Training on 8 GPUs with label smoothing",
+      "summary": "Base models train for 12 hours and big models for 3.5 days on one machine.",
+      "importance": 0.45,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "We trained our models on one machine with 8 NVIDIA P100 GPUs.",
+          "page": 7,
+          "section": "5.2 Hardware and Schedule",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {
+        "gpus": 8,
+        "label_smoothing": 0.1
+      },
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "r2",
+      "type": "result",
+      "label": "28.4 BLEU English to German, over 2 points above the best earlier result",
+      "summary": "Beats every earlier model on WMT 2014 English to German, ensembles included.",
+      "importance": 0.9,
+      "synthetic": false,
+      "contribution": true,
+      "spans": [
+        {
+          "quote": "the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU, establishing a new state-of-the-art BLEU score of 28.4.",
+          "page": 8,
+          "section": "6.1 Machine Translation",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 2"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": true,
+        "note": null
+      },
+      "metrics": [
+        {
+          "unit": "BLEU",
+          "dataset": "WMT 2014 English-German, newstest2014",
+          "higher_is_better": true,
+          "baseline_name": "best previous model, ensembles included",
+          "baseline_value": null,
+          "span": {
+            "quote": "the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU, establishing a new state-of-the-art BLEU score of 28.4.",
+            "page": 8,
+            "section": "6.1 Machine Translation",
+            "sentence_ids": [],
+            "bboxes": [],
+            "figure_ref": "Table 2"
+          },
+          "name": "BLEU",
+          "value": 28.4
+        }
+      ],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "r3",
+      "type": "result",
+      "label": "41.8 BLEU English to French after 3.5 days on 8 GPUs",
+      "summary": "A new single-model state of the art on WMT 2014 English to French.",
+      "importance": 0.85,
+      "synthetic": false,
+      "contribution": true,
+      "spans": [
+        {
+          "quote": "our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature.",
+          "page": 1,
+          "section": "Abstract",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 2"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": true,
+        "note": null
+      },
+      "metrics": [
+        {
+          "unit": "BLEU",
+          "dataset": "WMT 2014 English-French, newstest2014",
+          "higher_is_better": true,
+          "baseline_name": null,
+          "baseline_value": null,
+          "span": {
+            "quote": "our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature.",
+            "page": 1,
+            "section": "Abstract",
+            "sentence_ids": [],
+            "bboxes": [],
+            "figure_ref": "Table 2"
+          },
+          "name": "BLEU",
+          "value": 41.8
+        },
+        {
+          "unit": "days on 8 P100 GPUs",
+          "dataset": null,
+          "higher_is_better": false,
+          "baseline_name": null,
+          "baseline_value": null,
+          "span": {
+            "quote": "our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature.",
+            "page": 1,
+            "section": "Abstract",
+            "sentence_ids": [],
+            "bboxes": [],
+            "figure_ref": "Table 2"
+          },
+          "name": "Training time",
+          "value": 3.5
+        }
+      ],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "r4",
+      "type": "result",
+      "label": "Even the small base model beats all earlier models",
+      "summary": "The 27.3 BLEU and 12 hours come from Table 2 and section 5.2, not from this sentence, so the verify pass cannot confirm the numbers.",
+      "importance": 0.7,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Even our base model surpasses all previously published models and ensembles, at a fraction of the training cost of any of the competitive models.",
+          "page": 8,
+          "section": "6.1 Machine Translation",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 2"
+        }
+      ],
+      "verification": {
+        "status": "partial",
+        "quote_match": 1,
+        "support": 0.7,
+        "numbers_checked": false,
+        "note": "The 27.3 BLEU and 12 hours come from Table 2 and section 5.2, not from this sentence, so the verify pass cannot confirm the numbers."
+      },
+      "metrics": [
+        {
+          "unit": "BLEU",
+          "dataset": "WMT 2014 English-German, newstest2014 (base model)",
+          "higher_is_better": true,
+          "baseline_name": null,
+          "baseline_value": null,
+          "span": {
+            "quote": "Even our base model surpasses all previously published models and ensembles, at a fraction of the training cost of any of the competitive models.",
+            "page": 8,
+            "section": "6.1 Machine Translation",
+            "sentence_ids": [],
+            "bboxes": [],
+            "figure_ref": "Table 2"
+          },
+          "name": "BLEU",
+          "value": 27.3
+        },
+        {
+          "unit": "hours on 8 P100 GPUs",
+          "dataset": null,
+          "higher_is_better": false,
+          "baseline_name": null,
+          "baseline_value": null,
+          "span": {
+            "quote": "Even our base model surpasses all previously published models and ensembles, at a fraction of the training cost of any of the competitive models.",
+            "page": 8,
+            "section": "6.1 Machine Translation",
+            "sentence_ids": [],
+            "bboxes": [],
+            "figure_ref": "Table 2"
+          },
+          "name": "Training time",
+          "value": 12
+        }
+      ],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "r5",
+      "type": "result",
+      "label": "One attention head scores 0.9 BLEU worse, and too many heads also hurt",
+      "summary": "Ablation on the English to German development set.",
+      "importance": 0.55,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "While single-head attention is 0.9 BLEU worse than the best setting, quality also drops off with too many heads.",
+          "page": 9,
+          "section": "6.2 Model Variations",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 3 (A)"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": true,
+        "note": null
+      },
+      "metrics": [
+        {
+          "unit": "BLEU",
+          "dataset": "English-German development set (newstest2013)",
+          "higher_is_better": true,
+          "baseline_name": null,
+          "baseline_value": null,
+          "span": {
+            "quote": "While single-head attention is 0.9 BLEU worse than the best setting, quality also drops off with too many heads.",
+            "page": 9,
+            "section": "6.2 Model Variations",
+            "sentence_ids": [],
+            "bboxes": [],
+            "figure_ref": "Table 3 (A)"
+          },
+          "name": "BLEU change, single head vs best",
+          "value": -0.9
+        }
+      ],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "r6",
+      "type": "result",
+      "label": "Also works for English constituency parsing",
+      "summary": "Strong parsing results without task-specific tuning.",
+      "importance": 0.5,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar",
+          "page": 10,
+          "section": "6.3 English Constituency Parsing",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 4"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": true,
+        "note": null
+      },
+      "metrics": [
+        {
+          "unit": "F1",
+          "dataset": "WSJ section 23",
+          "higher_is_better": true,
+          "baseline_name": null,
+          "baseline_value": null,
+          "span": {
+            "quote": "despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar",
+            "page": 10,
+            "section": "6.3 English Constituency Parsing",
+            "sentence_ids": [],
+            "bboxes": [],
+            "figure_ref": "Table 4"
+          },
+          "name": "F1, WSJ only",
+          "value": 91.3
+        },
+        {
+          "unit": "F1",
+          "dataset": "WSJ section 23",
+          "higher_is_better": true,
+          "baseline_name": null,
+          "baseline_value": null,
+          "span": {
+            "quote": "despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar",
+            "page": 10,
+            "section": "6.3 English Constituency Parsing",
+            "sentence_ids": [],
+            "bboxes": [],
+            "figure_ref": "Table 4"
+          },
+          "name": "F1, semi-supervised",
+          "value": 92.7
+        }
+      ],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "r7",
+      "type": "result",
+      "label": "Learned and sinusoidal positions score about the same",
+      "summary": "The sinusoidal version was kept because it may extend to sequences longer than those seen in training.",
+      "importance": 0.35,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "We also experimented with using learned positional embeddings instead, and found that the two versions produced nearly identical results",
+          "page": 6,
+          "section": "3.5 Positional Encoding",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 3 (E)"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "l2",
+      "type": "limitation",
+      "label": "Averaging over positions blurs detail",
+      "summary": "Multi-head attention is the fix the authors use for this.",
+      "importance": 0.6,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "In the Transformer this is reduced to a constant number of operations, albeit at the cost of reduced effective resolution due to averaging attention-weighted positions, an effect we counteract with Multi-Head Attention",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "l3",
+      "type": "limitation",
+      "label": "Very long inputs are costly, and restricted attention is left for later",
+      "summary": "Table 1 puts self-attention at O(n² · d) per layer, so cost grows with the square of the sequence length.",
+      "importance": 0.65,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "To improve computational performance for tasks involving very long sequences, self-attention could be restricted to considering only a neighborhood of size r in the input sequence",
+          "page": 7,
+          "section": "4 Why Self-Attention",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 1"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "l5",
+      "type": "limitation",
+      "label": "Output is still generated one token at a time",
+      "summary": "Training runs in parallel, but decoding stays sequential.",
+      "importance": 0.5,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Making generation less sequential is another research goals of ours.",
+          "page": 10,
+          "section": "7 Conclusion",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "l4",
+      "type": "limitation",
+      "label": "Label smoothing hurts perplexity",
+      "summary": "It makes the model less sure of itself, which raises perplexity but improves accuracy and BLEU.",
+      "importance": 0.35,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "This hurts perplexity, as the model learns to be more unsure, but improves accuracy and BLEU score.",
+          "page": 8,
+          "section": "5.4 Regularization",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "d1",
+      "type": "definition",
+      "label": "Self-attention",
+      "summary": "Attention between positions of the same sequence, used to build its representation.",
+      "importance": 0.5,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Self-attention, sometimes called intra-attention is an attention mechanism relating different positions of a single sequence in order to compute a representation of the sequence.",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "d2",
+      "type": "definition",
+      "label": "Encoder-decoder",
+      "summary": "The encoder turns the input into representations, and the decoder writes the output from them.",
+      "importance": 0.35,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Most competitive neural sequence transduction models have an encoder-decoder structure",
+          "page": 2,
+          "section": "3 Model Architecture",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw1",
+      "type": "prior_work",
+      "label": "LSTM and gated recurrent networks",
+      "summary": "The recurrent approach the paper sets out to replace.",
+      "importance": 0.4,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Recurrent neural networks, long short-term memory and gated recurrent neural networks in particular, have been firmly established as state of the art approaches in sequence modeling and transduction problems such as language modeling and machine translation",
+          "page": 2,
+          "section": "1 Introduction",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Long short-term memory",
+        "authors": [],
+        "authors_display": "Hochreiter and Schmidhuber",
+        "year": 1997,
+        "venue": null,
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Recurrent models"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw2",
+      "type": "prior_work",
+      "label": "Sequence to sequence learning",
+      "summary": "The encoder-decoder layout the Transformer keeps.",
+      "importance": 0.45,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Most competitive neural sequence transduction models have an encoder-decoder structure",
+          "page": 2,
+          "section": "3 Model Architecture",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Sequence to sequence learning with neural networks",
+        "authors": [],
+        "authors_display": "Sutskever et al.",
+        "year": 2014,
+        "venue": "NeurIPS",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Recurrent models"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw5",
+      "type": "prior_work",
+      "label": "GNMT",
+      "summary": "A recurrent system among the baselines in Table 2.",
+      "importance": 0.4,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU",
+          "page": 8,
+          "section": "6.1 Machine Translation",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 2"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Google's neural machine translation system: Bridging the gap between human and machine translation",
+        "authors": [],
+        "authors_display": "Wu et al.",
+        "year": 2016,
+        "venue": "arXiv",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Recurrent models"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw4",
+      "type": "prior_work",
+      "label": "Additive attention",
+      "summary": "The earlier attention function that dot-product attention is compared against.",
+      "importance": 0.45,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "The two most commonly used attention functions are additive attention, and dot-product (multiplicative) attention.",
+          "page": 4,
+          "section": "3.2.1 Scaled Dot-Product Attention",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Neural machine translation by jointly learning to align and translate",
+        "authors": [],
+        "authors_display": "Bahdanau et al.",
+        "year": 2014,
+        "venue": "arXiv",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Attention"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw10",
+      "type": "prior_work",
+      "label": "Self-attention for machine reading",
+      "summary": "Self-attention used inside recurrent readers before this paper.",
+      "importance": 0.35,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Self-attention has been used successfully in a variety of tasks including reading comprehension, abstractive summarization, textual entailment and learning task-independent sentence representations",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Long short-term memory-networks for machine reading",
+        "authors": [],
+        "authors_display": "Cheng et al.",
+        "year": 2016,
+        "venue": "arXiv",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Self-attention"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw16",
+      "type": "prior_work",
+      "label": "Decomposable attention",
+      "summary": "Self-attention applied to textual entailment.",
+      "importance": 0.3,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Self-attention has been used successfully in a variety of tasks including reading comprehension, abstractive summarization, textual entailment and learning task-independent sentence representations",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "A decomposable attention model",
+        "authors": [],
+        "authors_display": "Parikh et al.",
+        "year": 2016,
+        "venue": "EMNLP",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Self-attention"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw8",
+      "type": "prior_work",
+      "label": "Extended Neural GPU",
+      "summary": "A convolutional attempt to cut sequential computation.",
+      "importance": 0.35,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "The goal of reducing sequential computation also forms the foundation of the Extended Neural GPU, ByteNet and ConvS2S, all of which use convolutional neural networks as basic building block",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Can active memory replace attention?",
+        "authors": [],
+        "authors_display": "Kaiser and Bengio",
+        "year": 2016,
+        "venue": "NeurIPS",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Convolutional models"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw6",
+      "type": "prior_work",
+      "label": "ByteNet",
+      "summary": "Convolutional translation where the path between words grows with the logarithm of their distance.",
+      "importance": 0.35,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "In these models, the number of operations required to relate signals from two arbitrary input or output positions grows in the distance between positions, linearly for ConvS2S and logarithmically for ByteNet.",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Neural machine translation in linear time",
+        "authors": [],
+        "authors_display": "Kalchbrenner et al.",
+        "year": 2016,
+        "venue": "arXiv",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Convolutional models"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw7",
+      "type": "prior_work",
+      "label": "ConvS2S",
+      "summary": "The strongest earlier convolutional translator, and the source of learned position embeddings.",
+      "importance": 0.45,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "In these models, the number of operations required to relate signals from two arbitrary input or output positions grows in the distance between positions, linearly for ConvS2S and logarithmically for ByteNet.",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Convolutional sequence to sequence learning",
+        "authors": [],
+        "authors_display": "Gehring et al.",
+        "year": 2017,
+        "venue": "arXiv",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Convolutional models"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw11",
+      "type": "prior_work",
+      "label": "Residual connections",
+      "summary": "Wrapped around every sub-layer.",
+      "importance": 0.3,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "We employ a residual connection around each of the two sub-layers, followed by layer normalization.",
+          "page": 3,
+          "section": "3.1 Encoder and Decoder Stacks",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Deep residual learning for image recognition",
+        "authors": [],
+        "authors_display": "He et al.",
+        "year": 2016,
+        "venue": "CVPR",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Building blocks"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw12",
+      "type": "prior_work",
+      "label": "Layer normalization",
+      "summary": "Applied after each residual connection.",
+      "importance": 0.3,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "We employ a residual connection around each of the two sub-layers, followed by layer normalization.",
+          "page": 3,
+          "section": "3.1 Encoder and Decoder Stacks",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Layer normalization",
+        "authors": [],
+        "authors_display": "Ba et al.",
+        "year": 2016,
+        "venue": "arXiv",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Building blocks"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw13",
+      "type": "prior_work",
+      "label": "Label smoothing",
+      "summary": "Used as regularisation during training.",
+      "importance": 0.3,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "During training, we employed label smoothing of value εls = 0.1.",
+          "page": 8,
+          "section": "5.4 Regularization",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Rethinking the inception architecture for computer vision",
+        "authors": [],
+        "authors_display": "Szegedy et al.",
+        "year": 2016,
+        "venue": "CVPR",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Building blocks"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "pw14",
+      "type": "prior_work",
+      "label": "Byte-pair encoding",
+      "summary": "A shared source and target vocabulary of about 37,000 tokens.",
+      "importance": 0.3,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "Sentences were encoded using byte-pair encoding, which has a shared source-target vocabulary of about 37000 tokens.",
+          "page": 7,
+          "section": "5.1 Training Data and Batching",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": {
+        "title": "Neural machine translation of rare words with subword units",
+        "authors": [],
+        "authors_display": "Sennrich et al.",
+        "year": 2016,
+        "venue": "ACL",
+        "ref_label": null,
+        "doi": null,
+        "arxiv_id": null,
+        "url": null,
+        "theme": "Building blocks"
+      },
+      "artifact_kind": null,
+      "tags": []
+    },
+    {
+      "id": "f1",
+      "type": "figure",
+      "label": "Table 2: BLEU and training cost against earlier models",
+      "summary": "The table behind the headline results: BLEU on both tasks and training cost in FLOPs.",
+      "importance": 0.6,
+      "synthetic": false,
+      "contribution": false,
+      "spans": [
+        {
+          "quote": "The Transformer achieves better BLEU scores than previous state-of-the-art models on the English-to-German and English-to-French newstest2014 tests at a fraction of the training cost.",
+          "page": 8,
+          "section": "6.1 Machine Translation",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": "Table 2"
+        }
+      ],
+      "verification": {
+        "status": "verified",
+        "quote_match": 1,
+        "support": 0.95,
+        "numbers_checked": null,
+        "note": null
+      },
+      "metrics": [],
+      "attributes": {},
+      "reference": null,
+      "artifact_kind": "table",
+      "tags": []
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "g0",
+      "target": "q1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e2",
+      "source": "g0",
+      "target": "a1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e3",
+      "source": "g0",
+      "target": "m1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e4",
+      "source": "g0",
+      "target": "r1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e5",
+      "source": "g0",
+      "target": "l1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e6",
+      "source": "g0",
+      "target": "k1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e7",
+      "source": "g0",
+      "target": "p0",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e8",
+      "source": "a1",
+      "target": "c1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e9",
+      "source": "a1",
+      "target": "c4",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e10",
+      "source": "a1",
+      "target": "c2",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e11",
+      "source": "a1",
+      "target": "c5",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e12",
+      "source": "m1",
+      "target": "m2",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e13",
+      "source": "m2",
+      "target": "c3",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e14",
+      "source": "m1",
+      "target": "m3",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e15",
+      "source": "m1",
+      "target": "m4",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e16",
+      "source": "m1",
+      "target": "m5",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e17",
+      "source": "m1",
+      "target": "m6",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e18",
+      "source": "r1",
+      "target": "r2",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e19",
+      "source": "r1",
+      "target": "r3",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e20",
+      "source": "r1",
+      "target": "r4",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e21",
+      "source": "r1",
+      "target": "r5",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e22",
+      "source": "r1",
+      "target": "r6",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e23",
+      "source": "r1",
+      "target": "r7",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e24",
+      "source": "l1",
+      "target": "l2",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e25",
+      "source": "l1",
+      "target": "l3",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e26",
+      "source": "l1",
+      "target": "l5",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e27",
+      "source": "l1",
+      "target": "l4",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e28",
+      "source": "k1",
+      "target": "d1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e29",
+      "source": "k1",
+      "target": "d2",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e30",
+      "source": "p0",
+      "target": "pw1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e31",
+      "source": "p0",
+      "target": "pw2",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e32",
+      "source": "p0",
+      "target": "pw5",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e33",
+      "source": "p0",
+      "target": "pw4",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e34",
+      "source": "p0",
+      "target": "pw10",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e35",
+      "source": "p0",
+      "target": "pw16",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e36",
+      "source": "p0",
+      "target": "pw8",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e37",
+      "source": "p0",
+      "target": "pw6",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e38",
+      "source": "p0",
+      "target": "pw7",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e39",
+      "source": "p0",
+      "target": "pw11",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e40",
+      "source": "p0",
+      "target": "pw12",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e41",
+      "source": "p0",
+      "target": "pw13",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e42",
+      "source": "p0",
+      "target": "pw14",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e43",
+      "source": "r1",
+      "target": "f1",
+      "type": "contains",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e44",
+      "source": "r2",
+      "target": "r1",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e45",
+      "source": "r3",
+      "target": "r1",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e46",
+      "source": "r4",
+      "target": "r1",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e47",
+      "source": "r1",
+      "target": "g0",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e48",
+      "source": "c4",
+      "target": "g0",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e49",
+      "source": "c1",
+      "target": "c4",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e50",
+      "source": "m1",
+      "target": "c2",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e51",
+      "source": "c2",
+      "target": "g0",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e52",
+      "source": "m2",
+      "target": "c4",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e53",
+      "source": "c3",
+      "target": "m2",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e54",
+      "source": "m3",
+      "target": "m2",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e55",
+      "source": "r5",
+      "target": "m3",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e56",
+      "source": "r7",
+      "target": "m4",
+      "type": "supports",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e57",
+      "source": "r6",
+      "target": "g0",
+      "type": "supports",
+      "confidence": 0.8,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e58",
+      "source": "c5",
+      "target": "g0",
+      "type": "supports",
+      "confidence": 0.3,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e59",
+      "source": "m3",
+      "target": "l2",
+      "type": "mitigates",
+      "confidence": 0.6,
+      "rationale": "The authors use multi-head attention to counter the averaging effect.",
+      "spans": [
+        {
+          "quote": "In the Transformer this is reduced to a constant number of operations, albeit at the cost of reduced effective resolution due to averaging attention-weighted positions, an effect we counteract with Multi-Head Attention",
+          "page": 2,
+          "section": "2 Background",
+          "sentence_ids": [],
+          "bboxes": [],
+          "figure_ref": null
+        }
+      ]
+    },
+    {
+      "id": "e60",
+      "source": "l3",
+      "target": "c4",
+      "type": "contradicts",
+      "confidence": 0.7,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e61",
+      "source": "l5",
+      "target": "c4",
+      "type": "contradicts",
+      "confidence": 0.6,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e62",
+      "source": "l4",
+      "target": "m6",
+      "type": "contradicts",
+      "confidence": 0.5,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e63",
+      "source": "m1",
+      "target": "pw2",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e64",
+      "source": "m2",
+      "target": "pw4",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e65",
+      "source": "c2",
+      "target": "pw10",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e66",
+      "source": "c2",
+      "target": "pw16",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e67",
+      "source": "m5",
+      "target": "pw11",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e68",
+      "source": "m5",
+      "target": "pw12",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e69",
+      "source": "m6",
+      "target": "pw13",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e70",
+      "source": "m6",
+      "target": "pw14",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e71",
+      "source": "r7",
+      "target": "pw7",
+      "type": "builds_on",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e72",
+      "source": "q1",
+      "target": "pw1",
+      "type": "departs_from",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e73",
+      "source": "c4",
+      "target": "pw6",
+      "type": "departs_from",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e74",
+      "source": "c4",
+      "target": "pw7",
+      "type": "departs_from",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e75",
+      "source": "c4",
+      "target": "pw8",
+      "type": "departs_from",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e76",
+      "source": "r2",
+      "target": "pw7",
+      "type": "compared_with",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e77",
+      "source": "r2",
+      "target": "pw5",
+      "type": "compared_with",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e78",
+      "source": "f1",
+      "target": "r2",
+      "type": "illustrates",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e79",
+      "source": "f1",
+      "target": "r3",
+      "type": "illustrates",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    },
+    {
+      "id": "e80",
+      "source": "f1",
+      "target": "r4",
+      "type": "illustrates",
+      "confidence": 1,
+      "rationale": null,
+      "spans": []
+    }
+  ],
+  "provenance": {
+    "pipeline_version": "hand-built-2026-12-11",
+    "model": null,
+    "prompt_version": null,
+    "created_at": "2026-12-11T00:00:00Z",
+    "hand_built": true
+  }
+}

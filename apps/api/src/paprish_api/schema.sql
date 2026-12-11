@@ -1,0 +1,55 @@
+-- Applied on every start; each statement must stay idempotent.
+create table if not exists papers (
+  id text primary key,
+  title text not null,
+  authors jsonb not null default '[]',
+  year int,
+  venue text,
+  arxiv_id text unique,
+  sha256 text unique,
+  source text not null,
+  status text not null,
+  error text,
+  page_count int,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists documents (
+  paper_id text primary key references papers on delete cascade,
+  parser text not null,
+  doc jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists graphs (
+  paper_id text not null references papers on delete cascade,
+  version int not null,
+  graph jsonb not null,
+  model text,
+  created_at timestamptz not null default now(),
+  primary key (paper_id, version)
+);
+
+create table if not exists annotations (
+  id text primary key,
+  paper_id text not null references papers on delete cascade,
+  kind text not null,
+  page int not null,
+  bboxes jsonb not null default '[]',
+  quote text,
+  color text not null,
+  comment text not null default '',
+  node_id text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists annotations_paper on annotations (paper_id, page);
+
+create table if not exists view_states (
+  paper_id text not null references papers on delete cascade,
+  view text not null,
+  state jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (paper_id, view)
+);

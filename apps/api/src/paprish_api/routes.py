@@ -1,0 +1,182 @@
+"""Library, reader and job routes."""
+
+from collections.abc import AsyncIterator
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import FileResponse
+from fastapi.sse import EventSourceResponse
+
+from papergraph import (
+    Annotation,
+    AnnotationIn,
+    AnnotationPatch,
+    ArxivRequest,
+    DocModel,
+    JobEvent,
+    PaperCreated,
+    PaperRecord,
+)
+from paprish_api.library import Library
+from paprish_pipeline.arxiv import ArxivError
+from paprish_pipeline.pdf import PdfError
+
+router = APIRouter(tags=["library"])
+
+MAX_UPLOAD = 100 * 1024 * 1024
+
+
+def get_library(request: Request) -> Library:
+    library: Library | None = getattr(request.app.state, "library", None)
+    if library is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The library database is not available")
+    return library
+
+
+Lib = Annotated[Library, Depends(get_library)]
+
+
+async def _paper(library: Library, paper_id: str) -> PaperRecord:
+    paper = await library.get(paper_id)
+    if paper is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such paper")
+    return paper
+
+
+async def _existing(library: Lib, paper_id: str) -> PaperRecord:
+    return await _paper(library, paper_id)
+
+
+# A 404 must be raised before a streaming response starts, so the stream takes the paper as a dependency.
+Existing = Annotated[PaperRecord, Depends(_existing)]
+
+
+@router.get("/papers")
+async def list_papers(library: Lib, q: str | None = None) -> list[PaperRecord]:
+    return await library.papers(q)
+
+
+@router.post("/papers", status_code=status.HTTP_201_CREATED)
+async def upload_paper(library: Lib, file: Annotated[UploadFile, File()]) -> PaperCreated:
+    data = await file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "PDFs up to 100 MB are supported")
+    try:
+        return await library.add_upload(data, file.filename)
+    except PdfError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.post("/papers/arxiv", status_code=status.HTTP_201_CREATED)
+async def add_arxiv(library: Lib, body: ArxivRequest) -> PaperCreated:
+    try:
+        return await library.add_arxiv(body.url)
+    except ArxivError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.get("/papers/{paper_id}")
+async def get_paper(library: Lib, paper_id: str) -> PaperRecord:
+    return await _paper(library, paper_id)
+
+
+@router.delete("/papers/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_paper(library: Lib, paper_id: str) -> None:
+    paper = await _paper(library, paper_id)
+    if paper.job_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The paper is still being processed")
+    await library.store.delete(paper_id)
+
+
+@router.post("/papers/{paper_id}/retry")
+async def retry_paper(library: Lib, paper_id: str) -> PaperCreated:
+    await _paper(library, paper_id)
+    job_id = library.start(paper_id)
+    return PaperCreated(paper=await _paper(library, paper_id), job_id=job_id)
+
+
+@router.post("/papers/{paper_id}/extract")
+async def reextract(library: Lib, paper_id: str) -> PaperCreated:
+    """Builds a new graph version; earlier versions are kept."""
+    await _paper(library, paper_id)
+    job_id = library.start(paper_id, reextract=True)
+    return PaperCreated(paper=await _paper(library, paper_id), job_id=job_id)
+
+
+@router.get("/papers/{paper_id}/pdf", response_class=FileResponse)
+async def get_pdf(library: Lib, paper_id: str) -> FileResponse:
+    await _paper(library, paper_id)
+    path = library.store.pdf_path(paper_id)
+    if not path.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The PDF is not downloaded yet")
+    return FileResponse(path, media_type="application/pdf", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get("/papers/{paper_id}/document")
+async def get_document(library: Lib, paper_id: str) -> DocModel:
+    await _paper(library, paper_id)
+    doc = await library.store.document(paper_id)
+    if doc is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The paper is not parsed yet")
+    return doc
+
+
+@router.get("/papers/{paper_id}/graph")
+async def get_graph(library: Lib, paper_id: str, version: int | None = None) -> dict[str, Any]:
+    await _paper(library, paper_id)
+    graph = await library.store.graph(paper_id, version)
+    if graph is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The map is not built yet")
+    return graph
+
+
+@router.get("/papers/{paper_id}/events", response_class=EventSourceResponse)
+async def paper_events(library: Lib, paper: Existing) -> AsyncIterator[JobEvent]:
+    """Progress of the paper's running job; ends with a done or failed event, or at once when idle."""
+    if paper.job_id is None:
+        state = "failed" if paper.status == "failed" else "done"
+        yield JobEvent(stage=paper.status, percent=100, message=paper.error or "", status=state)
+        return
+    async for event in library.jobs.events(paper.job_id):
+        yield JobEvent(stage=event.stage, percent=event.percent, message=event.message)
+    final = await _paper(library, paper.id)
+    failed = final.status == "failed"
+    yield JobEvent(stage=final.status, percent=100, message=final.error or "", status="failed" if failed else "done")
+
+
+@router.get("/papers/{paper_id}/annotations")
+async def list_annotations(library: Lib, paper_id: str) -> list[Annotation]:
+    await _paper(library, paper_id)
+    return await library.store.annotations(paper_id)
+
+
+@router.post("/papers/{paper_id}/annotations", status_code=status.HTTP_201_CREATED)
+async def add_annotation(library: Lib, paper_id: str, body: AnnotationIn) -> Annotation:
+    await _paper(library, paper_id)
+    return await library.store.add_annotation(paper_id, body)
+
+
+@router.patch("/papers/{paper_id}/annotations/{ann_id}")
+async def patch_annotation(library: Lib, paper_id: str, ann_id: str, body: AnnotationPatch) -> Annotation:
+    ann = await library.store.patch_annotation(paper_id, ann_id, body)
+    if ann is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such annotation")
+    return ann
+
+
+@router.delete("/papers/{paper_id}/annotations/{ann_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_annotation(library: Lib, paper_id: str, ann_id: str) -> None:
+    if not await library.store.delete_annotation(paper_id, ann_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such annotation")
+
+
+@router.get("/papers/{paper_id}/views/{view}")
+async def get_view_state(library: Lib, paper_id: str, view: str) -> dict[str, Any]:
+    await _paper(library, paper_id)
+    return await library.store.view_state(paper_id, view) or {}
+
+
+@router.put("/papers/{paper_id}/views/{view}", status_code=status.HTTP_204_NO_CONTENT)
+async def put_view_state(library: Lib, paper_id: str, view: str, body: dict[str, Any]) -> None:
+    await _paper(library, paper_id)
+    await library.store.put_view_state(paper_id, view, body)

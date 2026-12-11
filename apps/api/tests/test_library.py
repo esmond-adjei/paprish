@@ -1,0 +1,204 @@
+import asyncio
+import os
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import asyncpg
+import pytest
+from fastapi.testclient import TestClient
+
+from papergraph import DocModel, PaperGraph
+from paprish_api import library, main
+from paprish_api.settings import Settings
+from paprish_pipeline.arxiv import ArxivError, ArxivMeta
+from paprish_pipeline.testing import FakeSelector, make_pdf, small_doc, small_paper_answers
+
+SERVER = os.environ.get("PAPRISH_TEST_PG", "postgresql://paprish:paprish@localhost:5434")
+PDF = make_pdf(["Hello."])
+
+
+async def _admin(sql: str) -> None:
+    conn = await asyncpg.connect(f"{SERVER}/postgres", timeout=3)
+    try:
+        await conn.execute(sql)
+    finally:
+        await conn.close()
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Iterator[Settings]:
+    """A throwaway database, so tests never touch the real library."""
+    name = f"paprish_test_{uuid4().hex[:8]}"
+    try:
+        asyncio.run(_admin(f"create database {name}"))
+    except OSError:
+        pytest.skip("Postgres is not running (make up)")
+    yield Settings(data_dir=tmp_path, database_url=f"{SERVER}/{name}")
+    asyncio.run(_admin(f"drop database {name} with (force)"))
+
+
+@pytest.fixture
+def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    async def parse(data: bytes, grobid_url: str) -> DocModel:
+        return small_doc()
+
+    async def meta(arxiv_id: str) -> ArxivMeta:
+        return ArxivMeta(arxiv_id, "From arXiv", ["Ada Lovelace"], 2012)
+
+    async def pdf(arxiv_id: str) -> bytes:
+        return PDF
+
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    monkeypatch.setattr(library, "parse_pdf", parse)
+    monkeypatch.setattr(library, "fetch_meta", meta)
+    monkeypatch.setattr(library, "fetch_pdf", pdf)
+    monkeypatch.setattr(library, "ModelSelector", lambda: FakeSelector(small_paper_answers()))
+    with TestClient(main.create_app()) as c:
+        yield c
+
+
+def _upload(client: TestClient, data: bytes = PDF) -> Any:
+    return client.post("/papers", files={"file": ("my_paper.pdf", data, "application/pdf")})
+
+
+def _finish(client: TestClient, paper_id: str) -> Any:
+    """Reading the event stream to its end waits for the job."""
+    assert client.get(f"/papers/{paper_id}/events").status_code == 200
+    return client.get(f"/papers/{paper_id}").json()
+
+
+def _add(client: TestClient) -> str:
+    paper_id: str = _upload(client).json()["paper"]["id"]
+    assert _finish(client, paper_id)["status"] == "ready"
+    return paper_id
+
+
+def test_upload_becomes_a_map(client: TestClient) -> None:
+    created = _upload(client)
+    assert created.status_code == 201
+    pid = created.json()["paper"]["id"]
+    assert created.json()["paper"]["job_id"] == created.json()["job_id"] is not None
+    stream = client.get(f"/papers/{pid}/events").text
+    assert '"stage":"parsing"' in stream
+    assert '"status":"done"' in stream
+
+    paper = client.get(f"/papers/{pid}").json()
+    assert (paper["status"], paper["title"], paper["graph_version"]) == ("ready", "Small Paper", 1)
+    assert client.get(f"/papers/{pid}/pdf").content == PDF
+    assert DocModel.model_validate(client.get(f"/papers/{pid}/document").json()) == small_doc()
+    PaperGraph.model_validate(client.get(f"/papers/{pid}/graph").json())
+
+
+def test_same_file_is_added_once(client: TestClient) -> None:
+    pid = _add(client)
+    again = _upload(client).json()
+    assert (again["paper"]["id"], again["job_id"]) == (pid, None)
+
+
+def test_bad_input_is_rejected(client: TestClient) -> None:
+    assert _upload(client, b"not a pdf").status_code == 422
+    assert client.post("/papers/arxiv", json={"url": "https://example.com"}).status_code == 422
+    for path in ("", "/pdf", "/document", "/graph", "/events", "/annotations"):
+        assert client.get(f"/papers/missing{path}").status_code == 404
+    assert client.get("/papers").json() == []
+
+
+def test_arxiv_link_ignores_version_when_matching(client: TestClient) -> None:
+    pid = client.post("/papers/arxiv", json={"url": "https://arxiv.org/abs/hep-th/9901001v2"}).json()["paper"]["id"]
+    assert _finish(client, pid)["title"] == "From arXiv"
+    for url in ("hep-th/9901001", "https://arxiv.org/pdf/hep-th/9901001v3"):
+        assert client.post("/papers/arxiv", json={"url": url}).json()["paper"]["id"] == pid
+
+
+def test_arxiv_copy_of_an_uploaded_file(client: TestClient) -> None:
+    _add(client)
+    pid = client.post("/papers/arxiv", json={"url": "1234.56789"}).json()["paper"]["id"]
+    assert _finish(client, pid)["status"] == "ready"
+
+
+def test_arxiv_details_are_optional_but_the_pdf_is_not(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def down(arxiv_id: str) -> Any:
+        raise ArxivError("arXiv is down")
+
+    async def pdf(arxiv_id: str) -> bytes:
+        return PDF
+
+    monkeypatch.setattr(library, "fetch_meta", down)
+    monkeypatch.setattr(library, "fetch_pdf", down)
+    pid = client.post("/papers/arxiv", json={"url": "1234.56789"}).json()["paper"]["id"]
+    paper = _finish(client, pid)
+    assert (paper["status"], paper["error"]) == ("failed", "arXiv is down")
+
+    monkeypatch.setattr(library, "fetch_pdf", pdf)
+    assert client.post(f"/papers/{pid}/retry").json()["job_id"]
+    paper = _finish(client, pid)
+    assert (paper["status"], paper["error"]) == ("ready", None)
+
+
+def test_new_map_versions_keep_the_old_ones(client: TestClient) -> None:
+    pid = _add(client)
+    client.post(f"/papers/{pid}/extract")
+    assert _finish(client, pid)["graph_version"] == 2
+    assert client.get(f"/papers/{pid}/graph", params={"version": 1}).status_code == 200
+    assert client.get(f"/papers/{pid}/graph", params={"version": 9}).status_code == 404
+
+
+def test_annotations(client: TestClient) -> None:
+    base = f"/papers/{_add(client)}/annotations"
+    box = {"page": 1, "x0": 1, "y0": 2, "x1": 3, "y1": 4}
+    ann = client.post(base, json={"page": 1, "bboxes": [box], "quote": "Hi", "node_id": "g0"}).json()
+    assert (ann["color"], ann["bboxes"]) == ("yellow", [box])
+    url = f"{base}/{ann['id']}"
+    changed = client.patch(url, json={"color": None, "comment": "Why?", "node_id": None}).json()
+    assert (changed["color"], changed["comment"], changed["node_id"]) == ("yellow", "Why?", None)
+    assert client.get(base).json() == [changed]
+    assert client.delete(url).status_code == 204
+    assert client.delete(url).status_code == 404
+
+
+def test_view_state_and_delete(client: TestClient, settings: Settings) -> None:
+    pid = _add(client)
+    assert client.get(f"/papers/{pid}/views/mind").json() == {}
+    client.put(f"/papers/{pid}/views/mind", json={"zoom": 2})
+    assert client.get(f"/papers/{pid}/views/mind").json() == {"zoom": 2}
+    assert client.delete(f"/papers/{pid}").status_code == 204
+    assert client.get("/papers").json() == []
+    assert not (settings.data_dir / "papers" / pid).exists()
+
+
+def test_search(client: TestClient) -> None:
+    _add(client)
+    assert len(client.get("/papers", params={"q": "small"}).json()) == 1
+    assert client.get("/papers", params={"q": "penguin"}).json() == []
+
+
+def test_interrupted_paper_resumes_on_start(client: TestClient, settings: Settings) -> None:
+    pid = _add(client)
+
+    async def interrupt() -> None:
+        conn = await asyncpg.connect(settings.database_url)
+        await conn.execute("delete from graphs")
+        await conn.execute("update papers set status = 'extracting'")
+        await conn.close()
+
+    asyncio.run(interrupt())
+    with TestClient(main.create_app()) as restarted:
+        assert _finish(restarted, pid)["status"] == "ready"
+        assert restarted.get(f"/papers/{pid}/graph").status_code == 200
+
+
+def test_sample_is_seeded_with_highlight_boxes(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async def parse(data: bytes, grobid_url: str) -> DocModel:
+        return small_doc()
+
+    (tmp_path / "samples").mkdir()
+    (tmp_path / "samples" / "1706.03762v7.pdf").write_bytes(PDF)
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    monkeypatch.setattr(library, "parse_pdf", parse)
+    with TestClient(main.create_app()) as c:
+        assert _finish(c, "sample")["status"] == "ready"
+        assert c.get("/papers/sample/graph").json()["provenance"]["hand_built"] is True

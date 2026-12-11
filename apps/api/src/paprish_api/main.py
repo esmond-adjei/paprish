@@ -8,6 +8,9 @@ from fastapi import Depends, FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from paprish_api import store
+from paprish_api.library import Library
+from paprish_api.routes import router
 from paprish_api.settings import Settings, get_settings
 from paprish_llm import Effort, ModelSelector, Stage
 from paprish_pipeline import JobRunner
@@ -63,10 +66,24 @@ def get_selector() -> ModelSelector:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    get_settings().data_dir.mkdir(parents=True, exist_ok=True)
+    settings = get_settings()
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
     app.state.jobs = JobRunner()
+    app.state.library = None
+    pool = None
+    try:
+        pool = await store.connect(settings.database_url)
+    except (OSError, asyncpg.PostgresError) as exc:
+        log.warning("postgres unavailable, library routes disabled", error=str(exc))
+    if pool is not None:
+        library = Library(store.Store(pool, settings.data_dir), app.state.jobs, settings.grobid_url)
+        app.state.library = library
+        await library.resume_interrupted()
+        await library.seed_sample(settings.data_dir)
     yield
     await app.state.jobs.shutdown()
+    if pool is not None:
+        await pool.close()
 
 
 def create_app() -> FastAPI:
@@ -77,6 +94,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    app.include_router(router)
 
     @app.get("/healthz", tags=["ops"])
     async def healthz() -> Health:

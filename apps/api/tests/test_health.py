@@ -14,9 +14,11 @@ def test_healthz() -> None:
 
 
 def test_lifespan_owns_job_runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(main, "get_settings", lambda: Settings(data_dir=tmp_path / "data"))
+    settings = Settings(data_dir=tmp_path / "data", database_url="postgresql://x@127.0.0.1:1/x")
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
     with TestClient(main.create_app()) as client:
         assert isinstance(client.app.state.jobs, JobRunner)  # type: ignore[attr-defined]
+        assert client.get("/papers").status_code == 503
     assert (tmp_path / "data").is_dir()
 
 

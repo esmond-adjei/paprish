@@ -4,7 +4,7 @@ unexport PYTHONPATH
 PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src apps/api/src
 PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests apps/api/tests
 
-.PHONY: install up down dev gen check-gen lint typecheck test check
+.PHONY: install up down dev gen check-gen lint typecheck test check e2e bench
 
 install:
 	uv sync
@@ -45,3 +45,11 @@ test:
 	pnpm test
 
 check: lint typecheck test check-gen
+
+# Browser tests in the installed Chrome against the dev server (started if not running).
+e2e:
+	pnpm --filter @paprish/web e2e
+
+# 2,000-node frame-rate benchmark on a production build; writes apps/web/.cache/bench.json.
+bench:
+	pnpm --filter @paprish/web bench

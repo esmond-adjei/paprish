@@ -1,0 +1,59 @@
+import type { Page } from "@playwright/test";
+import type { HookWindow, PaprishHook } from "@/lib/testHook";
+
+export interface Probe {
+  zoom: number;
+  tier: string;
+  text: number;
+  placed: number;
+  selected: string[];
+  collapsed: string[];
+  hovered: string | null;
+}
+
+/** Reads state through the window.__paprish test hook. */
+export async function probe(page: Page): Promise<Probe> {
+  return page.evaluate(() => {
+    const p = (window as HookWindow).__paprish as PaprishHook;
+    const s = p.store.getState();
+    return {
+      zoom: p.api.current?.zoom() ?? 0,
+      tier: p.api.current?.tier() ?? "",
+      text: p.api.current?.textCount() ?? 0,
+      placed: p.layout?.placed.size ?? 0,
+      selected: s.selected,
+      collapsed: [...s.collapsed],
+      hovered: s.hovered,
+    };
+  });
+}
+
+export async function centreOf(page: Page, id: string) {
+  const r = await page.evaluate((nid) => {
+    const p = (window as HookWindow).__paprish as PaprishHook;
+    return p.api.current?.project(nid) ?? null;
+  }, id);
+  if (!r) throw new Error(`${id} is not on the map`);
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+}
+
+export async function openMap(page: Page, query = "") {
+  await page.goto(`/${query}`);
+  await page.waitForFunction(() => {
+    const p = (window as HookWindow).__paprish;
+    return Boolean(p?.api.current && p.layout && p.api.current.textCount() > 0);
+  });
+  // Let glyph atlases and the first frames settle.
+  await page.waitForTimeout(400);
+}
+
+export async function renderer(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (!gl) return "none";
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    return String(
+      ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    );
+  });
+}

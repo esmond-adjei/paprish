@@ -6,6 +6,10 @@ dependencies = [
   "paprish-schema",
   "paprish-llm",
   "structlog>=26.1",
+  "pypdfium2>=5.15",
+  "lxml>=6.2",
+  "rapidfuzz>=3.14",
+  "httpx2>=2.18",
 ]
 
 [build-system]

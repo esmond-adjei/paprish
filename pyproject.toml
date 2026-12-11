@@ -44,6 +44,10 @@ plugins = ["pydantic.mypy"]
 mypy_path = ["packages/schema/src", "packages/llm/src", "apps/api/src", "packages/pipeline/src"]
 explicit_package_bases = true
 
+[[tool.mypy.overrides]]
+module = ["lxml", "lxml.*", "pypdfium2"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["packages/schema/tests", "packages/llm/tests", "apps/api/tests", "packages/pipeline/tests"]
 addopts = ["--import-mode=importlib", "-ra"]

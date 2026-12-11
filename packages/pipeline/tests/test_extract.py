@@ -1,0 +1,95 @@
+from typing import Any
+
+import pytest
+
+from papergraph import EdgeType, NodeType, PaperGraph, PaperMeta, VerificationStatus
+from paprish_llm import LLMError
+from paprish_pipeline.extract.render import render_document, split_parts
+from paprish_pipeline.extract.run import _number_found, _numbers_in, extract_graph
+from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
+
+
+async def _quiet(stage: str, percent: float, message: str) -> None:
+    pass
+
+
+async def _extract(**changes: Any) -> PaperGraph:
+    selector = FakeSelector(small_paper_answers() | changes)
+    return await extract_graph(small_doc(), PaperMeta(id="p", title="Small Paper"), selector, _quiet)
+
+
+def test_document_lists_every_sentence_once() -> None:
+    doc = small_doc()
+    text = render_document(doc)
+    assert all(text.count(f"[{s.id}]") == 1 for s in doc.sentences)
+    assert sorted(s.id for p in split_parts(doc) for s in p.sentences) == [s.id for s in doc.sentences]
+
+
+async def test_quotes_are_copied_from_the_document() -> None:
+    doc = small_doc()
+    graph = await _extract()
+    text = {s.id: s.text for s in doc.sentences}
+    spans = [s for n in graph.nodes for s in n.spans]
+    assert spans
+    assert all(s.quote == " ".join(text[i] for i in s.sentence_ids) and s.bboxes for s in spans)
+
+
+async def test_merges_relations_and_prior_work() -> None:
+    graph = await _extract()
+    by_label = {n.label: n for n in graph.nodes}
+    assert "Sorts quickly, again" not in by_label
+    result, limit = by_label["Sorts 40,000 items in 2.5 s"], by_label["Uses twice the memory"]
+    assert any(e.type == EdgeType.MITIGATES and (e.source, e.target) == (result.id, limit.id) for e in graph.edges)
+    prior = [n for n in graph.nodes if n.type == NodeType.PRIOR_WORK and not n.synthetic]
+    assert [(n.label, n.reference and n.reference.ref_label) for n in prior] == [("Fast sorts", "[1]")]
+
+
+async def test_verification_combines_judge_and_numbers() -> None:
+    nodes = {n.label: n for n in (await _extract()).nodes}
+    assert nodes["Sorts 40,000 items in 2.5 s"].verification.status == VerificationStatus.VERIFIED
+    assert nodes["Uses twice the memory"].verification.status == VerificationStatus.FAILED
+
+    answers = small_paper_answers()
+    answers["SectionOut"]["candidates"][0]["metrics"][0]["value"] = 99
+    wrong = {n.label: n for n in (await _extract(**answers)).nodes}["Sorts 40,000 items in 2.5 s"]
+    assert wrong.verification.status == VerificationStatus.PARTIAL
+    assert wrong.verification.numbers_checked is False
+
+
+async def test_survives_a_bad_plan_and_failed_passes() -> None:
+    answers = small_paper_answers()
+    answers["SynthesisOut"] |= {
+        "placements": [
+            {"id": "c1", "parent": "c2", "importance": 0.9},
+            {"id": "c2", "parent": "c1", "importance": 0.9},
+            {"id": "c77", "parent": "nowhere", "importance": 0.9},
+        ],
+        "merges": [],
+        "gist": {"label": "Gist", "summary": "", "sentence_ids": ["s9999"]},
+    }
+    graph = await _extract(**(answers | {"ReferencesOut": LLMError("no"), "VerifyOut": LLMError("no")}))
+    assert {"Sorts 40,000 items in 2.5 s", "Uses twice the memory"} <= {n.label for n in graph.nodes}
+    assert all(
+        n.verification.status == VerificationStatus.UNVERIFIED
+        for n in graph.nodes
+        if not n.synthetic and n.type != NodeType.PRIOR_WORK
+    )
+
+
+async def test_nothing_extracted_is_an_error() -> None:
+    with pytest.raises(LLMError, match="found nothing"):
+        await _extract(SectionOut=LLMError("no"))
+
+
+@pytest.mark.parametrize(
+    ("value", "text", "found"),
+    [
+        (40000, "40K tokens", True),
+        (4500000, "4.5M pairs", True),
+        (0.284, "28.4 BLEU", True),
+        (1000, "1,000 steps", True),
+        (41.8, "28.4 BLEU", False),
+    ],
+)
+def test_numbers_written_differently(value: float, text: str, found: bool) -> None:
+    assert _number_found(value, _numbers_in(text)) is found

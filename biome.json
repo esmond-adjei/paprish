@@ -9,6 +9,7 @@
       "!**/*.schema.json",
       "!fixtures",
       "!docs/reference",
+      "!packages/pipeline/src/paprish_pipeline/prompts",
       "!**/.cache"
     ]
   },

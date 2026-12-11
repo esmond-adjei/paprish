@@ -226,6 +226,46 @@
       "title": "AnnotationPatch",
       "type": "object"
     },
+    "AppStatus": {
+      "additionalProperties": false,
+      "description": "What the settings page shows: which services answer, and the model that builds maps.",
+      "properties": {
+        "database": {
+          "title": "Database",
+          "type": "boolean"
+        },
+        "parser": {
+          "description": "GROBID; without it parsing is plainer",
+          "title": "Parser",
+          "type": "boolean"
+        },
+        "model_ready": {
+          "description": "The chosen model is offered by a provider that answers",
+          "title": "Model Ready",
+          "type": "boolean"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "choices": {
+          "items": {
+            "$ref": "#/$defs/ModelChoice"
+          },
+          "title": "Choices",
+          "type": "array"
+        }
+      },
+      "required": [
+        "database",
+        "parser",
+        "model_ready",
+        "model",
+        "choices"
+      ],
+      "title": "AppStatus",
+      "type": "object"
+    },
     "ArxivRequest": {
       "additionalProperties": false,
       "properties": {
@@ -314,6 +354,83 @@
       "title": "JobEvent",
       "type": "object"
     },
+    "MapVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "created_at"
+      ],
+      "title": "MapVersion",
+      "type": "object"
+    },
+    "ModelChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "description": "provider:model",
+          "title": "Ref",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "local": {
+          "description": "Runs on the user's own server, so it costs nothing per paper",
+          "title": "Local",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ref",
+        "name",
+        "provider",
+        "local"
+      ],
+      "title": "ModelChoice",
+      "type": "object"
+    },
+    "ModelUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model"
+      ],
+      "title": "ModelUpdate",
+      "type": "object"
+    },
     "PaperCreated": {
       "additionalProperties": false,
       "properties": {
@@ -338,6 +455,22 @@
         "job_id"
       ],
       "title": "PaperCreated",
+      "type": "object"
+    },
+    "PaperPatch": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "PaperPatch",
       "type": "object"
     },
     "PaperRecord": {
@@ -535,6 +668,18 @@
     },
     "annotation_patch": {
       "$ref": "#/$defs/AnnotationPatch"
+    },
+    "paper_patch": {
+      "$ref": "#/$defs/PaperPatch"
+    },
+    "map_version": {
+      "$ref": "#/$defs/MapVersion"
+    },
+    "app_status": {
+      "$ref": "#/$defs/AppStatus"
+    },
+    "model_update": {
+      "$ref": "#/$defs/ModelUpdate"
     }
   },
   "required": [
@@ -544,7 +689,11 @@
     "arxiv",
     "annotation",
     "annotation_in",
-    "annotation_patch"
+    "annotation_patch",
+    "paper_patch",
+    "map_version",
+    "app_status",
+    "model_update"
   ],
   "title": "LibraryContract",
   "type": "object"

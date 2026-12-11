@@ -17,6 +17,10 @@ export interface LibraryContract {
   annotation: Annotation;
   annotation_in: AnnotationIn;
   annotation_patch: AnnotationPatch;
+  paper_patch: PaperPatch;
+  map_version: MapVersion;
+  app_status: AppStatus;
+  model_update: ModelUpdate;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -141,4 +145,62 @@ export interface AnnotationPatch {
   color?: ("yellow" | "red" | "green" | "blue" | "purple" | "orange" | "gray") | null;
   comment?: string | null;
   node_id?: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "PaperPatch".
+ */
+export interface PaperPatch {
+  title: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "MapVersion".
+ */
+export interface MapVersion {
+  version: number;
+  model?: string | null;
+  created_at: string;
+}
+/**
+ * What the settings page shows: which services answer, and the model that builds maps.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AppStatus".
+ */
+export interface AppStatus {
+  database: boolean;
+  /**
+   * GROBID; without it parsing is plainer
+   */
+  parser: boolean;
+  /**
+   * The chosen model is offered by a provider that answers
+   */
+  model_ready: boolean;
+  model: string;
+  choices: ModelChoice[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ModelChoice".
+ */
+export interface ModelChoice {
+  /**
+   * provider:model
+   */
+  ref: string;
+  name: string;
+  provider: string;
+  /**
+   * Runs on the user's own server, so it costs nothing per paper
+   */
+  local: boolean;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ModelUpdate".
+ */
+export interface ModelUpdate {
+  model: string;
 }

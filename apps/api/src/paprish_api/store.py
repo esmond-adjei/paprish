@@ -16,6 +16,7 @@ from papergraph import (
     AnnotationIn,
     AnnotationPatch,
     DocModel,
+    MapVersion,
     PaperGraph,
     PaperRecord,
     PaperStatus,
@@ -200,6 +201,23 @@ class Store:
                 "select graph from graphs where paper_id = $1 and version = $2", paper_id, version
             )
         return raw  # type: ignore[no-any-return]
+
+    async def versions(self, paper_id: str) -> list[MapVersion]:
+        rows = await self.pool.fetch(
+            "select version, model, created_at from graphs where paper_id = $1 order by version desc", paper_id
+        )
+        return [MapVersion.model_validate(dict(r)) for r in rows]
+
+    async def setting(self, key: str) -> str | None:
+        value: str | None = await self.pool.fetchval("select value from settings where key = $1", key)
+        return value
+
+    async def put_setting(self, key: str, value: str) -> None:
+        await self.pool.execute(
+            "insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value",
+            key,
+            value,
+        )
 
     def _annotation(self, row: asyncpg.Record) -> Annotation:
         return Annotation.model_validate(dict(row))

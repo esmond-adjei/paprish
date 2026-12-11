@@ -1,5 +1,6 @@
 import asyncio
 import os
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -10,8 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from papergraph import DocModel, PaperGraph
-from paprish_api import library, main
+from paprish_api import library, main, store
+from paprish_api import status as status_routes
 from paprish_api.settings import Settings
+from paprish_llm import ModelSelector
 from paprish_pipeline.arxiv import ArxivError, ArxivMeta
 from paprish_pipeline.testing import FakeSelector, make_pdf, small_doc, small_paper_answers
 
@@ -202,3 +205,86 @@ def test_sample_is_seeded_with_highlight_boxes(
     with TestClient(main.create_app()) as c:
         assert _finish(c, "sample")["status"] == "ready"
         assert c.get("/papers/sample/graph").json()["provenance"]["hand_built"] is True
+
+
+@pytest.fixture
+def stuck(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> str:
+    """A paper whose parse never finishes."""
+
+    async def hang(data: bytes, grobid_url: str) -> DocModel:
+        await asyncio.sleep(60)
+        raise AssertionError
+
+    monkeypatch.setattr(library, "parse_pdf", hang)
+    paper_id: str = _upload(client).json()["paper"]["id"]
+    return paper_id
+
+
+def test_stop_a_running_paper(client: TestClient, stuck: str) -> None:
+    paper = client.post(f"/papers/{stuck}/cancel").json()
+    assert (paper["status"], paper["error"], paper["job_id"]) == ("failed", "Stopped", None)
+
+
+def test_delete_a_running_paper(client: TestClient, stuck: str) -> None:
+    assert client.delete(f"/papers/{stuck}").status_code == 204
+    assert client.get("/papers").json() == []
+
+
+def test_stopping_a_rebuild_keeps_the_map(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    pid = _add(client)
+
+    async def hang(*_: Any) -> Any:
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(library, "extract_graph", hang)
+    client.post(f"/papers/{pid}/extract")
+    paper = client.post(f"/papers/{pid}/cancel").json()
+    assert (paper["status"], paper["graph_version"]) == ("ready", 1)
+
+
+def test_rename_and_versions(client: TestClient) -> None:
+    pid = _add(client)
+    assert client.patch(f"/papers/{pid}", json={"title": " Better title "}).json()["title"] == "Better title"
+    assert client.patch(f"/papers/{pid}", json={"title": ""}).status_code == 422
+    versions = client.get(f"/papers/{pid}/versions").json()
+    assert [(v["version"], v["model"]) for v in versions] == [(1, "fake")]
+
+
+def test_model_choice_survives_a_restart(
+    settings: Settings, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def choices(*_: Any) -> list[Any]:
+        return []
+
+    async def down(*_: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(library, "ModelSelector", ModelSelector)
+    monkeypatch.setattr(status_routes, "_choices", choices)
+    monkeypatch.setattr(status_routes, "_answers", down)
+    assert client.put("/settings/model", json={"model": "nowhere:x"}).status_code == 422
+    assert client.put("/settings/model", json={"model": "local:other"}).json()["model"] == "local:other"
+    with TestClient(main.create_app()) as restarted:
+        body = restarted.get("/status").json()
+    assert (body["model"], body["model_ready"], body["database"], body["parser"]) == ("local:other", False, True, False)
+
+
+def test_library_opens_once_the_database_is_up(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    connect, calls = store.connect, 0
+
+    async def late(url: str) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            raise ConnectionRefusedError
+        return await connect(url)
+
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    monkeypatch.setattr(main, "RETRY_SECONDS", 0.02)
+    monkeypatch.setattr(store, "connect", late)
+    with TestClient(main.create_app()) as c:
+        assert c.get("/papers").status_code == 503
+        deadline = time.monotonic() + 5
+        while c.get("/papers").status_code != 200:
+            assert time.monotonic() < deadline
+            time.sleep(0.02)

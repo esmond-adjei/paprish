@@ -14,7 +14,9 @@ from papergraph import (
     ArxivRequest,
     DocModel,
     JobEvent,
+    MapVersion,
     PaperCreated,
+    PaperPatch,
     PaperRecord,
 )
 from paprish_api.library import Library
@@ -80,12 +82,31 @@ async def get_paper(library: Lib, paper_id: str) -> PaperRecord:
     return await _paper(library, paper_id)
 
 
+@router.patch("/papers/{paper_id}")
+async def rename_paper(library: Lib, paper_id: str, body: PaperPatch) -> PaperRecord:
+    await _paper(library, paper_id)
+    await library.store.update(paper_id, title=body.title.strip() or "Untitled paper")
+    return await _paper(library, paper_id)
+
+
 @router.delete("/papers/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_paper(library: Lib, paper_id: str) -> None:
-    paper = await _paper(library, paper_id)
-    if paper.job_id:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The paper is still being processed")
-    await library.store.delete(paper_id)
+    """Stops the paper's job first when one is running."""
+    await _paper(library, paper_id)
+    await library.delete(paper_id)
+
+
+@router.post("/papers/{paper_id}/cancel")
+async def cancel_paper(library: Lib, paper_id: str) -> PaperRecord:
+    await _paper(library, paper_id)
+    await library.cancel(paper_id)
+    return await _paper(library, paper_id)
+
+
+@router.get("/papers/{paper_id}/versions")
+async def list_versions(library: Lib, paper_id: str) -> list[MapVersion]:
+    await _paper(library, paper_id)
+    return await library.store.versions(paper_id)
 
 
 @router.post("/papers/{paper_id}/retry")

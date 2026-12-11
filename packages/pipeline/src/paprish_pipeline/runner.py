@@ -49,14 +49,14 @@ class JobRunner:
 
     def __init__(self) -> None:
         self._jobs: dict[str, Job] = {}
-        self._tasks: set[asyncio.Task[None]] = set()
+        self._tasks: dict[str, asyncio.Task[None]] = {}
 
     def start(self, fn: JobFn) -> Job:
         job = Job(id=uuid4().hex)
         self._jobs[job.id] = job
         task = asyncio.create_task(self._run(job, fn))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self._tasks[job.id] = task
+        task.add_done_callback(lambda _: self._tasks.pop(job.id, None))
         return job
 
     def get(self, job_id: str) -> Job:
@@ -97,7 +97,14 @@ class JobRunner:
             if done and seen == len(job.events):
                 return
 
-    async def shutdown(self) -> None:
-        for task in list(self._tasks):
+    async def cancel(self, job_id: str) -> None:
+        task = self._tasks.get(job_id)
+        if task:
             task.cancel()
-        await asyncio.gather(*self._tasks, return_exceptions=True)
+            await asyncio.gather(task, return_exceptions=True)
+
+    async def shutdown(self) -> None:
+        tasks = list(self._tasks.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

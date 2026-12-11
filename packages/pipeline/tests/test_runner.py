@@ -82,3 +82,18 @@ async def test_shutdown_cancels_running_jobs() -> None:
 def test_unknown_job() -> None:
     with pytest.raises(KeyError):
         JobRunner().get("missing")
+
+
+async def test_cancel_stops_one_job() -> None:
+    runner = JobRunner()
+
+    async def work(report: Report) -> None:
+        await asyncio.sleep(60)
+
+    first, second = runner.start(work), runner.start(work)
+    await asyncio.sleep(0)
+    await runner.cancel(first.id)
+    await runner.cancel("unknown")
+    assert first.status is JobStatus.FAILED
+    assert not second.finished
+    await runner.shutdown()

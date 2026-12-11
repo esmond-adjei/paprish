@@ -10,7 +10,7 @@ import structlog
 
 from papergraph import DocModel, JobEvent, PaperCreated, PaperGraph, PaperMeta, PaperRecord, PaperStatus, Provenance
 from paprish_api.store import Store
-from paprish_llm import ModelSelector
+from paprish_llm import LLMSettings, ModelSelector, Stage
 from paprish_pipeline import JobRunner
 from paprish_pipeline.anchor import anchor_graph
 from paprish_pipeline.arxiv import ArxivError, fetch_meta, fetch_pdf, parse_arxiv_id
@@ -22,6 +22,7 @@ from paprish_pipeline.runner import Report
 log = structlog.get_logger()
 
 SAMPLE_ID = "sample"
+MODEL_SETTING = "model"
 _STAGE_STATUS = {
     "fetching": PaperStatus.FETCHING,
     "parsing": PaperStatus.PARSING,
@@ -92,6 +93,36 @@ class Library:
         job = self.jobs.start(lambda report: self._process(paper_id, report, reextract))
         self.active[paper_id] = job.id
         return job.id
+
+    async def cancel(self, paper_id: str) -> None:
+        """Stops the paper's job. A paper that already has a map keeps it; otherwise it can be retried."""
+        job_id = self.active.get(paper_id)
+        if job_id is None:
+            return
+        await self.jobs.cancel(job_id)
+        # A task cancelled before its first step never runs its own cleanup.
+        self.active.pop(paper_id, None)
+        paper = await self.store.require(paper_id)
+        if paper.graph_version is not None:
+            await self.store.update(paper_id, status=PaperStatus.READY, error=None)
+        else:
+            await self.store.update(paper_id, status=PaperStatus.FAILED, error="Stopped")
+
+    async def delete(self, paper_id: str) -> None:
+        await self.cancel(paper_id)
+        await self.store.delete(paper_id)
+
+    async def use_model(self, ref: str) -> None:
+        """Raises ValueError for an unknown provider or a malformed name."""
+        selector = ModelSelector(LLMSettings(default_model=ref))
+        selector.spec(Stage.SECTION)
+        await self.store.put_setting(MODEL_SETTING, ref)
+        self.selector = selector
+
+    async def restore_model(self) -> None:
+        ref = await self.store.setting(MODEL_SETTING)
+        if ref:
+            self.selector = ModelSelector(LLMSettings(default_model=ref))
 
     async def resume_interrupted(self) -> None:
         for paper in await self.store.papers():

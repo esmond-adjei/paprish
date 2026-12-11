@@ -82,6 +82,37 @@ class AnnotationPatch(Strict):
     node_id: str | None = None
 
 
+class PaperPatch(Strict):
+    title: str = Field(min_length=1, max_length=500)
+
+
+class MapVersion(Strict):
+    version: int
+    model: str | None = None
+    created_at: datetime
+
+
+class ModelChoice(Strict):
+    ref: str = Field(description="provider:model")
+    name: str
+    provider: str
+    local: bool = Field(description="Runs on the user's own server, so it costs nothing per paper")
+
+
+class AppStatus(Strict):
+    """What the settings page shows: which services answer, and the model that builds maps."""
+
+    database: bool
+    parser: bool = Field(description="GROBID; without it parsing is plainer")
+    model_ready: bool = Field(description="The chosen model is offered by a provider that answers")
+    model: str
+    choices: list[ModelChoice]
+
+
+class ModelUpdate(Strict):
+    model: str
+
+
 class LibraryContract(Strict):
     """Bundles the API records into one JSON Schema for TypeScript generation; never sent on the wire."""
 
@@ -92,3 +123,7 @@ class LibraryContract(Strict):
     annotation: Annotation
     annotation_in: AnnotationIn
     annotation_patch: AnnotationPatch
+    paper_patch: PaperPatch
+    map_version: MapVersion
+    app_status: AppStatus
+    model_update: ModelUpdate

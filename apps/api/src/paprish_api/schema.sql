@@ -53,3 +53,8 @@ create table if not exists view_states (
   updated_at timestamptz not null default now(),
   primary key (paper_id, view)
 );
+
+create table if not exists settings (
+  key text primary key,
+  value text not null
+);

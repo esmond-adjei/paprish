@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://paprish:paprish@localhost:5434/paprish"
     grobid_url: str = "http://localhost:8070"
     data_dir: Path = Path("data")
-    cors_origins: list[str] = ["http://localhost:3000"]
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
 
 @lru_cache

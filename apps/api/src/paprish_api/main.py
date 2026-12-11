@@ -1,5 +1,6 @@
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Annotated, Literal
 
 import asyncpg
@@ -8,6 +9,7 @@ from fastapi import Depends, FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from paprish_api import status as status_routes
 from paprish_api import store
 from paprish_api.library import Library
 from paprish_api.routes import router
@@ -16,6 +18,8 @@ from paprish_llm import Effort, ModelSelector, Stage
 from paprish_pipeline import JobRunner
 
 log = structlog.get_logger()
+
+RETRY_SECONDS = 3.0
 
 CheckStatus = Literal["ok", "down"]
 
@@ -70,19 +74,35 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     app.state.jobs = JobRunner()
     app.state.library = None
-    pool = None
-    try:
+    pools: list[store.Pool] = []
+
+    async def open_library() -> None:
         pool = await store.connect(settings.database_url)
-    except (OSError, asyncpg.PostgresError) as exc:
-        log.warning("postgres unavailable, library routes disabled", error=str(exc))
-    if pool is not None:
+        pools.append(pool)
         library = Library(store.Store(pool, settings.data_dir), app.state.jobs, settings.grobid_url)
-        app.state.library = library
+        await library.restore_model()
         await library.resume_interrupted()
         await library.seed_sample(settings.data_dir)
+        app.state.library = library
+
+    async def keep_trying() -> None:
+        while app.state.library is None:
+            await asyncio.sleep(RETRY_SECONDS)
+            with suppress(OSError, asyncpg.PostgresError):
+                await open_library()
+
+    waiting: asyncio.Task[None] | None = None
+    try:
+        await open_library()
+    except (OSError, asyncpg.PostgresError) as exc:
+        log.warning("postgres unavailable, retrying in the background", error=str(exc))
+        waiting = asyncio.create_task(keep_trying())
     yield
+    if waiting:
+        waiting.cancel()
+        await asyncio.gather(waiting, return_exceptions=True)
     await app.state.jobs.shutdown()
-    if pool is not None:
+    for pool in pools:
         await pool.close()
 
 
@@ -96,6 +116,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(router)
+    app.include_router(status_routes.router)
 
     @app.get("/healthz", tags=["ops"])
     async def healthz() -> Health:

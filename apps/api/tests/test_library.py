@@ -10,11 +10,11 @@ import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 
-from papergraph import DocModel, PaperGraph
+from papergraph import DocModel, Glossary, PaperGraph, Term
 from paprish_api import library, main, store
 from paprish_api import status as status_routes
 from paprish_api.settings import Settings
-from paprish_llm import ModelSelector
+from paprish_llm import LLMError, ModelSelector
 from paprish_pipeline.arxiv import ArxivError, ArxivMeta
 from paprish_pipeline.testing import FakeSelector, make_pdf, small_doc, small_paper_answers
 
@@ -288,3 +288,31 @@ def test_library_opens_once_the_database_is_up(settings: Settings, monkeypatch: 
         while c.get("/papers").status_code != 200:
             assert time.monotonic() < deadline
             time.sleep(0.02)
+
+
+def test_terms_come_with_a_new_paper_and_can_be_found_again(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pid = _add(client)
+    assert [t["term"] for t in client.get(f"/papers/{pid}/terms").json()["terms"]] == ["Sorting"]
+
+    async def other(*_: Any) -> Glossary:
+        return Glossary(terms=[Term(term="Memory", forms=["memory"], meaning="Space.")])
+
+    monkeypatch.setattr(library, "extract_terms", other)
+    assert client.post(f"/papers/{pid}/terms").json()["terms"][0]["term"] == "Memory"
+    assert client.get(f"/papers/{pid}/terms").json()["terms"][0]["term"] == "Memory"
+
+
+def test_a_failed_terms_pass_does_not_fail_the_paper(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fail(*_: Any) -> Any:
+        raise LLMError("no")
+
+    monkeypatch.setattr(library, "extract_terms", fail)
+    pid = _add(client)
+    assert client.get(f"/papers/{pid}/terms").json() is None
+    assert client.post(f"/papers/{pid}/terms").status_code == 502
+
+
+def test_terms_need_a_parsed_paper(client: TestClient, stuck: str) -> None:
+    assert client.post(f"/papers/{stuck}/terms").status_code == 409

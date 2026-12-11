@@ -8,13 +8,24 @@ from pathlib import Path
 
 import structlog
 
-from papergraph import DocModel, JobEvent, PaperCreated, PaperGraph, PaperMeta, PaperRecord, PaperStatus, Provenance
+from papergraph import (
+    DocModel,
+    Glossary,
+    JobEvent,
+    PaperCreated,
+    PaperGraph,
+    PaperMeta,
+    PaperRecord,
+    PaperStatus,
+    Provenance,
+)
 from paprish_api.store import Store
-from paprish_llm import LLMSettings, ModelSelector, Stage
+from paprish_llm import LLMError, LLMSettings, ModelSelector, Stage
 from paprish_pipeline import JobRunner
 from paprish_pipeline.anchor import anchor_graph
 from paprish_pipeline.arxiv import ArxivError, fetch_meta, fetch_pdf, parse_arxiv_id
 from paprish_pipeline.extract.run import extract_graph
+from paprish_pipeline.extract.terms import extract_terms
 from paprish_pipeline.parse import parse_pdf
 from paprish_pipeline.pdf import pdf_meta
 from paprish_pipeline.runner import Report
@@ -37,6 +48,7 @@ class Library:
         self.jobs = jobs
         self.grobid_url = grobid_url
         self.selector = selector or ModelSelector()
+        self._finding_terms: dict[str, asyncio.Task[Glossary]] = {}
         self.active: dict[str, str] = {}
         self.progress: dict[str, JobEvent] = {}
         # The local model serves one request at a time well; extracting two papers at once only slows both.
@@ -108,8 +120,32 @@ class Library:
         else:
             await self.store.update(paper_id, status=PaperStatus.FAILED, error="Stopped")
 
+    async def find_terms(self, paper_id: str) -> Glossary:
+        """Finds the key terms again. Asking twice waits for the same run, and leaving the page does not stop it."""
+        task = self._finding_terms.get(paper_id)
+        if task is None:
+            task = asyncio.create_task(self._find_terms(paper_id))
+            self._finding_terms[paper_id] = task
+            task.add_done_callback(lambda _: self._finding_terms.pop(paper_id, None))
+        return await asyncio.shield(task)
+
+    async def _find_terms(self, paper_id: str) -> Glossary:
+        doc = await self.store.document(paper_id)
+        if doc is None:
+            raise KeyError(paper_id)
+        async with self._extract_gate:
+            glossary = await extract_terms(doc, self.selector)
+        await self.store.save_glossary(paper_id, glossary)
+        return glossary
+
+    async def shutdown(self) -> None:
+        for task in list(self._finding_terms.values()):
+            task.cancel()
+
     async def delete(self, paper_id: str) -> None:
         await self.cancel(paper_id)
+        if task := self._finding_terms.get(paper_id):
+            task.cancel()
         await self.store.delete(paper_id)
 
     async def use_model(self, ref: str) -> None:
@@ -195,6 +231,12 @@ class Library:
             return
         await report("extracting", 32, "Waiting for the model" if self._extract_gate.locked() else "Starting the map")
         async with self._extract_gate:
+            if await self.store.glossary(paper_id) is None:
+                await report("extracting", 33, "Finding the key terms")
+                try:
+                    await self.store.save_glossary(paper_id, await extract_terms(doc, self.selector))
+                except LLMError as exc:
+                    log.warning("terms pass failed", paper_id=paper_id, error=str(exc))
             paper_meta = PaperMeta(
                 id=paper_id,
                 title=paper.title,

@@ -1,19 +1,13 @@
-import { type BranchKey, branchKey, branchVar } from "@/canvas/palette";
+import { type BranchKey, branchKey } from "@/canvas/palette";
 import { branchOf, type GraphIndex, isFailed } from "@/lib/graph";
 import type { Annotation, BBox } from "@/types/library";
 
 export const COLOURS = ["yellow", "red", "green", "blue", "purple"] as const;
 export type Colour = NonNullable<Annotation["color"]>;
 
-export const INK: Record<Colour, string> = {
-  yellow: "#f5c518",
-  red: "#ef5350",
-  green: "#5fb236",
-  blue: "#2ea8e5",
-  purple: "#a28ae5",
-  orange: "#f19837",
-  gray: "#aaaaaa",
-};
+/** Set per page colour in globals.css. */
+export const ink = (key: BranchKey | Colour) => `var(--hl-${key})`;
+const edge = (key: BranchKey | Colour) => `var(--hl-${key}-edge)`;
 
 export interface Mark {
   key: string;
@@ -23,6 +17,8 @@ export interface Mark {
   /** Which filter shows or hides it. */
   group: string;
   colour: string;
+  /** A stronger shade of the colour, for outlines. */
+  edge: string;
   label: string;
   quote: string;
   page: number;
@@ -70,7 +66,8 @@ export function mapMarks(index: GraphIndex, hideFailed: boolean): Mark[] {
         kind: "map",
         id: n.id,
         group: key,
-        colour: branchVar(key),
+        colour: ink(key),
+        edge: edge(key),
         label: n.label,
         quote: s.quote,
         page: boxes[0]?.page ?? s.page,
@@ -89,7 +86,8 @@ export function ownMarks(annotations: Annotation[]): Mark[] {
       kind: "own" as const,
       id: a.id,
       group: OWN,
-      colour: INK[a.color ?? "yellow"],
+      colour: ink(a.color ?? "yellow"),
+      edge: edge(a.color ?? "yellow"),
       label: a.comment ?? "",
       quote: a.quote ?? "",
       page: a.page,

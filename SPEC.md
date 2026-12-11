@@ -50,7 +50,7 @@ Three promises the product makes to every reader. They decide trade-offs:
 **v2**
 
 - 3D mode for every view, plus the "Depth stack" view: the depth layers as stacked planes you orbit and dive through.
-- Ask the paper: grounded questions whose answers are made of nodes and quotes.
+- Ask the paper: grounded questions whose answers are made of nodes and quotes. Now planned as a read-along chat assistant, see `docs/backlog.md`.
 - Reading lenses: newcomer or expert wording of the same nodes, generated on demand and cached.
 - User edits: rename, re-rank, hide, add notes. Edits survive regeneration of the graph.
 - Export: Markdown outline, Obsidian vault, JSON, PNG and SVG of any view.
@@ -280,6 +280,7 @@ Encoding on the canvas, never by colour alone:
 | `POST /papers/{id}/cancel`                | Stop the running job. A paper that has a map keeps it.           |
 | `GET /papers/{id}/versions`               | Stored map versions.                                             |
 | `GET /status`, `PUT /settings/model`      | Which services answer, and the model that builds maps.           |
+| `GET` and `POST /papers/{id}/terms`       | Key terms with meanings; find them again.                        |
 | `GET /papers/{id}/pdf`                    | The PDF file.                                                    |
 | `GET /papers/{id}/document`               | The DocModel: sentences, sections and references with boxes.     |
 | `GET /papers/{id}/graph?version=`         | PaperGraph v2 (latest by default).                               |

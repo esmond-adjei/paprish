@@ -3,8 +3,8 @@
 import { MessageSquareText, Plus, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { BibEntry } from "@/types/docmodel";
-import type { Annotation } from "@/types/library";
-import { COLOURS, type Colour, INK } from "./highlights";
+import type { Annotation, Term } from "@/types/library";
+import { COLOURS, type Colour, ink } from "./highlights";
 import type { Selected } from "./pdfView";
 
 export interface Point {
@@ -59,7 +59,7 @@ const Swatches = ({ value, onPick }: { value?: Colour; onPick: (colour: Colour) 
       >
         <span
           className={`size-4 rounded-full ${value === c ? "outline-2 outline-offset-2 outline-accent" : ""}`}
-          style={{ background: INK[c] }}
+          style={{ background: ink(c) }}
         />
       </button>
     ))}
@@ -234,6 +234,48 @@ export function CitationCard({
           </p>
         </div>
       ))}
+    </Floating>
+  );
+}
+
+export function TermCard({
+  term,
+  page,
+  at,
+  onEnter,
+  onLeave,
+  onShow,
+}: {
+  term: Term;
+  /** Where the paper explains it, when it does. */
+  page: number | null;
+  at: Point;
+  onEnter: () => void;
+  onLeave: () => void;
+  onShow: () => void;
+}) {
+  return (
+    <Floating
+      at={at}
+      width={320}
+      role="tooltip"
+      data-testid="term"
+      onPointerEnter={onEnter}
+      onPointerLeave={onLeave}
+    >
+      <div className="px-4 py-3">
+        <p className="text-[14px] font-medium text-ink">{term.term}</p>
+        <p className="mt-1 text-[14px] leading-snug text-body">{term.meaning}</p>
+        {page !== null && (
+          <button
+            type="button"
+            className="mt-2 text-[13px] text-accent underline-offset-2 hover:underline"
+            onClick={onShow}
+          >
+            Explained on page {page}
+          </button>
+        )}
+      </div>
     </Floating>
   );
 }

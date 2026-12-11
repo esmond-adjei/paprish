@@ -43,6 +43,6 @@ def test_llm_models_lists_stages_and_hides_keys(monkeypatch: pytest.MonkeyPatch)
     res = TestClient(app).get("/llm/models")
     assert res.status_code == 200
     body = res.json()
-    assert {s["stage"] for s in body["stages"]} == {"section", "synthesis", "references", "verify"}
+    assert {s["stage"] for s in body["stages"]} == {"terms", "section", "synthesis", "references", "verify"}
     assert any(p["name"] == "local" for p in body["providers"])
     assert "sk-secret" not in res.text

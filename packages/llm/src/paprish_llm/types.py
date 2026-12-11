@@ -8,6 +8,7 @@ Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 class Stage(StrEnum):
+    TERMS = "terms"
     SECTION = "section"
     SYNTHESIS = "synthesis"
     REFERENCES = "references"

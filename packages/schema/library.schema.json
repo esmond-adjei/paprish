@@ -318,6 +318,35 @@
       "title": "BBox",
       "type": "object"
     },
+    "Glossary": {
+      "additionalProperties": false,
+      "properties": {
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/Term"
+          },
+          "title": "Terms",
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        }
+      },
+      "required": [
+        "terms"
+      ],
+      "title": "Glossary",
+      "type": "object"
+    },
     "JobEvent": {
       "additionalProperties": false,
       "properties": {
@@ -643,6 +672,50 @@
       ],
       "title": "PaperStatus",
       "type": "string"
+    },
+    "Term": {
+      "additionalProperties": false,
+      "properties": {
+        "term": {
+          "description": "As the reader should see it, e.g. 'Scaled dot-product attention'",
+          "title": "Term",
+          "type": "string"
+        },
+        "forms": {
+          "description": "Spellings that occur in the paper, abbreviations included",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Forms",
+          "type": "array"
+        },
+        "meaning": {
+          "description": "Written by the model, not a quote",
+          "title": "Meaning",
+          "type": "string"
+        },
+        "sentence_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The sentence that explains it best",
+          "title": "Sentence Id"
+        }
+      },
+      "required": [
+        "term",
+        "forms",
+        "meaning"
+      ],
+      "title": "Term",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -672,6 +745,9 @@
     "paper_patch": {
       "$ref": "#/$defs/PaperPatch"
     },
+    "glossary": {
+      "$ref": "#/$defs/Glossary"
+    },
     "map_version": {
       "$ref": "#/$defs/MapVersion"
     },
@@ -691,6 +767,7 @@
     "annotation_in",
     "annotation_patch",
     "paper_patch",
+    "glossary",
     "map_version",
     "app_status",
     "model_update"

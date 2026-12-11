@@ -101,6 +101,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if waiting:
         waiting.cancel()
         await asyncio.gather(waiting, return_exceptions=True)
+    if app.state.library:
+        await app.state.library.shutdown()
     await app.state.jobs.shutdown()
     for pool in pools:
         await pool.close()

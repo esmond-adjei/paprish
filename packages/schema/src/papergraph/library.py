@@ -82,6 +82,18 @@ class AnnotationPatch(Strict):
     node_id: str | None = None
 
 
+class Term(Strict):
+    term: str = Field(description="As the reader should see it, e.g. 'Scaled dot-product attention'")
+    forms: list[str] = Field(min_length=1, description="Spellings that occur in the paper, abbreviations included")
+    meaning: str = Field(description="Written by the model, not a quote")
+    sentence_id: str | None = Field(default=None, description="The sentence that explains it best")
+
+
+class Glossary(Strict):
+    terms: list[Term]
+    model: str | None = None
+
+
 class PaperPatch(Strict):
     title: str = Field(min_length=1, max_length=500)
 
@@ -124,6 +136,7 @@ class LibraryContract(Strict):
     annotation_in: AnnotationIn
     annotation_patch: AnnotationPatch
     paper_patch: PaperPatch
+    glossary: Glossary
     map_version: MapVersion
     app_status: AppStatus
     model_update: ModelUpdate

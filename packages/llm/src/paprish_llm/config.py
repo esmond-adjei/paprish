@@ -41,6 +41,7 @@ def _default_providers() -> dict[str, ProviderConfig]:
 
 def _default_stages() -> dict[Stage, StageConfig]:
     return {
+        Stage.TERMS: StageConfig(effort="medium"),
         Stage.SECTION: StageConfig(effort="medium"),
         Stage.SYNTHESIS: StageConfig(effort="high"),
         Stage.REFERENCES: StageConfig(effort="medium"),

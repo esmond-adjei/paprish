@@ -36,6 +36,17 @@ class SectionOut(BaseModel):
     candidates: list[Candidate] = Field(max_length=14)
 
 
+class TermOut(BaseModel):
+    term: str
+    forms: list[str] = Field(default_factory=list, max_length=6)
+    meaning: str
+    sentence_id: str | None = None
+
+
+class TermsOut(BaseModel):
+    terms: list[TermOut] = Field(max_length=60)
+
+
 class Lead(BaseModel):
     label: str
     summary: str

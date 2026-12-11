@@ -97,7 +97,12 @@ def small_paper_answers() -> dict[str, Any]:
         "sentence_ids": ["[s0006]", "s9999"],
         "importance": 0.6,
     }
+    terms = [
+        {"term": "Sorting", "forms": ["sorting"], "meaning": "Putting items in order.", "sentence_id": "[s0002]"},
+        {"term": "Quicksort", "forms": ["quicksort"], "meaning": "Not in this paper."},
+    ]
     return {
+        "TermsOut": {"terms": terms},
         "SectionOut": {"candidates": [result, limit, result | {"label": "Sorts quickly, again"}]},
         "SynthesisOut": {
             "gist": {"label": "A faster sort", "summary": "It sorts.", "sentence_ids": ["s0001"]},

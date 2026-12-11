@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
 import type { DocModel } from "@/types/docmodel";
-import type { Annotation, AppStatus, PaperRecord } from "@/types/library";
+import type { Annotation, AppStatus, Glossary, PaperRecord } from "@/types/library";
 import type { PaperGraph } from "@/types/papergraph";
 
 const LINE = "We present a faster sorting method today.";
@@ -52,7 +52,7 @@ const doc: DocModel = {
     { id: "h1", title: "Introduction", n: "1", level: 1, page: 1, y: 80, sentence_ids: [] },
     { id: "h2", title: "Results", n: "2", level: 1, page: 2, y: 80, sentence_ids: [] },
   ],
-  sentences: [],
+  sentences: [{ id: "s1", section_id: "h2", text: "", page: 2, bboxes: [lineBox(0, 2)] }],
   bibliography: [
     {
       id: "b0",
@@ -64,6 +64,17 @@ const doc: DocModel = {
     },
   ],
   citations: [{ bib_id: "b0", text: "[1]", bboxes: [{ ...lineBox(1), x0: 200, x1: 240 }] }],
+};
+
+const glossary: Glossary = {
+  terms: [
+    {
+      term: "Sorting",
+      forms: ["sorting", "sorting method"],
+      meaning: "Putting items in order.",
+      sentence_id: "s1",
+    },
+  ],
 };
 
 function graph(version: number): PaperGraph {
@@ -104,6 +115,7 @@ export const paper = (over: Partial<PaperRecord> = {}): PaperRecord => ({
 export interface FakeApi {
   papers: PaperRecord[];
   notes: Annotation[];
+  glossary: Glossary | null;
   status: AppStatus;
   /** Makes every call fail as if the server had stopped. */
   down: boolean;
@@ -116,6 +128,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
   const api: FakeApi = {
     papers,
     notes: [],
+    glossary: null,
     status: {
       database: true,
       parser: false,
@@ -172,6 +185,9 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
         return json(doc);
       case "graph":
         return json(graph(Number(searchParams.get("version"))));
+      case "terms":
+        if (method === "POST") api.glossary = glossary;
+        return json(api.glossary);
       case "extract":
       case "retry":
         Object.assign(p, busy);

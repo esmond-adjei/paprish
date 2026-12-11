@@ -16,6 +16,7 @@ from papergraph import (
     AnnotationIn,
     AnnotationPatch,
     DocModel,
+    Glossary,
     MapVersion,
     PaperGraph,
     PaperRecord,
@@ -201,6 +202,18 @@ class Store:
                 "select graph from graphs where paper_id = $1 and version = $2", paper_id, version
             )
         return raw  # type: ignore[no-any-return]
+
+    async def save_glossary(self, paper_id: str, glossary: Glossary) -> None:
+        await self.pool.execute(
+            """insert into glossaries (paper_id, glossary) values ($1, $2)
+               on conflict (paper_id) do update set glossary = excluded.glossary, created_at = now()""",
+            paper_id,
+            glossary.model_dump(mode="json"),
+        )
+
+    async def glossary(self, paper_id: str) -> Glossary | None:
+        raw = await self.pool.fetchval("select glossary from glossaries where paper_id = $1", paper_id)
+        return Glossary.model_validate(raw) if raw is not None else None
 
     async def versions(self, paper_id: str) -> list[MapVersion]:
         rows = await self.pool.fetch(

@@ -13,6 +13,7 @@ from papergraph import (
     AnnotationPatch,
     ArxivRequest,
     DocModel,
+    Glossary,
     JobEvent,
     MapVersion,
     PaperCreated,
@@ -20,6 +21,7 @@ from papergraph import (
     PaperRecord,
 )
 from paprish_api.library import Library
+from paprish_llm import LLMError
 from paprish_pipeline.arxiv import ArxivError
 from paprish_pipeline.pdf import PdfError
 
@@ -140,6 +142,24 @@ async def get_document(library: Lib, paper_id: str) -> DocModel:
     if doc is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The paper is not parsed yet")
     return doc
+
+
+@router.get("/papers/{paper_id}/terms")
+async def get_terms(library: Lib, paper_id: str) -> Glossary | None:
+    """Null until the terms have been looked for."""
+    await _paper(library, paper_id)
+    return await library.store.glossary(paper_id)
+
+
+@router.post("/papers/{paper_id}/terms")
+async def find_terms(library: Lib, paper_id: str) -> Glossary:
+    paper = await _paper(library, paper_id)
+    if not paper.has_document:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The paper is not read yet. Try again in a moment.")
+    try:
+        return await library.find_terms(paper_id)
+    except LLMError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model could not find the terms: {exc}") from exc
 
 
 @router.get("/papers/{paper_id}/graph")

@@ -18,6 +18,7 @@ export interface LibraryContract {
   annotation_in: AnnotationIn;
   annotation_patch: AnnotationPatch;
   paper_patch: PaperPatch;
+  glossary: Glossary;
   map_version: MapVersion;
   app_status: AppStatus;
   model_update: ModelUpdate;
@@ -152,6 +153,38 @@ export interface AnnotationPatch {
  */
 export interface PaperPatch {
   title: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Glossary".
+ */
+export interface Glossary {
+  terms: Term[];
+  model?: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Term".
+ */
+export interface Term {
+  /**
+   * As the reader should see it, e.g. 'Scaled dot-product attention'
+   */
+  term: string;
+  /**
+   * Spellings that occur in the paper, abbreviations included
+   *
+   * @minItems 1
+   */
+  forms: [string, ...string[]];
+  /**
+   * Written by the model, not a quote
+   */
+  meaning: string;
+  /**
+   * The sentence that explains it best
+   */
+  sentence_id?: string | null;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

@@ -80,6 +80,57 @@ test.describe("reader", () => {
     await expect(page).toHaveURL(/\/p\/new$/);
   });
 
+  test("key terms are underlined once a page, explain themselves and can be turned off", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Show the reader panel" }).click();
+    await page.getByRole("tab", { name: "Terms" }).click();
+    await expect(page.locator(".term-line")).toHaveCount(0);
+    await page.getByRole("button", { name: "Find key terms" }).click();
+    const underline = page.locator(".term-line");
+    await expect(underline).toHaveCount(1);
+
+    const r = await underline.boundingBox();
+    if (!r) throw new Error("no underline");
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 });
+    await expect(page.getByTestId("term")).toContainText("Putting items in order.");
+    await page.getByRole("button", { name: "Explained on page 2" }).click();
+    await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
+
+    await page.getByLabel("Underline in the PDF").uncheck();
+    await expect(underline).toHaveCount(0);
+  });
+
+  test("a term's meaning gives way to an open card and comes back after it", async ({ page }) => {
+    await page.getByRole("button", { name: "Show the reader panel" }).click();
+    await page.getByRole("tab", { name: "Terms" }).click();
+    await page.getByRole("button", { name: "Find key terms" }).click();
+    await page.getByRole("button", { name: "PDF", exact: true }).click();
+    const underline = page.locator(".term-line");
+    await expect(page.getByTestId("canvas")).toHaveCount(0);
+    const point = async () => {
+      const r = await underline.boundingBox();
+      if (!r) throw new Error("no underline");
+      await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 });
+    };
+    await point();
+    await expect(page.getByTestId("term")).toBeVisible();
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByRole("button", { name: "Show on the map" })).toBeVisible();
+    await expect(page.getByTestId("term")).toHaveCount(0);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await point();
+    await expect(page.getByTestId("term")).toBeVisible();
+  });
+
+  test("the open highlight is outlined in its own colour", async ({ page }) => {
+    await line(page, "faster sorting").click();
+    const mark = page.locator('[data-mark="q1"]');
+    await expect(mark).toHaveClass(/mark-active/);
+    await expect(mark).toHaveCSS("outline-color", "rgb(91, 18, 245)");
+  });
+
   test("find, outline and filters", async ({ page }) => {
     await page.keyboard.press("Control+f");
     await page.getByLabel("Find in the PDF text").fill("second page");

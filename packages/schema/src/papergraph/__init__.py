@@ -5,6 +5,7 @@ from papergraph.library import (
     AnnotationPatch,
     AppStatus,
     ArxivRequest,
+    Glossary,
     JobEvent,
     MapVersion,
     ModelChoice,
@@ -13,6 +14,7 @@ from papergraph.library import (
     PaperPatch,
     PaperRecord,
     PaperStatus,
+    Term,
 )
 from papergraph.schema import (
     SCHEMA_VERSION,
@@ -47,6 +49,7 @@ __all__ = [
     "Edge",
     "EdgeType",
     "FigureInfo",
+    "Glossary",
     "JobEvent",
     "MapVersion",
     "Metric",
@@ -66,6 +69,7 @@ __all__ = [
     "Section",
     "Sentence",
     "SourceSpan",
+    "Term",
     "Verification",
     "VerificationStatus",
     "ViewState",

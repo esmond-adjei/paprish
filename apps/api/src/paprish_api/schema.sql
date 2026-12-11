@@ -58,3 +58,9 @@ create table if not exists settings (
   key text primary key,
   value text not null
 );
+
+create table if not exists glossaries (
+  paper_id text primary key references papers on delete cascade,
+  glossary jsonb not null,
+  created_at timestamptz not null default now()
+);

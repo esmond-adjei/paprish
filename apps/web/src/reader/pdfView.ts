@@ -1,8 +1,9 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
-import type { BBox } from "@/types/library";
+import type { BBox, Term } from "@/types/library";
 import { inside, mergeLines, type Rect, toBoxes } from "./geometry";
 import type { Mark } from "./highlights";
+import { firstUses, type TermHit } from "./terms";
 
 interface PageView {
   div: HTMLDivElement;
@@ -49,6 +50,9 @@ export class PdfView {
   private marks: Mark[] = [];
   private active: string | null = null;
   private flashUntil = 0;
+  private terms: Term[] = [];
+  private notHere: BBox[] = [];
+  private readonly termUses = new Map<number, { term: Term; boxes: BBox[] }[]>();
 
   private constructor(
     doc: PDFDocumentProxy,
@@ -68,6 +72,10 @@ export class PdfView {
     on<{ scale: number }>("scalechanging", (e) => events.onScale(Math.round(e.scale * 100)));
     // pdf.js drops everything inside a page when it draws it again.
     on<{ pageNumber: number }>("pagerendered", (e) => this.draw(e.pageNumber));
+    on<{ pageNumber: number }>("textlayerrendered", (e) => {
+      this.readTerms(e.pageNumber);
+      this.draw(e.pageNumber);
+    });
     const found =
       (pending: boolean) => (e: { matchesCount?: Partial<FindState>; state?: number }) =>
         events.onFind({
@@ -199,6 +207,64 @@ export class PdfView {
     for (const n of this.layers.keys()) this.draw(n);
   }
 
+  /** Underlines the first use of each term on every page, except inside `notHere` (the reference list). */
+  setTerms(terms: Term[], notHere: BBox[]) {
+    this.terms = terms;
+    this.notHere = notHere;
+    this.termUses.clear();
+    for (const n of this.layers.keys()) {
+      this.readTerms(n);
+      this.draw(n);
+    }
+  }
+
+  termAt(s: Spot): Term | null {
+    const uses = this.termUses.get(s.page) ?? [];
+    return uses.find((u) => u.boxes.some((b) => inside(b, s.page, s.x, s.y)))?.term ?? null;
+  }
+
+  private readTerms(n: number) {
+    const p = this.page(n);
+    const layer = p?.div.querySelector(".textLayer");
+    if (!p || !layer || !this.terms.length || this.termUses.has(n)) return;
+    const parts: { node: Node; start: number }[] = [];
+    let text = "";
+    const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node instanceof HTMLBRElement) text += " ";
+      else if (node.nodeType === Node.TEXT_NODE) {
+        parts.push({ node, start: text.length });
+        text += node.textContent ?? "";
+      }
+    }
+    if (!text) return;
+    const frame = p.div.getBoundingClientRect();
+    const boxesOf = (hit: TermHit) => {
+      const rects: Rect[] = [];
+      for (const { node, start } of parts) {
+        const from = Math.max(hit.start - start, 0);
+        const to = Math.min(hit.end - start, node.textContent?.length ?? 0);
+        if (from >= to) continue;
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        rects.push(...range.getClientRects());
+      }
+      return mergeLines(toBoxes(rects, n, frame, p.viewport.scale));
+    };
+    const banned = (b: BBox) =>
+      this.notHere.some((x) => inside(x, n, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2));
+    const hits = firstUses(text, this.terms, (hit) => boxesOf(hit).some(banned));
+    this.termUses.set(
+      n,
+      hits.flatMap((hit) => {
+        const term = this.terms[hit.term];
+        return term ? [{ term, boxes: boxesOf(hit) }] : [];
+      }),
+    );
+  }
+
   flash() {
     this.flashUntil = performance.now() + FLASH_MS;
     for (const n of this.layers.keys()) this.draw(n);
@@ -216,14 +282,26 @@ export class PdfView {
     }
     const flash = performance.now() < this.flashUntil;
     const cells: HTMLElement[] = [];
-    for (const m of this.marks) {
+    const place = (b: BBox) =>
+      `left:calc(${b.x0}px*var(--mark-scale));top:calc(${b.y0}px*var(--mark-scale));width:calc(${b.x1 - b.x0}px*var(--mark-scale));height:calc(${b.y1 - b.y0}px*var(--mark-scale));`;
+    // Later marks cover earlier ones: important topics, then the reader's own, then the open one.
+    const rank = (m: Mark) => (m.id === this.active ? 3 : m.kind === "own" ? 2 : m.importance);
+    for (const m of [...this.marks].sort((a, b) => rank(a) - rank(b))) {
       for (const b of m.boxes) {
         if (b.page !== n) continue;
         const el = document.createElement("div");
         const active = m.id === this.active;
         el.className = `mark mark-${m.kind}${active ? " mark-active" : ""}${active && flash ? " mark-flash" : ""}`;
         el.dataset.mark = m.id;
-        el.style.cssText = `left:calc(${b.x0}px*var(--mark-scale));top:calc(${b.y0}px*var(--mark-scale));width:calc(${b.x1 - b.x0}px*var(--mark-scale));height:calc(${b.y1 - b.y0}px*var(--mark-scale));--mark:${m.colour}`;
+        el.style.cssText = `${place(b)}--mark:${m.colour};--edge:${m.edge}`;
+        cells.push(el);
+      }
+    }
+    for (const use of this.termUses.get(n) ?? []) {
+      for (const b of use.boxes) {
+        const el = document.createElement("div");
+        el.className = "term-line";
+        el.style.cssText = place(b);
         cells.push(el);
       }
     }

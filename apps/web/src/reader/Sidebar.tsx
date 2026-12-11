@@ -4,11 +4,14 @@ import { Download } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 import type { DocModel } from "@/types/docmodel";
+import type { Term } from "@/types/library";
+import { button } from "@/ui/Dialog";
 import { type Group, type Mark, OWN } from "./highlights";
 
-export type Tab = "highlights" | "pages" | "outline";
+export type Tab = "highlights" | "terms" | "pages" | "outline";
 const TABS: [Tab, string][] = [
   ["highlights", "Highlights"],
+  ["terms", "Terms"],
   ["pages", "Pages"],
   ["outline", "Outline"],
 ];
@@ -29,6 +32,13 @@ export interface SidebarProps {
   onMark: (mark: Mark) => void;
   onGo: (page: number, y?: number) => void;
   onExport: () => void;
+  /** Null until the terms have been looked for. */
+  terms: Term[] | null;
+  underline: boolean;
+  onUnderline: (on: boolean) => void;
+  findingTerms: boolean;
+  onFindTerms: () => void;
+  onTerm: (term: Term) => void;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -51,6 +61,7 @@ export function Sidebar(props: SidebarProps) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
         {tab === "highlights" && <Highlights {...props} />}
+        {tab === "terms" && <Terms {...props} />}
         {tab === "pages" && pdf && (
           <ol className="flex flex-col items-center gap-4 py-4">
             {Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((n) => (
@@ -145,6 +156,76 @@ function Highlights({
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+function Terms({
+  doc,
+  terms,
+  underline,
+  onUnderline,
+  findingTerms,
+  onFindTerms,
+  onTerm,
+}: SidebarProps) {
+  if (!terms?.length)
+    return (
+      <div className="p-4 text-[14px] text-muted">
+        <p>
+          {findingTerms
+            ? "Finding the key terms. This can take a few minutes, and you can keep reading."
+            : terms
+              ? "No key terms were found."
+              : "Key terms are underlined in the PDF, with their meaning when you point at one."}
+        </p>
+        <button
+          type="button"
+          className={`${button} mt-4`}
+          disabled={findingTerms || !doc}
+          onClick={onFindTerms}
+        >
+          Find key terms
+        </button>
+      </div>
+    );
+  const sorted = [...terms].sort((a, b) => a.term.localeCompare(b.term));
+  return (
+    <>
+      <label className="flex cursor-pointer items-center gap-2 border-b border-line p-3 text-[13px] text-body">
+        <input
+          type="checkbox"
+          className="size-4 accent-[var(--accent)]"
+          checked={underline}
+          onChange={(e) => onUnderline(e.target.checked)}
+        />
+        Underline in the PDF
+      </label>
+      <ul>
+        {sorted.map((t) => (
+          <li key={t.term} className="border-b border-line">
+            <button
+              type="button"
+              disabled={!t.sentence_id}
+              className="w-full px-3 py-2.5 text-left enabled:hover:bg-hover"
+              onClick={() => onTerm(t)}
+            >
+              <span className="block text-[14px] font-medium text-ink">{t.term}</span>
+              <span className="block text-[13px] text-body">{t.meaning}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="p-3">
+        <button
+          type="button"
+          className="text-[13px] text-accent underline-offset-2 hover:underline disabled:text-muted"
+          disabled={findingTerms}
+          onClick={onFindTerms}
+        >
+          {findingTerms ? "Finding the terms again" : "Find the terms again"}
+        </button>
+      </div>
     </>
   );
 }

@@ -18,8 +18,10 @@ Esmond: a user has no terminal, so every feature they need must be in the interf
 ## How the reader works
 
 - The pdf.js viewer draws the pages, the selectable text and find. Marks are our own layer between the page image and the text, so text can be selected across a highlight. Clicks are matched to marks by position.
-- Map quotes use their branch colour. Filters by branch, and "Main points only" (importance 0.7 and up), keep dense pages readable. The reader's own highlights are stronger, in the usual highlighter colours, with one note each, and can be saved as Markdown.
+- Map quotes use their branch hue, in highlighter shades kept apart from the map's own (`--hl-*` in `globals.css`), with one set for light and sepia pages and one for dark. Prior work is grey on the map and blue here, since grey does not read as a highlight. The open highlight is outlined in a stronger shade of its own colour. A unit test holds the contrast.
+- Filters by branch, and "Main points only" (importance 0.7 and up), keep dense pages readable. The reader's own highlights are stronger, in the usual highlighter colours, with one note each, and can be saved as Markdown.
 - Selecting a topic scrolls the PDF to its quote; clicking a highlight selects its topic. With the PDF alone, a click shows a small card that leads back to the map.
+- Key terms get a dotted underline at their first use on each page, outside the reference list, with the meaning on hover. The model writes the meanings, so they are not quotes; code keeps only spellings printed in the paper and links the sentence that explains each one. New papers get them while the map builds, others from the Terms tab.
 - Hovering a citation shows the cited work, with a button that adds it to the library when its arXiv id is known.
 - Beside the PDF the map is narrow, so topic details dock at the bottom instead of on the right.
 - Page colours are original, sepia and dark. The reading position, layout and divider are remembered in the browser.

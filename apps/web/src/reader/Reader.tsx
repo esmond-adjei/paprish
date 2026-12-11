@@ -25,14 +25,13 @@ import { api, explain } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
 import { useMap } from "@/state/store";
 import type { BibEntry, DocModel } from "@/types/docmodel";
-import type { Annotation, AnnotationPatch, BBox, PaperRecord } from "@/types/library";
-import { nodeColour } from "@/ui/colour";
-import { CitationCard, NoteCard, type Point, SelectionBar, TopicCard } from "./Cards";
+import type { Annotation, AnnotationPatch, BBox, PaperRecord, Term } from "@/types/library";
+import { CitationCard, NoteCard, type Point, SelectionBar, TermCard, TopicCard } from "./Cards";
 import { inside } from "./geometry";
 import {
   type Colour,
   groupsOf,
-  INK,
+  ink,
   MAIN,
   type Mark,
   mapMarks,
@@ -43,9 +42,12 @@ import {
 import { type FindState, PdfView, type Selected } from "./pdfView";
 import { Sidebar, type Tab } from "./Sidebar";
 
+type Hover = { at: Point } & ({ entry: BibEntry } | { term: Term });
+
 type PageTheme = "original" | "sepia" | "dark";
 const PAGE_THEMES: PageTheme[] = ["original", "sepia", "dark"];
 const THEME_KEY = "paprish.reader.theme";
+const UNDERLINE_KEY = "paprish.reader.terms";
 const MAIN_KEY = "paprish.reader.main";
 const SIDEBAR_KEY = "paprish.reader.sidebar";
 
@@ -99,9 +101,12 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
   const [selected, setSelected] = useState<Selected | null>(null);
   const [openNote, setOpenNote] = useState<{ id: string; at: Point } | null>(null);
   const [topic, setTopic] = useState<{ id: string; at: Point } | null>(null);
-  const [cited, setCited] = useState<{ entries: BibEntry[]; at: Point } | null>(null);
+  const [hover, setHover] = useState<Hover | null>(null);
+  const [terms, setTerms] = useState<Term[] | null>(null);
+  const [findingTerms, setFindingTerms] = useState(false);
+  const [underline, setUnderline] = useState(() => read(UNDERLINE_KEY) !== "0");
   const [problem, setProblem] = useState<string | null>(null);
-  const citeTimer = useRef(0);
+  const hoverTimer = useRef(0);
   const findBox = useRef<HTMLInputElement>(null);
   const hideFailed = useMap((s) => s.hideFailed);
   const picked = useMap((s) => s.selected.at(-1) ?? null);
@@ -123,7 +128,7 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
         onFind: setFound,
         onMoved: (fraction) => {
           setSelected(null);
-          setCited(null);
+          setHover(null);
           setTopic(null);
           window.clearTimeout(saving);
           saving = window.setTimeout(() => localStorage.setItem(placeKey, String(fraction)), 300);
@@ -159,13 +164,52 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
     };
   }, [id]);
 
+  // New papers get their terms while the map builds, so each step of progress is a reason to look again.
+  const step = paper.progress?.message ?? paper.status;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: step is the reason to ask again
+  useEffect(() => {
+    if (terms) return;
+    let alive = true;
+    api
+      .terms(id)
+      .then((found) => alive && found && setTerms(found.terms))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id, step, terms]);
+
+  useEffect(() => {
+    const references = doc?.bibliography?.flatMap((b) => b.bboxes ?? []) ?? [];
+    view?.setTerms(underline && terms ? terms : [], references);
+  }, [view, terms, underline, doc]);
+
+  const findTerms = async () => {
+    setFindingTerms(true);
+    setProblem(null);
+    try {
+      setTerms((await api.findTerms(id)).terms);
+    } catch (e) {
+      setProblem(explain(e));
+    }
+    setFindingTerms(false);
+  };
+
+  const placeOf = (t: Term) => doc?.sentences.find((s) => s.id === t.sentence_id)?.bboxes?.[0];
+  const showTerm = (t: Term) => {
+    const place = placeOf(t);
+    if (place) view?.goTo(place.page, place.y0);
+  };
+
   const marks = useMemo(
     () => [...(index ? mapMarks(index, hideFailed) : []), ...ownMarks(notes)],
     [index, hideFailed, notes],
   );
   const groups = useMemo(
     () =>
-      groupsOf(marks).map((g) => (g.key === OWN ? { ...g, label: "Mine", colour: INK.yellow } : g)),
+      groupsOf(marks).map((g) =>
+        g.key === OWN ? { ...g, label: "Mine", colour: ink("yellow") } : g,
+      ),
     [marks],
   );
   const listed = useMemo(
@@ -273,6 +317,8 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
   const onPointerUp = (e: ReactPointerEvent) => {
     if (!view || e.button !== 0) return;
     const { clientX: x, clientY: y, target } = e;
+    window.clearTimeout(hoverTimer.current);
+    setHover(null);
     // The browser settles the selection after this event.
     window.setTimeout(() => {
       const sel = view.selection();
@@ -302,15 +348,23 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
       doc?.citations?.find(
         (c) => c.bib_id && c.bboxes?.some((b) => inside(b, spot.page, spot.x, spot.y)),
       );
-    window.clearTimeout(citeTimer.current);
-    if (!marker) {
-      citeTimer.current = window.setTimeout(() => setCited(null), 250);
+    const entry = marker && doc?.bibliography?.find((b) => b.id === marker.bib_id);
+    const term = spot && !entry ? view.termAt(spot) : null;
+    el.classList.toggle("over-term", term !== null);
+    window.clearTimeout(hoverTimer.current);
+    const at = { x: e.clientX, y: e.clientY };
+    const next: Hover | null =
+      selected || openNote || topic ? null : entry ? { entry, at } : term ? { term, at } : null;
+    if (!next) {
+      hoverTimer.current = window.setTimeout(() => setHover(null), 250);
       return;
     }
-    const entry = doc?.bibliography?.find((b) => b.id === marker.bib_id);
-    const at = { x: e.clientX, y: e.clientY };
-    if (entry && cited?.entries[0]?.id !== entry.id)
-      citeTimer.current = window.setTimeout(() => setCited({ entries: [entry], at }), 200);
+    const same =
+      hover &&
+      ("entry" in hover
+        ? "entry" in next && hover.entry.id === next.entry.id
+        : "term" in next && hover.term === next.term);
+    if (!same) hoverTimer.current = window.setTimeout(() => setHover(next), 200);
   };
 
   const exportNotes = () => {
@@ -351,7 +405,7 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
           className={tool}
           aria-pressed={sidebar}
           aria-label={sidebar ? "Hide the reader panel" : "Show the reader panel"}
-          title="Highlights, pages and outline"
+          title="Highlights, terms, pages and outline"
           onClick={() => toggleSidebar(!sidebar)}
         >
           <PanelLeft className="size-4" strokeWidth={1.75} />
@@ -534,6 +588,15 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
               }}
               onGo={(n, y) => (y === undefined ? view?.goToPage(n) : view?.goTo(n, y))}
               onExport={exportNotes}
+              terms={terms}
+              underline={underline}
+              onUnderline={(on) => {
+                localStorage.setItem(UNDERLINE_KEY, on ? "1" : "0");
+                setUnderline(on);
+              }}
+              findingTerms={findingTerms}
+              onFindTerms={findTerms}
+              onTerm={showTerm}
             />
           </aside>
         )}
@@ -574,7 +637,7 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
         <TopicCard
           label={node.label}
           summary={node.summary}
-          colour={nodeColour(index, node.id)}
+          colour={marks.find((m) => m.id === node.id)?.colour ?? ink("other")}
           at={topic.at}
           onShow={() => {
             setTopic(null);
@@ -583,17 +646,27 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
           onClose={() => setTopic(null)}
         />
       )}
-      {cited && !selected && (
+      {hover && !selected && "entry" in hover && (
         <CitationCard
-          entries={cited.entries}
-          at={cited.at}
-          onEnter={() => window.clearTimeout(citeTimer.current)}
-          onLeave={() => setCited(null)}
+          entries={[hover.entry]}
+          at={hover.at}
+          onEnter={() => window.clearTimeout(hoverTimer.current)}
+          onLeave={() => setHover(null)}
           onAdd={addCited}
           onShow={(b) => {
             const first = b.bboxes?.[0];
             if (first) view?.goTo(first.page, first.y0);
           }}
+        />
+      )}
+      {hover && !selected && "term" in hover && (
+        <TermCard
+          term={hover.term}
+          page={placeOf(hover.term)?.page ?? null}
+          at={hover.at}
+          onEnter={() => window.clearTimeout(hoverTimer.current)}
+          onLeave={() => setHover(null)}
+          onShow={() => showTerm(hover.term)}
         />
       )}
     </section>

@@ -1,51 +1,22 @@
 "use client";
 
+import { FileText, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { formatNumber, spanPlace, statusText } from "@/lib/describe";
-import { EDGE_LABEL, type GraphIndex, isUnverified, TYPE_LABEL } from "@/lib/graph";
+import { branchOf, EDGE_LABEL, type GraphIndex, isUnverified, TYPE_LABEL } from "@/lib/graph";
 import { primarySelection, useMap } from "@/state/store";
 import type { Edge, Node } from "@/types/papergraph";
 import type { MindLayout } from "@/views/mind/layout";
-
-const VIEW_NAMES = {
-  mind: "Mind map",
-  layers: "Depth layers",
-  argument: "Argument graph",
-  citations: "Citation context",
-};
-const ARGUMENT = new Set<Node["type"]>(["gist", "claim", "method", "result", "limitation"]);
-
-function viewsOf(n: Node, inMind: boolean): (keyof typeof VIEW_NAMES)[] {
-  const out: (keyof typeof VIEW_NAMES)[] = [];
-  if (inMind) out.push("mind");
-  out.push("layers");
-  if (ARGUMENT.has(n.type) && !n.synthetic) out.push("argument");
-  if (n.type === "prior_work" || n.contribution) out.push("citations");
-  return out;
-}
-
-function depthOf(index: GraphIndex, id: string): number {
-  let d = 0;
-  for (let p = index.parent.get(id); p !== undefined; p = index.parent.get(p)) d++;
-  return d;
-}
+import { nodeColour } from "./colour";
 
 const H3 = ({ children }: { children: string }) => (
-  <h3 className="eyebrow mt-8 mb-3">{children}</h3>
+  <h3 className="eyebrow mt-7 mb-2.5">{children}</h3>
 );
 
-export function Inspector({
-  index,
-  layout,
-  reachable,
-}: {
-  index: GraphIndex;
-  layout: MindLayout | null;
-  reachable: ReadonlySet<string>;
-}) {
+/** Details of the selected topic, in a drawer that opens with the selection. */
+export function Inspector({ index, layout }: { index: GraphIndex; layout: MindLayout | null }) {
   const id = useMap(primarySelection);
   const count = useMap((s) => s.selected.length);
-  const open = useMap((s) => s.inspectorOpen);
   const focusTick = useMap((s) => s.inspectorFocusTick);
   const heading = useRef<HTMLHeadingElement>(null);
   const n = id ? index.byId.get(id) : undefined;
@@ -54,12 +25,12 @@ export function Inspector({
     if (focusTick > 0) heading.current?.focus();
   }, [focusTick]);
 
-  if (!open) return null;
-  if (!n) return <PaperSummary index={index} />;
+  if (!n) return null;
 
   const status = statusText(n);
   const connections = new Map<string, { edge: Edge; other: Node }[]>();
   for (const e of index.edgesOf.get(n.id) ?? []) {
+    if (e.type === "contains") continue;
     const outgoing = e.source === n.id;
     const other = index.byId.get(outgoing ? e.target : e.source);
     if (!other) continue;
@@ -68,206 +39,197 @@ export function Inspector({
     list.push({ edge: e, other });
     connections.set(key, list);
   }
-  const meta = [TYPE_LABEL[n.type], `depth ${depthOf(index, n.id)}`];
-  if (n.contribution) meta.push("new in this paper");
+  const kids = index.children.get(n.id) ?? [];
+  const branch = branchOf(index, n.id);
+  const branchName = branch ? index.byId.get(branch)?.label : "Main claim";
   const ref = n.reference;
+  const hidden = layout && !layout.placed.has(n.id);
 
   return (
-    <div className="px-5 py-5" data-testid="inspector">
-      {count > 1 && (
-        <p className="mb-3 text-[13px] text-muted">{count} nodes selected. Showing the last one.</p>
-      )}
-      <p className="eyebrow">{meta.join(" · ")}</p>
-      <h2 ref={heading} tabIndex={-1} className="mt-2 text-[19px] leading-snug outline-none">
-        {n.label}
-      </h2>
-      {ref && (
-        <p className="mt-2 text-[13px] text-muted">
-          {[ref.authors_display ?? ref.authors?.slice(0, 3).join(", "), ref.venue, ref.year]
-            .filter(Boolean)
-            .join(", ")}
-          {ref.title && ref.title !== n.label ? <span className="block">{ref.title}</span> : null}
+    <div className="flex h-full flex-col" data-testid="inspector">
+      <div className="flex items-center gap-2 border-b border-line py-2 pr-2 pl-5">
+        <span
+          className="size-2.5 shrink-0 rounded-full"
+          style={{ background: nodeColour(index, n.id) }}
+        />
+        <p className="min-w-0 flex-1 truncate text-[13px] text-muted">
+          {TYPE_LABEL[n.type]}
+          {branch && branch !== n.id && branchName ? ` in ${branchName}` : ""}
         </p>
-      )}
-      {n.summary && <p className="mt-3 text-[15px] text-body">{n.summary}</p>}
-
-      <div className="mt-5 flex items-center gap-3">
-        <span className="eyebrow w-24 shrink-0">Importance</span>
-        <div
-          className="h-1 flex-1 bg-hover"
-          role="img"
-          aria-label={`Importance ${n.importance.toFixed(2)} of 1`}
+        <button
+          type="button"
+          aria-label="Close details"
+          title="Close (Esc)"
+          className="flex size-8 items-center justify-center text-icon hover:bg-hover hover:text-ink"
+          onClick={() => useMap.getState().select(null)}
         >
-          <div className="h-full bg-accent" style={{ width: `${n.importance * 100}%` }} />
-        </div>
-        <span className="font-mono text-[13px] text-muted">{n.importance.toFixed(2)}</span>
+          <X className="size-[18px]" strokeWidth={1.75} />
+        </button>
       </div>
-
-      {status && (
-        <div className="mt-3 flex items-start gap-3">
-          <span className="eyebrow w-24 shrink-0 pt-px">Status</span>
-          <div className="text-[13px]">
+      <div className="flex-1 overflow-y-auto px-5 pt-4 pb-8">
+        {count > 1 && (
+          <p className="mb-3 text-[13px] text-muted">
+            {count} topics selected. Showing the last one.
+          </p>
+        )}
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="font-sans text-[20px] leading-snug font-medium outline-none"
+        >
+          {n.label}
+        </h2>
+        {ref && (
+          <p className="mt-1.5 text-[13px] text-muted">
+            {[ref.authors_display ?? ref.authors?.slice(0, 3).join(", "), ref.venue, ref.year]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-1.5 text-[13px]">
+          {status && (
             <span
-              className={`inline-block border px-1.5 font-mono ${isUnverified(n) ? "border-dashed border-line-strong text-body" : n.verification?.status === "failed" ? "border-ink text-ink" : "border-accent text-accent"}`}
+              className={`border px-1.5 ${isUnverified(n) ? "border-dashed border-line-strong text-body" : n.verification?.status === "failed" ? "border-ink text-ink" : "border-accent text-accent"}`}
             >
               {status}
             </span>
-            {n.verification?.note && <p className="mt-1.5 text-muted">{n.verification.note}</p>}
-          </div>
+          )}
+          {n.contribution && (
+            <span className="border border-accent bg-accent-pale px-1.5 text-accent">
+              new in this paper
+            </span>
+          )}
+          <span className="border border-line px-1.5 text-muted">
+            importance {n.importance.toFixed(2)}
+          </span>
         </div>
-      )}
+        {n.summary && <p className="mt-4 text-[15px] leading-relaxed text-body">{n.summary}</p>}
 
-      {n.metrics && n.metrics.length > 0 && (
-        <>
-          <H3>Numbers</H3>
-          <ul className="divide-y divide-line border-y border-line">
-            {n.metrics.map((m) => (
-              <li key={`${m.name}-${m.dataset ?? ""}`} className="py-2.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-[13px] text-body">
-                    {m.name}
-                    {m.dataset && <span className="text-muted">, {m.dataset}</span>}
-                  </span>
-                  <span className="font-mono text-[15px] text-ink">
-                    {formatNumber(m.value)}
-                    {m.unit ? ` ${m.unit}` : ""}
-                  </span>
-                </div>
-                {m.baseline_value != null && (
-                  <p className="mt-0.5 text-[13px] text-muted">
-                    vs {formatNumber(m.baseline_value)}
-                    {m.baseline_name ? ` (${m.baseline_name})` : ""}
-                    {m.higher_is_better != null
-                      ? `, ${m.higher_is_better ? "higher" : "lower"} is better`
-                      : ""}
-                  </p>
-                )}
-              </li>
+        {n.spans && n.spans.length > 0 && (
+          <>
+            <H3>From the paper</H3>
+            {n.spans.map((s) => (
+              <figure
+                key={`${s.page}-${s.quote.slice(0, 24)}`}
+                className="mb-4 border-l-2 pl-3"
+                style={{ borderColor: nodeColour(index, n.id) }}
+              >
+                <blockquote className="quote text-[15px] leading-relaxed">{s.quote}</blockquote>
+                <figcaption className="mt-1.5 text-[13px] text-muted">{spanPlace(s)}</figcaption>
+              </figure>
             ))}
-          </ul>
-        </>
-      )}
+            {n.verification?.note && (
+              <p className="text-[13px] text-muted">{n.verification.note}</p>
+            )}
+            <button
+              type="button"
+              disabled
+              className="mt-2 flex h-8 items-center gap-2 border border-line px-3 text-[13px] text-icon"
+              title="The PDF reader arrives in M3"
+            >
+              <FileText className="size-4" strokeWidth={1.75} />
+              Open in PDF
+            </button>
+          </>
+        )}
 
-      {n.attributes && Object.keys(n.attributes).length > 0 && (
-        <>
-          <H3>Facts</H3>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
-            {Object.entries(n.attributes).map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-muted">{k.replaceAll("_", " ")}</dt>
-                <dd className="font-mono text-ink">
-                  {typeof v === "number" ? formatNumber(v) : v}
-                </dd>
+        {n.metrics && n.metrics.length > 0 && (
+          <>
+            <H3>Numbers</H3>
+            <ul className="divide-y divide-line border-y border-line">
+              {n.metrics.map((m) => (
+                <li key={`${m.name}-${m.dataset ?? ""}`} className="py-2.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-[14px] text-body">
+                      {m.name}
+                      {m.dataset && <span className="text-muted">, {m.dataset}</span>}
+                    </span>
+                    <span className="font-mono text-[15px] whitespace-nowrap text-ink">
+                      {formatNumber(m.value)}
+                      {m.unit ? ` ${m.unit}` : ""}
+                    </span>
+                  </div>
+                  {m.baseline_value != null && (
+                    <p className="mt-0.5 text-[13px] text-muted">
+                      vs {formatNumber(m.baseline_value)}
+                      {m.baseline_name ? ` (${m.baseline_name})` : ""}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {n.attributes && Object.keys(n.attributes).length > 0 && (
+          <>
+            <H3>Facts</H3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">
+              {Object.entries(n.attributes).map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted">{k.replaceAll("_", " ")}</dt>
+                  <dd className="font-mono text-ink">
+                    {typeof v === "number" ? formatNumber(v) : v}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+
+        {kids.length > 0 && (
+          <>
+            <H3>{`Inside (${kids.length})`}</H3>
+            <TopicList index={index} ids={kids} />
+          </>
+        )}
+
+        {connections.size > 0 && (
+          <>
+            <H3>Connections</H3>
+            {[...connections].map(([label, items]) => (
+              <div key={label} className="mb-3">
+                <p className="mb-1 text-[13px] text-muted">{label}</p>
+                <TopicList index={index} ids={items.map((i) => i.other.id)} />
               </div>
             ))}
-          </dl>
-        </>
-      )}
+          </>
+        )}
 
-      <H3>Source</H3>
-      {n.spans && n.spans.length > 0 ? (
-        n.spans.map((s) => (
-          <figure
-            key={`${s.page}-${s.quote.slice(0, 24)}`}
-            className="mb-4 border-l-2 border-accent pl-3"
-          >
-            <blockquote className="quote text-[15px] leading-relaxed">{s.quote}</blockquote>
-            <figcaption className="mt-1.5 font-mono text-[13px] text-muted">
-              {spanPlace(s)}
-            </figcaption>
-          </figure>
-        ))
-      ) : (
-        <p className="text-[13px] text-muted">
-          A grouping made for the views. It has no source sentence.
-        </p>
-      )}
-      <button
-        type="button"
-        disabled
-        className="mt-1 h-8 border border-line px-3 font-mono text-[13px] text-icon"
-        title="The PDF reader arrives in M3"
-      >
-        Open in PDF
-      </button>
-
-      {connections.size > 0 && (
-        <>
-          <H3>Connections</H3>
-          {[...connections].map(([label, items]) => (
-            <div key={label} className="mb-4">
-              <p className="mb-1.5 text-[13px] text-muted">{label}</p>
-              <ul className="flex flex-col">
-                {items.map(({ edge, other }) => (
-                  <li key={edge.id}>
-                    <button
-                      type="button"
-                      className="-mt-px w-full border border-line px-3 py-2 text-left hover:bg-hover"
-                      onClick={() => useMap.getState().select(other.id, { fly: true })}
-                    >
-                      <span className="eyebrow block text-[11px]">{TYPE_LABEL[other.type]}</span>
-                      <span className="text-[14px] text-ink">{other.label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </>
-      )}
-
-      <H3>Shown in</H3>
-      <ul className="flex flex-wrap gap-1.5">
-        {viewsOf(n, reachable.has(n.id)).map((v) => (
-          <li
-            key={v}
-            className={`border px-2 py-0.5 font-mono text-[13px] ${v === "mind" ? "border-accent text-accent" : "border-line text-muted"}`}
-          >
-            {VIEW_NAMES[v]}
-          </li>
-        ))}
-      </ul>
-      {layout && !layout.placed.has(n.id) && reachable.has(n.id) && (
-        <p className="mt-3 text-[13px] text-muted">
-          Hidden under a collapsed node. Double-click its parent to open it.
-        </p>
-      )}
+        {hidden && (
+          <p className="mt-6 text-[13px] text-muted">
+            {n.verification?.status === "failed"
+              ? "Hidden on the map because it failed verification. Turn it on under Key."
+              : "Not drawn on the mind map. Prior work belongs to the citation view."}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
-function PaperSummary({ index }: { index: GraphIndex }) {
-  const { paper } = index.graph;
-  const gist = index.byId.get(index.graph.root_id);
-  const authors = paper.authors ?? [];
+function TopicList({ index, ids }: { index: GraphIndex; ids: string[] }) {
   return (
-    <div className="px-5 py-5">
-      <p className="eyebrow">Paper</p>
-      <h2 className="mt-2 text-[19px] leading-snug">{paper.title}</h2>
-      {authors.length > 0 && (
-        <p className="mt-2 text-[13px] text-muted">
-          {authors.slice(0, 3).join(", ")}
-          {authors.length > 3 ? " and others" : ""}
-          {paper.venue ? `, ${paper.venue}` : ""}
-          {paper.year ? ` ${paper.year}` : ""}
-        </p>
-      )}
-      {gist && (
-        <>
-          <H3>Gist</H3>
-          <p className="text-[15px] text-emphasis">{gist.label}</p>
-          {gist.summary && <p className="mt-2 text-[14px] text-body">{gist.summary}</p>}
-        </>
-      )}
-      <H3>Getting around</H3>
-      <ul className="space-y-1.5 text-[13px] text-body">
-        <li>Drag to pan. Scroll or pinch to zoom; zooming in reveals summaries, then quotes.</li>
-        <li>Click a node to select it, shift-click to add more. Esc clears.</li>
-        <li>Double-click a node with a count badge to open it.</li>
-        <li>
-          Arrow keys move between connected nodes. Tab walks by importance. Enter opens details.
-        </li>
-      </ul>
-    </div>
+    <ul className="flex flex-col">
+      {ids.map((id) => {
+        const o = index.byId.get(id);
+        if (!o) return null;
+        return (
+          <li key={id}>
+            <button
+              type="button"
+              className="flex w-full items-start gap-2.5 px-2 py-1.5 text-left hover:bg-hover"
+              onClick={() => useMap.getState().select(id, { fly: true })}
+            >
+              <span
+                className="mt-[7px] size-2 shrink-0 rounded-full"
+                style={{ background: nodeColour(index, id) }}
+              />
+              <span className="text-[14px] text-ink">{o.label}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -1,12 +1,17 @@
 import type { GraphIndex } from "@/lib/graph";
 import { isFailed } from "@/lib/graph";
+import type { Role } from "./style";
 
-export const CARD_W = 240;
-export const CARD_H = 104;
-export const GROUP_H = 72;
-const COL_GAP = 60;
-const ROW_GAP = 14;
-const BRANCH_GAP = 36;
+/** Horizontal gap from a parent to its children, by the parent's role. */
+const H_GAP: Record<Role, number> = { central: 72, main: 44, sub: 30 };
+/** Vertical gap between siblings, by the siblings' role. */
+const V_GAP: Record<Role, number> = { central: 0, main: 28, sub: 6 };
+
+export interface Size {
+  w: number;
+  h: number;
+  role: Role;
+}
 
 export interface Placed {
   id: string;
@@ -14,9 +19,12 @@ export interface Placed {
   y: number;
   w: number;
   h: number;
+  role: Role;
   side: -1 | 0 | 1;
   depth: number;
   parent: string | null;
+  /** The pivot's child this node descends from; its colour is the branch colour. */
+  branch: string | null;
   hiddenChildren: number;
 }
 
@@ -31,25 +39,20 @@ export interface MindLayout {
 export interface MindOptions {
   collapsed: ReadonlySet<string>;
   hideFailed: boolean;
+  sizes: ReadonlyMap<string, Size>;
 }
 
-export function mindPivot(index: GraphIndex): string {
-  return index.graph.nodes.find((n) => n.type === "question")?.id ?? index.graph.root_id;
-}
+/** The gist sits at the centre: the paper's main claim. */
+export const mindPivot = (index: GraphIndex): string => index.graph.root_id;
 
-/** Children as the mind map shows them: the pivot borrows the root's other branches; prior work lives in the citation view. */
+/** Children as the mind map shows them. Prior work lives in the citation view. */
 export function mindChildren(
   index: GraphIndex,
   id: string,
-  opts: Pick<MindOptions, "hideFailed">,
+  opts: { hideFailed: boolean },
 ): string[] {
-  const root = index.graph.root_id;
   const pivot = mindPivot(index);
-  let ids = index.children.get(id) ?? [];
-  if (id === pivot && pivot !== root) {
-    ids = [...(index.children.get(root) ?? []).filter((c) => c !== pivot), ...ids];
-  }
-  return ids.filter((c) => {
+  return (index.children.get(id) ?? []).filter((c) => {
     const n = index.byId.get(c);
     if (!n) return false;
     if (opts.hideFailed && isFailed(n)) return false;
@@ -57,24 +60,20 @@ export function mindChildren(
   });
 }
 
-/** Two layers below the pivot are open; deeper subtrees start collapsed. */
+/** Main topics start closed, so the first screen is the centre and its branches. */
 export function defaultCollapsed(index: GraphIndex): Set<string> {
-  const out = new Set<string>();
   const pivot = mindPivot(index);
-  for (const branch of mindChildren(index, pivot, { hideFailed: false })) {
-    for (const child of mindChildren(index, branch, { hideFailed: false })) {
-      if ((index.children.get(child) ?? []).length > 0) out.add(child);
-    }
-  }
-  return out;
+  return new Set(
+    mindChildren(index, pivot, { hideFailed: false }).filter(
+      (b) => mindChildren(index, b, { hideFailed: false }).length,
+    ),
+  );
 }
 
-const heightOf = (index: GraphIndex, id: string) =>
-  index.byId.get(id)?.synthetic ? GROUP_H : CARD_H;
-
-function countDescendants(index: GraphIndex, id: string, opts: MindOptions): number {
+function countDescendants(index: GraphIndex, id: string, hideFailed: boolean): number {
   let total = 0;
-  for (const c of mindChildren(index, id, opts)) total += 1 + countDescendants(index, c, opts);
+  for (const c of mindChildren(index, id, { hideFailed }))
+    total += 1 + countDescendants(index, c, hideFailed);
   return total;
 }
 
@@ -82,89 +81,87 @@ export function layoutMind(index: GraphIndex, opts: MindOptions): MindLayout {
   const pivot = mindPivot(index);
   const placed = new Map<string, Placed>();
   const links: [string, string][] = [];
+  const sizeOf = (id: string): Size => opts.sizes.get(id) ?? { w: 160, h: 32, role: "sub" };
   const visibleKids = (id: string) => (opts.collapsed.has(id) ? [] : mindChildren(index, id, opts));
 
   const extent = new Map<string, number>();
   const measure = (id: string): number => {
     const kids = visibleKids(id);
-    const own = heightOf(index, id);
+    const gap = kids.length ? V_GAP[sizeOf(kids[0] ?? id).role] : 0;
     const stacked =
-      kids.reduce((sum, k) => sum + measure(k), 0) + Math.max(0, kids.length - 1) * ROW_GAP;
-    const h = Math.max(own, stacked);
+      kids.reduce((sum, k) => sum + measure(k), 0) + Math.max(0, kids.length - 1) * gap;
+    const h = Math.max(sizeOf(id).h, stacked);
     extent.set(id, h);
     return h;
   };
 
-  const place = (id: string, parent: string | null, side: -1 | 1, depth: number, top: number) => {
-    const h = heightOf(index, id);
-    const block = extent.get(id) ?? h;
-    const x = side === 1 ? depth * (CARD_W + COL_GAP) : -depth * (CARD_W + COL_GAP);
+  const place = (id: string, parent: Placed, branch: string, side: -1 | 1, top: number) => {
+    const s = sizeOf(id);
+    const block = extent.get(id) ?? s.h;
+    const gapX = H_GAP[parent.role];
+    const x = side === 1 ? parent.x + parent.w + gapX : parent.x - gapX - s.w;
+    // Subtopics sit with their underline level with the middle of their children.
+    const y = top + (block - s.h) / 2;
     const kids = visibleKids(id);
-    const hidden = opts.collapsed.has(id) ? countDescendants(index, id, opts) : 0;
-    placed.set(id, {
+    const me: Placed = {
       id,
       x,
-      y: top + (block - h) / 2,
-      w: CARD_W,
-      h,
+      y,
+      w: s.w,
+      h: s.h,
+      role: s.role,
       side,
-      depth,
-      parent,
-      hiddenChildren: hidden,
-    });
+      depth: parent.depth + 1,
+      parent: parent.id,
+      branch,
+      hiddenChildren: opts.collapsed.has(id) ? countDescendants(index, id, opts.hideFailed) : 0,
+    };
+    placed.set(id, me);
+    const gap = kids.length ? V_GAP[sizeOf(kids[0] ?? id).role] : 0;
     const stacked =
-      kids.reduce((s, k) => s + (extent.get(k) ?? 0), 0) + Math.max(0, kids.length - 1) * ROW_GAP;
-    let y = top + (block - stacked) / 2;
+      kids.reduce((sum, k) => sum + (extent.get(k) ?? 0), 0) + Math.max(0, kids.length - 1) * gap;
+    let ky = top + (block - stacked) / 2;
     for (const k of kids) {
       links.push([id, k]);
-      place(k, id, side, depth + 1, y);
-      y += (extent.get(k) ?? 0) + ROW_GAP;
+      place(k, me, branch, side, ky);
+      ky += (extent.get(k) ?? 0) + gap;
     }
   };
 
-  const branches = visibleKids(pivot);
-  const sizes = new Map(branches.map((b) => [b, measure(b)]));
-  const left: string[] = [];
-  const right: string[] = [];
-  let leftLoad = 0;
-  let rightLoad = 0;
-  for (const b of [...branches].sort((a, z) => (sizes.get(z) ?? 0) - (sizes.get(a) ?? 0))) {
-    const size = (sizes.get(b) ?? 0) + BRANCH_GAP;
-    if (leftLoad <= rightLoad) {
-      left.push(b);
-      leftLoad += size;
-    } else {
-      right.push(b);
-      rightLoad += size;
-    }
-  }
-  const sides = [left, right];
-  for (const list of sides) list.sort((a, z) => branches.indexOf(a) - branches.indexOf(z));
-
-  const pivotH = heightOf(index, pivot);
-  sides.forEach((list, i) => {
-    const side = i === 0 ? -1 : 1;
-    const total =
-      list.reduce((s, b) => s + (sizes.get(b) ?? 0), 0) + Math.max(0, list.length - 1) * BRANCH_GAP;
-    let y = -total / 2;
-    for (const b of list) {
-      links.push([pivot, b]);
-      place(b, pivot, side, 1, y);
-      y += (sizes.get(b) ?? 0) + BRANCH_GAP;
-    }
-  });
-  const pivotHidden = opts.collapsed.has(pivot) ? countDescendants(index, pivot, opts) : 0;
-  placed.set(pivot, {
+  const ps = sizeOf(pivot);
+  const root: Placed = {
     id: pivot,
-    x: 0,
-    y: -pivotH / 2,
-    w: CARD_W,
-    h: pivotH,
+    x: -ps.w / 2,
+    y: -ps.h / 2,
+    w: ps.w,
+    h: ps.h,
+    role: ps.role,
     side: 0,
     depth: 0,
     parent: null,
-    hiddenChildren: pivotHidden,
-  });
+    branch: null,
+    hiddenChildren: opts.collapsed.has(pivot) ? countDescendants(index, pivot, opts.hideFailed) : 0,
+  };
+  placed.set(pivot, root);
+
+  const branches = visibleKids(pivot);
+  const sizes = new Map(branches.map((b) => [b, measure(b)]));
+  const sideOf = branchSides(index, opts.hideFailed);
+  const right = branches.filter((b) => sideOf.get(b) !== -1);
+  const left = branches.filter((b) => sideOf.get(b) === -1);
+  for (const [list, side] of [
+    [right, 1],
+    [left, -1],
+  ] as const) {
+    const total =
+      list.reduce((s, b) => s + (sizes.get(b) ?? 0), 0) + Math.max(0, list.length - 1) * V_GAP.main;
+    let y = -total / 2;
+    for (const b of list) {
+      links.push([pivot, b]);
+      place(b, root, b, side, y);
+      y += (sizes.get(b) ?? 0) + V_GAP.main;
+    }
+  }
 
   let minX = 0;
   let maxX = 0;
@@ -177,4 +174,28 @@ export function layoutMind(index: GraphIndex, opts: MindOptions): MindLayout {
     maxY = Math.max(maxY, p.y + p.h);
   }
   return { pivot, placed, links, width: maxX - minX, height: maxY - minY };
+}
+
+/**
+ * Which side each branch grows on, balanced by full subtree size so that opening or closing
+ * a branch never moves it across the centre. The right side fills first, clockwise from the top.
+ */
+export function branchSides(index: GraphIndex, hideFailed: boolean): Map<string, -1 | 1> {
+  const pivot = mindPivot(index);
+  const branches = mindChildren(index, pivot, { hideFailed });
+  const weight = new Map(branches.map((b) => [b, 1 + countDescendants(index, b, hideFailed)]));
+  const out = new Map<string, -1 | 1>();
+  let right = 0;
+  let left = 0;
+  for (const b of [...branches].sort((a, z) => (weight.get(z) ?? 0) - (weight.get(a) ?? 0))) {
+    const w = weight.get(b) ?? 1;
+    if (right <= left) {
+      out.set(b, 1);
+      right += w;
+    } else {
+      out.set(b, -1);
+      left += w;
+    }
+  }
+  return out;
 }

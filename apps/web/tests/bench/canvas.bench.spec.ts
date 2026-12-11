@@ -20,8 +20,7 @@ test.setTimeout(120_000);
 
 test(`60 fps pan and zoom at ${NODES} nodes`, async ({ page }) => {
   const t0 = Date.now();
-  // One extra: the gist is not drawn, since the mind map centres on the question.
-  await openMap(page, `?synthetic=${NODES + 1}&seed=1&bench=1`);
+  await openMap(page, `?synthetic=${NODES}&seed=1&bench=1`);
   const loadMs = Date.now() - t0;
   const gpu = await renderer(page);
 
@@ -32,7 +31,7 @@ test(`60 fps pan and zoom at ${NODES} nodes`, async ({ page }) => {
   expect(counts.placed).toBe(NODES);
   expect(counts.edges).toBeGreaterThanOrEqual(4800);
 
-  const scenarios = ["pan-labels", "pan-overview", "zoom-sweep", "pan-summaries"] as const;
+  const scenarios = ["pan-map", "pan-overview", "zoom-sweep", "pan-close"] as const;
   const runs: Run[] = [];
   for (const scenario of scenarios) {
     const result = await page.evaluate(
@@ -58,14 +57,13 @@ test(`60 fps pan and zoom at ${NODES} nodes`, async ({ page }) => {
             last = now;
             const t = (now - start) / 1000;
             const k = t / seconds;
-            if (scenario === "pan-labels")
+            if (scenario === "pan-map")
               api.setView(cx + Math.sin(k * 6.28) * 1500, minY + (maxY - minY) * k, 0.6);
             if (scenario === "pan-overview")
               api.setView(cx + Math.sin(k * 6.28) * 2000, cy + Math.cos(k * 6.28) * 3000, 0.1);
             if (scenario === "zoom-sweep")
               api.setView(cx, cy, 0.05 * 40 ** (0.5 - 0.5 * Math.cos(k * 6.28)));
-            if (scenario === "pan-summaries")
-              api.setView(cx + 600 * k, minY + (maxY - minY) * k, 2);
+            if (scenario === "pan-close") api.setView(cx + 600 * k, minY + (maxY - minY) * k, 2);
             if (t < seconds) requestAnimationFrame(tick);
             else resolve({ times });
           };

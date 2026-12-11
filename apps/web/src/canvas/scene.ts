@@ -2,36 +2,64 @@ import type { GraphIndex } from "@/lib/graph";
 import { isUnverified } from "@/lib/graph";
 import type { Edge } from "@/types/papergraph";
 import type { MindLayout, Placed } from "@/views/mind/layout";
-import type { Palette } from "./palette";
+import { mindChildren } from "@/views/mind/layout";
+import { ROLES } from "@/views/mind/style";
+import { branchKey, type Palette } from "./palette";
+
+export type NodeKind = "box" | "underline";
 
 export interface NodeVisual {
   id: string;
   rect: Placed;
+  kind: NodeKind;
   fill: string;
+  fillAlpha: number;
+  /** Border of a box, or the underline of a subtopic. */
   stroke: string;
-  strokePx: number;
+  ring: "none" | "neighbour" | "selected";
   text: string;
-  textMuted: string;
+  /** Label colour when drawn on the page beside the node (overview tier). */
+  farText: string;
   alpha: number;
   dashed: boolean;
-  topRulePx: number;
+  radius: number;
   contribution: boolean;
-  group: boolean;
-  selected: boolean;
   importance: number;
-  hasVisibleChildren: boolean;
+  selected: boolean;
+  lines: string[];
+  branchLine: string;
+}
+
+export interface Badge {
+  /** The node it toggles. */
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+  label: string;
+  colour: string;
+  alpha: number;
 }
 
 export type DashStyle = "solid" | "dashed" | "dotted" | "dashdot";
 
-export interface EdgeVisual {
+export interface Ribbon {
   key: string;
-  from: Placed;
-  to: Placed;
+  from: string;
+  to: string;
+  color: string;
+  alpha: number;
+  w0: number;
+  w1: number;
+}
+
+export interface Relation {
+  key: string;
+  from: string;
+  to: string;
   color: string;
   alpha: number;
   dash: DashStyle;
-  tree: boolean;
 }
 
 export const EDGE_STYLE: Record<Edge["type"], { dash: DashStyle; strength: number }> = {
@@ -45,21 +73,44 @@ export const EDGE_STYLE: Record<Edge["type"], { dash: DashStyle; strength: numbe
   illustrates: { dash: "dotted", strength: 0.8 },
 };
 
-const DIM = 0.3;
+const DIM = 0.35;
+const BADGE_R = 10;
 
 export interface SceneInput {
   index: GraphIndex;
   layout: MindLayout;
+  lines: ReadonlyMap<string, { lines: string[] }>;
   palette: Palette;
   selected: readonly string[];
   hovered: string | null;
+  hideFailed?: boolean;
   allEdges?: boolean;
 }
 
 export interface Scene {
   nodes: NodeVisual[];
-  edges: EdgeVisual[];
+  badges: Badge[];
+  ribbons: Ribbon[];
+  relations: Relation[];
   focus: Set<string> | null;
+}
+
+/** Where a node's children connect: the outer edge of a box, or the outer end of an underline. */
+export function outAnchor(p: Placed, side: -1 | 1): [number, number] {
+  const x = side === 1 ? p.x + p.w : p.x;
+  return p.role === "sub" ? [x, p.y + p.h] : [x, p.y + p.h / 2];
+}
+
+/** Where a node's incoming line arrives: the inner edge of a box, or the inner end of an underline. */
+export function inAnchor(p: Placed): [number, number] {
+  const x = p.side === -1 ? p.x + p.w : p.x;
+  return p.role === "sub" ? [x, p.y + p.h] : [x, p.y + p.h / 2];
+}
+
+export function badgeCentre(p: Placed): [number, number] {
+  const side = p.side === 0 ? 1 : p.side;
+  const [x, y] = outAnchor(p, side);
+  return [x + side * (BADGE_R + 3), y];
 }
 
 function pathToPivot(layout: MindLayout, id: string): string[] {
@@ -69,14 +120,8 @@ function pathToPivot(layout: MindLayout, id: string): string[] {
   return out;
 }
 
-export function buildScene({
-  index,
-  layout,
-  palette: p,
-  selected,
-  hovered,
-  allEdges,
-}: SceneInput): Scene {
+export function buildScene(input: SceneInput): Scene {
+  const { index, layout, lines, palette: p, selected, hovered, allEdges } = input;
   const sel = new Set(selected.filter((id) => layout.placed.has(id)));
   const neighbours = new Set<string>();
   const path = new Set<string>();
@@ -85,103 +130,103 @@ export function buildScene({
       neighbours.add(e.source === id ? e.target : e.source);
     const placed = layout.placed.get(id);
     if (placed?.parent) neighbours.add(placed.parent);
-    for (const [a, b] of layout.links) {
-      if (a === id) neighbours.add(b);
-    }
+    for (const [a, b] of layout.links) if (a === id) neighbours.add(b);
     for (const x of pathToPivot(layout, id)) path.add(x);
   }
   const focus = sel.size ? new Set([...sel, ...neighbours, ...path]) : null;
+  const dim = (id: string) => (focus && !focus.has(id) ? DIM : 1);
+  const colourOf = (pl: Placed) =>
+    p.branch[branchKey(pl.branch ? index.byId.get(pl.branch)?.type : undefined)];
+  const expanded = new Set(layout.links.map(([a]) => a));
 
-  const parents = new Set(layout.links.map(([a]) => a));
   const nodes: NodeVisual[] = [];
+  const badges: Badge[] = [];
   for (const rect of layout.placed.values()) {
     const n = index.byId.get(rect.id);
     if (!n) continue;
     const isSel = sel.has(rect.id);
-    const isNeighbour = !isSel && neighbours.has(rect.id);
-    const group = Boolean(n.synthetic);
-    const pale = n.type === "gist" || n.type === "question";
-    let fill = group ? p.subtle : pale ? p.accentPale : p.surface;
-    if (rect.id === hovered && !isSel) fill = p.hover;
-    if (isSel) fill = p.accent;
+    const isHover = rect.id === hovered && !isSel;
+    const colour = colourOf(rect);
+    const central = rect.role === "central";
+    const sub = rect.role === "sub";
     nodes.push({
       id: rect.id,
       rect,
-      fill,
-      stroke:
-        isSel || isNeighbour
-          ? p.accent
-          : group
-            ? p.subtle
-            : n.type === "prior_work"
-              ? p.line
-              : p.lineStrong,
-      strokePx: isNeighbour ? 2 : 1,
-      text: isSel ? p.onAccent : p.ink,
-      textMuted: isSel ? p.onAccent : p.muted,
-      alpha: focus && !focus.has(rect.id) ? DIM : 1,
+      kind: sub ? "underline" : "box",
+      fill: central ? p.ink : sub ? (isSel ? p.accentPale : p.hover) : colour.fill,
+      fillAlpha: sub ? (isSel || isHover ? 1 : 0) : 1,
+      stroke: sub ? colour.line : central ? p.page : p.onBranch,
+      ring: isSel ? "selected" : isHover && !sub ? "neighbour" : "none",
+      text: central ? p.page : sub ? p.ink : p.onBranch,
+      farText: isSel ? p.accent : p.ink,
+      alpha: dim(rect.id),
       dashed: isUnverified(n),
-      topRulePx: n.type === "result" && !isSel ? 3 : 0,
+      radius: ROLES[rect.role].radius,
       contribution: Boolean(n.contribution),
-      group,
-      selected: isSel,
       importance: n.importance,
-      hasVisibleChildren: parents.has(rect.id),
+      selected: isSel,
+      lines: lines.get(rect.id)?.lines ?? [n.label],
+      branchLine: central ? p.ink : colour.line,
     });
+
+    const hasKids =
+      mindChildren(index, rect.id, { hideFailed: input.hideFailed ?? true }).length > 0;
+    const showCollapse =
+      hasKids && expanded.has(rect.id) && (isSel || rect.id === hovered) && !central;
+    if (rect.hiddenChildren > 0 || showCollapse) {
+      const [x, y] = badgeCentre(rect);
+      badges.push({
+        id: rect.id,
+        x,
+        y,
+        r: BADGE_R,
+        label: rect.hiddenChildren > 0 ? String(rect.hiddenChildren) : "−",
+        colour: central ? p.ink : colour.line,
+        alpha: dim(rect.id),
+      });
+    }
   }
 
-  const edges: EdgeVisual[] = [];
+  const ribbons: Ribbon[] = [];
   for (const [a, b] of layout.links) {
     const from = layout.placed.get(a);
     const to = layout.placed.get(b);
     if (!from || !to) continue;
+    const width =
+      from.role === "central" ? [5, 2.6] : from.role === "main" ? [2.4, 1.8] : [1.8, 1.8];
     const onPath = path.has(a) && path.has(b);
-    edges.push({
-      key: `t:${a}>${b}`,
-      from,
-      to,
-      color: onPath ? p.accent : p.lineStrong,
+    ribbons.push({
+      key: `${a}>${b}`,
+      from: a,
+      to: b,
+      color: colourOf(to).line,
       alpha: focus && !onPath && !(focus.has(a) && focus.has(b)) ? DIM : 1,
-      dash: "solid",
-      tree: true,
+      w0: width[0] ?? 2,
+      w1: width[1] ?? 2,
     });
   }
-  const relations = allEdges
-    ? index.graph.edges.filter(
-        (e) => e.type !== "contains" && !sel.has(e.source) && !sel.has(e.target),
-      )
-    : [];
-  for (const e of relations) {
-    const from = layout.placed.get(e.source);
-    const to = layout.placed.get(e.target);
-    if (!from || !to) continue;
-    edges.push({
-      key: `e:${e.id}`,
-      from,
-      to,
-      color: p.line,
-      alpha: focus ? DIM : 0.8,
+
+  const relations: Relation[] = [];
+  const seen = new Set<string>();
+  const addRelation = (e: Edge, color: string, alpha: number) => {
+    if (e.type === "contains" || seen.has(e.id)) return;
+    if (!layout.placed.has(e.source) || !layout.placed.has(e.target)) return;
+    seen.add(e.id);
+    relations.push({
+      key: e.id,
+      from: e.source,
+      to: e.target,
+      color,
+      alpha,
       dash: EDGE_STYLE[e.type].dash,
-      tree: false,
     });
-  }
+  };
   for (const id of sel) {
     for (const e of index.edgesOf.get(id) ?? []) {
-      if (e.type === "contains") continue;
-      const from = layout.placed.get(e.source);
-      const to = layout.placed.get(e.target);
-      if (!from || !to) continue;
-      const style = EDGE_STYLE[e.type];
-      edges.push({
-        key: `e:${e.id}`,
-        from,
-        to,
-        color: p.accent,
-        alpha: style.strength * (0.45 + 0.55 * (e.confidence ?? 1)),
-        dash: style.dash,
-        tree: false,
-      });
+      addRelation(e, p.accent, EDGE_STYLE[e.type].strength * (0.45 + 0.55 * (e.confidence ?? 1)));
     }
   }
-  return { nodes, edges, focus };
+  if (allEdges) for (const e of index.graph.edges) addRelation(e, p.lineStrong, focus ? DIM : 0.7);
+
+  return { nodes, badges, ribbons, relations, focus };
 }

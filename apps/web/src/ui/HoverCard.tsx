@@ -5,11 +5,12 @@ import { useMapApi } from "@/canvas/api";
 import { statusText } from "@/lib/describe";
 import { type GraphIndex, TYPE_LABEL } from "@/lib/graph";
 import { useMap } from "@/state/store";
+import { nodeColour } from "./colour";
 
 const DELAY_MS = 300;
-const WIDTH = 300;
+const WIDTH = 320;
 
-/** DOM preview beside a hovered node at the zoom tiers where the card itself is too small to read. */
+/** The summary and source of a hovered topic; the map itself shows only titles. */
 export function HoverCard({ index }: { index: GraphIndex }) {
   const hovered = useMap((s) => (s.hovered && !s.selected.includes(s.hovered) ? s.hovered : null));
   const api = useMapApi();
@@ -27,16 +28,14 @@ export function HoverCard({ index }: { index: GraphIndex }) {
     if (!shown) return;
     let raf = 0;
     const place = () => {
-      const map = api.current;
-      const r = map?.project(shown);
-      const bounds = document.querySelector("[data-testid=canvas]")?.getBoundingClientRect();
-      const tier = map?.tier();
-      if (!r || !bounds || tier === "near" || tier === "close") {
+      const r = api.current?.project(shown);
+      const bounds = document.querySelector("[data-testid=free-area]")?.getBoundingClientRect();
+      if (!r || !bounds) {
         setPos(null);
       } else {
-        const fitsRight = r.x + r.w + 12 + WIDTH <= bounds.right - 8;
-        const left = Math.max(bounds.left + 8, fitsRight ? r.x + r.w + 12 : r.x - WIDTH - 12);
-        const top = Math.min(Math.max(bounds.top + 8, r.y), bounds.bottom - 200);
+        const fitsRight = r.x + r.w + 14 + WIDTH <= bounds.right - 8;
+        const left = Math.max(bounds.left + 8, fitsRight ? r.x + r.w + 14 : r.x - WIDTH - 14);
+        const top = Math.min(Math.max(bounds.top + 8, r.y), bounds.bottom - 220);
         setPos((p) => (p && p.left === left && p.top === top ? p : { left, top }));
       }
       raf = requestAnimationFrame(place);
@@ -56,13 +55,14 @@ export function HoverCard({ index }: { index: GraphIndex }) {
       className="pointer-events-none fixed z-20 border border-line-strong bg-surface px-4 py-3"
       style={{ left: pos.left, top: pos.top, width: WIDTH }}
     >
-      <p className="eyebrow text-[11px]">
+      <p className="flex items-center gap-2 text-[13px] text-muted">
+        <span className="size-2 rounded-full" style={{ background: nodeColour(index, n.id) }} />
         {TYPE_LABEL[n.type]}
         {status ? ` · ${status}` : ""}
       </p>
-      <p className="mt-1 text-[14px] leading-snug text-ink">{n.label}</p>
-      {n.summary && <p className="mt-1.5 line-clamp-3 text-[13px] text-body">{n.summary}</p>}
-      {span && <p className="quote mt-2 line-clamp-2 text-[13px]">{span.quote}</p>}
+      <p className="mt-1 text-[15px] leading-snug font-medium text-ink">{n.label}</p>
+      {n.summary && <p className="mt-1.5 line-clamp-4 text-[14px] text-body">{n.summary}</p>}
+      {span && <p className="quote mt-2 line-clamp-3 text-[14px]">{span.quote}</p>}
     </div>
   );
 }

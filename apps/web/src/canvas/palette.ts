@@ -1,3 +1,21 @@
+import type { NodeType } from "@/types/papergraph";
+
+export const BRANCHES = [
+  "question",
+  "claim",
+  "method",
+  "result",
+  "limitation",
+  "definition",
+  "other",
+] as const;
+export type BranchKey = (typeof BRANCHES)[number];
+
+export interface BranchColour {
+  line: string;
+  fill: string;
+}
+
 export interface Palette {
   page: string;
   surface: string;
@@ -13,9 +31,28 @@ export interface Palette {
   accent: string;
   accentPale: string;
   onAccent: string;
+  onBranch: string;
+  branch: Record<BranchKey, BranchColour>;
 }
 
-const VARS: Record<keyof Palette, string> = {
+const BRANCH_OF: Partial<Record<NodeType, BranchKey>> = {
+  question: "question",
+  claim: "claim",
+  method: "method",
+  result: "result",
+  figure: "result",
+  limitation: "limitation",
+  definition: "definition",
+};
+
+export const branchKey = (type: NodeType | undefined): BranchKey =>
+  (type && BRANCH_OF[type]) || "other";
+
+/** CSS colour for a branch, for DOM code that wants the same hue as the canvas. */
+export const branchVar = (key: BranchKey, part: "line" | "fill" = "line") =>
+  `var(--b-${key}-${part})`;
+
+const VARS = {
   page: "--g1",
   surface: "--g2",
   subtle: "--g3",
@@ -30,14 +67,16 @@ const VARS: Record<keyof Palette, string> = {
   accent: "--accent",
   accentPale: "--accent-pale",
   onAccent: "--on-accent",
-};
+  onBranch: "--b-on",
+} as const;
 
 /** The canvas reads the same CSS tokens as the DOM, so one stylesheet themes both. */
 export function readPalette(el: Element = document.documentElement): Palette {
   const css = getComputedStyle(el);
-  const out = {} as Palette;
-  for (const [key, v] of Object.entries(VARS) as [keyof Palette, string][]) {
-    out[key] = css.getPropertyValue(v).trim() || "#888888";
-  }
-  return out;
+  const get = (v: string) => css.getPropertyValue(v).trim() || "#888888";
+  const out = {} as Omit<Palette, "branch">;
+  for (const [key, v] of Object.entries(VARS) as [keyof typeof VARS, string][]) out[key] = get(v);
+  const branch = {} as Palette["branch"];
+  for (const b of BRANCHES) branch[b] = { line: get(`--b-${b}-line`), fill: get(`--b-${b}-fill`) };
+  return { ...out, branch };
 }

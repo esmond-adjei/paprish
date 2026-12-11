@@ -18,6 +18,22 @@
   --accent: #1240e0;
   --accent-pale: #eef2ff;
   --on-accent: #ffffff;
+  /* Branch hues: line for connectors and underlines, fill for main topics, on for text on the fill. */
+  --b-question-line: #8b68dd;
+  --b-question-fill: #5a35b0;
+  --b-claim-line: #2a9d8f;
+  --b-claim-fill: #0b6b62;
+  --b-method-line: #b9801a;
+  --b-method-fill: #8a560a;
+  --b-result-line: #4f9e47;
+  --b-result-fill: #2c6b27;
+  --b-limitation-line: #d65a4f;
+  --b-limitation-fill: #a3362c;
+  --b-definition-line: #c160a8;
+  --b-definition-fill: #8c3a76;
+  --b-other-line: #8a8a8a;
+  --b-other-fill: #5c5c5c;
+  --b-on: #ffffff;
   color-scheme: light;
 }
 
@@ -37,6 +53,21 @@
     --accent: #7d97ff;
     --accent-pale: #141b38;
     --on-accent: #0c0c0c;
+    --b-question-line: #9d84ea;
+    --b-question-fill: #b9a5f5;
+    --b-claim-line: #3fb6a7;
+    --b-claim-fill: #7fdccf;
+    --b-method-line: #d9a043;
+    --b-method-fill: #f0c77d;
+    --b-result-line: #6cbb63;
+    --b-result-fill: #a6dd9e;
+    --b-limitation-line: #e9776c;
+    --b-limitation-fill: #ffaca4;
+    --b-definition-line: #d47dbc;
+    --b-definition-fill: #f0b2de;
+    --b-other-line: #8f8f8f;
+    --b-other-fill: #cfcfcf;
+    --b-on: #0c0c0c;
     color-scheme: dark;
   }
 }
@@ -56,6 +87,21 @@
   --accent: #7d97ff;
   --accent-pale: #141b38;
   --on-accent: #0c0c0c;
+  --b-question-line: #9d84ea;
+  --b-question-fill: #b9a5f5;
+  --b-claim-line: #3fb6a7;
+  --b-claim-fill: #7fdccf;
+  --b-method-line: #d9a043;
+  --b-method-fill: #f0c77d;
+  --b-result-line: #6cbb63;
+  --b-result-fill: #a6dd9e;
+  --b-limitation-line: #e9776c;
+  --b-limitation-fill: #ffaca4;
+  --b-definition-line: #d47dbc;
+  --b-definition-fill: #f0b2de;
+  --b-other-line: #8f8f8f;
+  --b-other-fill: #cfcfcf;
+  --b-on: #0c0c0c;
   color-scheme: dark;
 }
 

@@ -63,15 +63,11 @@ export function declutter(labels: Label[], zoom: number, dots: Box[] = []): Item
   return kept;
 }
 
-/** Screen box of a far-tier dot centred on a card rect in layout space. */
-export function dotBox(
+/** Screen box of a node rect (layout space) at the given zoom; labels must not cover other nodes. */
+export function nodeBox(
   r: { x: number; y: number; w: number; h: number },
   zoom: number,
-  px: number,
   owner: string,
 ): Box {
-  const cx = (r.x + r.w / 2) * zoom;
-  const cy = (r.y + r.h / 2) * zoom;
-  const h = px / 2;
-  return { x0: cx - h, y0: cy - h, x1: cx + h, y1: cy + h, owner };
+  return { x0: r.x * zoom, y0: r.y * zoom, x1: (r.x + r.w) * zoom, y1: (r.y + r.h) * zoom, owner };
 }

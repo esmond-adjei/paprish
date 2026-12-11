@@ -8,35 +8,42 @@ const visual = (i: number): NodeVisual => ({
     id: `n${i}`,
     x: i,
     y: 0,
-    w: 240,
-    h: 104,
+    w: 180,
+    h: 30,
     side: 1,
-    depth: 1,
+    depth: 2,
     parent: null,
     hiddenChildren: 0,
+    role: "sub",
+    branch: "b",
   },
+  kind: "underline",
   fill: "#ffffff",
-  stroke: "#d2d2d2",
-  strokePx: 1,
+  fillAlpha: 0,
+  stroke: "#2a9d8f",
+  ring: "none",
   text: "#161616",
-  textMuted: "#6b6b6b",
+  farText: "#161616",
   alpha: 1,
   dashed: false,
-  topRulePx: 0,
+  radius: 5,
   contribution: false,
-  group: false,
-  selected: false,
   importance: 0.5,
-  hasVisibleChildren: false,
+  selected: false,
+  lines: [`Topic ${i}`],
+  branchLine: "#2a9d8f",
 });
 
 describe("node mesh", () => {
   it("swaps in a fresh geometry when it outgrows its buffers, so three never caps the instance count", () => {
     const m = new NodeMesh();
-    m.setStyles(Array.from({ length: 20 }, (_, i) => visual(i)));
+    m.setStyles(
+      Array.from({ length: 20 }, (_, i) => visual(i)),
+      [],
+    );
     const small = m.mesh.geometry;
     const many = Array.from({ length: 1617 }, (_, i) => visual(i));
-    m.setStyles(many);
+    m.setStyles(many, []);
     m.setRects(
       new Float32Array(many.flatMap((v) => [v.rect.x, v.rect.y, v.rect.w, v.rect.h])),
       many.length,

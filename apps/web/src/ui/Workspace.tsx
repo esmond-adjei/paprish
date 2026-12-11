@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type MapApi, MapApiContext } from "@/canvas/api";
+import { loadMeasureFonts } from "@/canvas/engine/fonts";
 import { buildScene } from "@/canvas/scene";
 import { announce } from "@/lib/describe";
 import { ancestors, indexGraph } from "@/lib/graph";
@@ -11,12 +12,18 @@ import { primarySelection, useMap } from "@/state/store";
 import type { PaperGraph } from "@/types/papergraph";
 import { defaultCollapsed, mindChildren, mindPivot } from "@/views/mind/layout";
 import { type Direction, importanceOrder, step } from "@/views/mind/navigate";
+import { measureMind } from "@/views/mind/style";
 import { useMindLayout } from "@/views/mind/useMindLayout";
+import { Breadcrumbs } from "./Breadcrumbs";
+import { Hint } from "./Hint";
 import { HoverCard } from "./HoverCard";
 import { Inspector } from "./Inspector";
+import { KeyPanel } from "./KeyPanel";
 import { Outline } from "./Outline";
-import { Toolbar } from "./Toolbar";
+import { SearchPalette } from "./SearchPalette";
+import { TopBar } from "./TopBar";
 import { useTheme } from "./useTheme";
+import { ZoomControls } from "./ZoomControls";
 
 const Stage = dynamic(() => import("@/canvas/Stage").then((m) => m.Stage), { ssr: false });
 
@@ -26,6 +33,14 @@ const ARROWS: Record<string, Direction> = {
   ArrowUp: "up",
   ArrowDown: "down",
 };
+
+const OUTLINE_W = 320;
+const DRAWER_W = 400;
+
+const typing = (t: EventTarget | null) =>
+  (t instanceof HTMLInputElement && !["checkbox", "radio", "button"].includes(t.type)) ||
+  t instanceof HTMLTextAreaElement ||
+  (t instanceof HTMLElement && t.isContentEditable);
 
 export interface WorkspaceProps {
   graph: PaperGraph;
@@ -42,18 +57,38 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
   const selected = useMap((s) => s.selected);
   const hovered = useMap((s) => s.hovered);
   const flyTick = useMap((s) => s.flyTick);
+  const framing = useMap((s) => s.framing);
+  const outlineOpen = useMap((s) => s.outlineOpen);
   const primary = useMap(primarySelection);
   const palette = useTheme();
-  const layout = useMindLayout(graph, collapsed, hideFailed, ready);
+  const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(null);
+  const layout = useMindLayout(graph, sizes, collapsed, hideFailed, ready);
   const api = useRef<MapApi | null>(null);
-  const flown = useRef(0);
   const [message, setMessage] = useState("");
+  const drawerOpen = selected.length > 0;
+  const insets = { left: outlineOpen ? OUTLINE_W : 0, right: drawerOpen ? DRAWER_W : 0 };
 
   useEffect(() => {
     useMap
       .getState()
       .load(graphKey, bench ? new Set() : defaultCollapsed(index), { allEdges: bench });
   }, [graphKey, index, bench]);
+
+  useEffect(() => {
+    let alive = true;
+    setSizes(null);
+    loadMeasureFonts().then(() => {
+      if (alive)
+        setSizes(
+          measureMind(index, mindPivot(index), (id) =>
+            mindChildren(index, id, { hideFailed: false }),
+          ),
+        );
+    });
+    return () => {
+      alive = false;
+    };
+  }, [index]);
 
   const reachable = useMemo(() => {
     const out = new Set<string>();
@@ -67,10 +102,19 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
 
   const scene = useMemo(
     () =>
-      layout && palette
-        ? buildScene({ index, layout, palette, selected, hovered, allEdges })
+      layout && palette && sizes
+        ? buildScene({
+            index,
+            layout,
+            lines: sizes,
+            palette,
+            selected,
+            hovered,
+            hideFailed,
+            allEdges,
+          })
         : null,
-    [index, layout, palette, selected, hovered, allEdges],
+    [index, layout, sizes, palette, selected, hovered, hideFailed, allEdges],
   );
 
   useEffect(() => {
@@ -78,12 +122,6 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
     const hiddenBy = ancestors(index, primary).filter((a) => collapsed.has(a));
     if (hiddenBy.length) useMap.getState().expand(hiddenBy);
   }, [primary, index, collapsed]);
-
-  useEffect(() => {
-    if (!primary || !layout || flyTick === flown.current || !layout.placed.has(primary)) return;
-    flown.current = flyTick;
-    api.current?.flyTo(primary);
-  }, [primary, layout, flyTick]);
 
   useEffect(() => {
     const n = primary ? index.byId.get(primary) : undefined;
@@ -96,14 +134,27 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" && !(e.target instanceof HTMLInputElement))
-        useMap.getState().select(null);
+      const store = useMap.getState();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        store.setPanel(store.panel === "search" ? null : "search");
+        return;
+      }
+      if (typing(e.target)) return;
+      if (e.key === "/" && !store.panel) {
+        e.preventDefault();
+        store.setPanel("search");
+      } else if (e.key === "Escape") {
+        if (store.panel) store.setPanel(null);
+        else if (store.selected.length) store.select(null);
+        else if (store.outlineOpen) store.setOutline(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const onCanvasKey = (e: KeyboardEvent<HTMLDivElement>) => {
+  const onCanvasKey = (e: KeyboardEvent<HTMLElement>) => {
     if (!layout || e.altKey || e.ctrlKey || e.metaKey) return;
     const store = useMap.getState();
     const current = primarySelection(store);
@@ -132,9 +183,15 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
         }
         return;
       case " ":
-        if (current && mindChildren(index, current, { hideFailed }).length) {
+        if (
+          current &&
+          mindChildren(index, current, { hideFailed }).length &&
+          current !== layout.pivot
+        ) {
           e.preventDefault();
+          const opening = store.collapsed.has(current);
           store.toggleCollapsed(current);
+          if (opening) store.frameBranch(current);
         }
         return;
       case "+":
@@ -153,17 +210,14 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
   return (
     <MapApiContext value={api}>
       <div className="flex h-dvh flex-col overflow-hidden bg-page">
-        <Toolbar graph={graph} shown={layout?.placed.size ?? 0} />
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[300px_minmax(0,1fr)_380px]">
-          <aside className="sr-only border-r border-line xl:not-sr-only xl:flex xl:min-h-0 xl:flex-col">
-            <Outline index={index} />
-          </aside>
+        <TopBar graph={graph} />
+        <div className="relative min-h-0 flex-1">
           <section
-            className="relative min-h-0 overflow-hidden outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            className="absolute inset-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas region takes keys for map navigation
             tabIndex={0}
             role="application"
-            aria-label="Mind map. Arrow keys move between connected nodes, Tab walks by importance, Enter opens details, plus and minus zoom."
+            aria-label="Mind map. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom."
             aria-roledescription="mind map"
             onKeyDown={onCanvasKey}
             data-testid="canvas"
@@ -174,20 +228,57 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
                 layout={layout}
                 scene={scene}
                 palette={palette}
+                insets={insets}
+                fly={{ id: primary, tick: flyTick }}
+                framing={framing}
                 continuous={bench}
               />
             ) : (
-              <p className="eyebrow absolute inset-0 grid place-items-center">Laying out</p>
+              <p className="absolute inset-0 grid place-items-center text-[14px] text-muted">
+                Laying out the map
+              </p>
             )}
           </section>
+
           <aside
-            className="hidden min-h-0 overflow-y-auto border-l border-line bg-page md:block"
-            aria-label="Details"
+            className={
+              outlineOpen
+                ? "absolute inset-y-0 left-0 z-20 border-r border-line bg-page"
+                : "sr-only"
+            }
+            style={outlineOpen ? { width: OUTLINE_W } : undefined}
           >
-            <Inspector index={index} layout={layout} reachable={reachable} />
+            <Outline index={index} open={outlineOpen} />
           </aside>
+
+          {drawerOpen && (
+            <aside
+              className="absolute inset-y-0 right-0 z-20 border-l border-line bg-page"
+              style={{ width: DRAWER_W }}
+              aria-label="Details"
+            >
+              <Inspector index={index} layout={layout} />
+            </aside>
+          )}
+
+          <div
+            className="pointer-events-none absolute inset-y-0 z-10 flex flex-col justify-end p-3"
+            style={{ left: insets.left, right: insets.right }}
+            data-testid="free-area"
+          >
+            <div className="flex items-end gap-3">
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                <Hint />
+                <Breadcrumbs index={index} />
+              </div>
+              <ZoomControls />
+            </div>
+          </div>
+
+          <KeyPanel index={index} />
         </div>
         <HoverCard index={index} />
+        <SearchPalette index={index} />
         <p aria-live="polite" className="sr-only" data-testid="live">
           {message}
         </p>

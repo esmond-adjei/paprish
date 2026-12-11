@@ -37,6 +37,30 @@ export async function centreOf(page: Page, id: string) {
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }
 
+export async function badgeOf(page: Page, id: string) {
+  const c = await page.evaluate((nid) => {
+    const p = (window as HookWindow).__paprish as PaprishHook;
+    return p.api.current?.projectBadge(nid) ?? null;
+  }, id);
+  if (!c) throw new Error(`${id} has no badge`);
+  return c;
+}
+
+/** Waits until the camera stops moving. */
+export async function settle(page: Page) {
+  let last = "";
+  for (let i = 0; i < 40; i++) {
+    const now = await page.evaluate(() => {
+      const p = (window as HookWindow).__paprish as PaprishHook;
+      const r = p.api.current?.project(p.index.graph.root_id);
+      return r ? `${r.x.toFixed(1)},${r.y.toFixed(1)},${r.w.toFixed(1)}` : "";
+    });
+    if (now === last) return;
+    last = now;
+    await page.waitForTimeout(80);
+  }
+}
+
 export async function openMap(page: Page, query = "") {
   await page.goto(`/${query}`);
   await page.waitForFunction(() => {

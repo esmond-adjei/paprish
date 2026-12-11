@@ -2,13 +2,11 @@ import type { Object3D } from "three";
 import { FONTS, type FontId, type Item } from "./text";
 import { createBatch, createText, type TroikaBatch, type TroikaText } from "./troika";
 
+/** Every visible string, in one troika batch per font. */
 export class TextLayer {
   readonly root: Object3D;
   private batches: Record<FontId, TroikaBatch>;
-  private live = new Map<
-    string,
-    { t: TroikaText; font: FontId; sig: string; screenConstant: boolean }
-  >();
+  private live = new Map<string, { t: TroikaText; font: FontId; sig: string }>();
 
   constructor(root: Object3D, onSynced: () => void) {
     this.root = root;
@@ -31,7 +29,7 @@ export class TextLayer {
     const wanted = new Set<string>();
     for (const it of items) {
       wanted.add(it.key);
-      const sig = `${it.text}|${it.size}|${it.maxWidth}|${it.lineHeight}|${it.letterSpacing}|${it.anchorX}|${it.anchorY}|${it.screenConstant}`;
+      const sig = `${it.text}|${it.size}|${it.lineHeight}|${it.letterSpacing}|${it.anchorX}|${it.anchorY}|${it.align}`;
       let entry = this.live.get(it.key);
       if (entry && entry.font !== it.font) {
         this.remove(it.key);
@@ -40,28 +38,26 @@ export class TextLayer {
       if (!entry) {
         const t = createText();
         t.font = FONTS[it.font];
-        t.overflowWrap = "break-word";
+        // Text arrives wrapped by the layout, so troika must not wrap again.
+        t.whiteSpace = "nowrap";
+        t.maxWidth = 1e5;
         this.batches[it.font].addText(t);
-        entry = { t, font: it.font, sig: "", screenConstant: it.screenConstant };
+        entry = { t, font: it.font, sig: "" };
         this.live.set(it.key, entry);
       }
       const t = entry.t;
       if (entry.sig !== sig) {
         t.text = it.text;
         t.fontSize = it.size;
-        t.maxWidth = it.screenConstant ? 1e5 : it.maxWidth;
         t.lineHeight = it.lineHeight;
         t.letterSpacing = it.letterSpacing;
         t.anchorX = it.anchorX;
         t.anchorY = it.anchorY;
-        t.clipRect = it.screenConstant
-          ? null
-          : [0, -it.size * it.lineHeight * it.maxLines - 1, it.maxWidth + 2, 2];
+        t.textAlign = it.align;
         entry.sig = sig;
       }
       t.color = it.color;
       t.fillOpacity = it.alpha;
-      entry.screenConstant = it.screenConstant;
       t.position.set(it.x, -it.y, 0);
       if (it.screenConstant) {
         t.scale.setScalar(1 / zoom);

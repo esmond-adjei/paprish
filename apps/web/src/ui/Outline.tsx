@@ -1,8 +1,10 @@
 "use client";
 
+import { X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ancestors, type GraphIndex, isFailed, isUnverified, TYPE_LABEL } from "@/lib/graph";
 import { primarySelection, useMap } from "@/state/store";
+import { nodeColour } from "./colour";
 
 interface Row {
   id: string;
@@ -11,7 +13,7 @@ interface Row {
 }
 
 /** The accessible mirror of the canvas: the contains tree as an ARIA tree, synced with selection. */
-export function Outline({ index }: { index: GraphIndex }) {
+export function Outline({ index, open: visible }: { index: GraphIndex; open: boolean }) {
   const root = index.graph.root_id;
   const primary = useMap(primarySelection);
   const selected = useMap((s) => s.selected);
@@ -121,7 +123,7 @@ export function Outline({ index }: { index: GraphIndex }) {
         aria-level={depth}
         aria-selected={isSel}
         aria-expanded={children.length ? open : undefined}
-        tabIndex={id === active ? 0 : -1}
+        tabIndex={visible && id === active ? 0 : -1}
         data-id={id}
         className="outline-none focus-visible:[&>div]:outline-2 focus-visible:[&>div]:-outline-offset-2 focus-visible:[&>div]:outline-accent"
         onClick={(e) => {
@@ -131,7 +133,7 @@ export function Outline({ index }: { index: GraphIndex }) {
         }}
       >
         <div
-          className={`flex min-h-8 items-start gap-1 pr-3 text-[13px] leading-5 ${isSel ? "bg-accent text-on-accent" : "text-body hover:bg-hover"}`}
+          className={`flex min-h-8 items-start gap-1 pr-3 text-[14px] leading-5 ${isSel ? "bg-accent text-on-accent" : "text-body hover:bg-hover"}`}
           style={{ paddingLeft: 4 + (depth - 1) * 14 }}
         >
           <button
@@ -146,12 +148,12 @@ export function Outline({ index }: { index: GraphIndex }) {
           >
             {open ? "-" : "+"}
           </button>
-          <span className="min-w-0 py-1.5">
+          <span className="flex min-w-0 items-start gap-2 py-1.5">
             <span
-              className={`mr-1.5 font-mono text-[11px] uppercase tracking-wider ${isSel ? "" : "text-muted"}`}
-            >
-              {TYPE_LABEL[n.type]}
-            </span>
+              className="mt-[6px] size-2 shrink-0 rounded-full"
+              style={{ background: isSel ? "currentColor" : nodeColour(index, id) }}
+              aria-hidden
+            />
             <span
               className={
                 isUnverified(n) && !isSel
@@ -159,6 +161,7 @@ export function Outline({ index }: { index: GraphIndex }) {
                   : ""
               }
             >
+              <span className="sr-only">{TYPE_LABEL[n.type]}: </span>
               {n.label}
             </span>
           </span>
@@ -172,10 +175,21 @@ export function Outline({ index }: { index: GraphIndex }) {
   };
 
   return (
-    <nav aria-label="Outline" className="flex min-h-0 flex-col">
-      <h2 className="eyebrow shrink-0 border-b border-line px-4 py-3" id="outline-label">
-        Outline
-      </h2>
+    <nav aria-label="Outline" className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-center border-b border-line py-2 pr-2 pl-4">
+        <h2 className="eyebrow flex-1" id="outline-label">
+          Outline
+        </h2>
+        <button
+          type="button"
+          aria-label="Hide outline"
+          tabIndex={visible ? 0 : -1}
+          className="flex size-8 items-center justify-center text-icon hover:bg-hover hover:text-ink"
+          onClick={() => useMap.getState().setOutline(false)}
+        >
+          <X className="size-[18px]" strokeWidth={1.75} />
+        </button>
+      </div>
       <div
         ref={tree}
         role="tree"

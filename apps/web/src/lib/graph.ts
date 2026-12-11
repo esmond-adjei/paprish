@@ -68,3 +68,13 @@ export const EDGE_LABEL: Record<Edge["type"], [outgoing: string, incoming: strin
   compared_with: ["Compared with", "Compared with"],
   illustrates: ["Illustrates", "Illustrated by"],
 };
+
+/** The gist's child a node descends from (its branch), or null for the gist itself. */
+export function branchOf(index: GraphIndex, id: string): string | null {
+  const root = index.graph.root_id;
+  if (id === root) return null;
+  let cur = id;
+  for (let p = index.parent.get(cur); p !== undefined && p !== root; p = index.parent.get(cur))
+    cur = p;
+  return cur;
+}

@@ -19,21 +19,21 @@ export class PickIndex {
     }
   }
 
-  /** Card under the point, or in dot mode the nearest centre within `radius`. */
+  /** Topic under the point, or with a radius the nearest topic box within it. */
   hit(x: number, y: number, radius = 0): Placed | null {
     if (radius > 0) {
       let best: Placed | null = null;
-      let bestD = radius * radius;
+      let bestD = radius * radius + 1e-9;
       const span = Math.ceil(radius / CELL) + 1;
       const cx0 = Math.floor(x / CELL);
       const cy0 = Math.floor(y / CELL);
       for (let cx = cx0 - span; cx <= cx0 + span; cx++) {
         for (let cy = cy0 - span; cy <= cy0 + span; cy++) {
           for (const r of this.cells.get(`${cx},${cy}`) ?? []) {
-            const dx = r.x + r.w / 2 - x;
-            const dy = r.y + r.h / 2 - y;
+            const dx = Math.max(r.x - x, 0, x - r.x - r.w);
+            const dy = Math.max(r.y - y, 0, y - r.y - r.h);
             const d = dx * dx + dy * dy;
-            if (d <= bestD) {
+            if (d < bestD) {
               bestD = d;
               best = r;
             }

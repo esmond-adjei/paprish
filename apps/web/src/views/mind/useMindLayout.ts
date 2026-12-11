@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PaperGraph } from "@/types/papergraph";
-import type { MindLayout, Placed } from "./layout";
+import type { MindLayout, Placed, Size } from "./layout";
 import type { LayoutRequest } from "./layout.worker";
 
 interface Reply {
@@ -14,9 +14,10 @@ interface Reply {
   height: number;
 }
 
-/** Runs the mind-map layout in a Web Worker so large graphs never block input. */
+/** Runs the mind-map layout in a Web Worker; `sizes` (measured text boxes) must be ready first. */
 export function useMindLayout(
   graph: PaperGraph,
+  sizes: ReadonlyMap<string, Size> | null,
   collapsed: ReadonlySet<string>,
   hideFailed: boolean,
   ready: boolean,
@@ -26,6 +27,7 @@ export function useMindLayout(
   const [layout, setLayout] = useState<MindLayout | null>(null);
 
   useEffect(() => {
+    if (!sizes) return;
     const w = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" });
     w.onmessage = (event: MessageEvent<Reply>) => {
       const r = event.data;
@@ -38,10 +40,10 @@ export function useMindLayout(
         height: r.height,
       });
     };
-    w.postMessage({ kind: "init", graph } satisfies LayoutRequest);
+    w.postMessage({ kind: "init", graph, sizes: [...sizes] } satisfies LayoutRequest);
     setWorker(w);
     return () => w.terminate();
-  }, [graph]);
+  }, [graph, sizes]);
 
   useEffect(() => {
     if (!worker || !ready) return;

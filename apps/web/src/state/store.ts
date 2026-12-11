@@ -1,21 +1,23 @@
 import { create } from "zustand";
 
 export type ThemeChoice = "system" | "light" | "dark";
-export type ViewId = "mind" | "layers" | "argument" | "citations";
+export type Panel = "search" | "key" | null;
 
 export interface MapState {
   graphKey: string | null;
-  view: ViewId;
   selected: string[];
   hovered: string | null;
   collapsed: Set<string>;
   hideFailed: boolean;
   /** Draw every relation, not only the selection's; used by the benchmark. */
   allEdges: boolean;
-  inspectorOpen: boolean;
+  outlineOpen: boolean;
+  panel: Panel;
   theme: ThemeChoice;
   /** Bumped to ask the camera to fly to the primary selection. */
   flyTick: number;
+  /** A node just opened by the user; the workspace frames it with its children once laid out. */
+  framing: string | null;
   inspectorFocusTick: number;
   zoom: number;
   load: (graphKey: string, collapsed: Set<string>, opts?: { allEdges?: boolean }) => void;
@@ -23,9 +25,11 @@ export interface MapState {
   hover: (id: string | null) => void;
   toggleCollapsed: (id: string) => void;
   expand: (ids: Iterable<string>) => void;
+  frameBranch: (id: string | null) => void;
   resetCollapsed: (ids: Set<string>) => void;
-  setInspector: (open: boolean) => void;
   focusInspector: () => void;
+  setOutline: (open: boolean) => void;
+  setPanel: (panel: Panel) => void;
   setTheme: (theme: ThemeChoice) => void;
   setHideFailed: (hide: boolean) => void;
   setZoom: (zoom: number) => void;
@@ -33,15 +37,16 @@ export interface MapState {
 
 export const useMap = create<MapState>()((set) => ({
   graphKey: null,
-  view: "mind",
   selected: [],
   hovered: null,
   collapsed: new Set(),
   hideFailed: true,
   allEdges: false,
-  inspectorOpen: true,
+  outlineOpen: false,
+  panel: null,
   theme: "system",
   flyTick: 0,
+  framing: null,
   inspectorFocusTick: 0,
   zoom: 1,
   load: (graphKey, collapsed, opts = {}) =>
@@ -50,6 +55,7 @@ export const useMap = create<MapState>()((set) => ({
       collapsed,
       selected: [],
       hovered: null,
+      framing: null,
       allEdges: Boolean(opts.allEdges),
       hideFailed: !opts.allEdges,
     }),
@@ -61,7 +67,7 @@ export const useMap = create<MapState>()((set) => ({
           ? s.selected.filter((x) => x !== id)
           : [...s.selected, id]
         : [id];
-      return { selected, inspectorOpen: true, flyTick: opts.fly ? s.flyTick + 1 : s.flyTick };
+      return { selected, flyTick: opts.fly ? s.flyTick + 1 : s.flyTick };
     }),
   hover: (id) => set((s) => (s.hovered === id ? s : { hovered: id })),
   toggleCollapsed: (id) =>
@@ -78,10 +84,11 @@ export const useMap = create<MapState>()((set) => ({
       for (const id of ids) changed = collapsed.delete(id) || changed;
       return changed ? { collapsed } : s;
     }),
+  frameBranch: (framing) => set({ framing }),
   resetCollapsed: (collapsed) => set({ collapsed }),
-  setInspector: (inspectorOpen) => set({ inspectorOpen }),
-  focusInspector: () =>
-    set((s) => ({ inspectorOpen: true, inspectorFocusTick: s.inspectorFocusTick + 1 })),
+  focusInspector: () => set((s) => ({ inspectorFocusTick: s.inspectorFocusTick + 1 })),
+  setOutline: (outlineOpen) => set({ outlineOpen }),
+  setPanel: (panel) => set({ panel }),
   setTheme: (theme) => set({ theme }),
   setHideFailed: (hideFailed) => set({ hideFailed }),
   setZoom: (zoom) => set((s) => (s.zoom === zoom ? s : { zoom })),

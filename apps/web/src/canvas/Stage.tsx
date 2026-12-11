@@ -10,24 +10,35 @@ import { mindChildren } from "@/views/mind/layout";
 import { type MapApi, useMapApi } from "./api";
 import { Engine } from "./engine/engine";
 import { loadMeasureFonts } from "./engine/fonts";
-import { DOT_SIZE_PX } from "./engine/nodes";
 import type { Palette } from "./palette";
 import { PickIndex } from "./picking";
 import type { Scene } from "./scene";
 import { tierOf, ZOOM_MAX, ZOOM_MIN } from "./tiers";
+
+export interface Insets {
+  left: number;
+  right: number;
+}
 
 interface StageProps {
   index: GraphIndex;
   layout: MindLayout;
   scene: Scene;
   palette: Palette;
+  insets: Insets;
+  /** Primary selection and a counter bumped when the camera should fly to it. */
+  fly: { id: string | null; tick: number };
+  /** A node just opened, to frame with its children once they are laid out. */
+  framing: string | null;
   continuous?: boolean;
 }
 
 export function Stage(props: StageProps) {
   return (
+    // legacy + linear: CSS hex colours reach the screen unchanged, matching the DOM around the canvas.
     <Canvas
       orthographic
+      legacy
       linear
       flat
       dpr={[1, 2]}
@@ -45,6 +56,7 @@ export function Stage(props: StageProps) {
 const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PICK_PX = 14;
 
 interface Flight {
   from: { x: number; y: number; zoom: number };
@@ -53,18 +65,39 @@ interface Flight {
   ms: number;
 }
 
-function Bridge({ index, layout, scene, palette }: StageProps) {
+type Camera = OrthographicCamera;
+type FlightRef = { current: Flight | null };
+interface Live {
+  index: GraphIndex;
+  layout: MindLayout;
+  pick: PickIndex;
+  scene: Scene;
+  size: { width: number; height: number };
+  insets: Insets;
+}
+
+/** Opens a collapsed node, or closes an open one, and asks the workspace to frame the result. */
+function toggle(index: GraphIndex, id: string) {
+  const { collapsed, hideFailed, toggleCollapsed, frameBranch } = useMap.getState();
+  if (!mindChildren(index, id, { hideFailed }).length) return;
+  const opening = collapsed.has(id);
+  toggleCollapsed(id);
+  if (opening) frameBranch(id);
+}
+
+function Bridge({ index, layout, scene, palette, insets, fly, framing }: StageProps) {
   const { scene: root, camera, gl, size, invalidate } = useThree();
-  const cam = camera as OrthographicCamera;
+  const cam = camera as Camera;
   const api = useMapApi();
   const flight = useRef<Flight | null>(null);
   const shownLayout = useRef<MindLayout | null>(null);
-  const engine = useMemo(() => new Engine(index, () => invalidate()), [index, invalidate]);
+  const flown = useRef(0);
+  const engine = useMemo(() => new Engine(() => invalidate()), [invalidate]);
   const pick = useMemo(() => new PickIndex(layout.placed.values()), [layout]);
-  const live = useRef({ index, layout, pick, size });
+  const live = useRef<Live>({ index, layout, pick, scene, size, insets });
 
   useEffect(() => {
-    live.current = { index, layout, pick, size };
+    live.current = { index, layout, pick, scene, size, insets };
   });
 
   useEffect(() => {
@@ -76,14 +109,14 @@ function Bridge({ index, layout, scene, palette }: StageProps) {
   }, [engine, root]);
 
   useEffect(() => {
-    let live = true;
+    let alive = true;
     loadMeasureFonts().then(() => {
-      if (!live) return;
+      if (!alive) return;
       engine.refreshText();
       invalidate();
     });
     return () => {
-      live = false;
+      alive = false;
     };
   }, [engine, invalidate]);
 
@@ -97,28 +130,58 @@ function Bridge({ index, layout, scene, palette }: StageProps) {
     const changed = shownLayout.current !== layout;
     shownLayout.current = layout;
     engine.setScene(scene, changed, changed && !first && !reducedMotion(), performance.now());
-    if (first) fitTo(cam, live.current, flight, invalidate, false);
+    if (first) frame(cam, live.current, flight, invalidate, [...layout.placed.keys()], false);
     invalidate();
   }, [engine, scene, layout, cam, invalidate]);
+
+  // Camera moves that depend on a new layout run here, after the canvas has that layout.
+  useEffect(() => {
+    if (framing) {
+      const kids = layout.links.filter(([a]) => a === framing).map(([, b]) => b);
+      if (kids.length) {
+        useMap.getState().frameBranch(null);
+        frame(cam, live.current, flight, invalidate, [framing, ...kids], true);
+        flown.current = fly.tick;
+        return;
+      }
+    }
+    if (fly.id && fly.tick !== flown.current && layout.placed.has(fly.id)) {
+      flown.current = fly.tick;
+      api.current?.flyTo(fly.id);
+    }
+  }, [layout, framing, fly.id, fly.tick, cam, invalidate, api]);
 
   useEffect(() => {
     const impl: MapApi = {
       flyTo(id) {
         const p = live.current.layout.placed.get(id);
         if (!p) return;
+        const { size: s, insets: inset } = live.current;
         const cx = p.x + p.w / 2;
         const cy = p.y + p.h / 2;
-        const { width, height } = live.current.size;
-        const halfW = width / 2 / cam.zoom;
-        const halfH = height / 2 / cam.zoom;
-        const visible =
-          Math.abs(cx - cam.position.x) < halfW - p.w / 2 &&
-          Math.abs(-cy - cam.position.y) < halfH - p.h / 2;
-        const zoom = tierOf(cam.zoom) === "far" ? 0.9 : cam.zoom;
-        if (visible && zoom === cam.zoom) return;
-        startFlight(cam, flight, invalidate, { x: cx, y: -cy, zoom });
+        const sx = (cx - cam.position.x) * cam.zoom + s.width / 2;
+        const sy = (cy + cam.position.y) * cam.zoom + s.height / 2;
+        const margin = 40;
+        const inView =
+          sx - (p.w * cam.zoom) / 2 > inset.left + margin &&
+          sx + (p.w * cam.zoom) / 2 < s.width - inset.right - margin &&
+          sy > margin &&
+          sy < s.height - margin;
+        const zoom = tierOf(cam.zoom) === "far" ? 1 : cam.zoom;
+        if (inView && zoom === cam.zoom) return;
+        const shift = (inset.left - inset.right) / 2 / zoom;
+        startFlight(cam, flight, invalidate, { x: cx - shift, y: -cy, zoom });
       },
-      fit: (animate = true) => fitTo(cam, live.current, flight, invalidate, animate),
+      fit: (animate = true) =>
+        frame(
+          cam,
+          live.current,
+          flight,
+          invalidate,
+          [...live.current.layout.placed.keys()],
+          animate,
+        ),
+      fitIds: (ids, animate = true) => frame(cam, live.current, flight, invalidate, ids, animate),
       zoomBy(f) {
         startFlight(
           cam,
@@ -142,12 +205,18 @@ function Bridge({ index, layout, scene, palette }: StageProps) {
         const r = engine.rectOf(id);
         if (!r) return null;
         const box = gl.domElement.getBoundingClientRect();
-        const far = tierOf(cam.zoom) === "far";
-        const w = far ? DOT_SIZE_PX * 1.5 : r.w * cam.zoom;
-        const h = far ? DOT_SIZE_PX * 1.5 : r.h * cam.zoom;
-        const cx = box.left + box.width / 2 + (r.x + r.w / 2 - cam.position.x) * cam.zoom;
-        const cy = box.top + box.height / 2 + (r.y + r.h / 2 + cam.position.y) * cam.zoom;
-        return { x: cx - w / 2, y: cy - h / 2, w, h };
+        const x = box.left + box.width / 2 + (r.x - cam.position.x) * cam.zoom;
+        const y = box.top + box.height / 2 + (r.y + cam.position.y) * cam.zoom;
+        return { x, y, w: r.w * cam.zoom, h: r.h * cam.zoom };
+      },
+      projectBadge(id) {
+        const c = engine.badgeAt(id);
+        if (!c || !live.current.scene.badges.some((b) => b.id === id)) return null;
+        const box = gl.domElement.getBoundingClientRect();
+        return {
+          x: box.left + box.width / 2 + (c[0] - cam.position.x) * cam.zoom,
+          y: box.top + box.height / 2 + (c[1] + cam.position.y) * cam.zoom,
+        };
       },
       textCount: () => engine.textCount(),
     };
@@ -195,10 +264,17 @@ function Bridge({ index, layout, scene, palette }: StageProps) {
       const sy = clientY - r.top - r.height / 2;
       return { x: cam.position.x + sx / cam.zoom, y: -(cam.position.y - sy / cam.zoom) };
     };
-    const hitAt = (clientX: number, clientY: number) => {
+    /** What is under the pointer: a badge, a node, or nothing. */
+    const hitAt = (clientX: number, clientY: number): { id: string; badge: boolean } | null => {
       const p = toLayout(clientX, clientY);
-      const far = tierOf(cam.zoom) === "far";
-      return live.current.pick.hit(p.x, p.y, far ? (DOT_SIZE_PX * 1.5) / cam.zoom : 0)?.id ?? null;
+      for (const b of live.current.scene.badges) {
+        const c = engine.badgeAt(b.id);
+        if (c && Math.hypot(c[0] - p.x, c[1] - p.y) <= b.r + 3 / cam.zoom)
+          return { id: b.id, badge: true };
+      }
+      const near = tierOf(cam.zoom) === "far" ? PICK_PX / cam.zoom : 0;
+      const hit = live.current.pick.hit(p.x, p.y, near);
+      return hit ? { id: hit.id, badge: false } : null;
     };
 
     const onDown = (e: PointerEvent) => {
@@ -222,23 +298,32 @@ function Bridge({ index, layout, scene, palette }: StageProps) {
         apply();
         return;
       }
-      const id = hitAt(e.clientX, e.clientY);
-      el.style.cursor = id ? "pointer" : "grab";
-      useMap.getState().hover(id);
+      const hit = hitAt(e.clientX, e.clientY);
+      el.style.cursor = hit ? "pointer" : "grab";
+      useMap.getState().hover(hit?.id ?? null);
     };
     const onUp = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
       const wasClick = !drag.moved;
       drag = null;
       el.style.cursor = "grab";
-      if (wasClick) useMap.getState().select(hitAt(e.clientX, e.clientY), { additive: e.shiftKey });
+      if (!wasClick) return;
+      const hit = hitAt(e.clientX, e.clientY);
+      const store = useMap.getState();
+      if (!hit) return store.select(null);
+      if (hit.badge) return toggle(live.current.index, hit.id);
+      store.select(hit.id, { additive: e.shiftKey });
+      if (!e.shiftKey && store.collapsed.has(hit.id)) toggle(live.current.index, hit.id);
     };
     const onLeave = () => useMap.getState().hover(null);
     const onDouble = (e: MouseEvent) => {
-      const id = hitAt(e.clientX, e.clientY);
-      if (!id) return;
-      const { hideFailed, toggleCollapsed } = useMap.getState();
-      if (mindChildren(live.current.index, id, { hideFailed }).length > 0) toggleCollapsed(id);
+      const hit = hitAt(e.clientX, e.clientY);
+      // A single click already opened a collapsed node; double-click closes an open one.
+      if (hit && !hit.badge && !useMap.getState().collapsed.has(hit.id)) {
+        const layout = live.current.layout;
+        if (layout.links.some(([a]) => a === hit.id) && hit.id !== layout.pivot)
+          toggle(live.current.index, hit.id);
+      }
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -279,13 +364,10 @@ function Bridge({ index, layout, scene, palette }: StageProps) {
       el.removeEventListener("dblclick", onDouble);
       el.removeEventListener("wheel", onWheel);
     };
-  }, [gl, cam, invalidate]);
+  }, [gl, cam, engine, invalidate]);
 
   return null;
 }
-
-type FlightRef = { current: Flight | null };
-type Camera = OrthographicCamera;
 
 function startFlight(
   cam: Camera,
@@ -312,35 +394,38 @@ function startFlight(
   invalidate();
 }
 
-function fitTo(
+/** Frames the given nodes inside the area the drawers leave free, never zooming past 1:1. */
+function frame(
   cam: Camera,
-  { layout, size }: { layout: MindLayout; size: { width: number; height: number } },
+  live: Live,
   flight: FlightRef,
   invalidate: () => void,
+  ids: string[],
   animate: boolean,
 ) {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
-  for (const p of layout.placed.values()) {
-    minX = Math.min(minX, p.x);
+  for (const id of ids) {
+    const p = live.layout.placed.get(id);
+    if (!p) continue;
+    minX = Math.min(minX, p.x - 30);
     minY = Math.min(minY, p.y);
-    maxX = Math.max(maxX, p.x + p.w);
+    maxX = Math.max(maxX, p.x + p.w + 30);
     maxY = Math.max(maxY, p.y + p.h);
   }
   if (!Number.isFinite(minX)) return;
-  const pad = 40;
-  const zoom = Math.min(
-    (size.width - pad * 2) / (maxX - minX),
-    (size.height - pad * 2) / (maxY - minY),
-    1.2,
-  );
+  const pad = 56;
+  const width = live.size.width - live.insets.left - live.insets.right - pad * 2;
+  const height = live.size.height - pad * 2 - 48;
+  const zoom = clampZoom(Math.min(width / (maxX - minX), height / (maxY - minY), 1));
+  const shift = (live.insets.left - live.insets.right) / 2 / zoom;
   startFlight(
     cam,
     flight,
     invalidate,
-    { x: (minX + maxX) / 2, y: -(minY + maxY) / 2, zoom },
+    { x: (minX + maxX) / 2 - shift, y: -(minY + maxY) / 2, zoom },
     animate ? 500 : 0,
   );
 }

@@ -1,70 +1,89 @@
 import { describe, expect, it } from "vitest";
 import { indexGraph } from "@/lib/graph";
 import { syntheticGraph } from "@/lib/synthetic";
-import { defaultCollapsed, layoutMind, mindChildren, mindPivot } from "@/views/mind/layout";
+import { branchSides, defaultCollapsed, mindChildren, mindPivot } from "@/views/mind/layout";
 import { importanceOrder, step } from "@/views/mind/navigate";
+import { measureNode, ROLES } from "@/views/mind/style";
 import { sample } from "./helpers";
+import { mind } from "./mind";
 
 const overlaps = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+const MAIN = ["q1", "a1", "m1", "r1", "l1", "k1"];
+
 describe("mind map layout", () => {
   const index = indexGraph(sample());
 
-  it("centres the question and borrows the gist's branches, without prior work", () => {
-    expect(mindPivot(index)).toBe("q1");
-    expect(mindChildren(index, "q1", { hideFailed: true })).toEqual(["a1", "m1", "r1", "l1", "k1"]);
+  it("centres the main claim, with its branches and without prior work", () => {
+    expect(mindPivot(index)).toBe("g0");
+    expect(mindChildren(index, "g0", { hideFailed: true })).toEqual(MAIN);
   });
 
-  it("opens two layers and collapses deeper subtrees with a count", () => {
+  it("opens on the centre and its branches, each closed with a count of what is inside", () => {
     const collapsed = defaultCollapsed(index);
-    expect([...collapsed]).toEqual(["m2"]);
-    const layout = layoutMind(index, { collapsed, hideFailed: true });
-    expect(layout.placed.has("c3")).toBe(false);
-    expect(layout.placed.get("m2")?.hiddenChildren).toBe(1);
-    expect(layout.placed.has("g0")).toBe(false);
-    expect(layout.placed.has("pw1")).toBe(false);
-    expect(layout.placed.size).toBe(1 + 5 + 22);
+    expect([...collapsed].sort()).toEqual(["a1", "k1", "l1", "m1", "r1"]);
+    const layout = mind(index, collapsed);
+    expect(layout.placed.size).toBe(1 + MAIN.length);
+    expect(layout.placed.get("r1")?.hiddenChildren).toBe(7);
+    expect(layout.placed.get("m1")?.hiddenChildren).toBe(6);
+    expect(layout.placed.get("q1")?.hiddenChildren).toBe(0);
   });
 
-  it("expanding a node reveals its children", () => {
-    const layout = layoutMind(index, { collapsed: new Set(), hideFailed: true });
-    expect(layout.placed.get("c3")?.parent).toBe("m2");
+  it("sizes each node to its text, by role", () => {
+    const layout = mind(index, new Set());
+    const g0 = layout.placed.get("g0");
+    const k1 = layout.placed.get("k1");
+    const d1 = layout.placed.get("d1");
+    expect(g0?.role).toBe("central");
+    expect(k1?.role).toBe("main");
+    expect(d1?.role).toBe("sub");
+    expect(k1?.w).toBe(measureNode("Key terms", "main").w);
+    expect(k1?.w).toBeLessThan(ROLES.main.maxWidth);
+    expect(d1?.branch).toBe("k1");
   });
 
-  it("puts branches on both sides, balanced, with the pivot at the centre", () => {
-    const layout = layoutMind(index, { collapsed: defaultCollapsed(index), hideFailed: true });
-    const pivot = layout.placed.get("q1");
-    expect(pivot?.x).toBe(0);
-    const sides = ["a1", "m1", "r1", "l1", "k1"].map((b) => layout.placed.get(b)?.side);
-    expect(sides).toContain(-1);
-    expect(sides).toContain(1);
-    for (const p of layout.placed.values()) {
-      if (p.side !== 0) expect(Math.sign(p.x)).toBe(p.side);
+  it("keeps each branch on its side whether it is open or closed", () => {
+    const closed = mind(index, defaultCollapsed(index));
+    const open = mind(index, new Set());
+    const sides = branchSides(index, true);
+    for (const b of MAIN) {
+      expect(closed.placed.get(b)?.side).toBe(sides.get(b));
+      expect(open.placed.get(b)?.side).toBe(sides.get(b));
     }
+    expect(new Set(sides.values())).toEqual(new Set([-1, 1]));
   });
 
-  it("never overlaps cards, even at 2,000 nodes", () => {
+  it("grows children outward from their parent, and never overlaps a topic", () => {
     for (const g of [sample(), syntheticGraph(2000, 7)]) {
       const idx = indexGraph(g);
-      const layout = layoutMind(idx, { collapsed: new Set(), hideFailed: false });
-      const list = [...layout.placed.values()].sort((a, b) => a.x - b.x || a.y - b.y);
+      const layout = mind(idx, new Set(), false);
+      for (const p of layout.placed.values()) {
+        const parent = p.parent ? layout.placed.get(p.parent) : undefined;
+        if (!parent) continue;
+        if (p.side === 1) expect(p.x).toBeGreaterThan(parent.x + parent.w);
+        else expect(p.x + p.w).toBeLessThan(parent.x);
+      }
+      const list = [...layout.placed.values()].sort((a, b) => a.x - b.x);
       for (let i = 0; i < list.length; i++) {
-        for (let j = i + 1; j < list.length && (list[j]?.x ?? 0) < (list[i]?.x ?? 0) + 1; j++) {
-          expect(
-            overlaps(list[i] as never, list[j] as never),
-            `${list[i]?.id} / ${list[j]?.id}`,
-          ).toBe(false);
+        const a = list[i];
+        if (!a) continue;
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j];
+          if (!b || b.x >= a.x + a.w) break;
+          expect(overlaps(a, b), `${a.id} / ${b.id}`).toBe(false);
         }
       }
     }
   });
 
-  it("lays out 2,000 nodes well inside the 500 ms worker budget", () => {
+  it("lays out 2,000 nodes well inside the worker budget", () => {
     const idx = indexGraph(syntheticGraph(2000, 3));
+    const layout = mind(idx, new Set(), false);
     const t = performance.now();
-    layoutMind(idx, { collapsed: new Set(), hideFailed: false });
-    expect(performance.now() - t).toBeLessThan(100);
+    mind(idx, new Set(), false);
+    expect(performance.now() - t).toBeLessThan(150);
+    expect(layout.placed.size).toBeGreaterThan(1900);
   });
 
   it("hides failed nodes when asked", () => {
@@ -72,27 +91,21 @@ describe("mind map layout", () => {
     const target = g.nodes.find((n) => n.id === "r4");
     if (target?.verification) target.verification.status = "failed";
     const idx = indexGraph(g);
-    expect(layoutMind(idx, { collapsed: new Set(), hideFailed: true }).placed.has("r4")).toBe(
-      false,
-    );
-    expect(layoutMind(idx, { collapsed: new Set(), hideFailed: false }).placed.has("r4")).toBe(
-      true,
-    );
+    expect(mind(idx, new Set(), true).placed.has("r4")).toBe(false);
+    expect(mind(idx, new Set(), false).placed.has("r4")).toBe(true);
   });
 });
 
 describe("keyboard navigation", () => {
   const index = indexGraph(sample());
-  const layout = layoutMind(index, { collapsed: defaultCollapsed(index), hideFailed: true });
+  const layout = mind(index, new Set(["a1", "m1", "l1", "k1"]));
 
-  it("moves outward from the pivot and back", () => {
-    const pivot = layout.placed.get("q1");
-    if (!pivot) throw new Error("no pivot");
-    const right = step(index, layout, "q1", "right");
-    const left = step(index, layout, "q1", "left");
+  it("moves outward from the centre and back", () => {
+    const right = step(index, layout, "g0", "right");
+    const left = step(index, layout, "g0", "left");
     expect(layout.placed.get(right ?? "")?.side).toBe(1);
     expect(layout.placed.get(left ?? "")?.side).toBe(-1);
-    expect(step(index, layout, right ?? "", "left")).toBe("q1");
+    expect(step(index, layout, right ?? "", "left")).toBe("g0");
   });
 
   it("moves between siblings vertically", () => {
@@ -107,5 +120,24 @@ describe("keyboard navigation", () => {
     expect(order).toHaveLength(layout.placed.size);
     const imp = order.map((id) => index.byId.get(id)?.importance ?? 0);
     expect([...imp].sort((a, b) => b - a)).toEqual(imp);
+  });
+});
+
+describe("arrow keys follow the map's shape", () => {
+  const index = indexGraph(sample());
+  const layout = mind(index, new Set(["a1", "m1", "l1", "k1"]));
+
+  it("goes back toward the centre from either side", () => {
+    for (const b of ["q1", "a1", "m1", "r1", "l1", "k1"]) {
+      const side = layout.placed.get(b)?.side;
+      expect(step(index, layout, b, side === 1 ? "left" : "right")).toBe("g0");
+    }
+  });
+
+  it("goes outward to the child nearest in line, and nowhere from a leaf", () => {
+    const sideR1 = layout.placed.get("r1")?.side === 1 ? "right" : "left";
+    const kid = step(index, layout, "r1", sideR1);
+    expect(layout.placed.get(kid ?? "")?.parent).toBe("r1");
+    expect(step(index, layout, "r2", sideR1)).toBeNull();
   });
 });

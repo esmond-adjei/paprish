@@ -20,7 +20,7 @@ test("renders a 2,000 node synthetic graph", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await openMap(page, "?synthetic=2000&seed=3");
   const start = await probe(page);
-  expect(start.placed).toBeLessThan(40);
+  expect(start.placed).toBeLessThan(10);
   expect(start.collapsed.length).toBeGreaterThan(0);
 
   await page.evaluate(() => {
@@ -28,7 +28,7 @@ test("renders a 2,000 node synthetic graph", async ({ page }) => {
     p.store.getState().resetCollapsed(new Set());
   });
   await expect.poll(async () => (await probe(page)).placed).toBeGreaterThan(1500);
-  await page.getByRole("button", { name: /Fit the map/ }).click();
+  await page.getByRole("button", { name: "Show the whole map" }).click();
   await page.waitForTimeout(700);
   expect((await probe(page)).tier).toBe("far");
   await page.screenshot({ path: ".cache/shots/synthetic-2000.png" });

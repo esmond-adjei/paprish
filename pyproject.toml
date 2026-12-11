@@ -1,0 +1,55 @@
+[project]
+name = "paprish-workspace"
+version = "0.0.0"
+requires-python = ">=3.14"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/schema", "packages/llm", "apps/api", "workers/pipeline"]
+
+[tool.uv.sources]
+paprish-schema = { workspace = true }
+paprish-llm = { workspace = true }
+paprish-api = { workspace = true }
+paprish-pipeline = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "paprish-schema",
+  "paprish-llm",
+  "paprish-api",
+  "paprish-pipeline",
+  "ruff>=0.17",
+  "mypy>=2.4",
+  "pytest>=9.2",
+  "httpx2>=2.18",
+  "pytest-asyncio>=1.2",
+  "asyncpg-stubs>=0.30",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+src = ["packages/schema/src", "packages/llm/src", "apps/api/src", "workers/pipeline/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PT", "N"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+mypy_path = ["packages/schema/src", "packages/llm/src", "apps/api/src", "workers/pipeline/src"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["taskiq_redis.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["packages/schema/tests", "packages/llm/tests", "apps/api/tests", "workers/pipeline/tests"]
+addopts = ["--import-mode=importlib", "-ra"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

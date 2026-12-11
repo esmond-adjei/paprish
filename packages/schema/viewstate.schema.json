@@ -1,0 +1,86 @@
+{
+  "additionalProperties": false,
+  "description": "Per user, per paper, per view. Kept out of PaperGraph so regenerating a graph never loses a layout.",
+  "properties": {
+    "paper_id": {
+      "title": "Paper Id",
+      "type": "string"
+    },
+    "graph_version": {
+      "title": "Graph Version",
+      "type": "integer"
+    },
+    "view": {
+      "enum": [
+        "mind",
+        "layers",
+        "argument",
+        "citations",
+        "stack3d",
+        "reader"
+      ],
+      "title": "View",
+      "type": "string"
+    },
+    "pivot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pivot Id"
+    },
+    "positions": {
+      "additionalProperties": {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Positions",
+      "type": "object"
+    },
+    "pinned": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Pinned",
+      "type": "array"
+    },
+    "collapsed": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Collapsed",
+      "type": "array"
+    },
+    "camera": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Camera",
+      "type": "object"
+    }
+  },
+  "required": [
+    "paper_id",
+    "graph_version",
+    "view"
+  ],
+  "title": "ViewState",
+  "type": "object"
+}

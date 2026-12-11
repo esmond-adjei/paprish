@@ -1,0 +1,50 @@
+import type { Placed } from "@/views/mind/layout";
+
+const CELL = 512;
+
+/** Uniform grid over card rects in layout space (y down); a lookup touches one cell. */
+export class PickIndex {
+  private cells = new Map<string, Placed[]>();
+
+  constructor(items: Iterable<Placed>) {
+    for (const r of items) {
+      for (let cx = Math.floor(r.x / CELL); cx <= Math.floor((r.x + r.w) / CELL); cx++) {
+        for (let cy = Math.floor(r.y / CELL); cy <= Math.floor((r.y + r.h) / CELL); cy++) {
+          const key = `${cx},${cy}`;
+          const list = this.cells.get(key);
+          if (list) list.push(r);
+          else this.cells.set(key, [r]);
+        }
+      }
+    }
+  }
+
+  /** Card under the point, or in dot mode the nearest centre within `radius`. */
+  hit(x: number, y: number, radius = 0): Placed | null {
+    if (radius > 0) {
+      let best: Placed | null = null;
+      let bestD = radius * radius;
+      const span = Math.ceil(radius / CELL) + 1;
+      const cx0 = Math.floor(x / CELL);
+      const cy0 = Math.floor(y / CELL);
+      for (let cx = cx0 - span; cx <= cx0 + span; cx++) {
+        for (let cy = cy0 - span; cy <= cy0 + span; cy++) {
+          for (const r of this.cells.get(`${cx},${cy}`) ?? []) {
+            const dx = r.x + r.w / 2 - x;
+            const dy = r.y + r.h / 2 - y;
+            const d = dx * dx + dy * dy;
+            if (d <= bestD) {
+              bestD = d;
+              best = r;
+            }
+          }
+        }
+      }
+      return best;
+    }
+    for (const r of this.cells.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r;
+    }
+    return null;
+  }
+}

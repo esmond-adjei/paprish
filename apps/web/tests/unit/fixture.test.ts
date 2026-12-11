@@ -4,8 +4,8 @@ import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
-const schema = read("../../../packages/schema/papergraph.schema.json");
-const fixture = () => read("../../../fixtures/sample-papergraph.v2.json");
+const schema = read("../../../../packages/schema/papergraph.schema.json");
+const fixture = () => read("../../../../fixtures/sample-papergraph.v2.json");
 
 function validator() {
   const ajv = new Ajv2020({ allErrors: true });

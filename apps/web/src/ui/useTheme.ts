@@ -1,0 +1,36 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { type Palette, readPalette } from "@/canvas/palette";
+import { type ThemeChoice, useMap } from "@/state/store";
+
+const KEY = "paprish.theme";
+
+/** Applies the theme choice to <html> and returns the resolved canvas palette. */
+export function useTheme(): Palette | null {
+  const theme = useMap((s) => s.theme);
+  const [palette, setPalette] = useState<Palette | null>(null);
+
+  useEffect(() => {
+    const saved = localStorage.getItem(KEY) as ThemeChoice | null;
+    if (saved === "light" || saved === "dark") useMap.getState().setTheme(saved);
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "system") {
+      delete root.dataset.theme;
+      localStorage.removeItem(KEY);
+    } else {
+      root.dataset.theme = theme;
+      localStorage.setItem(KEY, theme);
+    }
+    setPalette(readPalette());
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => setPalette(readPalette());
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [theme]);
+
+  return palette;
+}

@@ -7,6 +7,7 @@ import { usePoll } from "@/lib/usePoll";
 import { type ThemeChoice, useMap } from "@/state/store";
 import type { AppStatus } from "@/types/library";
 import { useTheme } from "@/ui/useTheme";
+import { ZoteroImport } from "./ZoteroImport";
 
 const THEMES: [ThemeChoice, string][] = [
   ["system", "Same as my computer"],
@@ -123,6 +124,11 @@ export function SettingsPage() {
             </span>
           </label>
         )}
+
+        <h2 id="zotero" className="eyebrow mt-10 mb-2 scroll-mt-6">
+          Zotero
+        </h2>
+        <ZoteroImport />
 
         <h2 className="eyebrow mt-10 mb-2">Appearance</h2>
         <div className="divide-y divide-line border-y border-line">

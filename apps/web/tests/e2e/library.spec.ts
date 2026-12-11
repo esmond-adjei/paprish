@@ -130,3 +130,26 @@ test("settings choose the model and say what is not running", async ({ page }) =
   await expect.poll(() => api.status.auto_map).toBe(true);
   await expect(auto).toBeChecked();
 });
+
+test("a Zotero collection imports from settings and can be filtered in the library", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper()]);
+  await page.goto("/");
+  await page.getByRole("link", { name: "import from Zotero" }).click();
+  const zotero = page.getByTestId("zotero");
+  await expect(zotero).toContainText("12 papers with a PDF");
+  await zotero.getByLabel("Chosen collections").check();
+  await expect(zotero.getByRole("button", { name: "Import" })).toBeDisabled();
+  await zotero.getByLabel("CSPs").check();
+  await zotero.getByLabel("Bring my Zotero highlights and notes").uncheck();
+  await zotero.getByRole("button", { name: "Import" }).click();
+  await expect(zotero.getByRole("status")).toContainText("Added 4 papers, 2 highlights and notes");
+  expect(api.imports).toEqual([{ collections: ["C2"], annotations: false }]);
+
+  await zotero.getByRole("link", { name: "Open the library" }).click();
+  await expect(rows(page)).toHaveCount(2);
+  await page.getByLabel("Collection").selectOption("CSPs");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("From Zotero");
+});

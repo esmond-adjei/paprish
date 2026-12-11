@@ -34,7 +34,9 @@ class PaperRecord(Strict):
     year: int | None = None
     venue: str | None = None
     arxiv_id: str | None = None
-    source: Literal["upload", "arxiv", "sample"]
+    source: Literal["upload", "arxiv", "sample", "zotero"]
+    tags: list[str] = Field(default_factory=list)
+    collections: list[str] = Field(default_factory=list, description="Zotero collections, as 'Parent / Child'")
     status: PaperStatus
     error: str | None = None
     page_count: int | None = None
@@ -126,6 +128,36 @@ class ModelUpdate(Strict):
     model: str
 
 
+class ZoteroCollection(Strict):
+    key: str
+    name: str = Field(description="With its parents, as 'Parent / Child'")
+    items: int
+    with_pdf: int
+
+
+class ZoteroStatus(Strict):
+    found: bool
+    path: str
+    error: str | None = None
+    collections: list[ZoteroCollection] = Field(default_factory=list)
+    with_pdf: int = Field(default=0, description="Items with a PDF that can be imported")
+    without_pdf: int = 0
+    imported: int = Field(default=0, description="Items already in the library")
+
+
+class ZoteroImport(Strict):
+    collections: list[str] = Field(default_factory=list, description="Collection keys; empty means the whole library")
+    annotations: bool = Field(default=True, description="Bring Zotero highlights and notes across")
+
+
+class ZoteroImportResult(Strict):
+    added: int
+    skipped: int = Field(description="Already in the library")
+    without_pdf: int
+    annotations: int
+    failed: list[str] = Field(default_factory=list, description="Titles that could not be imported, with the reason")
+
+
 class AutoMapUpdate(Strict):
     auto_map: bool
 
@@ -150,4 +182,7 @@ class LibraryContract(Strict):
     app_status: AppStatus
     model_update: ModelUpdate
     auto_map_update: AutoMapUpdate
+    zotero_status: ZoteroStatus
+    zotero_import: ZoteroImport
+    zotero_result: ZoteroImportResult
     build: BuildRequest

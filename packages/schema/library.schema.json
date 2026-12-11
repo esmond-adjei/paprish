@@ -600,10 +600,26 @@
           "enum": [
             "upload",
             "arxiv",
-            "sample"
+            "sample",
+            "zotero"
           ],
           "title": "Source",
           "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "collections": {
+          "description": "Zotero collections, as 'Parent / Child'",
+          "items": {
+            "type": "string"
+          },
+          "title": "Collections",
+          "type": "array"
         },
         "status": {
           "$ref": "#/$defs/PaperStatus"
@@ -756,6 +772,150 @@
       ],
       "title": "Term",
       "type": "object"
+    },
+    "ZoteroCollection": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "description": "With its parents, as 'Parent / Child'",
+          "title": "Name",
+          "type": "string"
+        },
+        "items": {
+          "title": "Items",
+          "type": "integer"
+        },
+        "with_pdf": {
+          "title": "With Pdf",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "items",
+        "with_pdf"
+      ],
+      "title": "ZoteroCollection",
+      "type": "object"
+    },
+    "ZoteroImport": {
+      "additionalProperties": false,
+      "properties": {
+        "collections": {
+          "description": "Collection keys; empty means the whole library",
+          "items": {
+            "type": "string"
+          },
+          "title": "Collections",
+          "type": "array"
+        },
+        "annotations": {
+          "default": true,
+          "description": "Bring Zotero highlights and notes across",
+          "title": "Annotations",
+          "type": "boolean"
+        }
+      },
+      "title": "ZoteroImport",
+      "type": "object"
+    },
+    "ZoteroImportResult": {
+      "additionalProperties": false,
+      "properties": {
+        "added": {
+          "title": "Added",
+          "type": "integer"
+        },
+        "skipped": {
+          "description": "Already in the library",
+          "title": "Skipped",
+          "type": "integer"
+        },
+        "without_pdf": {
+          "title": "Without Pdf",
+          "type": "integer"
+        },
+        "annotations": {
+          "title": "Annotations",
+          "type": "integer"
+        },
+        "failed": {
+          "description": "Titles that could not be imported, with the reason",
+          "items": {
+            "type": "string"
+          },
+          "title": "Failed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "added",
+        "skipped",
+        "without_pdf",
+        "annotations"
+      ],
+      "title": "ZoteroImportResult",
+      "type": "object"
+    },
+    "ZoteroStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "found": {
+          "title": "Found",
+          "type": "boolean"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "collections": {
+          "items": {
+            "$ref": "#/$defs/ZoteroCollection"
+          },
+          "title": "Collections",
+          "type": "array"
+        },
+        "with_pdf": {
+          "default": 0,
+          "description": "Items with a PDF that can be imported",
+          "title": "With Pdf",
+          "type": "integer"
+        },
+        "without_pdf": {
+          "default": 0,
+          "title": "Without Pdf",
+          "type": "integer"
+        },
+        "imported": {
+          "default": 0,
+          "description": "Items already in the library",
+          "title": "Imported",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "found",
+        "path"
+      ],
+      "title": "ZoteroStatus",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -800,6 +960,15 @@
     "auto_map_update": {
       "$ref": "#/$defs/AutoMapUpdate"
     },
+    "zotero_status": {
+      "$ref": "#/$defs/ZoteroStatus"
+    },
+    "zotero_import": {
+      "$ref": "#/$defs/ZoteroImport"
+    },
+    "zotero_result": {
+      "$ref": "#/$defs/ZoteroImportResult"
+    },
     "build": {
       "$ref": "#/$defs/BuildRequest"
     }
@@ -818,6 +987,9 @@
     "app_status",
     "model_update",
     "auto_map_update",
+    "zotero_status",
+    "zotero_import",
+    "zotero_result",
     "build"
   ],
   "title": "LibraryContract",

@@ -23,6 +23,9 @@ export interface LibraryContract {
   app_status: AppStatus;
   model_update: ModelUpdate;
   auto_map_update: AutoMapUpdate;
+  zotero_status: ZoteroStatus;
+  zotero_import: ZoteroImport;
+  zotero_result: ZoteroImportResult;
   build: BuildRequest;
 }
 /**
@@ -36,7 +39,12 @@ export interface PaperRecord {
   year?: number | null;
   venue?: string | null;
   arxiv_id?: string | null;
-  source: "upload" | "arxiv" | "sample";
+  source: "upload" | "arxiv" | "sample" | "zotero";
+  tags?: string[];
+  /**
+   * Zotero collections, as 'Parent / Child'
+   */
+  collections?: string[];
   status: PaperStatus;
   error?: string | null;
   page_count?: number | null;
@@ -249,6 +257,69 @@ export interface ModelUpdate {
  */
 export interface AutoMapUpdate {
   auto_map: boolean;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ZoteroStatus".
+ */
+export interface ZoteroStatus {
+  found: boolean;
+  path: string;
+  error?: string | null;
+  collections?: ZoteroCollection[];
+  /**
+   * Items with a PDF that can be imported
+   */
+  with_pdf?: number;
+  without_pdf?: number;
+  /**
+   * Items already in the library
+   */
+  imported?: number;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ZoteroCollection".
+ */
+export interface ZoteroCollection {
+  key: string;
+  /**
+   * With its parents, as 'Parent / Child'
+   */
+  name: string;
+  items: number;
+  with_pdf: number;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ZoteroImport".
+ */
+export interface ZoteroImport {
+  /**
+   * Collection keys; empty means the whole library
+   */
+  collections?: string[];
+  /**
+   * Bring Zotero highlights and notes across
+   */
+  annotations?: boolean;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ZoteroImportResult".
+ */
+export interface ZoteroImportResult {
+  added: number;
+  /**
+   * Already in the library
+   */
+  skipped: number;
+  without_pdf: number;
+  annotations: number;
+  /**
+   * Titles that could not be imported, with the reason
+   */
+  failed?: string[];
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

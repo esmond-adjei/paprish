@@ -15,6 +15,10 @@ create table if not exists papers (
   updated_at timestamptz not null default now()
 );
 
+alter table papers add column if not exists zotero_key text unique;
+alter table papers add column if not exists tags jsonb not null default '[]';
+alter table papers add column if not exists collections jsonb not null default '[]';
+
 create table if not exists documents (
   paper_id text primary key references papers on delete cascade,
   parser text not null,

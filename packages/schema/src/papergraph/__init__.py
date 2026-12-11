@@ -17,6 +17,10 @@ from papergraph.library import (
     PaperRecord,
     PaperStatus,
     Term,
+    ZoteroCollection,
+    ZoteroImport,
+    ZoteroImportResult,
+    ZoteroStatus,
 )
 from papergraph.schema import (
     SCHEMA_VERSION,
@@ -77,5 +81,9 @@ __all__ = [
     "Verification",
     "VerificationStatus",
     "ViewState",
+    "ZoteroCollection",
+    "ZoteroImport",
+    "ZoteroImportResult",
+    "ZoteroStatus",
     "compute_depths",
 ]

@@ -30,7 +30,19 @@ _PAPER_COLUMNS = """
   exists (select 1 from documents d where d.paper_id = p.id) as has_document,
   (select max(version) from graphs g where g.paper_id = p.id) as graph_version
 """
-_EDITABLE = {"title", "authors", "year", "venue", "sha256", "status", "error", "page_count", "arxiv_id"}
+_EDITABLE = {
+    "title",
+    "authors",
+    "year",
+    "venue",
+    "sha256",
+    "status",
+    "error",
+    "page_count",
+    "arxiv_id",
+    "tags",
+    "collections",
+}
 
 
 async def _init_connection(conn: asyncpg.Connection[asyncpg.Record]) -> None:
@@ -72,6 +84,8 @@ class Store:
             venue=row["venue"],
             arxiv_id=row["arxiv_id"],
             source=row["source"],
+            tags=row["tags"],
+            collections=row["collections"],
             status=PaperStatus(row["status"]),
             error=row["error"],
             page_count=row["page_count"],
@@ -94,10 +108,14 @@ class Store:
         arxiv_id: str | None = None,
         sha256: str | None = None,
         paper_id: str | None = None,
+        zotero_key: str | None = None,
+        tags: list[str] | None = None,
+        collections: list[str] | None = None,
     ) -> PaperRecord:
         row = await self.pool.fetchrow(
-            """insert into papers (id, title, authors, year, venue, arxiv_id, sha256, source, status)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id""",
+            """insert into papers (id, title, authors, year, venue, arxiv_id, sha256, source, status,
+                                   zotero_key, tags, collections)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id""",
             paper_id or new_id(),
             title,
             authors or [],
@@ -107,9 +125,16 @@ class Store:
             sha256,
             source,
             status.value,
+            zotero_key,
+            tags or [],
+            collections or [],
         )
         assert row is not None
         return await self.require(row["id"])
+
+    async def zotero_keys(self) -> set[str]:
+        rows = await self.pool.fetch("select zotero_key from papers where zotero_key is not null")
+        return {r["zotero_key"] for r in rows}
 
     async def get(self, paper_id: str) -> PaperRecord | None:
         row = await self.pool.fetchrow(f"select {_PAPER_COLUMNS} from papers p where p.id = $1", paper_id)

@@ -1,5 +1,8 @@
 """Hand-written inputs and a fake model for tests; no text from a real paper."""
 
+import json
+import sqlite3
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
@@ -124,3 +127,92 @@ def small_paper_answers() -> dict[str, Any]:
         "ReferencesOut": {"references": [{"bib_id": "b0", "role": "builds_on", "theme": "Sorting", "importance": 0.7}]},
         "VerifyOut": {"items": [{"id": "r2", "support": 0.95}, {"id": "l2", "support": 0.2, "note": "Not stated"}]},
     }
+
+
+_ZOTERO_SCHEMA = """
+create table items (itemID integer primary key, itemTypeID int, dateAdded text, libraryID int, key text);
+create table itemTypes (itemTypeID integer primary key, typeName text);
+create table fields (fieldID integer primary key, fieldName text);
+create table itemData (itemID int, fieldID int, valueID int);
+create table itemDataValues (valueID integer primary key, value text);
+create table creators (creatorID integer primary key, firstName text, lastName text);
+create table creatorTypes (creatorTypeID integer primary key, creatorType text);
+create table itemCreators (itemID int, creatorID int, creatorTypeID int, orderIndex int);
+create table collections (collectionID integer primary key, collectionName text, parentCollectionID int,
+                          libraryID int, key text);
+create table collectionItems (collectionID int, itemID int);
+create table itemAttachments (itemID int, parentItemID int, linkMode int, contentType text, path text);
+create table itemAnnotations (itemID int, parentItemID int, type int, text text, comment text, color text,
+                              sortIndex text, position text);
+create table tags (tagID integer primary key, name text);
+create table itemTags (itemID int, tagID int);
+create table deletedItems (itemID int);
+insert into itemTypes values (1, 'journalArticle'), (2, 'attachment'), (3, 'annotation'), (4, 'note');
+insert into fields values (1, 'title'), (2, 'date'), (3, 'publicationTitle'), (4, 'url'), (5, 'DOI');
+insert into creatorTypes values (1, 'author'), (2, 'editor');
+"""
+
+
+def make_zotero(folder: Path, papers: list[dict[str, Any]]) -> Path:
+    """A minimal Zotero data folder; each paper dict may hold title, date, venue, url, authors, tags,
+    collection, pdf (bytes), annotations (Zotero-style dicts) and trashed."""
+    folder.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(folder / "zotero.sqlite")
+    conn.executescript(_ZOTERO_SCHEMA)
+    next_id = iter(range(1, 10_000))
+    collections: dict[str, int] = {}
+    for n, p in enumerate(papers):
+        item = next(next_id)
+        conn.execute("insert into items values (?, 1, ?, 1, ?)", (item, f"2026-01-{n + 1:02d}", f"ITEM{n:04d}"))
+        for field_id, key in ((1, "title"), (2, "date"), (3, "venue"), (4, "url"), (5, "doi")):
+            if p.get(key):
+                value_id = next(next_id)
+                conn.execute("insert into itemDataValues values (?, ?)", (value_id, p[key]))
+                conn.execute("insert into itemData values (?, ?, ?)", (item, field_id, value_id))
+        for order, name in enumerate(p.get("authors", [])):
+            first, _, last = name.rpartition(" ")
+            creator = next(next_id)
+            conn.execute("insert into creators values (?, ?, ?)", (creator, first, last))
+            conn.execute("insert into itemCreators values (?, ?, 1, ?)", (item, creator, order))
+        for tag in p.get("tags", []):
+            tag_id = next(next_id)
+            conn.execute("insert into tags values (?, ?)", (tag_id, tag))
+            conn.execute("insert into itemTags values (?, ?)", (item, tag_id))
+        if name := p.get("collection"):
+            if name not in collections:
+                collections[name] = next(next_id)
+                conn.execute(
+                    "insert into collections values (?, ?, null, 1, ?)",
+                    (collections[name], name, f"COL{len(collections)}"),
+                )
+            conn.execute("insert into collectionItems values (?, ?)", (collections[name], item))
+        if p.get("trashed"):
+            conn.execute("insert into deletedItems values (?)", (item,))
+        if pdf := p.get("pdf"):
+            att = next(next_id)
+            key = f"ATT{n:05d}"
+            conn.execute("insert into items values (?, 2, ?, 1, ?)", (att, f"2026-02-{n + 1:02d}", key))
+            conn.execute(
+                "insert into itemAttachments values (?, ?, 0, 'application/pdf', ?)", (att, item, "storage:paper.pdf")
+            )
+            (folder / "storage" / key).mkdir(parents=True)
+            (folder / "storage" / key / "paper.pdf").write_bytes(pdf)
+            for a in p.get("annotations", []):
+                ann = next(next_id)
+                conn.execute("insert into items values (?, 3, '', 1, ?)", (ann, f"ANN{ann}"))
+                conn.execute(
+                    "insert into itemAnnotations values (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        ann,
+                        att,
+                        a.get("type", 1),
+                        a.get("text", ""),
+                        a.get("comment", ""),
+                        a.get("color", "#ffd400"),
+                        a.get("sort", "00000"),
+                        json.dumps(a["position"]),
+                    ),
+                )
+    conn.commit()
+    conn.close()
+    return folder

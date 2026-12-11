@@ -25,7 +25,17 @@ import { Progress } from "./Progress";
 import { type PaperActions, usePaperActions } from "./usePaperActions";
 
 const matches = (p: PaperRecord, query: string) => {
-  const text = [p.title, ...(p.authors ?? []), p.venue, p.year, p.arxiv_id].join(" ").toLowerCase();
+  const text = [
+    p.title,
+    ...(p.authors ?? []),
+    p.venue,
+    p.year,
+    p.arxiv_id,
+    ...(p.tags ?? []),
+    ...(p.collections ?? []),
+  ]
+    .join(" ")
+    .toLowerCase();
   return query
     .toLowerCase()
     .split(/\s+/)
@@ -43,6 +53,7 @@ export function LibraryPage() {
   const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [collection, setCollection] = useState("");
   const files = useRef<HTMLInputElement>(null);
 
   const toggle = (id: string) =>
@@ -108,7 +119,13 @@ export function LibraryPage() {
   };
 
   const all = papers.data ?? [];
-  const shown = query.trim() ? all.filter((p) => matches(p, query.trim())) : all;
+  const collectionNames = [...new Set(all.flatMap((p) => p.collections ?? []))].sort();
+  const inCollection = collection
+    ? all.filter((p) =>
+        (p.collections ?? []).some((c) => c === collection || c.startsWith(`${collection} / `)),
+      )
+    : all;
+  const shown = query.trim() ? inCollection.filter((p) => matches(p, query.trim())) : inCollection;
   const notice = papers.error ? explain(papers.error) : (problem ?? actions.error);
   const unmapped = shown.filter(needsMap);
   const picked = unmapped.filter((p) => chosen.has(p.id)).map((p) => p.id);
@@ -176,8 +193,11 @@ export function LibraryPage() {
           />
         </form>
         <p className="mt-2.5 text-[14px] text-muted">
-          You can also drop PDFs anywhere on this page. Start reading at once, and build a map when
-          you want one.
+          You can also drop PDFs anywhere on this page, or{" "}
+          <Link href="/settings#zotero" className="text-accent underline underline-offset-2">
+            import from Zotero
+          </Link>
+          . Start reading at once, and build a map when you want one.
         </p>
         {notice && (
           <p
@@ -190,19 +210,36 @@ export function LibraryPage() {
 
         <div className="mt-12 flex items-center justify-between gap-4">
           <h2 className="eyebrow">Your papers</h2>
-          {all.length > 1 && (
-            <label className="flex h-9 w-64 items-center gap-2 border border-line bg-surface px-3 focus-within:border-accent">
-              <Search className="size-4 text-icon" strokeWidth={1.75} />
-              <input
-                type="search"
-                className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-muted"
-                placeholder="Find a paper"
-                aria-label="Find a paper"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
-          )}
+          <div className="flex items-center gap-2">
+            {collectionNames.length > 0 && (
+              <select
+                className="h-9 border border-line bg-surface px-2 text-[14px] text-ink"
+                aria-label="Collection"
+                value={collection}
+                onChange={(e) => setCollection(e.target.value)}
+              >
+                <option value="">All papers</option>
+                {collectionNames.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+            {all.length > 1 && (
+              <label className="flex h-9 w-64 items-center gap-2 border border-line bg-surface px-3 focus-within:border-accent">
+                <Search className="size-4 text-icon" strokeWidth={1.75} />
+                <input
+                  type="search"
+                  className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-muted"
+                  placeholder="Find a paper"
+                  aria-label="Find a paper"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
         </div>
         {unmapped.length > 0 && (
           <div
@@ -294,6 +331,7 @@ function PaperRow({
   const meta = [
     paperMeta(paper),
     paper.page_count ? `${paper.page_count} ${paper.page_count === 1 ? "page" : "pages"}` : null,
+    paper.collections?.length ? paper.collections.join(", ") : null,
     needsMap(paper) ? "No map yet" : null,
   ]
     .filter(Boolean)

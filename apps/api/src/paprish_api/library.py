@@ -55,6 +55,8 @@ class Library:
         # The local model serves one request at a time well; extracting two papers at once only slows both.
         self._extract_gate = asyncio.Semaphore(1)
         self.auto_map = False
+        # GROBID slows to a crawl with many PDFs at once, which a library import would otherwise send.
+        self._parse_gate = asyncio.Semaphore(2)
 
     def decorate(self, paper: PaperRecord) -> PaperRecord:
         job_id = self.active.get(paper.id)
@@ -240,7 +242,8 @@ class Library:
         doc = await self.store.document(paper_id)
         if doc is None:
             await report("parsing", 12, "Finding sentences, sections and references")
-            doc = await parse_pdf(data, self.grobid_url)
+            async with self._parse_gate:
+                doc = await parse_pdf(data, self.grobid_url)
             await self.store.save_document(paper_id, doc)
             fields: dict[str, object] = {"page_count": len(doc.pages)}
             if paper.source == "upload" and doc.title:

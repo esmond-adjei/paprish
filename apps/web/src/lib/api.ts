@@ -8,6 +8,9 @@ import type {
   MapVersion,
   PaperCreated,
   PaperRecord,
+  ZoteroImport,
+  ZoteroImportResult,
+  ZoteroStatus,
 } from "@/types/library";
 import type { PaperGraph } from "@/types/papergraph";
 
@@ -76,6 +79,9 @@ export const api = {
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),
+  zotero: () => call<ZoteroStatus>("/zotero"),
+  importZotero: (body: ZoteroImport) =>
+    call<ZoteroImportResult>("/zotero/import", json("POST", body)),
 };
 
 export const isBusy = (p: PaperRecord) => p.status !== "ready" && p.status !== "failed";

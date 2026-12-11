@@ -13,10 +13,11 @@ from fastapi.testclient import TestClient
 from papergraph import DocModel, Glossary, PaperGraph, Term
 from paprish_api import library, main, store
 from paprish_api import status as status_routes
+from paprish_api import zotero as zotero_routes
 from paprish_api.settings import Settings
 from paprish_llm import LLMError, ModelSelector
 from paprish_pipeline.arxiv import ArxivError, ArxivMeta
-from paprish_pipeline.testing import FakeSelector, make_pdf, small_doc, small_paper_answers
+from paprish_pipeline.testing import FakeSelector, make_pdf, make_zotero, small_doc, small_paper_answers
 
 SERVER = os.environ.get("PAPRISH_TEST_PG", "postgresql://paprish:paprish@localhost:5434")
 PDF = make_pdf(["Hello."])
@@ -356,3 +357,60 @@ def test_a_failed_terms_pass_does_not_fail_the_paper(client: TestClient, monkeyp
 
 def test_terms_need_a_parsed_paper(client: TestClient, stuck: str) -> None:
     assert client.post(f"/papers/{stuck}/terms").status_code == 409
+
+
+def test_zotero_import_brings_papers_highlights_and_skips_repeats(
+    client: TestClient, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = make_zotero(
+        tmp_path / "Zotero",
+        [
+            {
+                "title": "From Zotero",
+                "authors": ["Grace Hopper"],
+                "tags": ["compilers"],
+                "collection": "Reading",
+                "pdf": make_pdf(["Zotero paper."]),
+                "annotations": [
+                    {
+                        "text": "Zotero paper.",
+                        "comment": "key line",
+                        "color": "#5fb236",
+                        "position": {"pageIndex": 0, "rects": [[72, 700, 200, 712]]},
+                    }
+                ],
+            },
+            {"title": "Elsewhere", "collection": "Other", "pdf": make_pdf(["Other paper."])},
+            {"title": "Only a reference", "collection": "Reading"},
+        ],
+    )
+    monkeypatch.setattr(zotero_routes, "get_settings", lambda: settings.model_copy(update={"zotero_dir": folder}))
+    status_now = client.get("/zotero").json()
+    assert (status_now["found"], status_now["with_pdf"], status_now["without_pdf"]) == (True, 2, 1)
+    reading = next(c["key"] for c in status_now["collections"] if c["name"] == "Reading")
+
+    result = client.post("/zotero/import", json={"collections": [reading]}).json()
+    assert result == {"added": 1, "skipped": 0, "without_pdf": 1, "annotations": 1, "failed": []}
+    paper = next(p for p in client.get("/papers").json() if p["source"] == "zotero")
+    assert (paper["title"], paper["tags"], paper["collections"]) == ("From Zotero", ["compilers"], ["Reading"])
+    done = _finish(client, paper["id"])
+    assert (done["status"], done["graph_version"]) == ("ready", None)
+
+    (note,) = client.get(f"/papers/{paper['id']}/annotations").json()
+    assert (note["color"], note["comment"], note["quote"]) == ("green", "key line", "Zotero paper.")
+    box = note["bboxes"][0]
+    assert (box["page"], box["x0"], box["y0"], box["y1"]) == (1, 72, 792 - 712, 792 - 700)
+
+    again = client.post("/zotero/import", json={}).json()
+    assert (again["added"], again["skipped"]) == (1, 1)
+    assert client.get("/zotero").json()["imported"] == 2
+
+
+def test_zotero_missing_is_reported(
+    client: TestClient, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        zotero_routes, "get_settings", lambda: settings.model_copy(update={"zotero_dir": tmp_path / "none"})
+    )
+    assert client.get("/zotero").json()["found"] is False
+    assert client.post("/zotero/import", json={}).status_code == 422

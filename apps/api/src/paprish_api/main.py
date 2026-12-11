@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from paprish_api import status as status_routes
 from paprish_api import store
+from paprish_api import zotero as zotero_routes
 from paprish_api.library import Library
 from paprish_api.routes import router
 from paprish_api.settings import Settings, get_settings
@@ -119,6 +120,7 @@ def create_app() -> FastAPI:
 
     app.include_router(router)
     app.include_router(status_routes.router)
+    app.include_router(zotero_routes.router)
 
     @app.get("/healthz", tags=["ops"])
     async def healthz() -> Health:

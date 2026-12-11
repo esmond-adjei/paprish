@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
 import type { DocModel } from "@/types/docmodel";
-import type { Annotation, AppStatus, Glossary, PaperRecord } from "@/types/library";
+import type {
+  Annotation,
+  AppStatus,
+  Glossary,
+  PaperRecord,
+  ZoteroImport,
+  ZoteroStatus,
+} from "@/types/library";
 import type { PaperGraph } from "@/types/papergraph";
 
 const LINE = "We present a faster sorting method today.";
@@ -117,6 +124,8 @@ export interface FakeApi {
   notes: Annotation[];
   glossary: Glossary | null;
   status: AppStatus;
+  zotero: ZoteroStatus;
+  imports: ZoteroImport[];
   /** Makes every call fail as if the server had stopped. */
   down: boolean;
   calls: string[];
@@ -137,6 +146,18 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       choices: [choice("small"), choice("large")],
       auto_map: false,
     },
+    zotero: {
+      found: true,
+      path: "/home/me/Zotero",
+      collections: [
+        { key: "C1", name: "Networks", items: 65, with_pdf: 8 },
+        { key: "C2", name: "CSPs", items: 5, with_pdf: 4 },
+      ],
+      with_pdf: 12,
+      without_pdf: 59,
+      imported: 0,
+    },
+    imports: [],
     down: false,
     calls: [],
   };
@@ -163,6 +184,16 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     if (pathname === "/settings/auto-map") {
       api.status.auto_map = req.postDataJSON().auto_map;
       return json(api.status);
+    }
+    if (pathname === "/zotero") return json(api.zotero);
+    if (pathname === "/zotero/import") {
+      const body: ZoteroImport = req.postDataJSON();
+      api.imports.push(body);
+      api.zotero.imported = 4;
+      api.papers.push(
+        paper({ id: "z1", title: "From Zotero", source: "zotero", collections: ["CSPs"] }),
+      );
+      return json({ added: 4, skipped: 0, without_pdf: 1, annotations: 2, failed: [] });
     }
     if (pathname === "/papers" && method === "GET") return json(api.papers);
     if (pathname === "/papers/build") {

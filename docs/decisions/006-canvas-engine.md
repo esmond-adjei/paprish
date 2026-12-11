@@ -1,6 +1,6 @@
 # 006: Canvas engine and the 2D mind map (M1)
 
-Date: 11 December 2026. Status: decided.
+Date: 11 December 2026. Status: decided. The tiers, the pivot and the card look were replaced by decision 007.
 
 M1 follows SPEC section 9 with the changes below. Each one was measured or tested on the Intel Arrow Lake integrated GPU (ANGLE on Vulkan) in Chrome 159.
 

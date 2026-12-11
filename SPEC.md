@@ -168,8 +168,8 @@ This is the product's core claim, so it needs a number, tracked from M4 on.
 ### Rendering
 
 - three.js through react-three-fiber. WebGL2, one scene per open paper.
-- Nodes: square cards drawn with one instanced mesh and a custom shader. Text with troika-three-text (SDF), batched per font, so labels stay sharp at any zoom.
-- Edges: one batched line geometry, with dash patterns per edge type done in the shader. Curves are cubic Béziers in 2D and arcs in 3D.
+- Nodes: topics sized to their measured text, drawn with one instanced mesh and a custom shader (filled boxes, underlined subtopics, badges). Text with troika-three-text (SDF), batched per font, so labels stay sharp at any zoom.
+- Edges: tree links are tapered ribbons in one triangle mesh; relations are one batched line geometry with dash patterns per edge type done in the shader. Curves are cubic Béziers in 2D and arcs in 3D.
 - Picking: a CPU grid over card rects in 2D (decision 006). It must stay under 2 ms on 2,000 nodes.
 - DOM overlay for anything rich or editable: inspector, hover preview, search palette, context menus. The canvas never draws paragraphs of body text.
 - Layout runs in a Web Worker: a custom two-sided tidy tree for the mind map (decision 006), elkjs for layered graphs (argument graph), d3-force-3d for force layouts and 3D, and a custom lane layout for the citation view. Animate between layouts with position tweens.
@@ -188,20 +188,16 @@ This is the product's core claim, so it needs a number, tracked from M4 on.
 ### Interaction (all views)
 
 - Pan: drag on empty space, two-finger trackpad scroll, or space and drag. Zoom: wheel or pinch toward the pointer. Keys `+`, `-` and `0` (fit).
-- Semantic zoom by on-screen size, with no extra clicks:
-  - far: dots, plus labels for importance 0.8 and above
-  - mid: all labels
-  - near: label plus summary
-  - very near: the source quote appears inside the card
+- Two zoom tiers (decision 007): the map, where every topic shows its full title, and below zoom 0.42 an overview with 13 px labels for the centre, main topics and importance 0.8 and above. Summaries and source quotes live in the hover card and the details drawer, not inside topics.
 - Select: click. Shift-click adds to the selection. Esc clears. Selection, filters and search are global and survive switching views. When the view changes, the camera flies to the selected node.
 - Focus: selecting a node dims everything except its neighbours (30 percent opacity) and highlights the path to the pivot.
 - Hover: a preview card after 300 ms.
-- Expand and collapse: double-click a node to open its children. A count badge shows hidden children.
+- Expand and collapse: clicking a closed topic opens it and frames it with its children. A count badge shows what is inside and opens the branch; a minus badge on a selected or hovered open branch closes it. Double-click closes an open topic.
 - Rearrange (2D): drag a node to pin it there. Pins save to ViewState. A "Tidy" button runs the layout again around the pins.
 - Search palette (Cmd or Ctrl and K): fuzzy search over labels, summaries and quotes, and flies to the result.
 - Filters: importance threshold, node types, hide unverified, contributions only, theme lanes.
-- Minimap in 2D, bottom right, draggable.
-- Keyboard: arrow keys move along edges from the selected node, Tab cycles through nodes by importance, Enter opens the inspector, `1` to `5` switch views.
+- Zoom controls bottom right (in, out, whole map). Breadcrumbs bottom left show the path from the centre to the selection. A minimap may join them later.
+- Keyboard: in the mind map, arrow keys go toward the centre (parent), away from it (nearest child) and between siblings; other views move along edges. Space opens or closes a topic, Tab cycles through nodes by importance, Enter moves focus into the details, `/` or Ctrl K opens search, `1` to `5` switch views.
 - Reader split: the PDF opens beside the canvas with every span drawn as a highlight from its bboxes. Clicking a highlight selects the node. Selecting a node scrolls the PDF to its span.
 
 ### Performance budgets
@@ -213,7 +209,7 @@ This is the product's core claim, so it needs a number, tracked from M4 on.
 
 ### Accessibility
 
-- A canvas is invisible to screen readers. So the DOM keeps a mirrored outline (the depth-layers tree) that is always in the accessibility tree and moves focus with the canvas selection.
+- A canvas is invisible to screen readers. So the DOM keeps a mirrored outline (the depth-layers tree) that is always in the accessibility tree and moves focus with the canvas selection. It is visually a drawer; when closed it stays in the accessibility tree, visually hidden.
 - An ARIA live region announces the selection ("Result, 28.4 BLEU English to German, verified").
 - Full keyboard use. WCAG AA contrast. `prefers-reduced-motion` turns camera flights into cuts.
 
@@ -223,13 +219,13 @@ Use `mockup.html` as the reference for content and behaviour. It was hand-coded 
 
 | View             | Pivot         | Shows                                                                                                              | Layout                                                                             |
 | ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Mind map         | question node | branches (claims, method, results, limits, key terms) and their children                                           | two-sided tree, branches balanced by child count                                   |
+| Mind map         | gist          | branches (question, claims, method, results, limits, key terms) and their children                                 | two-sided logic chart, sides balanced by subtree size (decision 007)               |
 | Depth layers     | gist          | the contains tree, opened level by level, ending at the source quotes                                              | indented tree on canvas. The DOM outline doubles as its accessible form            |
 | Argument graph   | gist (thesis) | claims, methods, results and limitations, joined by supports, contradicts, mitigates and builds_on                 | layered left to right: evidence, mechanisms, claims, thesis. Arrows show direction |
 | Citation context | the paper     | prior work in theme lanes by year, tagged builds on, departs from or compared with, plus the paper's contributions | lanes with a time axis                                                             |
 | Reader           | none          | PDF with highlights                                                                                                | pdf.js                                                                             |
 
-Inspector panel (DOM, right side, a bottom sheet on mobile) shows: type, label, summary, importance bar, verification status with its note, metrics with units and baselines, the source quote with page, section and figure, connections grouped by edge type (clickable), the views the node appears in, and an "Open in PDF" button.
+Inspector (DOM drawer on the right that opens with a selection and closes with Esc; a bottom sheet on mobile) shows: type, label, summary, importance bar, verification status with its note, metrics with units and baselines, the source quote with page, section and figure, connections grouped by edge type (clickable), the views the node appears in, and an "Open in PDF" button.
 
 ## 11. Design system
 
@@ -238,7 +234,7 @@ Esmond's taste, which applies everywhere:
 The visual language takes its cues from OpenCode's brand system (Anomaly), adapted to Paprish's own accent and type. Rationale in `docs/decisions/003-design-language.md`.
 
 - One neutral grey scale of 11 steps, each with one job, the same in light and dark. No warm or tinted greys. Pages are off-white or off-black, never pure.
-- One accent, cobalt `#1240e0` (`#7d97ff` in dark mode), for links, focus rings, selection and open states only. No second hue, no large accent fills.
+- One accent, cobalt `#1240e0` (`#7d97ff` in dark mode), for links, focus rings, selection and open states only. No large accent fills. The one other use of hue is the muted colour per mind-map branch (decision 007), limited to the map's structure and the small dots that match it in the DOM.
 - No shadows. No gradients. Square corners everywhere; only dots, pills and avatars are round. Hairline dividers (step 5) instead of boxes where possible.
 - Type: IBM Plex Mono 400 for headings, titles, labels and numbers, never bold. Labels and eyebrows are uppercase mono at 13 px with light letter spacing. Inter for body and UI text, 16 px. Source Serif 4 only for verbatim quotes from the paper, so source text always reads as source text. Nothing smaller than 13 px.
 - Copy: statements, not rhetorical questions. No colons in headings, buttons or captions. No emojis anywhere in the product. No em dashes in UI copy or docs.
@@ -265,8 +261,8 @@ Steps 5 and 6 are never used for text. The primary button is ink (step 11) with 
 
 Encoding on the canvas, never by colour alone:
 
-- **Node type:** a small type label above the node label, plus a shape variant: gist and question get a pale accent fill, results a heavy top rule, and prior work a thinner outline. Cards are square-cornered like the rest of the UI.
-- **Selected:** accent fill with inverted text. **Neighbour:** accent outline. **Unverified or partial:** dashed outline. **Contribution:** a small accent dot. **Importance:** size and label priority under level of detail.
+- **Role and branch (mind map):** the centre is a filled ink topic, main topics are filled with their branch colour, subtopics are text on a branch-coloured underline. Branch lines taper from the centre outward. Canvas topics have rounded corners; the DOM stays square. Node type is in the hover card, the drawer and the screen reader text.
+- **Selected:** an accent ring. **Unverified or partial:** a dashed border or underline. **Contribution:** a small accent dot. **Closed topic:** a numbered badge. **Importance:** label priority in the overview.
 - **Edges:** supports is solid, contradicts is dashed, mitigates is dash-dot, builds_on is thin, departs_from is dashed and thin, compared_with is dotted, contains is a light line. The selected node's edges turn accent.
 - **Motion:** 150 to 200 ms for UI state changes and 400 to 600 ms for camera flights, ease in-out. Reduced motion is respected.
 

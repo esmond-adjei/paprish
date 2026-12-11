@@ -33,6 +33,23 @@ make gen     # after editing packages/schema/src/papergraph/schema.py
 
 The map opens on the sample paper. `/?synthetic=2000&seed=3` loads a generated graph of that size instead.
 
+## Using the map
+
+The map opens on the paper's main claim with its branches around it. Click a branch to open it; its details slide in on the right.
+
+| Do this                    | To                                              |
+| -------------------------- | ----------------------------------------------- |
+| Click a topic              | select it, and open it if it is closed          |
+| Click a number badge       | open a branch without selecting it              |
+| Double-click an open topic | close it                                        |
+| Drag, scroll, pinch        | move around and zoom                            |
+| Ctrl K or `/`              | search titles, summaries and source quotes      |
+| Arrow keys, Space          | move between topics, open or close one          |
+| Tab, Enter                 | walk topics by importance, read the details     |
+| Esc                        | close search or the key, then clear a selection |
+
+The outline (top left) lists every topic as a tree. Key (top right) explains the colours and marks.
+
 `schema.py` is the single source of truth. `make gen` exports the JSON Schemas and regenerates `apps/web/src/types/`. Never edit generated files by hand; `make check` fails on drift.
 
 ## Models

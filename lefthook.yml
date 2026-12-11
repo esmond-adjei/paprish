@@ -1,0 +1,9 @@
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      glob: "*.{ts,tsx,js,mjs,json,css}"
+      run: pnpm exec biome check --no-errors-on-unmatched {staged_files}
+    ruff:
+      glob: "*.py"
+      run: env -u PYTHONPATH uv run ruff check {staged_files} && env -u PYTHONPATH uv run ruff format --check {staged_files}

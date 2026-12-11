@@ -1,0 +1,18 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "gen:types": {
+      "inputs": ["../../packages/schema/*.schema.json", "scripts/gen-types.ts"],
+      "outputs": ["src/types/papergraph.ts", "src/types/viewstate.ts"]
+    },
+    "typecheck": { "dependsOn": ["gen:types"] },
+    "test": { "dependsOn": ["gen:types"] },
+    "build": {
+      "dependsOn": ["gen:types"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_*"]
+    },
+    "dev": { "cache": false, "persistent": true }
+  }
+}

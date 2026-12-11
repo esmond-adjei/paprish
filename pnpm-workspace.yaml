@@ -1,0 +1,8 @@
+packages:
+  - apps/web
+  - packages/*
+
+onlyBuiltDependencies:
+  - lefthook
+  - sharp
+  - esbuild

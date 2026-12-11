@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { formatNumber, spanPlace, statusText } from "@/lib/describe";
 import { branchOf, EDGE_LABEL, type GraphIndex, isUnverified, TYPE_LABEL } from "@/lib/graph";
 import { primarySelection, useMap } from "@/state/store";
-import type { Edge, Node } from "@/types/papergraph";
+import type { Edge, Node, SourceSpan } from "@/types/papergraph";
 import type { MindLayout } from "@/views/mind/layout";
 import { nodeColour } from "./colour";
 
@@ -14,7 +14,15 @@ const H3 = ({ children }: { children: string }) => (
 );
 
 /** Details of the selected topic, in a drawer that opens with the selection. */
-export function Inspector({ index, layout }: { index: GraphIndex; layout: MindLayout | null }) {
+export function Inspector({
+  index,
+  layout,
+  onOpenSource,
+}: {
+  index: GraphIndex;
+  layout: MindLayout | null;
+  onOpenSource?: (spans: SourceSpan[]) => void;
+}) {
   const id = useMap(primarySelection);
   const count = useMap((s) => s.selected.length);
   const focusTick = useMap((s) => s.inspectorFocusTick);
@@ -121,15 +129,16 @@ export function Inspector({ index, layout }: { index: GraphIndex; layout: MindLa
             {n.verification?.note && (
               <p className="text-[13px] text-muted">{n.verification.note}</p>
             )}
-            <button
-              type="button"
-              disabled
-              className="mt-2 flex h-8 items-center gap-2 border border-line px-3 text-[13px] text-icon"
-              title="The PDF reader arrives in M3"
-            >
-              <FileText className="size-4" strokeWidth={1.75} />
-              Open in PDF
-            </button>
+            {onOpenSource && n.spans.some((s) => s.bboxes?.length) && (
+              <button
+                type="button"
+                className="mt-2 flex h-8 items-center gap-2 border border-line px-3 text-[13px] text-body hover:bg-hover hover:text-ink"
+                onClick={() => onOpenSource(n.spans ?? [])}
+              >
+                <FileText className="size-4" strokeWidth={1.75} />
+                Show in the PDF
+              </button>
+            )}
           </>
         )}
 

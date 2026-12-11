@@ -35,3 +35,13 @@ export function formatNumber(v: number): string {
     ? v.toLocaleString("en")
     : v.toLocaleString("en", { maximumFractionDigits: 3 });
 }
+
+export function paperMeta(p: {
+  authors?: string[];
+  venue?: string | null;
+  year?: number | null;
+}): string {
+  const first = p.authors?.[0];
+  const who = first ? `${first}${(p.authors?.length ?? 0) > 1 ? " et al." : ""}` : null;
+  return [who, p.venue, p.year].filter(Boolean).join(", ");
+}

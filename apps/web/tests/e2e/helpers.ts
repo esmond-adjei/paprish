@@ -62,7 +62,7 @@ export async function settle(page: Page) {
 }
 
 export async function openMap(page: Page, query = "") {
-  await page.goto(`/${query}`);
+  await page.goto(`/demo${query}`);
   await page.waitForFunction(() => {
     const p = (window as HookWindow).__paprish;
     return Boolean(p?.api.current && p.layout && p.api.current.textCount() > 0);

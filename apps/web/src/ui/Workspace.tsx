@@ -4,12 +4,13 @@ import dynamic from "next/dynamic";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type MapApi, MapApiContext } from "@/canvas/api";
 import { loadMeasureFonts } from "@/canvas/engine/fonts";
+import type { Palette } from "@/canvas/palette";
 import { buildScene } from "@/canvas/scene";
 import { announce } from "@/lib/describe";
-import { ancestors, indexGraph } from "@/lib/graph";
+import { ancestors, type GraphIndex, indexGraph } from "@/lib/graph";
 import type { HookWindow } from "@/lib/testHook";
 import { primarySelection, useMap } from "@/state/store";
-import type { PaperGraph } from "@/types/papergraph";
+import type { PaperGraph, SourceSpan } from "@/types/papergraph";
 import { defaultCollapsed, mindChildren, mindPivot } from "@/views/mind/layout";
 import { type Direction, importanceOrder, step } from "@/views/mind/navigate";
 import { measureMind } from "@/views/mind/style";
@@ -36,20 +37,32 @@ const ARROWS: Record<string, Direction> = {
 
 const OUTLINE_W = 320;
 const DRAWER_W = 400;
+const DOCK_BELOW = 960;
 
 const typing = (t: EventTarget | null) =>
   (t instanceof HTMLInputElement && !["checkbox", "radio", "button"].includes(t.type)) ||
   t instanceof HTMLTextAreaElement ||
   (t instanceof HTMLElement && t.isContentEditable);
 
-export interface WorkspaceProps {
-  graph: PaperGraph;
-  bench?: boolean;
+/** Starts a graph fresh; one already shown keeps its selection, so leaving the map and coming back loses nothing. */
+export function showGraph(index: GraphIndex, graphKey: string, bench = false) {
+  const store = useMap.getState();
+  if (store.graphKey === graphKey) return;
+  store.load(graphKey, bench ? new Set() : defaultCollapsed(index), { allEdges: bench });
 }
 
-export function Workspace({ graph, bench = false }: WorkspaceProps) {
-  const index = useMemo(() => indexGraph(graph), [graph]);
-  const graphKey = graph.paper.id;
+export interface MapPaneProps {
+  index: GraphIndex;
+  /** Changes when a different graph is shown, which resets the selection and what is open. */
+  graphKey: string;
+  palette: Palette | null;
+  bench?: boolean;
+  onOpenSource?: (spans: SourceSpan[]) => void;
+}
+
+/** The map with its drawers, filling whatever box it is given. */
+export function MapPane({ index, graphKey, palette, bench = false, onOpenSource }: MapPaneProps) {
+  const graph = index.graph;
   const ready = useMap((s) => s.graphKey === graphKey);
   const collapsed = useMap((s) => s.collapsed);
   const hideFailed = useMap((s) => s.hideFailed);
@@ -60,18 +73,34 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
   const framing = useMap((s) => s.framing);
   const outlineOpen = useMap((s) => s.outlineOpen);
   const primary = useMap(primarySelection);
-  const palette = useTheme();
   const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(null);
   const layout = useMindLayout(graph, sizes, collapsed, hideFailed, ready);
   const api = useRef<MapApi | null>(null);
   const [message, setMessage] = useState("");
   const drawerOpen = selected.length > 0;
-  const insets = { left: outlineOpen ? OUTLINE_W : 0, right: drawerOpen ? DRAWER_W : 0 };
+  const pane = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  // Beside the PDF a side drawer would cover most of the map, so details dock at the bottom.
+  const docked = box.w > 0 && box.w < DOCK_BELOW;
+  const sheet = Math.round(box.h * 0.45);
+  const insets = {
+    left: outlineOpen && !docked ? OUTLINE_W : 0,
+    right: drawerOpen && !docked ? DRAWER_W : 0,
+    bottom: drawerOpen && docked ? sheet : 0,
+  };
 
   useEffect(() => {
-    useMap
-      .getState()
-      .load(graphKey, bench ? new Set() : defaultCollapsed(index), { allEdges: bench });
+    const el = pane.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setBox({ w: entry.contentRect.width, h: entry.contentRect.height });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    showGraph(index, graphKey, bench);
   }, [graphKey, index, bench]);
 
   useEffect(() => {
@@ -209,74 +238,69 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
 
   return (
     <MapApiContext value={api}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-page">
-        <TopBar graph={graph} />
-        <div className="relative min-h-0 flex-1">
-          <section
-            className="absolute inset-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas region takes keys for map navigation
-            tabIndex={0}
-            role="application"
-            aria-label="Mind map. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom."
-            aria-roledescription="mind map"
-            onKeyDown={onCanvasKey}
-            data-testid="canvas"
-          >
-            {layout && scene && palette ? (
-              <Stage
-                index={index}
-                layout={layout}
-                scene={scene}
-                palette={palette}
-                insets={insets}
-                fly={{ id: primary, tick: flyTick }}
-                framing={framing}
-                continuous={bench}
-              />
-            ) : (
-              <p className="absolute inset-0 grid place-items-center text-[14px] text-muted">
-                Laying out the map
-              </p>
-            )}
-          </section>
-
-          <aside
-            className={
-              outlineOpen
-                ? "absolute inset-y-0 left-0 z-20 border-r border-line bg-page"
-                : "sr-only"
-            }
-            style={outlineOpen ? { width: OUTLINE_W } : undefined}
-          >
-            <Outline index={index} open={outlineOpen} />
-          </aside>
-
-          {drawerOpen && (
-            <aside
-              className="absolute inset-y-0 right-0 z-20 border-l border-line bg-page"
-              style={{ width: DRAWER_W }}
-              aria-label="Details"
-            >
-              <Inspector index={index} layout={layout} />
-            </aside>
+      <div ref={pane} className="relative size-full overflow-hidden bg-page">
+        <section
+          className="absolute inset-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas region takes keys for map navigation
+          tabIndex={0}
+          role="application"
+          aria-label="Mind map. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom."
+          aria-roledescription="mind map"
+          onKeyDown={onCanvasKey}
+          data-testid="canvas"
+        >
+          {layout && scene && palette ? (
+            <Stage
+              index={index}
+              layout={layout}
+              scene={scene}
+              palette={palette}
+              insets={insets}
+              fly={{ id: primary, tick: flyTick }}
+              framing={framing}
+              continuous={bench}
+            />
+          ) : (
+            <p className="absolute inset-0 grid place-items-center text-[14px] text-muted">
+              Laying out the map
+            </p>
           )}
+        </section>
 
-          <div
-            className="pointer-events-none absolute inset-y-0 z-10 flex flex-col justify-end p-3"
-            style={{ left: insets.left, right: insets.right }}
-            data-testid="free-area"
+        <aside
+          className={
+            outlineOpen ? "absolute inset-y-0 left-0 z-20 border-r border-line bg-page" : "sr-only"
+          }
+          style={outlineOpen ? { width: OUTLINE_W } : undefined}
+        >
+          <Outline index={index} open={outlineOpen} />
+        </aside>
+
+        {drawerOpen && (
+          <aside
+            className={`absolute right-0 bottom-0 z-20 border-line bg-page ${docked ? "left-0 border-t" : "top-0 border-l"}`}
+            style={docked ? { height: sheet } : { width: DRAWER_W }}
+            aria-label="Details"
           >
-            <div className="flex items-end gap-3">
-              <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-                <Hint />
-                <Breadcrumbs index={index} />
-              </div>
-              <ZoomControls />
-            </div>
-          </div>
+            <Inspector index={index} layout={layout} onOpenSource={onOpenSource} />
+          </aside>
+        )}
 
-          <KeyPanel index={index} />
+        <div
+          className="pointer-events-none absolute top-0 z-10 flex flex-col justify-end p-3"
+          style={{ left: insets.left, right: insets.right, bottom: insets.bottom }}
+          data-testid="free-area"
+        >
+          <div className="flex items-end gap-3">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+              {!(docked && drawerOpen) && <Hint />}
+              <Breadcrumbs index={index} />
+            </div>
+            <ZoomControls />
+          </div>
         </div>
+
+        <KeyPanel index={index} />
         <HoverCard index={index} />
         <SearchPalette index={index} />
         <p aria-live="polite" className="sr-only" data-testid="live">
@@ -284,5 +308,19 @@ export function Workspace({ graph, bench = false }: WorkspaceProps) {
         </p>
       </div>
     </MapApiContext>
+  );
+}
+
+/** A graph on its own, without a paper behind it: the built-in sample and the benchmark. */
+export function Workspace({ graph, bench = false }: { graph: PaperGraph; bench?: boolean }) {
+  const index = useMemo(() => indexGraph(graph), [graph]);
+  const palette = useTheme();
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-page">
+      <TopBar paper={graph.paper} />
+      <div className="min-h-0 flex-1">
+        <MapPane index={index} graphKey={graph.paper.id} palette={palette} bench={bench} />
+      </div>
+    </div>
   );
 }

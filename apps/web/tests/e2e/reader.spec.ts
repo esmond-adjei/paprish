@@ -1,0 +1,130 @@
+import { expect, type Page, test } from "@playwright/test";
+import { type FakeApi, fakeApi, paper } from "./fakeApi";
+import { probe } from "./helpers";
+
+const drawer = (page: Page) => page.getByTestId("inspector").getByRole("heading", { level: 2 });
+const line = (page: Page, text: string) => page.locator(".textLayer span", { hasText: text });
+
+async function selectLine(page: Page, text: string) {
+  const r = await line(page, text).boundingBox();
+  if (!r) throw new Error("no such line");
+  await page.mouse.move(r.x + 1, r.y + r.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(r.x + r.width - 1, r.y + r.height / 2, { steps: 6 });
+  await page.mouse.up();
+}
+
+test.describe("reader", () => {
+  let api: FakeApi;
+
+  test.beforeEach(async ({ page }) => {
+    api = await fakeApi(page, [paper({ graph_version: 2 })]);
+    await page.goto("/p/p1");
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+    await page.waitForFunction(() => "__paprish" in window);
+  });
+
+  test("a highlight lies on its sentence and opens its topic on the map", async ({ page }) => {
+    const mark = await page.locator('[data-mark="q1"]').boundingBox();
+    const text = await line(page, "faster sorting").boundingBox();
+    if (!mark || !text) throw new Error("nothing to compare");
+    expect(Math.abs(mark.y + mark.height / 2 - (text.y + text.height / 2))).toBeLessThan(5);
+    expect(Math.abs(mark.x - text.x)).toBeLessThan(3);
+
+    await line(page, "faster sorting").click();
+    await expect(page.getByTestId("inspector")).toBeVisible();
+    expect((await probe(page)).selected).toEqual(["q1"]);
+  });
+
+  test("choosing a topic on the map brings its quote into view", async ({ page }) => {
+    await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
+    await page.getByTestId("open-search").click();
+    await page.getByPlaceholder("Search topics, summaries and quotes").fill("28.4 BLEU English");
+    await page.keyboard.press("Enter");
+    await expect(drawer(page)).toContainText("28.4");
+    await expect(page.locator('[data-mark="r2"]')).toBeInViewport();
+  });
+
+  test("selected text becomes a note that can be edited, saved and deleted", async ({ page }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Note", exact: true }).click();
+    await page.getByRole("textbox", { name: "Note" }).fill("Remember this");
+    await page.getByRole("button", { name: "Highlight in blue" }).click();
+    await page.getByRole("button", { name: "Close note" }).click();
+    await expect.poll(() => api.notes[0]?.comment).toBe("Remember this");
+    expect(api.notes[0]?.color).toBe("blue");
+    expect(api.notes[0]?.quote).toContain("Plain words for the reader");
+    expect(api.notes[0]?.bboxes).toHaveLength(1);
+
+    await page.reload();
+    await page.getByRole("button", { name: "Show the reader panel" }).click();
+    await expect(page.getByText("Remember this")).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save my notes" }).click();
+    expect((await download).suggestedFilename()).toBe("A small paper.md");
+
+    await line(page, "Plain words").click();
+    await expect(page.getByRole("textbox", { name: "Note" })).toHaveValue("Remember this");
+    await page.getByRole("button", { name: "Delete highlight" }).click();
+    await expect(page.locator(".mark-own")).toHaveCount(0);
+    expect(api.notes).toEqual([]);
+  });
+
+  test("a citation shows the work it points to, ready to add", async ({ page }) => {
+    const r = await line(page, "studied before").boundingBox();
+    const scale = (r?.height ?? 12) / 12;
+    if (!r) throw new Error("no such line");
+    await page.mouse.move(r.x + 140 * scale, r.y + r.height / 2, { steps: 3 });
+    await expect(page.getByTestId("citation")).toContainText("Fast sorts");
+    await page.getByRole("button", { name: "Add to library" }).click();
+    await expect(page).toHaveURL(/\/p\/new$/);
+  });
+
+  test("find, outline and filters", async ({ page }) => {
+    await page.keyboard.press("Control+f");
+    await page.getByLabel("Find in the PDF text").fill("second page");
+    await expect(page.getByTestId("found")).toHaveText("1 of 1");
+    await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
+    await page.getByRole("button", { name: "Close find" }).click();
+
+    await page.getByRole("button", { name: "Show the reader panel" }).click();
+    await page.getByRole("button", { name: /^Question/ }).click();
+    await expect(page.locator('[data-mark="q1"]')).toHaveCount(0);
+    await page.getByRole("tab", { name: "Outline" }).click();
+    await page.getByRole("button", { name: /Introduction/ }).click();
+    await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
+  });
+
+  test("PDF alone explains a highlight, and leads back to the map", async ({ page }) => {
+    await page.getByRole("button", { name: "PDF", exact: true }).click();
+    await expect(page.getByTestId("canvas")).toHaveCount(0);
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+    await line(page, "faster sorting").click();
+    await page.getByRole("button", { name: "Show on the map" }).click();
+    await expect(page.getByTestId("canvas")).toBeVisible();
+    await expect(drawer(page)).toBeVisible();
+
+    await page.getByRole("button", { name: "PDF", exact: true }).click();
+    await page.getByRole("button", { name: "Both" }).click();
+    await expect(drawer(page)).toBeVisible();
+  });
+
+  test("earlier map versions stay available", async ({ page }) => {
+    const root = () =>
+      page.evaluate(() => {
+        const w = window as unknown as import("@/lib/testHook").HookWindow;
+        return w.__paprish?.index.byId.get("g0")?.label;
+      });
+    await expect.poll(root).toBe("Map version 2");
+    await page.getByLabel("Map version").selectOption("1");
+    await expect.poll(root).toBe("Map version 1");
+  });
+});
+
+test("an unknown paper leads back to the library", async ({ page }) => {
+  await fakeApi(page, []);
+  await page.goto("/p/nope");
+  await expect(page.getByText("not in your library")).toBeVisible();
+  await page.getByRole("link", { name: "Back to your library" }).click();
+  await expect(page).toHaveURL("/");
+});

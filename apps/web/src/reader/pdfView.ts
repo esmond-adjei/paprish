@@ -1,0 +1,299 @@
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import type { BBox } from "@/types/library";
+import { inside, mergeLines, type Rect, toBoxes } from "./geometry";
+import type { Mark } from "./highlights";
+
+interface PageView {
+  div: HTMLDivElement;
+  viewport: { width: number; scale: number };
+}
+
+export interface Selected {
+  quote: string;
+  boxes: BBox[];
+  /** Where the selection ends on screen. */
+  x: number;
+  y: number;
+}
+
+export interface Spot {
+  page: number;
+  x: number;
+  y: number;
+}
+
+export interface FindState {
+  current: number;
+  total: number;
+  pending: boolean;
+}
+
+export interface ViewEvents {
+  onPage: (page: number) => void;
+  onScale: (percent: number) => void;
+  onFind: (state: FindState) => void;
+  onMoved: (fraction: number) => void;
+}
+
+const FLASH_MS = 1600;
+
+/** Wraps the pdf.js viewer: pages, zoom, find, and a layer of marks under the text of each page. */
+export class PdfView {
+  readonly doc: PDFDocumentProxy;
+  private readonly viewer: PDFViewer;
+  private readonly bus: EventBus;
+  private readonly container: HTMLDivElement;
+  private readonly stop = new AbortController();
+  private readonly layers = new Map<number, HTMLDivElement>();
+  private marks: Mark[] = [];
+  private active: string | null = null;
+  private flashUntil = 0;
+
+  private constructor(
+    doc: PDFDocumentProxy,
+    viewer: PDFViewer,
+    bus: EventBus,
+    container: HTMLDivElement,
+    events: ViewEvents,
+  ) {
+    this.doc = doc;
+    this.viewer = viewer;
+    this.bus = bus;
+    this.container = container;
+    const signal = this.stop.signal;
+    const on = <T>(name: string, fn: (e: T) => void) =>
+      bus.on(name, fn as (e: object) => void, { signal } as never);
+    on<{ pageNumber: number }>("pagechanging", (e) => events.onPage(e.pageNumber));
+    on<{ scale: number }>("scalechanging", (e) => events.onScale(Math.round(e.scale * 100)));
+    // pdf.js drops everything inside a page when it draws it again.
+    on<{ pageNumber: number }>("pagerendered", (e) => this.draw(e.pageNumber));
+    const found =
+      (pending: boolean) => (e: { matchesCount?: Partial<FindState>; state?: number }) =>
+        events.onFind({
+          current: e.matchesCount?.current ?? 0,
+          total: e.matchesCount?.total ?? 0,
+          pending: pending && e.state === 3,
+        });
+    on("updatefindmatchescount", found(false));
+    on("updatefindcontrolstate", found(true));
+    container.addEventListener(
+      "scroll",
+      () => events.onMoved(container.scrollTop / Math.max(1, container.scrollHeight)),
+      { signal, passive: true },
+    );
+    let width = container.clientWidth;
+    const resize = new ResizeObserver(() => {
+      if (container.clientWidth === width || !container.clientWidth) return;
+      width = container.clientWidth;
+      const value = viewer.currentScaleValue;
+      if (Number.isNaN(Number(value))) viewer.currentScaleValue = value;
+    });
+    resize.observe(container);
+    signal.addEventListener("abort", () => resize.disconnect());
+  }
+
+  static async open(
+    url: string,
+    container: HTMLDivElement,
+    events: ViewEvents,
+    start: number,
+    signal: AbortSignal,
+  ): Promise<PdfView | null> {
+    // The viewer module reads the library from a global that the first import sets.
+    const pdfjs = await import("pdfjs-dist");
+    const web = await import("pdfjs-dist/web/pdf_viewer.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+      "pdfjs-dist/build/pdf.worker.min.mjs",
+      import.meta.url,
+    ).toString();
+    const task = pdfjs.getDocument({
+      url,
+      cMapUrl: "/pdfjs/cmaps/",
+      standardFontDataUrl: "/pdfjs/standard_fonts/",
+      wasmUrl: "/pdfjs/wasm/",
+      iccUrl: "/pdfjs/iccs/",
+    });
+    signal.addEventListener("abort", () => task.destroy());
+    const doc = await task.promise;
+    if (signal.aborted) return null;
+
+    const bus = new web.EventBus();
+    const links = new web.PDFLinkService({
+      eventBus: bus,
+      externalLinkTarget: web.LinkTarget.BLANK,
+    });
+    const find = new web.PDFFindController({ eventBus: bus, linkService: links });
+    const viewer = new web.PDFViewer({
+      container,
+      eventBus: bus,
+      linkService: links,
+      findController: find,
+      removePageBorders: true,
+      annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
+    } as never);
+    links.setViewer(viewer);
+    const view = new PdfView(doc, viewer, bus, container, events);
+    await new Promise<void>((done) => {
+      bus.on("pagesinit", () => done(), { once: true } as never);
+      viewer.setDocument(doc);
+      links.setDocument(doc, null);
+    });
+    viewer.currentScaleValue = "page-width";
+    container.scrollTop = start * container.scrollHeight;
+    return view;
+  }
+
+  close() {
+    this.stop.abort();
+    this.viewer.setDocument(null as never);
+    this.doc.loadingTask.destroy();
+  }
+
+  private page(n: number): PageView | undefined {
+    return this.viewer.getPageView(n - 1) as PageView | undefined;
+  }
+
+  goToPage(n: number) {
+    this.viewer.currentPageNumber = Math.min(this.doc.numPages, Math.max(1, n));
+  }
+
+  zoom(direction: 1 | -1) {
+    if (direction > 0) this.viewer.increaseScale();
+    else this.viewer.decreaseScale();
+  }
+
+  fit(value: "page-width" | "page-fit") {
+    this.viewer.currentScaleValue = value;
+  }
+
+  find(query: string, opts: { again?: boolean; back?: boolean } = {}) {
+    this.bus.dispatch("find", {
+      source: this,
+      type: opts.again ? "again" : "",
+      query,
+      caseSensitive: false,
+      entireWord: false,
+      highlightAll: true,
+      findPrevious: Boolean(opts.back),
+      matchDiacritics: false,
+    } as never);
+  }
+
+  endFind() {
+    this.bus.dispatch("findbarclose", { source: this } as never);
+  }
+
+  /** Scrolls a place on a page to the upper third of the view. */
+  goTo(page: number, y: number) {
+    const p = this.page(page);
+    if (!p) return;
+    const top = p.div.offsetTop + y * p.viewport.scale - this.container.clientHeight * 0.3;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.container.scrollTo({ top, behavior: still ? "auto" : "smooth" });
+  }
+
+  setMarks(marks: Mark[], active: string | null) {
+    this.marks = marks;
+    this.active = active;
+    for (const n of this.layers.keys()) this.draw(n);
+  }
+
+  flash() {
+    this.flashUntil = performance.now() + FLASH_MS;
+    for (const n of this.layers.keys()) this.draw(n);
+  }
+
+  private draw(n: number) {
+    const p = this.page(n);
+    const canvas = p?.div.querySelector(".canvasWrapper");
+    if (!p || !canvas) return;
+    let layer = this.layers.get(n);
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.className = "mark-layer";
+      this.layers.set(n, layer);
+    }
+    const flash = performance.now() < this.flashUntil;
+    const cells: HTMLElement[] = [];
+    for (const m of this.marks) {
+      for (const b of m.boxes) {
+        if (b.page !== n) continue;
+        const el = document.createElement("div");
+        const active = m.id === this.active;
+        el.className = `mark mark-${m.kind}${active ? " mark-active" : ""}${active && flash ? " mark-flash" : ""}`;
+        el.dataset.mark = m.id;
+        el.style.cssText = `left:calc(${b.x0}px*var(--mark-scale));top:calc(${b.y0}px*var(--mark-scale));width:calc(${b.x1 - b.x0}px*var(--mark-scale));height:calc(${b.y1 - b.y0}px*var(--mark-scale));--mark:${m.colour}`;
+        cells.push(el);
+      }
+    }
+    layer.style.setProperty("--mark-scale", String(p.viewport.scale));
+    layer.replaceChildren(...cells);
+    if (layer.previousElementSibling !== canvas) canvas.after(layer);
+  }
+
+  /** The place on a page under a pointer. */
+  spotAt(clientX: number, clientY: number, target: EventTarget | null): Spot | null {
+    const div = target instanceof Element ? target.closest<HTMLElement>(".page") : null;
+    const n = Number(div?.dataset.pageNumber);
+    const p = n ? this.page(n) : undefined;
+    if (!div || !p) return null;
+    const r = div.getBoundingClientRect();
+    return {
+      page: n,
+      x: (clientX - r.left) / p.viewport.scale,
+      y: (clientY - r.top) / p.viewport.scale,
+    };
+  }
+
+  /** Marks under a spot, the reader's own first, then the most specific. */
+  marksAt(s: Spot): Mark[] {
+    const area = (m: Mark) => m.boxes.reduce((t, b) => t + (b.x1 - b.x0) * (b.y1 - b.y0), 0);
+    return this.marks
+      .filter((m) => m.boxes.some((b) => inside(b, s.page, s.x, s.y)))
+      .sort((a, b) => (a.kind === b.kind ? area(a) - area(b) : a.kind === "own" ? -1 : 1));
+  }
+
+  /** The current text selection, when it lies inside this document. */
+  selection(): Selected | null {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    if (!this.container.contains(range.commonAncestorContainer)) return null;
+    const quote = sel.toString().replace(/\s+/g, " ").trim();
+    if (!quote) return null;
+
+    const rects: Rect[] = [];
+    const walker = document.createTreeWalker(
+      range.commonAncestorContainer,
+      NodeFilter.SHOW_TEXT,
+      null,
+    );
+    const add = (node: Node) => {
+      if (!range.intersectsNode(node) || !node.parentElement?.closest(".textLayer")) return;
+      const part = document.createRange();
+      part.selectNodeContents(node);
+      if (node === range.startContainer) part.setStart(node, range.startOffset);
+      if (node === range.endContainer) part.setEnd(node, range.endOffset);
+      rects.push(...part.getClientRects());
+    };
+    if (range.commonAncestorContainer.nodeType === Node.TEXT_NODE) {
+      add(range.commonAncestorContainer);
+    } else while (walker.nextNode()) add(walker.currentNode);
+
+    const boxes: BBox[] = [];
+    for (let n = 1; n <= this.doc.numPages; n++) {
+      const p = this.page(n);
+      if (!p) continue;
+      const frame = p.div.getBoundingClientRect();
+      const here = rects.filter((r) => {
+        const y = (r.top + r.bottom) / 2;
+        return y >= frame.top && y < frame.bottom;
+      });
+      if (here.length) boxes.push(...toBoxes(here, n, frame, p.viewport.scale));
+    }
+    const last = rects.at(-1);
+    if (!boxes.length || !last) return null;
+    return { quote, boxes: mergeLines(boxes), x: last.right, y: last.bottom };
+  }
+}

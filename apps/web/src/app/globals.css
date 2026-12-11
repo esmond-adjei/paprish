@@ -184,3 +184,64 @@
   font-family: var(--font-serif);
   color: var(--color-emphasis);
 }
+
+/* The PDF: marks sit between the page image and its selectable text. */
+.pdf-scroll {
+  background: var(--g4);
+}
+
+.pdf-scroll .pdfViewer .page {
+  margin: 12px auto;
+  border: 0;
+}
+
+.pdf-scroll.over-mark .textLayer :is(span, br) {
+  cursor: pointer;
+}
+
+.mark-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.mark {
+  position: absolute;
+  background: color-mix(in srgb, var(--mark) 22%, transparent);
+}
+
+.mark-own {
+  background: color-mix(in srgb, var(--mark) 50%, transparent);
+}
+
+.mark-active {
+  outline: 2px solid #1240e0;
+  outline-offset: 1px;
+}
+
+.mark-flash {
+  animation: mark-flash 0.8s ease-in-out 2;
+}
+
+@keyframes mark-flash {
+  50% {
+    background: color-mix(in srgb, var(--mark) 70%, transparent);
+  }
+}
+
+.pdf-sepia .canvasWrapper canvas {
+  filter: sepia(0.45) brightness(0.96);
+}
+
+.pdf-dark .canvasWrapper canvas {
+  filter: invert(0.89) hue-rotate(180deg);
+}
+
+.pdf-dark .mark-layer {
+  mix-blend-mode: screen;
+}
+
+.pdf-dark .mark-active {
+  outline-color: #7d97ff;
+}

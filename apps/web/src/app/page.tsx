@@ -1,14 +1,5 @@
-import { MapPage } from "./MapPage";
+import { LibraryPage } from "@/library/LibraryPage";
 
-export default async function Home({ searchParams }: PageProps<"/">) {
-  const q = await searchParams;
-  const n = Number(q.synthetic);
-  const seed = Number(q.seed);
-  return (
-    <MapPage
-      synthetic={Number.isFinite(n) && n > 0 ? Math.min(n, 5000) : null}
-      seed={Number.isFinite(seed) && seed > 0 ? seed : 1}
-      bench={q.bench === "1"}
-    />
-  );
+export default function Home() {
+  return <LibraryPage />;
 }

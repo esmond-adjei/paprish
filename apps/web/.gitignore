@@ -1,3 +1,4 @@
 .cache/
 next-env.d.ts
 *.tsbuildinfo
+public/pdfjs/

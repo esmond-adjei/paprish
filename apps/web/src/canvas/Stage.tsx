@@ -18,6 +18,7 @@ import { tierOf, ZOOM_MAX, ZOOM_MIN } from "./tiers";
 export interface Insets {
   left: number;
   right: number;
+  bottom?: number;
 }
 
 interface StageProps {
@@ -166,11 +167,15 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
           sx - (p.w * cam.zoom) / 2 > inset.left + margin &&
           sx + (p.w * cam.zoom) / 2 < s.width - inset.right - margin &&
           sy > margin &&
-          sy < s.height - margin;
+          sy < s.height - (inset.bottom ?? 0) - margin;
         const zoom = tierOf(cam.zoom) === "far" ? 1 : cam.zoom;
         if (inView && zoom === cam.zoom) return;
         const shift = (inset.left - inset.right) / 2 / zoom;
-        startFlight(cam, flight, invalidate, { x: cx - shift, y: -cy, zoom });
+        startFlight(cam, flight, invalidate, {
+          x: cx - shift,
+          y: -cy - (inset.bottom ?? 0) / 2 / zoom,
+          zoom,
+        });
       },
       fit: (animate = true) =>
         frame(
@@ -418,14 +423,15 @@ function frame(
   if (!Number.isFinite(minX)) return;
   const pad = 56;
   const width = live.size.width - live.insets.left - live.insets.right - pad * 2;
-  const height = live.size.height - pad * 2 - 48;
+  const bottom = live.insets.bottom ?? 0;
+  const height = live.size.height - bottom - pad * 2 - 48;
   const zoom = clampZoom(Math.min(width / (maxX - minX), height / (maxY - minY), 1));
   const shift = (live.insets.left - live.insets.right) / 2 / zoom;
   startFlight(
     cam,
     flight,
     invalidate,
-    { x: (minX + maxX) / 2 - shift, y: -(minY + maxY) / 2, zoom },
+    { x: (minX + maxX) / 2 - shift, y: -(minY + maxY) / 2 - bottom / 2 / zoom, zoom },
     animate ? 500 : 0,
   );
 }

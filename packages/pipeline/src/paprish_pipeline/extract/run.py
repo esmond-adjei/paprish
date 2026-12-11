@@ -199,7 +199,7 @@ class Extraction:
 
     async def run(self) -> PaperGraph:
         parts = split_parts(self.doc)
-        await self.report("extracting", 35, f"Reading {len(parts)} parts of the paper")
+        await self.report("extracting", 35, "Reading the paper")
         candidates = await self.section_pass(parts)
         cids = {f"c{i + 1:02d}": c for i, c in enumerate(candidates)}
 

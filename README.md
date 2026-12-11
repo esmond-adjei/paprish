@@ -56,9 +56,9 @@ The outline (top left) lists every topic as a tree. Key (top right) explains the
 
 Everything is done in the browser at http://localhost:3000.
 
-- **Library** (`/`): paste an arXiv link, or add or drop PDFs. The paper opens at once and its map builds behind it. Find, rename, stop, retry and delete papers here.
-- **Paper** (`/p/<id>`): the map and the PDF side by side, or either one alone. Source quotes are highlighted in their branch colour. Click a highlight to open its topic, or a topic to see its quote. Select text to highlight it or write a note. Hover a citation to see the work, or a dotted underline to see what a term means. The menu builds a new map, and earlier versions stay available.
-- **Settings** (`/settings`): the model that builds maps, the theme, and which services are running.
+- **Library** (`/`): paste an arXiv link, or add or drop PDFs. The paper opens at once, ready to read. Build its map from the paper or its menu, or choose several papers marked "No map yet" and build them in turn. Find, rename, stop, retry and delete papers here.
+- **Paper** (`/p/<id>`): the map and the PDF side by side, or either one alone. Source quotes are highlighted in their branch colour. Click a highlight to open its topic, or a topic to see its quote. Select text to highlight it or write a note. Hover a citation to see the work, or a dotted underline to see what a term means. A paper without a map offers to build one; the menu builds a new version, and earlier versions stay available.
+- **Settings** (`/settings`): the model that builds maps, whether maps build as soon as a paper is added (off by default), the theme, and which services are running.
 
 ## Models
 

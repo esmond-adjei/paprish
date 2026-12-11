@@ -9,7 +9,8 @@ type Ask = { kind: "rename" | "rebuild" | "delete"; paper: PaperRecord };
 
 export interface PaperActions {
   rename: (p: PaperRecord) => void;
-  rebuild: (p: PaperRecord) => void;
+  /** Builds the first map at once; asks before replacing an existing one. */
+  build: (p: PaperRecord) => void;
   remove: (p: PaperRecord) => void;
   stop: (p: PaperRecord) => void;
   retry: (p: PaperRecord) => void;
@@ -63,7 +64,7 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
         title="Build a new map"
         action="Build"
         onClose={() => setAsk(null)}
-        onConfirm={() => run(api.rebuild(ask.paper.id))}
+        onConfirm={() => run(api.buildMap(ask.paper.id))}
       >
         The model reads the paper again, which can take several minutes. Your highlights stay, and
         the current map is kept as an earlier version.
@@ -84,7 +85,7 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
 
   return {
     rename: open("rename"),
-    rebuild: open("rebuild"),
+    build: (p) => (p.graph_version ? open("rebuild")(p) : run(api.buildMap(p.id))),
     remove: open("delete"),
     stop: (p) => run(api.cancel(p.id)),
     retry: (p) => run(api.retry(p.id)),

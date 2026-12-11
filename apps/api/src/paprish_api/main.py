@@ -80,7 +80,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         pool = await store.connect(settings.database_url)
         pools.append(pool)
         library = Library(store.Store(pool, settings.data_dir), app.state.jobs, settings.grobid_url)
-        await library.restore_model()
+        await library.restore_settings()
         await library.resume_interrupted()
         await library.seed_sample(settings.data_dir)
         app.state.library = library

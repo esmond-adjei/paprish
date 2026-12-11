@@ -53,14 +53,7 @@ Requested by Esmond, 11 December 2026. Build after the current features.
 
 **What he asked for:** connect to the Zotero database and load that library into the app. A whole library arriving at once means a PDF must no longer go through the model by itself: the user starts that with a click.
 
-### Maps on request
-
-Do this first, since an import depends on it.
-
-- Adding a paper, by upload, arXiv link or Zotero, only stores and parses it. Reading, highlights, notes, find and citations work without the model.
-- "Build the map" on the paper page and in the library starts the model. Finding key terms is its own click, and also runs as part of a map build.
-- The library shows which papers have no map yet, and can build several chosen papers in turn.
-- **Today:** every added paper goes straight on to key terms and the map. `library.py` runs parsing and extraction as one job, and needs to stop after parsing. Papers also need a "no map yet" state.
+Maps on request is built: see [decision 010](decisions/010-maps-on-request.md).
 
 ### Zotero import
 

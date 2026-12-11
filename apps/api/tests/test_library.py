@@ -72,13 +72,16 @@ def _finish(client: TestClient, paper_id: str) -> Any:
     return client.get(f"/papers/{paper_id}").json()
 
 
-def _add(client: TestClient) -> str:
+def _add(client: TestClient, *, build: bool = True) -> str:
     paper_id: str = _upload(client).json()["paper"]["id"]
     assert _finish(client, paper_id)["status"] == "ready"
+    if build:
+        assert client.post(f"/papers/{paper_id}/extract").status_code == 200
+        assert _finish(client, paper_id)["graph_version"] == 1
     return paper_id
 
 
-def test_upload_becomes_a_map(client: TestClient) -> None:
+def test_upload_is_read_now_and_mapped_on_request(client: TestClient) -> None:
     created = _upload(client)
     assert created.status_code == 201
     pid = created.json()["paper"]["id"]
@@ -86,12 +89,49 @@ def test_upload_becomes_a_map(client: TestClient) -> None:
     stream = client.get(f"/papers/{pid}/events").text
     assert '"stage":"parsing"' in stream
     assert '"status":"done"' in stream
+    assert '"stage":"extracting"' not in stream
 
     paper = client.get(f"/papers/{pid}").json()
-    assert (paper["status"], paper["title"], paper["graph_version"]) == ("ready", "Small Paper", 1)
+    assert (paper["status"], paper["title"], paper["graph_version"]) == ("ready", "Small Paper", None)
     assert client.get(f"/papers/{pid}/pdf").content == PDF
     assert DocModel.model_validate(client.get(f"/papers/{pid}/document").json()) == small_doc()
+    assert client.get(f"/papers/{pid}/graph").status_code == 404
+    assert client.get(f"/papers/{pid}/terms").json() is None
+
+    assert client.post(f"/papers/{pid}/extract").status_code == 200
+    assert '"stage":"extracting"' in client.get(f"/papers/{pid}/events").text
+    assert client.get(f"/papers/{pid}").json()["graph_version"] == 1
     PaperGraph.model_validate(client.get(f"/papers/{pid}/graph").json())
+
+
+def test_auto_map_builds_on_add(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def down(*_: object) -> Any:
+        return []
+
+    monkeypatch.setattr(status_routes, "_choices", down)
+    monkeypatch.setattr(status_routes, "_answers", lambda *_: asyncio.sleep(0, False))
+    assert client.put("/settings/auto-map", json={"auto_map": True}).json()["auto_map"] is True
+    pid = _upload(client).json()["paper"]["id"]
+    assert _finish(client, pid)["graph_version"] == 1
+
+
+def test_several_maps_build_in_turn(client: TestClient) -> None:
+    first = _add(client, build=False)
+    second_pdf = make_pdf(["Another paper."])
+    second = _upload(client, second_pdf).json()["paper"]["id"]
+    _finish(client, second)
+    queued = client.post("/papers/build", json={"ids": [first, second, "missing", first]}).json()
+    assert [p["id"] for p in queued] == [first, second]
+    assert _finish(client, first)["graph_version"] == 1
+    assert _finish(client, second)["graph_version"] == 1
+
+
+def test_stopping_a_first_map_leaves_a_readable_paper(client: TestClient) -> None:
+    pid = _add(client, build=False)
+    client.post(f"/papers/{pid}/extract")
+    client.post(f"/papers/{pid}/cancel")
+    paper = client.get(f"/papers/{pid}").json()
+    assert (paper["status"], paper["graph_version"], paper["job_id"]) == ("ready", None, None)
 
 
 def test_same_file_is_added_once(client: TestClient) -> None:

@@ -6,7 +6,7 @@ import os
 import httpx2
 from fastapi import APIRouter, HTTPException, Request, status
 
-from papergraph import AppStatus, ModelChoice, ModelUpdate
+from papergraph import AppStatus, AutoMapUpdate, ModelChoice, ModelUpdate
 from paprish_api.library import Library
 from paprish_api.settings import get_settings
 from paprish_llm import ModelSelector, ProviderConfig, Stage
@@ -55,6 +55,7 @@ async def app_status(library: Library | None, grobid_url: str) -> AppStatus:
         model=model,
         model_ready=any(c.ref == model for c in choices),
         choices=choices,
+        auto_map=library.auto_map if library else False,
     )
 
 
@@ -72,4 +73,13 @@ async def put_model(request: Request, body: ModelUpdate) -> AppStatus:
         await library.use_model(body.model)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return await app_status(library, get_settings().grobid_url)
+
+
+@router.put("/settings/auto-map")
+async def put_auto_map(request: Request, body: AutoMapUpdate) -> AppStatus:
+    library: Library | None = request.app.state.library
+    if library is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The library database is not available")
+    await library.set_auto_map(body.auto_map)
     return await app_status(library, get_settings().grobid_url)

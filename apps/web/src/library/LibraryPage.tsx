@@ -1,10 +1,19 @@
 "use client";
 
-import { FileUp, Pencil, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
+import {
+  FileUp,
+  Map as MapIcon,
+  Pencil,
+  RefreshCw,
+  Search,
+  Settings,
+  Square,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
-import { api, explain, isBusy } from "@/lib/api";
+import { api, explain, isBusy, needsMap } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
 import { usePoll } from "@/lib/usePoll";
 import type { PaperRecord } from "@/types/library";
@@ -33,7 +42,25 @@ export function LibraryPage() {
   const [adding, setAdding] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const files = useRef<HTMLInputElement>(null);
+
+  const toggle = (id: string) =>
+    setChosen((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const buildChosen = async (ids: string[]) => {
+    setProblem(null);
+    try {
+      await api.buildMaps(ids);
+      setChosen(new Set());
+      papers.refresh();
+    } catch (err) {
+      setProblem(explain(err));
+    }
+  };
 
   const addLink = async (e: FormEvent) => {
     e.preventDefault();
@@ -83,6 +110,8 @@ export function LibraryPage() {
   const all = papers.data ?? [];
   const shown = query.trim() ? all.filter((p) => matches(p, query.trim())) : all;
   const notice = papers.error ? explain(papers.error) : (problem ?? actions.error);
+  const unmapped = shown.filter(needsMap);
+  const picked = unmapped.filter((p) => chosen.has(p.id)).map((p) => p.id);
 
   return (
     <main
@@ -147,8 +176,8 @@ export function LibraryPage() {
           />
         </form>
         <p className="mt-2.5 text-[14px] text-muted">
-          You can also drop PDFs anywhere on this page. Start reading at once; the map builds
-          meanwhile.
+          You can also drop PDFs anywhere on this page. Start reading at once, and build a map when
+          you want one.
         </p>
         {notice && (
           <p
@@ -175,6 +204,50 @@ export function LibraryPage() {
             </label>
           )}
         </div>
+        {unmapped.length > 0 && (
+          <div
+            className="mt-3 flex min-h-9 flex-wrap items-center gap-3 text-[14px] text-muted"
+            data-testid="build-bar"
+          >
+            {picked.length ? (
+              <>
+                <span className="text-ink">
+                  {picked.length} {picked.length === 1 ? "paper" : "papers"} chosen
+                </span>
+                <button
+                  type="button"
+                  className={`${primaryButton} h-8 px-3`}
+                  onClick={() => buildChosen(picked)}
+                >
+                  <MapIcon className="size-4" strokeWidth={1.75} />
+                  Build {picked.length === 1 ? "its map" : `${picked.length} maps`}
+                </button>
+                <button
+                  type="button"
+                  className={`${button} h-8 px-3`}
+                  onClick={() => setChosen(new Set())}
+                >
+                  Clear
+                </button>
+                <span>Maps are built one after another.</span>
+              </>
+            ) : (
+              <>
+                <span>
+                  {unmapped.length} {unmapped.length === 1 ? "paper has" : "papers have"} no map
+                  yet.
+                </span>
+                <button
+                  type="button"
+                  className="text-accent underline underline-offset-2"
+                  onClick={() => setChosen(new Set(unmapped.map((p) => p.id)))}
+                >
+                  Choose all of them
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {papers.data === null ? (
           <p className="mt-5 text-[14px] text-muted">
             {papers.error ? "" : "Opening your library"}
@@ -182,7 +255,13 @@ export function LibraryPage() {
         ) : shown.length ? (
           <ul className="mt-3 divide-y divide-line border-y border-line" data-testid="papers">
             {shown.map((p) => (
-              <PaperRow key={p.id} paper={p} actions={actions} />
+              <PaperRow
+                key={p.id}
+                paper={p}
+                actions={actions}
+                chosen={chosen.has(p.id)}
+                onChoose={needsMap(p) ? () => toggle(p.id) : undefined}
+              />
             ))}
           </ul>
         ) : (
@@ -201,15 +280,37 @@ export function LibraryPage() {
   );
 }
 
-function PaperRow({ paper, actions }: { paper: PaperRecord; actions: PaperActions }) {
+function PaperRow({
+  paper,
+  actions,
+  chosen,
+  onChoose,
+}: {
+  paper: PaperRecord;
+  actions: PaperActions;
+  chosen: boolean;
+  onChoose?: () => void;
+}) {
   const meta = [
     paperMeta(paper),
     paper.page_count ? `${paper.page_count} ${paper.page_count === 1 ? "page" : "pages"}` : null,
+    needsMap(paper) ? "No map yet" : null,
   ]
     .filter(Boolean)
     .join(" · ");
   return (
     <li className="flex items-start gap-3 py-4">
+      <span className="grid h-6 w-5 shrink-0 place-items-center">
+        {onChoose && (
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--accent)]"
+            checked={chosen}
+            onChange={onChoose}
+            aria-label={`Choose ${paper.title} for a map`}
+          />
+        )}
+      </span>
       <div className="min-w-0 flex-1">
         <Link
           href={`/p/${paper.id}`}
@@ -263,13 +364,14 @@ export function PaperMenuItems({
         <button type="button" className={item} onClick={() => actions.stop(paper)}>
           <Square className={icon} /> Stop
         </button>
+      ) : paper.source === "sample" || !paper.has_document ? null : paper.graph_version ? (
+        <button type="button" className={item} onClick={() => actions.build(paper)}>
+          <RefreshCw className={icon} /> Build a new map
+        </button>
       ) : (
-        paper.graph_version &&
-        paper.source !== "sample" && (
-          <button type="button" className={item} onClick={() => actions.rebuild(paper)}>
-            <RefreshCw className={icon} /> Build a new map
-          </button>
-        )
+        <button type="button" className={item} onClick={() => actions.build(paper)}>
+          <MapIcon className={icon} /> Build the map
+        </button>
       )}
       <button type="button" className={item} onClick={() => actions.remove(paper)}>
         <Trash2 className={icon} /> Delete

@@ -1,4 +1,4 @@
-"""Adds papers and runs fetch, parse, extract and verify as one resumable job per paper."""
+"""Adds papers (fetch and parse), and builds maps (terms, extract, verify) when asked; one resumable job per paper."""
 
 import asyncio
 import hashlib
@@ -34,6 +34,7 @@ log = structlog.get_logger()
 
 SAMPLE_ID = "sample"
 MODEL_SETTING = "model"
+AUTO_MAP_SETTING = "auto_map"
 _STAGE_STATUS = {
     "fetching": PaperStatus.FETCHING,
     "parsing": PaperStatus.PARSING,
@@ -53,6 +54,7 @@ class Library:
         self.progress: dict[str, JobEvent] = {}
         # The local model serves one request at a time well; extracting two papers at once only slows both.
         self._extract_gate = asyncio.Semaphore(1)
+        self.auto_map = False
 
     def decorate(self, paper: PaperRecord) -> PaperRecord:
         job_id = self.active.get(paper.id)
@@ -73,7 +75,7 @@ class Library:
         paper = await self.store.create_paper(
             title=f"arXiv {arxiv_id}", source="arxiv", status=PaperStatus.FETCHING, arxiv_id=arxiv_id
         )
-        job_id = self.start(paper.id)
+        job_id = self.start(paper.id, build_map=self.auto_map)
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
 
     async def add_upload(self, data: bytes, filename: str | None) -> PaperCreated:
@@ -87,24 +89,44 @@ class Library:
             title=title, authors=meta.authors, source="upload", status=PaperStatus.PARSING, sha256=digest
         )
         self.store.write_pdf(paper.id, data)
-        job_id = self.start(paper.id)
+        job_id = self.start(paper.id, build_map=self.auto_map)
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
 
     async def _reuse(self, paper: PaperRecord) -> PaperCreated:
         job_id = self.active.get(paper.id)
         if job_id is None and paper.status == PaperStatus.FAILED:
-            job_id = self.start(paper.id)
+            job_id = self.retry(paper)
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
 
     async def _decorated(self, paper_id: str) -> PaperRecord:
         return self.decorate(await self.store.require(paper_id))
 
-    def start(self, paper_id: str, *, reextract: bool = False) -> str:
+    def start(self, paper_id: str, *, build_map: bool = False) -> str:
+        """Fetches and parses as needed; with build_map also makes a map, a new version if one exists."""
         if paper_id in self.active:
             return self.active[paper_id]
-        job = self.jobs.start(lambda report: self._process(paper_id, report, reextract))
+        job = self.jobs.start(lambda report: self._process(paper_id, report, build_map))
         self.active[paper_id] = job.id
         return job.id
+
+    def retry(self, paper: PaperRecord) -> str:
+        # A paper that failed after parsing failed while building its map.
+        return self.start(paper.id, build_map=paper.has_document and paper.source != "sample")
+
+    async def build_maps(self, paper_ids: list[str]) -> list[PaperRecord]:
+        """Queues map builds in the given order; the model gate runs them one at a time."""
+        out = []
+        for pid in dict.fromkeys(paper_ids):
+            paper = await self.store.get(pid)
+            if paper is None or paper.source == "sample":
+                continue
+            self.start(pid, build_map=True)
+            out.append(self.decorate(await self.store.require(pid)))
+        return out
+
+    async def set_auto_map(self, on: bool) -> None:
+        await self.store.put_setting(AUTO_MAP_SETTING, "1" if on else "0")
+        self.auto_map = on
 
     async def cancel(self, paper_id: str) -> None:
         """Stops the paper's job. A paper that already has a map keeps it; otherwise it can be retried."""
@@ -115,7 +137,7 @@ class Library:
         # A task cancelled before its first step never runs its own cleanup.
         self.active.pop(paper_id, None)
         paper = await self.store.require(paper_id)
-        if paper.graph_version is not None:
+        if paper.has_document:
             await self.store.update(paper_id, status=PaperStatus.READY, error=None)
         else:
             await self.store.update(paper_id, status=PaperStatus.FAILED, error="Stopped")
@@ -155,18 +177,20 @@ class Library:
         await self.store.put_setting(MODEL_SETTING, ref)
         self.selector = selector
 
-    async def restore_model(self) -> None:
+    async def restore_settings(self) -> None:
         ref = await self.store.setting(MODEL_SETTING)
         if ref:
             self.selector = ModelSelector(LLMSettings(default_model=ref))
+        self.auto_map = await self.store.setting(AUTO_MAP_SETTING) == "1"
 
     async def resume_interrupted(self) -> None:
         for paper in await self.store.papers():
             if paper.status not in (PaperStatus.READY, PaperStatus.FAILED):
                 log.info("resuming paper", paper_id=paper.id, status=paper.status)
-                self.start(paper.id)
+                mapping = paper.status in (PaperStatus.EXTRACTING, PaperStatus.VERIFYING)
+                self.start(paper.id, build_map=mapping and paper.source != "sample")
 
-    async def _process(self, paper_id: str, report_job: Report, reextract: bool) -> None:
+    async def _process(self, paper_id: str, report_job: Report, build_map: bool) -> None:
         async def report(stage: str, percent: float, message: str) -> None:
             event = JobEvent(stage=stage, percent=round(min(100, max(0, percent)), 1), message=message)
             self.progress[paper_id] = event
@@ -175,19 +199,21 @@ class Library:
             await report_job(stage, event.percent, message)
 
         try:
-            await self._pipeline(paper_id, report, reextract)
+            built = await self._pipeline(paper_id, report, build_map)
         except Exception as exc:
             message = str(exc) or type(exc).__name__
             self.progress[paper_id] = JobEvent(stage="failed", percent=100, message=message, status="failed")
             await self.store.update(paper_id, status=PaperStatus.FAILED, error=message[:500])
             raise
         else:
-            self.progress[paper_id] = JobEvent(stage="ready", percent=100, message="Map ready", status="done")
+            message = "Map ready" if built else "Ready to read"
+            self.progress[paper_id] = JobEvent(stage="ready", percent=100, message=message, status="done")
             await self.store.update(paper_id, status=PaperStatus.READY, error=None)
         finally:
             self.active.pop(paper_id, None)
 
-    async def _pipeline(self, paper_id: str, report: Report, reextract: bool) -> None:
+    async def _pipeline(self, paper_id: str, report: Report, build_map: bool) -> bool:
+        """Returns whether a map was made."""
         paper = await self.store.require(paper_id)
         path = self.store.pdf_path(paper_id)
 
@@ -224,11 +250,12 @@ class Library:
             await report("parsing", 30, f"Parsed {len(doc.sentences)} sentences on {len(doc.pages)} pages")
 
         paper = await self.store.require(paper_id)
-        if paper.graph_version is not None and not reextract:
-            return
         if paper.source == "sample":
-            await self._seed_graph(paper, doc)
-            return
+            if paper.graph_version is None:
+                await self._seed_graph(paper, doc)
+            return True
+        if not build_map:
+            return False
         await report("extracting", 32, "Waiting for the model" if self._extract_gate.locked() else "Starting the map")
         async with self._extract_gate:
             if await self.store.glossary(paper_id) is None:
@@ -248,6 +275,7 @@ class Library:
             )
             graph = await extract_graph(doc, paper_meta, self.selector, report)
         await self.store.save_graph(paper_id, graph, graph.provenance.model)
+        return True
 
     async def _seed_graph(self, paper: PaperRecord, doc: DocModel) -> None:
         graph = PaperGraph.model_validate(json.loads(sample_graph_path().read_text(encoding="utf-8")))

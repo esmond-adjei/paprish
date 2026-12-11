@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Columns2, Download, ExternalLink, Network } from "lucide-react";
+import { BookOpen, Columns2, Download, ExternalLink, Map as MapIcon, Network } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ApiError, api, explain, isBusy } from "@/lib/api";
+import { ApiError, api, explain, isBusy, needsMap } from "@/lib/api";
 import { indexGraph } from "@/lib/graph";
 import { usePoll } from "@/lib/usePoll";
 import { PaperMenuItems } from "@/library/LibraryPage";
@@ -22,7 +22,7 @@ import { useMap } from "@/state/store";
 import type { DocModel } from "@/types/docmodel";
 import type { PaperRecord } from "@/types/library";
 import type { PaperGraph, SourceSpan } from "@/types/papergraph";
-import { button } from "@/ui/Dialog";
+import { button, primaryButton } from "@/ui/Dialog";
 import { Menu } from "@/ui/Menu";
 import { TopBar } from "@/ui/TopBar";
 import { useTheme } from "@/ui/useTheme";
@@ -246,7 +246,11 @@ export function PaperPage({ id }: { id: string }) {
                 }
               />
             ) : (
-              <Waiting paper={paper} onRetry={() => actions.retry(paper)} />
+              <Waiting
+                paper={paper}
+                onRetry={() => actions.retry(paper)}
+                onBuild={() => actions.build(paper)}
+              />
             )}
           </div>
         )}
@@ -331,15 +335,46 @@ function MapBar({
   );
 }
 
-function Waiting({ paper, onRetry }: { paper: PaperRecord; onRetry: () => void }) {
+const MAPPING: ReadonlySet<PaperRecord["status"]> = new Set(["extracting", "verifying"]);
+
+function Waiting({
+  paper,
+  onRetry,
+  onBuild,
+}: {
+  paper: PaperRecord;
+  onRetry: () => void;
+  onBuild?: () => void;
+}) {
+  if (onBuild && needsMap(paper))
+    return (
+      <div className="grid size-full place-items-center px-8" data-testid="no-map">
+        <div className="max-w-sm text-[14px] text-body">
+          <p className="text-[15px] text-ink">No map yet</p>
+          <p className="mt-2">
+            The model reads the paper and maps its claims, methods, results and limits, each tied to
+            the sentences it comes from. With a local model this takes several minutes.
+          </p>
+          <p className="mt-2 text-muted">
+            Reading, highlights, notes, citations and key terms work without it.
+          </p>
+          <button type="button" className={`${primaryButton} mt-4`} onClick={onBuild}>
+            <MapIcon className="size-4" strokeWidth={1.75} />
+            Build the map
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div className="grid size-full place-items-center px-8" data-testid="waiting">
       {paper.status === "failed" ? (
         <div className="max-w-sm text-center text-[14px] text-body">
           <p>
             {paper.error === "Stopped"
-              ? "Building the map was stopped."
-              : `The map could not be built. ${paper.error ?? ""}`}
+              ? "Getting the paper ready was stopped."
+              : paper.has_document
+                ? `The map could not be built. ${paper.error ?? ""}`
+                : `The paper could not be read. ${paper.error ?? ""}`}
           </p>
           <button type="button" className={`${button} mt-4`} onClick={onRetry}>
             Try again
@@ -347,9 +382,11 @@ function Waiting({ paper, onRetry }: { paper: PaperRecord; onRetry: () => void }
         </div>
       ) : (
         <div className="w-full max-w-sm">
-          <p className="mb-3 text-[15px] text-ink">The map is being built</p>
+          <p className="mb-3 text-[15px] text-ink">
+            {MAPPING.has(paper.status) ? "The map is being built" : "Getting the paper ready"}
+          </p>
           <Progress paper={paper} />
-          {paper.has_pdf && (
+          {paper.has_pdf && MAPPING.has(paper.status) && (
             <p className="mt-4 text-[13px] text-muted">
               This can take several minutes. You can read and highlight the PDF now.
             </p>

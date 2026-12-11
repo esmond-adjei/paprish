@@ -57,7 +57,8 @@ export const api = {
   rename: (id: string, title: string) => call<PaperRecord>(paper(id), json("PATCH", { title })),
   remove: (id: string) => call<void>(paper(id), { method: "DELETE" }),
   retry: (id: string) => call<PaperCreated>(`${paper(id)}/retry`, { method: "POST" }),
-  rebuild: (id: string) => call<PaperCreated>(`${paper(id)}/extract`, { method: "POST" }),
+  buildMap: (id: string) => call<PaperCreated>(`${paper(id)}/extract`, { method: "POST" }),
+  buildMaps: (ids: string[]) => call<PaperRecord[]>("/papers/build", json("POST", { ids })),
   cancel: (id: string) => call<PaperRecord>(`${paper(id)}/cancel`, { method: "POST" }),
   pdfUrl: (id: string) => `${API}${paper(id)}/pdf`,
   document: (id: string) => call<DocModel>(`${paper(id)}/document`),
@@ -74,9 +75,14 @@ export const api = {
     call<void>(`${paper(id)}/annotations/${ann}`, { method: "DELETE" }),
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
+  setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),
 };
 
 export const isBusy = (p: PaperRecord) => p.status !== "ready" && p.status !== "failed";
+
+/** A readable paper whose map the user has not asked for yet. */
+export const needsMap = (p: PaperRecord) =>
+  p.status === "ready" && !p.graph_version && p.has_document && p.source !== "sample";
 
 /** Plain words for an error, saying what happens next when the app is already retrying. */
 export function explain(e: unknown): string {

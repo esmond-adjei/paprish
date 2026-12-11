@@ -119,10 +119,19 @@ class AppStatus(Strict):
     model_ready: bool = Field(description="The chosen model is offered by a provider that answers")
     model: str
     choices: list[ModelChoice]
+    auto_map: bool = Field(default=False, description="Build the map as soon as a paper is added")
 
 
 class ModelUpdate(Strict):
     model: str
+
+
+class AutoMapUpdate(Strict):
+    auto_map: bool
+
+
+class BuildRequest(Strict):
+    ids: list[str] = Field(min_length=1, max_length=500, description="Papers to build maps for, in this order")
 
 
 class LibraryContract(Strict):
@@ -140,3 +149,5 @@ class LibraryContract(Strict):
     map_version: MapVersion
     app_status: AppStatus
     model_update: ModelUpdate
+    auto_map_update: AutoMapUpdate
+    build: BuildRequest

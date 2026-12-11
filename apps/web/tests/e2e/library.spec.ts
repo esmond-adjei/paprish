@@ -7,7 +7,7 @@ const act = async (page: Page, title: string, name: string) => {
   await page.getByRole("button", { name, exact: true }).click();
 };
 
-test("a pasted arXiv link opens the paper while its map builds", async ({ page }) => {
+test("a pasted arXiv link opens the paper while it gets ready", async ({ page }) => {
   await fakeApi(page, []);
   await page.goto("/");
   await expect(page.getByText("Nothing here yet")).toBeVisible();
@@ -19,7 +19,7 @@ test("a pasted arXiv link opens the paper while its map builds", async ({ page }
   await page.getByLabel("arXiv link or id").fill("https://arxiv.org/abs/1234.56789");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/p\/new$/);
-  await expect(page.getByText("The map is being built")).toBeVisible();
+  await expect(page.getByText("Getting the paper ready")).toBeVisible();
   await expect(page.locator(".textLayer span").first()).toContainText("faster sorting");
 });
 
@@ -39,11 +39,16 @@ test("one PDF opens at once, several stay in the library", async ({ page }) => {
 });
 
 test("papers can be found, renamed, stopped, retried and deleted", async ({ page }) => {
-  await fakeApi(page, [paper(), paper({ id: "p2", title: "Other", authors: ["Grace Hopper"] })]);
+  await fakeApi(page, [
+    paper(),
+    paper({ id: "p2", title: "Other", authors: ["Grace Hopper"] }),
+    paper({ id: "p3", title: "Broken", has_document: false, status: "failed", error: "Stopped" }),
+  ]);
   await page.goto("/");
   await page.getByLabel("Find a paper").fill("hopper");
   await expect(rows(page)).toHaveCount(1);
   await page.getByLabel("Find a paper").fill("");
+  await expect(rows(page)).toHaveCount(3);
 
   await act(page, "Other", "Rename");
   await page.getByLabel("Title").fill("Better name");
@@ -54,16 +59,51 @@ test("papers can be found, renamed, stopped, retried and deleted", async ({ page
   await page.getByRole("dialog").getByRole("button", { name: "Build" }).click();
   await expect(page.getByRole("progressbar")).toBeVisible();
   await act(page, "Better name", "Stop");
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+
   await expect(page.getByText("Stopped.")).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("progressbar")).toBeVisible();
 
   await act(page, "Better name", "Delete");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(3);
   await act(page, "Better name", "Delete");
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(2);
+});
+
+test("maps are built on request, one paper or several", async ({ page }) => {
+  const unmapped = { graph_version: null };
+  const api = await fakeApi(page, [
+    paper({ id: "a", title: "First", ...unmapped }),
+    paper({ id: "b", title: "Second", ...unmapped }),
+    paper({ id: "c", title: "Mapped" }),
+  ]);
+  await page.goto("/");
+  await expect(rows(page).filter({ hasText: "No map yet" })).toHaveCount(2);
+  await expect(page.getByTestId("build-bar")).toContainText("2 papers have no map yet");
+
+  await page.getByRole("button", { name: "Choose all of them" }).click();
+  await page.getByLabel("Choose First for a map").uncheck();
+  await page.getByRole("button", { name: "Build its map" }).click();
+  await expect(rows(page).filter({ hasText: "Second" }).getByRole("progressbar")).toBeVisible();
+  expect(api.calls).toContain("POST /papers/build");
+
+  await act(page, "First", "Build the map");
+  await expect(rows(page).filter({ hasText: "First" }).getByRole("progressbar")).toBeVisible();
+  expect(api.calls).toContain("POST /papers/a/extract");
+  await expect(page.getByTestId("build-bar")).toHaveCount(0);
+});
+
+test("a paper without a map offers to build one beside the PDF", async ({ page }) => {
+  const api = await fakeApi(page, [paper({ graph_version: null })]);
+  await page.goto("/p/p1");
+  await expect(page.getByTestId("no-map")).toBeVisible();
+  await expect(page.locator(".textLayer span").first()).toContainText("faster sorting");
+  await page.getByTestId("no-map").getByRole("button", { name: "Build the map" }).click();
+  await expect(page.getByText("The map is being built")).toBeVisible();
+  expect(api.calls).toContain("POST /papers/p1/extract");
 });
 
 test("the library recovers by itself when the server comes back", async ({ page }) => {
@@ -83,4 +123,10 @@ test("settings choose the model and say what is not running", async ({ page }) =
   await page.getByLabel(/large/).check();
   expect(api.status.model).toBe("local:large");
   await expect(page.getByText("without sections or references")).toBeVisible();
+
+  const auto = page.getByLabel("Build the map as soon as a paper is added");
+  await expect(auto).not.toBeChecked();
+  await auto.check();
+  await expect.poll(() => api.status.auto_map).toBe(true);
+  await expect(auto).toBeChecked();
 });

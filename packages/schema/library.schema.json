@@ -254,6 +254,12 @@
           },
           "title": "Choices",
           "type": "array"
+        },
+        "auto_map": {
+          "default": false,
+          "description": "Build the map as soon as a paper is added",
+          "title": "Auto Map",
+          "type": "boolean"
         }
       },
       "required": [
@@ -280,6 +286,20 @@
         "url"
       ],
       "title": "ArxivRequest",
+      "type": "object"
+    },
+    "AutoMapUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "auto_map": {
+          "title": "Auto Map",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "auto_map"
+      ],
+      "title": "AutoMapUpdate",
       "type": "object"
     },
     "BBox": {
@@ -316,6 +336,26 @@
         "y1"
       ],
       "title": "BBox",
+      "type": "object"
+    },
+    "BuildRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "description": "Papers to build maps for, in this order",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "title": "Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "title": "BuildRequest",
       "type": "object"
     },
     "Glossary": {
@@ -756,6 +796,12 @@
     },
     "model_update": {
       "$ref": "#/$defs/ModelUpdate"
+    },
+    "auto_map_update": {
+      "$ref": "#/$defs/AutoMapUpdate"
+    },
+    "build": {
+      "$ref": "#/$defs/BuildRequest"
     }
   },
   "required": [
@@ -770,7 +816,9 @@
     "glossary",
     "map_version",
     "app_status",
-    "model_update"
+    "model_update",
+    "auto_map_update",
+    "build"
   ],
   "title": "LibraryContract",
   "type": "object"

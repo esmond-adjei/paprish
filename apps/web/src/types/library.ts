@@ -22,6 +22,8 @@ export interface LibraryContract {
   map_version: MapVersion;
   app_status: AppStatus;
   model_update: ModelUpdate;
+  auto_map_update: AutoMapUpdate;
+  build: BuildRequest;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -213,6 +215,10 @@ export interface AppStatus {
   model_ready: boolean;
   model: string;
   choices: ModelChoice[];
+  /**
+   * Build the map as soon as a paper is added
+   */
+  auto_map?: boolean;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -236,4 +242,24 @@ export interface ModelChoice {
  */
 export interface ModelUpdate {
   model: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AutoMapUpdate".
+ */
+export interface AutoMapUpdate {
+  auto_map: boolean;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "BuildRequest".
+ */
+export interface BuildRequest {
+  /**
+   * Papers to build maps for, in this order
+   *
+   * @minItems 1
+   * @maxItems 500
+   */
+  ids: [string, ...string[]];
 }

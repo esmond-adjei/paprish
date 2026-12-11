@@ -135,6 +135,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       model: "local:small",
       model_ready: true,
       choices: [choice("small"), choice("large")],
+      auto_map: false,
     },
     down: false,
     calls: [],
@@ -159,11 +160,29 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       api.status.model = req.postDataJSON().model;
       return json(api.status);
     }
+    if (pathname === "/settings/auto-map") {
+      api.status.auto_map = req.postDataJSON().auto_map;
+      return json(api.status);
+    }
     if (pathname === "/papers" && method === "GET") return json(api.papers);
+    if (pathname === "/papers/build") {
+      const ids: string[] = req.postDataJSON().ids;
+      const queued = api.papers.filter((x) => ids.includes(x.id));
+      for (const q of queued) Object.assign(q, busy);
+      return json(queued);
+    }
     if (pathname === "/papers" || pathname === "/papers/arxiv") {
       const url: string = pathname === "/papers" ? "" : req.postDataJSON().url;
       if (url && !/\d{4}\.\d{4,5}/.test(url)) return json({ detail: "not an arXiv id" }, 422);
-      const made = paper({ id: "new", title: "New paper", graph_version: null, ...busy });
+      const made = paper({
+        id: "new",
+        title: "New paper",
+        graph_version: null,
+        has_document: false,
+        status: "parsing",
+        job_id: "j",
+        progress: { stage: "parsing", percent: 12, message: "Finding sentences" },
+      });
       api.papers.unshift(made);
       return json({ paper: made, job_id: "j" }, 201);
     }
@@ -193,7 +212,12 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
         Object.assign(p, busy);
         return json({ paper: p, job_id: "j" });
       case "cancel":
-        Object.assign(p, { job_id: null, progress: null, status: "failed", error: "Stopped" });
+        Object.assign(
+          p,
+          p.has_document
+            ? { job_id: null, progress: null, status: "ready", error: null }
+            : { job_id: null, progress: null, status: "failed", error: "Stopped" },
+        );
         return json(p);
       case "annotations": {
         const at = api.notes.findIndex((n) => n.id === sub);

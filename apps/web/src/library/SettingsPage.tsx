@@ -58,6 +58,19 @@ export function SettingsPage() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const [picked, setPicked] = useState<string | null>(null);
+  const [autoMap, setAutoMap] = useState<boolean | null>(null);
+
+  const toggleAutoMap = async (on: boolean) => {
+    setProblem(null);
+    setAutoMap(on);
+    try {
+      await api.setAutoMap(on);
+    } catch (e) {
+      setProblem(explain(e));
+    }
+    setAutoMap(null);
+    status.refresh();
+  };
 
   const pick = async (model: string) => {
     setProblem(null);
@@ -92,6 +105,23 @@ export function SettingsPage() {
         <h2 className="eyebrow mt-10 mb-2">Model that builds maps</h2>
         {status.data && (
           <Models status={status.data} model={picked ?? status.data.model} onPick={pick} />
+        )}
+        {status.data && (
+          <label className="mt-4 flex cursor-pointer items-start gap-3 px-1 py-2 text-[14px] text-ink">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-[var(--accent)]"
+              checked={autoMap ?? status.data.auto_map ?? false}
+              onChange={(e) => toggleAutoMap(e.target.checked)}
+            />
+            <span>
+              Build the map as soon as a paper is added
+              <span className="block text-[13px] text-muted">
+                Off: a paper is ready to read in seconds, and you build its map when you want one.
+                Leave it off when adding many papers at once.
+              </span>
+            </span>
+          </label>
         )}
 
         <h2 className="eyebrow mt-10 mb-2">Appearance</h2>

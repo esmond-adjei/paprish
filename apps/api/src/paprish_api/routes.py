@@ -12,6 +12,7 @@ from papergraph import (
     AnnotationIn,
     AnnotationPatch,
     ArxivRequest,
+    BuildRequest,
     DocModel,
     Glossary,
     JobEvent,
@@ -113,17 +114,24 @@ async def list_versions(library: Lib, paper_id: str) -> list[MapVersion]:
 
 @router.post("/papers/{paper_id}/retry")
 async def retry_paper(library: Lib, paper_id: str) -> PaperCreated:
-    await _paper(library, paper_id)
-    job_id = library.start(paper_id)
+    job_id = library.retry(await _paper(library, paper_id))
     return PaperCreated(paper=await _paper(library, paper_id), job_id=job_id)
 
 
 @router.post("/papers/{paper_id}/extract")
-async def reextract(library: Lib, paper_id: str) -> PaperCreated:
-    """Builds a new graph version; earlier versions are kept."""
-    await _paper(library, paper_id)
-    job_id = library.start(paper_id, reextract=True)
+async def build_map(library: Lib, paper_id: str) -> PaperCreated:
+    """Builds the paper's map with the model; an existing map is kept as an earlier version."""
+    paper = await _paper(library, paper_id)
+    if paper.source == "sample":
+        raise HTTPException(status.HTTP_409_CONFLICT, "The sample paper keeps its hand-built map")
+    job_id = library.start(paper_id, build_map=True)
     return PaperCreated(paper=await _paper(library, paper_id), job_id=job_id)
+
+
+@router.post("/papers/build")
+async def build_maps(library: Lib, body: BuildRequest) -> list[PaperRecord]:
+    """Queues map builds for several papers; they run one after another."""
+    return await library.build_maps(body.ids)
 
 
 @router.get("/papers/{paper_id}/pdf", response_class=FileResponse)

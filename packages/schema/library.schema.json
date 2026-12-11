@@ -1,0 +1,551 @@
+{
+  "$defs": {
+    "Annotation": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "default": "highlight",
+          "enum": [
+            "highlight",
+            "note"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "bboxes": {
+          "items": {
+            "$ref": "#/$defs/BBox"
+          },
+          "title": "Bboxes",
+          "type": "array"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The highlighted text",
+          "title": "Quote"
+        },
+        "color": {
+          "default": "yellow",
+          "enum": [
+            "yellow",
+            "red",
+            "green",
+            "blue",
+            "purple",
+            "orange",
+            "gray"
+          ],
+          "title": "Color",
+          "type": "string"
+        },
+        "comment": {
+          "default": "",
+          "title": "Comment",
+          "type": "string"
+        },
+        "node_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A map topic this note is attached to",
+          "title": "Node Id"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "paper_id": {
+          "title": "Paper Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page",
+        "id",
+        "paper_id",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Annotation",
+      "type": "object"
+    },
+    "AnnotationIn": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "default": "highlight",
+          "enum": [
+            "highlight",
+            "note"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "bboxes": {
+          "items": {
+            "$ref": "#/$defs/BBox"
+          },
+          "title": "Bboxes",
+          "type": "array"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The highlighted text",
+          "title": "Quote"
+        },
+        "color": {
+          "default": "yellow",
+          "enum": [
+            "yellow",
+            "red",
+            "green",
+            "blue",
+            "purple",
+            "orange",
+            "gray"
+          ],
+          "title": "Color",
+          "type": "string"
+        },
+        "comment": {
+          "default": "",
+          "title": "Comment",
+          "type": "string"
+        },
+        "node_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A map topic this note is attached to",
+          "title": "Node Id"
+        }
+      },
+      "required": [
+        "page"
+      ],
+      "title": "AnnotationIn",
+      "type": "object"
+    },
+    "AnnotationPatch": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "enum": [
+                "yellow",
+                "red",
+                "green",
+                "blue",
+                "purple",
+                "orange",
+                "gray"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "node_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Node Id"
+        }
+      },
+      "title": "AnnotationPatch",
+      "type": "object"
+    },
+    "ArxivRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "description": "An arXiv id or any arxiv.org link: abs, pdf or html",
+          "minLength": 4,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "ArxivRequest",
+      "type": "object"
+    },
+    "BBox": {
+      "additionalProperties": false,
+      "description": "A rectangle on one PDF page, in PDF points, origin top left.",
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "x0": {
+          "title": "X0",
+          "type": "number"
+        },
+        "y0": {
+          "title": "Y0",
+          "type": "number"
+        },
+        "x1": {
+          "title": "X1",
+          "type": "number"
+        },
+        "y1": {
+          "title": "Y1",
+          "type": "number"
+        }
+      },
+      "required": [
+        "page",
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "BBox",
+      "type": "object"
+    },
+    "JobEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "percent": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Percent",
+          "type": "number"
+        },
+        "message": {
+          "default": "",
+          "title": "Message",
+          "type": "string"
+        },
+        "status": {
+          "default": "running",
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "percent"
+      ],
+      "title": "JobEvent",
+      "type": "object"
+    },
+    "PaperCreated": {
+      "additionalProperties": false,
+      "properties": {
+        "paper": {
+          "$ref": "#/$defs/PaperRecord"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when the paper was already in the library",
+          "title": "Job Id"
+        }
+      },
+      "required": [
+        "paper",
+        "job_id"
+      ],
+      "title": "PaperCreated",
+      "type": "object"
+    },
+    "PaperRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "authors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authors",
+          "type": "array"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Year"
+        },
+        "venue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Venue"
+        },
+        "arxiv_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Arxiv Id"
+        },
+        "source": {
+          "enum": [
+            "upload",
+            "arxiv",
+            "sample"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/PaperStatus"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "page_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Count"
+        },
+        "has_pdf": {
+          "default": false,
+          "title": "Has Pdf",
+          "type": "boolean"
+        },
+        "has_document": {
+          "default": false,
+          "title": "Has Document",
+          "type": "boolean"
+        },
+        "graph_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Newest stored graph, None until one exists",
+          "title": "Graph Version"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The running job, if any",
+          "title": "Job Id"
+        },
+        "progress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JobEvent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "status",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "PaperRecord",
+      "type": "object"
+    },
+    "PaperStatus": {
+      "enum": [
+        "fetching",
+        "parsing",
+        "extracting",
+        "verifying",
+        "ready",
+        "failed"
+      ],
+      "title": "PaperStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Bundles the API records into one JSON Schema for TypeScript generation; never sent on the wire.",
+  "properties": {
+    "paper": {
+      "$ref": "#/$defs/PaperRecord"
+    },
+    "created": {
+      "$ref": "#/$defs/PaperCreated"
+    },
+    "event": {
+      "$ref": "#/$defs/JobEvent"
+    },
+    "arxiv": {
+      "$ref": "#/$defs/ArxivRequest"
+    },
+    "annotation": {
+      "$ref": "#/$defs/Annotation"
+    },
+    "annotation_in": {
+      "$ref": "#/$defs/AnnotationIn"
+    },
+    "annotation_patch": {
+      "$ref": "#/$defs/AnnotationPatch"
+    }
+  },
+  "required": [
+    "paper",
+    "created",
+    "event",
+    "arxiv",
+    "annotation",
+    "annotation_in",
+    "annotation_patch"
+  ],
+  "title": "LibraryContract",
+  "type": "object"
+}

@@ -7,6 +7,8 @@ const outDir = new URL("../src/types/", import.meta.url);
 const targets = [
   { schema: "papergraph.schema.json", out: "papergraph.ts", name: "PaperGraph" },
   { schema: "viewstate.schema.json", out: "viewstate.ts", name: "ViewState" },
+  { schema: "docmodel.schema.json", out: "docmodel.ts", name: "DocModel" },
+  { schema: "library.schema.json", out: "library.ts", name: "LibraryContract" },
 ];
 
 const banner = `/* Generated from packages/schema by scripts/gen-types.ts. Do not edit; run \`make gen\`. */`;

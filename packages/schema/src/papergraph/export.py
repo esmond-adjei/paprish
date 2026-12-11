@@ -7,6 +7,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from papergraph.docmodel import DocModel
+from papergraph.library import LibraryContract
 from papergraph.schema import PaperGraph, ViewState
 
 DEFAULT_OUT = Path(__file__).resolve().parents[2]
@@ -14,6 +16,8 @@ DEFAULT_OUT = Path(__file__).resolve().parents[2]
 SCHEMAS: dict[str, type[BaseModel]] = {
     "papergraph.schema.json": PaperGraph,
     "viewstate.schema.json": ViewState,
+    "docmodel.schema.json": DocModel,
+    "library.schema.json": LibraryContract,
 }
 
 

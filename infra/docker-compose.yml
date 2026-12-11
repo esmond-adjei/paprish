@@ -1,0 +1,89 @@
+name: paprish
+
+x-python-env: &python-env
+  PAPRISH_DATABASE_URL: postgresql://paprish:paprish@postgres:5432/paprish
+  PAPRISH_VALKEY_URL: redis://valkey:6379/0
+  PAPRISH_S3_ENDPOINT: http://storage:8333
+  PAPRISH_GROBID_URL: http://grobid:8070
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: paprish
+      POSTGRES_PASSWORD: paprish
+      POSTGRES_DB: paprish
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/001-extensions.sql:ro
+    ports: ["${PAPRISH_PG_PORT:-5434}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paprish -d paprish"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes: [valkeydata:/data]
+    ports: ["${PAPRISH_VALKEY_PORT:-6380}:6379"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333"]
+    volumes: [s3data:/data]
+    ports: ["${PAPRISH_S3_PORT:-8333}:8333"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/cluster/status >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  grobid:
+    image: grobid/grobid:0.9.1-crf
+    ports: ["${PAPRISH_GROBID_PORT:-8070}:8070"]
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8070/api/isalive || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  api:
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    environment: *python-env
+    env_file: [{ path: ../.env, required: false }]
+    ports: ["${PAPRISH_API_PORT:-8000}:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      valkey: { condition: service_healthy }
+
+  worker:
+    build: { context: .., dockerfile: workers/pipeline/Dockerfile }
+    environment: *python-env
+    env_file: [{ path: ../.env, required: false }]
+    depends_on:
+      valkey: { condition: service_healthy }
+
+  web:
+    build: { context: .., dockerfile: apps/web/Dockerfile }
+    environment:
+      PAPRISH_API_URL: http://api:8000
+    ports: ["${PAPRISH_WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  valkeydata:
+  s3data:

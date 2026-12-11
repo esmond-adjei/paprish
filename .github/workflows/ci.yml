@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true }
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy packages/schema/src packages/llm/src apps/api/src workers/pipeline/src packages/schema/tests packages/llm/tests apps/api/tests workers/pipeline/tests
+      - run: uv run pytest
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  schema-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: pnpm }
+      - run: uv sync --frozen
+      - run: pnpm install --frozen-lockfile
+      - name: Regenerate JSON Schema and TypeScript types, fail on drift
+        run: make check-gen
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # GROBID and object storage are skipped: large images that the M0 services do not call yet.
+      - run: docker compose up -d --build --wait postgres valkey api worker web
+      - run: curl -fsS http://localhost:8000/readyz
+      - run: curl -fsS http://localhost:3000 | grep -q "Attention Is All You Need"
+      - if: failure()
+        run: docker compose logs
+      - run: docker compose down -v

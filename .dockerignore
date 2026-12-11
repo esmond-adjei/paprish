@@ -1,0 +1,14 @@
+**/.venv
+**/node_modules
+**/.next
+**/.cache
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/.turbo
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+docs

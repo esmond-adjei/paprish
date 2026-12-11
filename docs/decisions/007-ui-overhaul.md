@@ -6,11 +6,11 @@ Esmond found the M1 interface hard to find a way around: the map opened as a fie
 
 ## What he chose
 
-| Question     | Choice                                                                                                                       |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| First screen | A readable map. Open on the main claim as a large topic with its branches around it, at full size, every word readable.      |
+| Question     | Choice                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| First screen | A readable map. Open on the main claim as a large topic with its branches around it, at full size, every word readable.        |
 | Colour       | A muted colour per branch. Cobalt stays for selection, focus and links.                                                        |
-| Panels       | On demand. The map gets the full width. Details slide in on select, the outline is a drawer, search lives on Ctrl K.          |
+| Panels       | On demand. The map gets the full width. Details slide in on select, the outline is a drawer, search lives on Ctrl K.           |
 | Node look    | XMind's mind-map feel: a filled central topic, filled main topics, subtopics as text on a coloured line, tapered branch lines. |
 
 ## The map

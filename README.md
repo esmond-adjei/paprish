@@ -52,6 +52,18 @@ The outline (top left) lists every topic as a tree. Key (top right) explains the
 
 `schema.py` is the single source of truth. `make gen` exports the JSON Schemas and regenerates `apps/web/src/types/`. Never edit generated files by hand; `make check` fails on drift.
 
+## Adding papers
+
+There is no library page yet (decision [009](docs/decisions/009-pdf-reader.md)), so papers are added through the API:
+
+```sh
+curl -X POST localhost:8000/papers/arxiv -H 'content-type: application/json' -d '{"url": "https://arxiv.org/abs/1706.03762"}'
+curl -X POST localhost:8000/papers -F file=@paper.pdf
+curl -N localhost:8000/papers/<id>/events   # follow progress
+```
+
+The map then builds with the configured model. Expect several minutes on the local default.
+
 ## Models
 
 Every LLM stage goes through `packages/llm`. The default is `qwen4:35b-a3b` on the local Ollama server; switch any stage in `.env`:

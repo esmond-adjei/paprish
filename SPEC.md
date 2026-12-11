@@ -79,7 +79,7 @@ FastAPI service (Python 3.14, Pydantic v2)
   auth, papers, graphs, view states, shares, search
         |  in-process background jobs
 Pipeline (Python, runs inside the API process)
-  parse (PyMuPDF + GROBID) -> extract (model selector) -> verify -> layout precompute
+  parse (GROBID + pypdfium2) -> extract (model selector) -> verify -> layout precompute
         |
 Postgres 18 + pgvector     local data folder (PDFs, parsed docs)
 ```
@@ -90,7 +90,7 @@ Why these choices:
 - **One WebGL engine for 2D and 3D.** The 3D option is a camera change, not a second renderer. An orthographic camera gives the 2D views, a perspective camera gives 3D, and the scene graph is shared. PixiJS was considered and rejected because it is 2D only. DOM and SVG were rejected because they slow down past a few hundred nodes, and the library atlas will have thousands.
 - **Local first.** Paprish runs on one machine for one user until the core idea is proven (`docs/decisions/005-local-first.md`). The pipeline runs as asyncio tasks in the API process, with CPU-heavy parsing in a thread or process pool, so there is no queue, broker or separate worker. Files live in a local data folder. Only Postgres and GROBID run in containers.
 - **Postgres with pgvector.** One store for graphs (JSONB), search over node text, and embeddings for later cross-paper features.
-- **GROBID and PyMuPDF together.** GROBID gives sections, references and citation contexts. PyMuPDF gives exact text with bounding boxes for highlighting. Neither does both well.
+- **GROBID, with pypdfium2 beside it.** GROBID gives sentences, sections, references and citation markers, each with its position on the page. pypdfium2 gives page sizes and a plainer parse when GROBID is down. PyMuPDF was rejected because it is AGPL (`docs/decisions/008-ingest-and-extraction.md`).
 
 ## 5. Repository layout
 
@@ -131,7 +131,7 @@ What v2 fixed from the first draft, and why, is listed at the top of `schema.py`
 Each stage writes its output to storage and emits progress events (stage, percent, message) over SSE to the browser.
 
 1. **Fetch.** From an arXiv id, download the PDF, and the LaTeX source when it exists (cleaner structure and maths). Store it with its sha256 and skip work when the same sha256 already has a graph.
-2. **Parse to a DocModel.** GROBID gives the section tree, references, citation markers and captions. PyMuPDF gives page text with bounding boxes. Merge them into one DocModel. Every sentence gets a stable id (`s0001`...) with page, section, character range and bboxes. Tables become cell grids where possible.
+2. **Parse to a DocModel.** GROBID gives sentences, the section tree, references, citation markers and captions, all with bounding boxes. pypdfium2 gives page sizes, and the text when GROBID is unavailable. Every sentence gets a stable id (`s0001`...) with page, section and bboxes. Tables become cell grids where possible.
 3. **Section pass (Claude).** For each section, extract candidate nodes and local edges with structured outputs. Every candidate cites the sentence ids it rests on. Send the full DocModel text as a cached prefix, so every section call reuses it.
 4. **Synthesis pass (Claude).** With the whole paper (it fits in context) and all candidates: dedupe and merge, write the gist and the question, build the `contains` tree, set importance, mark contributions, and add cross-section edges.
 5. **References pass.** Turn GROBID references into prior_work nodes with a full `Reference`. Classify each citing sentence as builds_on, departs_from, compared_with or background, then keep only the references the paper actually relies on (importance threshold).
@@ -268,21 +268,26 @@ Encoding on the canvas, never by colour alone:
 
 ## 12. API (v1)
 
-| Method and path                           | Purpose                                                                 |
-| ----------------------------------------- | ----------------------------------------------------------------------- |
-| `POST /papers`                            | Upload a PDF (multipart) or `{arxiv_id}`. Returns `paper_id`, `job_id`. |
-| `GET /jobs/{id}/events`                   | SSE progress: stage, percent, message. Ends with done or failed.        |
-| `GET /papers`                             | The user's library, paginated, searchable.                              |
-| `GET /papers/{id}`                        | Metadata and status.                                                    |
-| `GET /papers/{id}/graph?version=`         | PaperGraph v2 (latest by default).                                      |
-| `GET /papers/{id}/pdf`                    | Short-lived signed URL.                                                 |
-| `GET` and `PUT /papers/{id}/views/{view}` | The user's ViewState.                                                   |
-| `POST /papers/{id}/share`                 | Creates or revokes a read-only share link.                              |
-| `GET /search?q=`                          | Full-text and vector search over the user's nodes.                      |
+| Method and path                           | Purpose                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| `POST /papers`                            | Upload a PDF (multipart). Returns the paper and its `job_id`.    |
+| `POST /papers/arxiv`                      | Add a paper from an arXiv id or any abs, pdf or html link.       |
+| `GET /papers?q=`                          | The user's library, searchable.                                  |
+| `GET` and `DELETE /papers/{id}`           | Metadata and status; remove a paper.                             |
+| `GET /papers/{id}/events`                 | SSE progress: stage, percent, message. Ends with done or failed. |
+| `POST /papers/{id}/retry`                 | Continue a failed paper from its last finished stage.            |
+| `POST /papers/{id}/extract`               | Build a new map version; earlier versions are kept.              |
+| `GET /papers/{id}/pdf`                    | The PDF file.                                                    |
+| `GET /papers/{id}/document`               | The DocModel: sentences, sections and references with boxes.     |
+| `GET /papers/{id}/graph?version=`         | PaperGraph v2 (latest by default).                               |
+| `/papers/{id}/annotations`                | The reader's own highlights and notes: list, add, edit, delete.  |
+| `GET` and `PUT /papers/{id}/views/{view}` | The user's ViewState.                                            |
+| `POST /papers/{id}/share`                 | Not built (M7). Creates or revokes a read-only share link.       |
+| `GET /search?q=`                          | Not built. Full-text and vector search over the user's nodes.    |
 
 Errors use RFC 7807 problem JSON. Every route has typed Pydantic request and response models, so the OpenAPI spec is complete and the frontend client can be generated from it.
 
-Tables: `users`, `papers` (sha256 unique per user), `documents` (DocModel JSON), `graphs` (paper_id, version, json JSONB, provenance, created_at), `graph_nodes` (denormalised for search and embeddings, pgvector), `view_states`, `user_edits`, `jobs`, `shares`.
+Tables today: `papers` (sha256 unique), `documents` (DocModel JSON), `graphs` (paper_id, version, graph JSONB, model, created_at), `annotations`, `view_states`. Later, when a feature needs them: `graph_nodes` (denormalised for search and embeddings, pgvector), `user_edits`, and with accounts `users` and `shares`.
 
 ## 13. Quality bar and engineering rules
 

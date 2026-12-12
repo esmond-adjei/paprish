@@ -40,7 +40,7 @@ function Tab({
     <div
       data-presence="open"
       data-on={on || undefined}
-      className={`group relative flex h-control min-w-0 items-center rounded-md ${
+      className={`group relative flex h-control min-w-0 items-center ${
         pinned ? "shrink-0" : "max-w-52 min-w-20 flex-1 basis-52"
       } ${
         on
@@ -62,7 +62,7 @@ function Tab({
           anchor.onKeyDown(e);
           onKeyDown(e);
         }}
-        className={`${anchor.className} flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-ui ${
+        className={`${anchor.className} flex h-full min-w-0 flex-1 items-center gap-2 text-ui ${
           pinned ? "justify-center px-2.5" : "pr-1 pl-2.5"
         }`}
       >
@@ -79,7 +79,7 @@ function Tab({
         <span
           aria-hidden
           data-close
-          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center rounded text-icon hover:bg-pressed hover:text-ink ${
+          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center text-icon hover:bg-pressed hover:text-ink ${
             on ? "" : "opacity-0 group-hover:opacity-100"
           }`}
           onClick={onClose}

@@ -33,6 +33,8 @@ make gen     # after editing packages/schema/src/papergraph/graph.py or api.py
 
 `/demo` shows the sample map without the API. `/demo?synthetic=2000&seed=3` loads a generated graph of that size.
 
+`/design` shows the design system: every token and shared control, in both themes and both densities. `/design/library` and `/design/paper` are mockups of where the library and the paper page are heading.
+
 ## Using the map
 
 The map opens on the paper's main claim with its branches around it. Click a branch to open it; its details slide in on the right.
@@ -77,7 +79,7 @@ See [docs/decisions/004-model-selection.md](docs/decisions/004-model-selection.m
 apps/web/            Next.js 16, React 19, Tailwind 4, TypeScript 7
   src/app/             routes; the paper page, which combines features, lives beside its route
   src/features/        library, settings, map (canvas, views, panels), reader, chat
-  src/components/      shared UI
+  src/components/      shared UI; components/ui is the design system
   src/hooks/ stores/ lib/ types/   shared hooks, app-wide stores, API client and helpers, generated types
 apps/api/            FastAPI, owns the job runner
   src/paprish_api/     one package per domain (papers, maps, annotations, folders, chat, zotero, settings),

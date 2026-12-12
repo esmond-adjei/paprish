@@ -1,6 +1,6 @@
 # UI overhaul: principles and plan
 
-Date: 12 December 2026. Status: proposed.
+Date: 12 December 2026. Status: step 1 built, see decision 018.
 
 Esmond asked for a UI overhaul so Paprish stops feeling cluttered: accessible controls, pages that load well, features that are easy to use. Zotero was the suggested model. This page records what the current UI does, what the research says, the principles we will design by, and the order of work. The first step is a design system.
 
@@ -125,11 +125,13 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 - A keyboard-only walk through each flow.
 - A screenshot review in both themes and both densities.
 
-## Decisions for Esmond before step 1
+## Decided
 
-- **Keep the OpenCode-derived identity, or soften it?** That identity is mono headings, square corners and no shadows. The recommendation is to keep it and fix the system underneath, since the clutter comes from inconsistency rather than the style.
-- **An item pane on the library page?** Recommended. It is the Zotero pattern, and it gives map status and paper actions a home.
-- **Density.** Recommended: Comfortable by default, with Compact in settings.
+Esmond agreed on 12 December 2026:
+
+- **Identity.** Keep the look derived from OpenCode: mono headings, square corners, no shadows. Fix the system underneath it.
+- **Item pane.** Add one to the library page.
+- **Density.** Comfortable by default, with Compact in settings.
 
 ## Sources
 

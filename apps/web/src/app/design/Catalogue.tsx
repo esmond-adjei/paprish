@@ -5,6 +5,7 @@ import {
   Bookmark,
   FileText,
   Highlighter,
+  Library as LibraryIcon,
   ListTree,
   Minus,
   Plus,
@@ -14,7 +15,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -23,8 +24,11 @@ import { SearchField, TextField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
 import { Kbd } from "@/components/ui/Kbd";
 import { Loading, Progress, Skeleton, Spinner } from "@/components/ui/Loading";
+import { Pane } from "@/components/ui/Pane";
+import { Presence } from "@/components/ui/Presence";
 import { Section } from "@/components/ui/Section";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { TabBar, type TabItem } from "@/components/ui/TabBar";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { BRANCHES } from "@/lib/palette";
 
@@ -161,6 +165,19 @@ export function Catalogue() {
   const [mainOnly, setMainOnly] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pressed, setPressed] = useState(true);
+  const [shown, setShown] = useState(true);
+  const [pane, setPane] = useState(240);
+  const [tab, setTab] = useState("library");
+  const [tabs, setTabs] = useState<TabItem[]>([
+    { id: "library", label: "Library", icon: LibraryIcon },
+    { id: "a", label: "Attention Is All You Need", icon: FileText, closable: true },
+    {
+      id: "b",
+      label: "Diffusion Policy: Visuomotor Policy Learning via Action Diffusion",
+      icon: FileText,
+      closable: true,
+    },
+  ]);
 
   return (
     <main className="h-full overflow-y-auto">
@@ -275,15 +292,12 @@ export function Catalogue() {
 
         <Part
           title="Buttons"
-          intro="One primary action in view at a time. Secondary for the rest, ghost inside toolbars, danger only for deleting. A running action shows a spinner on the button that started it."
+          intro="One primary action in view at a time. Secondary for the rest, ghost inside toolbars, danger only for deleting. Small actions are icon buttons, never small text buttons. A running action shows a spinner on the button that started it."
         >
           <div className="grid gap-4">
             {(["primary", "secondary", "ghost", "danger"] as const).map((variant) => (
               <div key={variant} className="flex flex-wrap items-center gap-3">
                 <span className="w-24 font-mono text-caption text-muted">{variant}</span>
-                <Button variant={variant} size="sm">
-                  Small
-                </Button>
                 <Button variant={variant}>Medium</Button>
                 <Button
                   variant={variant}
@@ -310,7 +324,6 @@ export function Catalogue() {
               >
                 {busy ? "Building map" : "Build map"}
               </Button>
-              <span className="text-caption text-muted">Click to see it run for two seconds.</span>
             </div>
           </div>
         </Part>
@@ -332,6 +345,7 @@ export function Catalogue() {
               pressed={pressed}
               onClick={() => setPressed(!pressed)}
             />
+            <IconButton icon={Trash2} label="Delete" danger />
             <IconButton icon={Trash2} label="Delete" disabled />
             <Toolbar label="Zoom" className="border border-line-strong bg-surface p-0.5">
               <IconButton icon={Minus} label="Zoom out" shortcut="-" />
@@ -378,13 +392,12 @@ export function Catalogue() {
 
         <Part
           title="Status and waiting"
-          intro="Under a second, show nothing. Up to ten seconds, a skeleton in the shape of what is coming, or a spinner on the action. Longer, a bar that names the stage. Status always says itself in words, not only colour."
+          intro="Under a second, show nothing. Up to ten seconds, a skeleton in the shape of what is coming, or a spinner on the action. Longer, a bar that names the stage. Status always says itself in words, not only colour, and the normal state shows nothing: a paper without a map has no badge."
         >
           <div className="grid gap-8 md:grid-cols-2">
             <div className="grid content-start gap-3">
               <Label>Badges</Label>
               <div className="flex flex-wrap gap-2">
-                <Badge>No map</Badge>
                 <Badge tone="accent">Mapping</Badge>
                 <Badge tone="success">Map ready</Badge>
                 <Badge tone="warning">Unverified</Badge>
@@ -419,6 +432,80 @@ export function Catalogue() {
               <p className="flex items-center gap-2 text-ui">
                 Search with <Kbd>Ctrl K</Kbd> or <Kbd>/</Kbd>
               </p>
+            </div>
+          </div>
+        </Part>
+
+        <Part
+          title="Layers and motion"
+          intro="Popovers, menus, tooltips and dialogs float on a soft shadow; nothing else has one. Whatever appears or leaves fades and lifts over 120 to 200 ms, panes slide, and sections fold. Reduced motion turns all of it off."
+        >
+          <div className="grid gap-8 md:grid-cols-2">
+            <div className="grid content-start justify-items-start gap-3">
+              <Label>Popover</Label>
+              <Button
+                popoverTarget="demo-popover"
+                className="tooltip-anchor"
+                style={{ "--anchor": "--demo-popover" } as CSSProperties}
+              >
+                Open a popover
+              </Button>
+              <div
+                id="demo-popover"
+                popover="auto"
+                style={{ "--anchor": "--demo-popover" } as CSSProperties}
+                className="anchored w-64 border border-line-strong bg-surface p-4 text-ui text-body"
+              >
+                Esc or a click outside closes it.
+              </div>
+            </div>
+            <div className="grid content-start justify-items-start gap-3">
+              <Label>Enter and leave</Label>
+              <Button onClick={() => setShown(!shown)}>
+                {shown ? "Hide the box" : "Show the box"}
+              </Button>
+              <div className="h-16 w-full">
+                <Presence show={shown}>
+                  <div className="grid h-16 place-items-center border border-line-strong bg-surface text-ui">
+                    Hello
+                  </div>
+                </Presence>
+              </div>
+            </div>
+            <div className="grid content-start gap-3 md:col-span-2">
+              <Label>Tabs</Label>
+              <div className="h-10 border border-line bg-subtle">
+                <TabBar
+                  label="Demo tabs"
+                  tabs={tabs}
+                  active={tab}
+                  onSelect={setTab}
+                  onClose={(id) => {
+                    setTabs(tabs.filter((t) => t.id !== id));
+                    if (tab === id) setTab("library");
+                  }}
+                />
+              </div>
+            </div>
+            <div className="grid content-start gap-3 md:col-span-2">
+              <Label>Resizable pane</Label>
+              <div className="flex h-32 border border-line">
+                <Pane
+                  label="demo pane"
+                  width={pane}
+                  onWidth={setPane}
+                  min={140}
+                  max={420}
+                  edge="right"
+                >
+                  <div className="grid h-full place-items-center bg-subtle text-caption text-muted">
+                    {pane} px; drag the edge or use the arrow keys
+                  </div>
+                </Pane>
+                <div className="grid flex-1 place-items-center text-caption text-muted">
+                  Content
+                </div>
+              </div>
             </div>
           </div>
         </Part>

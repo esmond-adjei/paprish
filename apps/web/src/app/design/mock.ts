@@ -13,11 +13,14 @@ export interface MockPaper {
   map: MapState;
   progress?: number;
   folder: string | null;
+  /** True while details are being looked up for a dropped PDF. */
+  reading?: boolean;
 }
 
-export const MAP_BADGE: Record<MapState, [Tone, string]> = {
+/** No map is the normal state, so it shows nothing. */
+export const MAP_BADGE: Record<MapState, [Tone, string] | null> = {
   ready: ["success", "Map ready"],
-  none: ["neutral", "No map"],
+  none: null,
   mapping: ["accent", "Mapping"],
   failed: ["danger", "Failed"],
 };
@@ -172,5 +175,30 @@ export const HIGHLIGHTS: MockHighlight[] = [
     kind: "Limitation",
     colour: "limitation",
     own: true,
+  },
+];
+
+/** Details the mockup "finds" for dropped PDFs, standing in for an arXiv or DOI lookup. */
+export const FOUND: Pick<MockPaper, "title" | "authors" | "year" | "venue" | "pages">[] = [
+  {
+    title: "Anytime Planning with Learned Stopping Rules",
+    authors: "Okafor et al.",
+    year: 2025,
+    venue: "CoRL",
+    pages: 12,
+  },
+  {
+    title: "Energy-Aware Inference Scheduling on Heterogeneous Edge Devices",
+    authors: "Lindqvist et al.",
+    year: 2024,
+    venue: "IEEE Transactions on Mobile Computing",
+    pages: 18,
+  },
+  {
+    title: "When to Think: Budgeted Reasoning for Embodied Agents",
+    authors: "Haddad et al.",
+    year: 2026,
+    venue: "arXiv",
+    pages: 22,
   },
 ];

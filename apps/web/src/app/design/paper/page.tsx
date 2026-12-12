@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PaperMock } from "./PaperMock";
+import { AppMock } from "../AppMock";
 
 export const metadata: Metadata = { title: "Paper mockup, Paprish" };
 
 export default function PaperMockPage() {
-  return <PaperMock />;
+  return <AppMock initial="paper" />;
 }

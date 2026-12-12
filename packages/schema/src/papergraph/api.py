@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from papergraph.schema import BBox, Strict
+from papergraph.base import BBox, Strict
 
 
 class PaperStatus(StrEnum):

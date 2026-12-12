@@ -1,25 +1,4 @@
-"""PaperGraph schema, version 2.
-
-Single source of truth for the structured output of the paper summarizer.
-The backend validates every graph with these models; the frontend gets
-TypeScript types generated from the JSON Schema that these models export
-(see SPEC.md, section "Schema as the contract").
-
-Changes from the v1 draft, each one found while building the view mockups:
-  1. SourceSpan stores the verbatim quote (copied by code, never written by
-     the model), plus page, bounding boxes and the parser's sentence ids.
-     Character offsets are optional because they shift between extractors.
-  2. Grouping nodes ("Limits", "Key terms") are marked synthetic and are the
-     only nodes allowed to have no source span.
-  3. evidenced_by is gone: it was supports read backwards.
-  4. New edge types: mitigates, departs_from, compared_with, illustrates.
-  5. Prior work nodes carry a Reference with authors, year, title and venue.
-  6. Results carry a list of Metric objects with unit, dataset, baseline and
-     their own source span, instead of a bare dict of floats.
-  7. Contributions are marked with `contribution: bool`.
-  8. `depth` is no longer stored. It is derived from the contains tree, and
-     each view chooses its own pivot node.
-"""
+"""PaperGraph v2: the map of one paper, validated by the backend and exported as JSON Schema for the web."""
 
 from __future__ import annotations
 
@@ -28,13 +7,11 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
+
+from papergraph.base import BBox, Strict
 
 SCHEMA_VERSION: Literal["2.0"] = "2.0"
-
-
-class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
 
 class NodeType(StrEnum):
@@ -66,16 +43,6 @@ class VerificationStatus(StrEnum):
     PARTIAL = "partial"  # quote found, but part of the label (often a number) is not in it
     FAILED = "failed"  # quote missing or does not support the label; hide by default
     NOT_APPLICABLE = "not_applicable"  # synthetic nodes
-
-
-class BBox(Strict):
-    """A rectangle on one PDF page, in PDF points, origin top left."""
-
-    page: int = Field(ge=1)
-    x0: float
-    y0: float
-    x1: float
-    y1: float
 
 
 class SourceSpan(Strict):

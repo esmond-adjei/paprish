@@ -7,9 +7,9 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from papergraph.docmodel import DocModel
-from papergraph.library import LibraryContract
-from papergraph.schema import PaperGraph, ViewState
+from papergraph.api import LibraryContract
+from papergraph.document import DocModel
+from papergraph.graph import PaperGraph, ViewState
 
 DEFAULT_OUT = Path(__file__).resolve().parents[2]
 

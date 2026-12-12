@@ -1,5 +1,4 @@
-from papergraph.docmodel import BibEntry, Citation, DocModel, FigureInfo, PageInfo, Section, Sentence
-from papergraph.library import (
+from papergraph.api import (
     Annotation,
     AnnotationIn,
     AnnotationPatch,
@@ -29,9 +28,10 @@ from papergraph.library import (
     ZoteroImportResult,
     ZoteroStatus,
 )
-from papergraph.schema import (
+from papergraph.base import BBox
+from papergraph.document import BibEntry, Citation, DocModel, FigureInfo, PageInfo, Section, Sentence
+from papergraph.graph import (
     SCHEMA_VERSION,
-    BBox,
     Edge,
     EdgeType,
     Metric,

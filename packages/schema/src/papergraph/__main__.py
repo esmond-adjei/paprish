@@ -1,6 +1,6 @@
 import sys
 
-from papergraph.schema import PaperGraph, compute_depths
+from papergraph.graph import PaperGraph, compute_depths
 
 
 def main() -> int:

@@ -1,9 +1,10 @@
 "use client";
 
-import { FileText, X } from "lucide-react";
+import { FileText, MessagesSquare, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { formatNumber, spanPlace, statusText } from "@/lib/describe";
 import { branchOf, EDGE_LABEL, type GraphIndex, isUnverified, TYPE_LABEL } from "@/lib/graph";
+import { useChat } from "@/reader/chatStore";
 import { primarySelection, useMap } from "@/state/store";
 import type { Edge, Node, SourceSpan } from "@/types/papergraph";
 import type { MindLayout } from "@/views/mind/layout";
@@ -112,6 +113,22 @@ export function Inspector({
           </span>
         </div>
         {n.summary && <p className="mt-4 text-[15px] leading-relaxed text-body">{n.summary}</p>}
+        <button
+          type="button"
+          className="mt-3 inline-flex h-8 items-center gap-2 border border-line px-3 text-[13px] text-body hover:bg-hover hover:text-ink"
+          onClick={() =>
+            useChat.getState().request({
+              kind: "topic",
+              label: n.label,
+              text: [n.label, n.summary, ...(n.spans ?? []).map((sp) => sp.quote)]
+                .filter(Boolean)
+                .join("\n"),
+            })
+          }
+        >
+          <MessagesSquare className="size-4" strokeWidth={1.75} />
+          Ask about this topic
+        </button>
 
         {n.spans && n.spans.length > 0 && (
           <>

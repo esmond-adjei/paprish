@@ -2,13 +2,14 @@
 
 import json
 import sqlite3
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
 
 from papergraph import DocModel, PageInfo
-from paprish_llm import LLMResult, ModelSelector, Provider, Stage, StageSpec, StructuredRequest
+from paprish_llm import ChatRequest, LLMResult, ModelSelector, Provider, Stage, StageSpec, StructuredRequest
 from paprish_pipeline.tei import tei_to_docmodel
 
 TEI = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -82,6 +83,15 @@ class FakeSelector(ModelSelector):
         if isinstance(answer, Exception):
             raise answer
         return LLMResult(output=request.output.model_validate(answer), served_by="fake")
+
+    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str]:
+        """Streams answers["chat"] a few characters at a time, and records what it was asked."""
+        self.answers.setdefault("chat_requests", []).append(request)
+        answer = self.answers["chat"]
+        if isinstance(answer, Exception):
+            raise answer
+        for i in range(0, len(answer), 7):
+            yield answer[i : i + 7]
 
 
 def small_paper_answers() -> dict[str, Any]:

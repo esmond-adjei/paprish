@@ -4,6 +4,9 @@ import type {
   AnnotationIn,
   AnnotationPatch,
   AppStatus,
+  ChatAsk,
+  ChatEvent,
+  ChatMessage,
   Glossary,
   MapVersion,
   PaperCreated,
@@ -38,6 +41,44 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(res.status, detail);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Feeds each server-sent `data:` record to onEvent; returns leftover text that has no blank line after it yet. */
+export function parseEvents<T>(text: string, onEvent: (e: T) => void): string {
+  const records = text.split(/\r?\n\r?\n/);
+  const rest = records.pop() ?? "";
+  for (const record of records) {
+    const data = record
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith("data:"))
+      .map((l) => l.slice(5).trimStart())
+      .join("\n");
+    if (data) onEvent(JSON.parse(data) as T);
+  }
+  return rest;
+}
+
+async function stream<T>(path: string, init: RequestInit, onEvent: (e: T) => void): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(API + path, { cache: "no-store", ...init });
+  } catch (e) {
+    if (init.signal?.aborted) throw e;
+    throw new ApiError(0, "Paprish cannot reach its server.");
+  }
+  if (!res.ok || !res.body) {
+    const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+    const detail = typeof body?.detail === "string" ? body.detail : "That did not work. Try again.";
+    throw new ApiError(res.status, detail);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer = parseEvents(buffer + value, onEvent);
+  }
+  parseEvents(`${buffer}\n\n`, onEvent);
 }
 
 const json = (method: string, body: unknown): RequestInit => ({
@@ -79,6 +120,10 @@ export const api = {
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),
+  chat: (id: string) => call<ChatMessage[]>(`${paper(id)}/chat`),
+  clearChat: (id: string) => call<void>(`${paper(id)}/chat`, { method: "DELETE" }),
+  ask: (id: string, body: ChatAsk, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
+    stream(`${paper(id)}/chat`, { ...json("POST", body), signal }, onEvent),
   zotero: () => call<ZoteroStatus>("/zotero"),
   importZotero: (body: ZoteroImport) =>
     call<ZoteroImportResult>("/zotero/import", json("POST", body)),

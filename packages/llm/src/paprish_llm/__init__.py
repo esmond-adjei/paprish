@@ -1,6 +1,8 @@
 from paprish_llm.config import LLMSettings, ProviderConfig, StageConfig
 from paprish_llm.selector import ModelSelector, ProviderInfo
 from paprish_llm.types import (
+    ChatRequest,
+    ChatTurn,
     Effort,
     LLMError,
     LLMRefusalError,
@@ -15,6 +17,8 @@ from paprish_llm.types import (
 )
 
 __all__ = [
+    "ChatRequest",
+    "ChatTurn",
     "Effort",
     "LLMError",
     "LLMRefusalError",

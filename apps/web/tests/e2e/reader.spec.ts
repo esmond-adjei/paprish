@@ -234,3 +234,72 @@ test.describe("panels", () => {
     await expect(tabs(page)).toHaveText(["PDF"]);
   });
 });
+
+test.describe("asking about the paper", () => {
+  let api: FakeApi;
+
+  test.beforeEach(async ({ page }) => {
+    api = await fakeApi(page, [paper({ graph_version: 2 })]);
+    await page.goto("/p/p1");
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+  });
+
+  const chat = (page: Page) => page.getByRole("region", { name: "Ask about the paper" });
+
+  test("an answer cites the paper, opens the sentence and can be kept as a note", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await expect(page.getByRole("tab", { name: "Ask" })).toBeVisible();
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
+    await page.keyboard.press("Enter");
+
+    const answer = chat(page).getByTestId("answer");
+    await expect(answer).toContainText("It sorts quickly");
+    await expect(answer).toContainText("local:small");
+    await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
+    await answer.getByRole("button", { name: "Source 1, page 2" }).click();
+    await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
+
+    await answer.getByRole("button", { name: "Keep as note" }).click();
+    await expect(answer.getByRole("status")).toHaveText("Kept as a note on page 2");
+    expect(api.notes[0]).toMatchObject({
+      kind: "note",
+      page: 2,
+      comment: "It sorts quickly (p. 2).",
+    });
+    await expect(page.locator(".mark-own")).toHaveCount(1);
+
+    await page.reload();
+    await expect(chat(page).getByText("How fast is it?")).toBeVisible();
+    await chat(page).getByRole("button", { name: "Clear" }).click();
+    await chat(page).getByRole("button", { name: "Clear all" }).click();
+    await expect(
+      chat(page).getByRole("button", { name: "What is the main finding?" }),
+    ).toBeVisible();
+    expect(api.chat).toEqual([]);
+  });
+
+  test("Explain on selected text asks about that passage", async ({ page }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Explain" }).click();
+    await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
+    expect(api.asked[0]).toMatchObject({
+      question: "Explain this passage in plain words.",
+      context_kind: "selection",
+    });
+    expect((api.asked[0] as { context: string }).context).toContain("Plain words for the reader");
+    await expect(chat(page).getByText("Plain words for the reader")).toBeVisible();
+  });
+
+  test("a failed answer says why and gives the question back", async ({ page }) => {
+    api.reply = { error: "The model could not answer: offline" };
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await chat(page).getByRole("button", { name: "What are the limitations?" }).click();
+    await expect(chat(page).getByRole("alert")).toHaveText("The model could not answer: offline");
+    await expect(chat(page).getByRole("textbox", { name: "Your question" })).toHaveValue(
+      "What are the limitations?",
+    );
+    await expect(chat(page).getByTestId("answer")).toHaveCount(0);
+  });
+});

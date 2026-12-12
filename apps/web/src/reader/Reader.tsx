@@ -27,6 +27,7 @@ import { useMap } from "@/state/store";
 import type { BibEntry, DocModel } from "@/types/docmodel";
 import type { Annotation, AnnotationPatch, BBox, PaperRecord, Term } from "@/types/library";
 import { CitationCard, NoteCard, type Point, SelectionBar, TermCard, TopicCard } from "./Cards";
+import { useChat } from "./chatStore";
 import { inside } from "./geometry";
 import {
   type Colour,
@@ -153,6 +154,12 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
     };
   }, [id]);
 
+  const kept = useChat((s) => s.kept);
+  useEffect(() => {
+    if (kept?.paper_id === id)
+      setNotes((list) => (list.some((a) => a.id === kept.id) ? list : [...list, kept]));
+  }, [kept, id]);
+
   useEffect(() => {
     let alive = true;
     api
@@ -264,6 +271,19 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
   }, [openFind]);
 
   const fail = (e: unknown) => setProblem(`That was not saved. ${explain(e)}`);
+
+  const explainSelection = () => {
+    if (!selected) return;
+    const quote = selected.quote;
+    setSelected(null);
+    window.getSelection()?.removeAllRanges();
+    useChat
+      .getState()
+      .request(
+        { kind: "selection", text: quote, label: quote },
+        "Explain this passage in plain words.",
+      );
+  };
 
   const highlight = async (colour: Colour, note: boolean) => {
     const first = selected?.boxes[0];
@@ -621,7 +641,13 @@ export function Reader({ paper, doc, index, goTo, besideMap, onTopic }: ReaderPr
         </div>
       </div>
 
-      {selected && <SelectionBar selected={selected} onHighlight={highlight} />}
+      {selected && (
+        <SelectionBar
+          selected={selected}
+          onHighlight={highlight}
+          onExplain={doc ? explainSelection : undefined}
+        />
+      )}
       {note && openNote && (
         <NoteCard
           key={note.id}

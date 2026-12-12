@@ -68,3 +68,15 @@ create table if not exists glossaries (
   glossary jsonb not null,
   created_at timestamptz not null default now()
 );
+
+create table if not exists chat_messages (
+  id text primary key,
+  paper_id text not null references papers on delete cascade,
+  role text not null,
+  content text not null,
+  context text,
+  citations jsonb not null default '[]',
+  model text,
+  created_at timestamptz not null default clock_timestamp()
+);
+create index if not exists chat_messages_paper on chat_messages (paper_id, created_at);

@@ -1,11 +1,14 @@
 import os
-from typing import Any, Literal
+from collections.abc import AsyncIterator
+from typing import Any, Literal, cast
 
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, AsyncStream
+from openai.types.chat import ChatCompletionChunk
 from pydantic import BaseModel
 
 from paprish_llm.config import ProviderConfig
 from paprish_llm.types import (
+    ChatRequest,
     Effort,
     LLMError,
     LLMRefusalError,
@@ -32,6 +35,16 @@ def build_messages(request: StructuredRequest[Any]) -> list[dict[str, str]]:
     if request.document is not None:
         messages.append({"role": "user", "content": request.document})
     messages.append({"role": "user", "content": request.instructions})
+    return messages
+
+
+def build_chat(request: ChatRequest) -> list[dict[str, str]]:
+    messages = []
+    if request.system:
+        messages.append({"role": "system", "content": request.system})
+    if request.document is not None:
+        messages.append({"role": "user", "content": request.document})
+    messages.extend({"role": t.role, "content": t.content} for t in request.turns)
     return messages
 
 
@@ -73,3 +86,30 @@ class OpenAICompatibleProvider:
                 cache_read_tokens=cached,
             ),
         )
+
+    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str]:
+        extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
+        stream = cast(
+            AsyncStream[ChatCompletionChunk],
+            await self._client.chat.completions.create(
+                model=spec.ref.model,
+                messages=build_chat(request),  # type: ignore[arg-type]
+                max_completion_tokens=spec.max_tokens,
+                stream=True,
+                **extra,
+            ),
+        )
+        finish = None
+        model = spec.ref.model
+        async for chunk in stream:
+            model = chunk.model or model
+            if not chunk.choices:
+                continue
+            choice = chunk.choices[0]
+            if choice.delta.refusal:
+                raise LLMRefusalError(model)
+            if choice.delta.content:
+                yield choice.delta.content
+            finish = choice.finish_reason or finish
+        if finish == "length":
+            raise LLMTruncatedError(f"{model} hit max_tokens={spec.max_tokens}")

@@ -4,6 +4,7 @@ import type { DocModel } from "@/types/docmodel";
 import type {
   Annotation,
   AppStatus,
+  ChatMessage,
   Glossary,
   PaperRecord,
   ZoteroImport,
@@ -126,6 +127,10 @@ export interface FakeApi {
   status: AppStatus;
   zotero: ZoteroStatus;
   imports: ZoteroImport[];
+  chat: ChatMessage[];
+  /** The next answer, cited as page 2's first line; an error message fails it instead. */
+  reply: string | { error: string };
+  asked: unknown[];
   /** Makes every call fail as if the server had stopped. */
   down: boolean;
   calls: string[];
@@ -158,6 +163,9 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       imported: 0,
     },
     imports: [],
+    chat: [],
+    reply: "It sorts quickly [s0007].",
+    asked: [],
     down: false,
     calls: [],
   };
@@ -250,6 +258,58 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
             : { job_id: null, progress: null, status: "failed", error: "Stopped" },
         );
         return json(p);
+      case "chat": {
+        if (method === "DELETE") {
+          api.chat = [];
+          return route.fulfill({ status: 204 });
+        }
+        if (method !== "POST") return json(api.chat);
+        const body = req.postDataJSON();
+        api.asked.push(body);
+        const at = "2026-01-01T00:00:00Z";
+        const question: ChatMessage = {
+          id: `m${api.chat.length}`,
+          paper_id: p.id,
+          role: "user",
+          content: body.question,
+          context: body.context,
+          citations: [],
+          created_at: at,
+        };
+        const events: unknown[] = [{ kind: "question", message: question }];
+        if (typeof api.reply !== "string") {
+          events.push({ kind: "error", text: api.reply.error });
+        } else {
+          const text = api.reply;
+          for (let i = 0; i < text.length; i += 6)
+            events.push({ kind: "text", text: text.slice(i, i + 6) });
+          const cited = text.includes("[s0007]")
+            ? [
+                {
+                  sentence_id: "s0007",
+                  quote: "Sorting is quick.",
+                  page: 2,
+                  bboxes: [lineBox(0, 2)],
+                },
+              ]
+            : [];
+          const reply: ChatMessage = {
+            id: `m${api.chat.length + 1}`,
+            paper_id: p.id,
+            role: "assistant",
+            content: text,
+            citations: cited,
+            model: "local:small",
+            created_at: at,
+          };
+          api.chat.push(question, reply);
+          events.push({ kind: "answer", message: reply });
+        }
+        return route.fulfill({
+          contentType: "text/event-stream",
+          body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+        });
+      }
       case "annotations": {
         const at = api.notes.findIndex((n) => n.id === sub);
         const old = api.notes[at];

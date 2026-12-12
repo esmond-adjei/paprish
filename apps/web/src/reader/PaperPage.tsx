@@ -1,7 +1,15 @@
 "use client";
 
 import type { DockviewApi, IDockviewPanelProps } from "dockview-react";
-import { BookOpen, Columns2, Download, ExternalLink, Map as MapIcon, Network } from "lucide-react";
+import {
+  BookOpen,
+  Columns2,
+  Download,
+  ExternalLink,
+  Map as MapIcon,
+  MessagesSquare,
+  Network,
+} from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,9 +30,11 @@ import { button, primaryButton } from "@/ui/Dialog";
 import { Inspector } from "@/ui/Inspector";
 import { Menu } from "@/ui/Menu";
 import { Outline } from "@/ui/Outline";
-import { TopBar } from "@/ui/TopBar";
+import { iconButton, TopBar } from "@/ui/TopBar";
 import { useTheme } from "@/ui/useTheme";
 import { MapPane, showGraph } from "@/ui/Workspace";
+import { ChatPanel } from "./Chat";
+import { useChat } from "./chatStore";
 import {
   applyPreset,
   Dock,
@@ -33,6 +43,7 @@ import {
   PanelsMenu,
   type Preset,
   presetOf,
+  reveal as revealPanel,
 } from "./Dock";
 import type { GoTo } from "./Reader";
 
@@ -120,8 +131,19 @@ function OutlinePanel(_: IDockviewPanelProps) {
   );
 }
 
-const COMPONENTS = { map: MapPanel, pdf: PdfPanel, details: DetailsPanel, outline: OutlinePanel };
-const ALL_PANELS: ReadonlySet<PanelId> = new Set(["map", "pdf", "details", "outline"]);
+function AskPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  return <ChatPanel paperId={p.paper.id} doc={p.doc} onOpenSource={p.onOpenSource} />;
+}
+
+const COMPONENTS = {
+  map: MapPanel,
+  pdf: PdfPanel,
+  details: DetailsPanel,
+  outline: OutlinePanel,
+  chat: AskPanel,
+};
+const ALL_PANELS: ReadonlySet<PanelId> = new Set(["map", "pdf", "details", "outline", "chat"]);
 
 export function PaperPage({ id }: { id: string }) {
   const router = useRouter();
@@ -201,18 +223,13 @@ export function PaperPage({ id }: { id: string }) {
   }, [picked, index, showMap, showPdf]);
 
   const reveal = (id: PanelId) => {
-    if (!dock) return;
-    const panel = dock.getPanel(id);
-    if (panel) panel.api.setActive();
-    else
-      dock.addPanel({
-        id,
-        component: id,
-        title: id === "map" ? "Map" : "PDF",
-        renderer: "always",
-        position: { direction: id === "map" ? "left" : "right" },
-      });
+    if (dock) revealPanel(dock, id);
   };
+
+  const asking = useChat((s) => s.pending?.tick);
+  useEffect(() => {
+    if (asking !== undefined && dock) revealPanel(dock, "chat");
+  }, [asking, dock]);
 
   const openTopic = (node: string) => {
     reveal("map");
@@ -263,6 +280,16 @@ export function PaperPage({ id }: { id: string }) {
             </button>
           ))}
         </fieldset>
+        <button
+          type="button"
+          className={iconButton}
+          aria-label="Ask about the paper"
+          title="Ask about the paper"
+          aria-pressed={present.has("chat")}
+          onClick={() => dock && revealPanel(dock, "chat")}
+        >
+          <MessagesSquare className="size-[18px]" strokeWidth={1.75} />
+        </button>
         <PanelsMenu api={dock} present={present} available={ALL_PANELS} />
         <Menu label="Paper actions">
           {(item) => (

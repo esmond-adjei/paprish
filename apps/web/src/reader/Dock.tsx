@@ -12,7 +12,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, PanelsTopLeft } from "lucide
 import { type FunctionComponent, type ReactNode, useEffect, useRef, useState } from "react";
 import { iconButton } from "@/ui/TopBar";
 
-export type PanelId = "map" | "pdf" | "details" | "outline";
+export type PanelId = "map" | "pdf" | "details" | "outline" | "chat";
 export type Preset = "map" | "split" | "read";
 
 export const PANEL_TITLE: Record<PanelId, string> = {
@@ -20,8 +20,10 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   pdf: "PDF",
   details: "Topic details",
   outline: "Outline",
+  chat: "Ask",
 };
-const ORDER: PanelId[] = ["map", "pdf", "details", "outline"];
+const ORDER: PanelId[] = ["map", "pdf", "details", "outline", "chat"];
+const WIDTH: Partial<Record<PanelId, number>> = { chat: 400, details: 380, outline: 280 };
 const SAVED = "paprish.dock.v1";
 const OLD_PRESET = "paprish.layout";
 
@@ -59,6 +61,22 @@ function add(api: DockviewApi, id: PanelId, where?: { edge?: Edge; beside?: Pane
         ? { position: { direction: DIRECTION[where.edge] } }
         : {}),
   });
+}
+
+/** Brings a panel forward, opening it at its usual side when it is closed. */
+export function reveal(api: DockviewApi, id: PanelId) {
+  const panel = api.getPanel(id);
+  if (panel) {
+    panel.api.setActive();
+    return;
+  }
+  openAt(api, id, id === "map" || id === "outline" ? "left" : "right");
+}
+
+function openAt(api: DockviewApi, id: PanelId, edge: Edge) {
+  add(api, id, { edge });
+  const width = WIDTH[id];
+  if (width && api.panels.length > 1) api.getPanel(id)?.api.setSize({ width });
 }
 
 /** Keeps panels that are already open, so the map and the PDF are not reloaded. */
@@ -153,7 +171,7 @@ export function PanelsMenu({
     if (!api) return;
     const panel = api.getPanel(id);
     if (panel) api.removePanel(panel);
-    else add(api, id, { edge: id === "outline" ? "left" : "right" });
+    else openAt(api, id, id === "outline" ? "left" : "right");
   };
   const move = (id: PanelId, edge: Edge) => {
     const panel = api?.getPanel(id);

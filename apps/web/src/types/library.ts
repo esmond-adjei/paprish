@@ -27,6 +27,9 @@ export interface LibraryContract {
   zotero_import: ZoteroImport;
   zotero_result: ZoteroImportResult;
   build: BuildRequest;
+  chat_message: ChatMessage;
+  chat_ask: ChatAsk;
+  chat_event: ChatEvent;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -333,4 +336,54 @@ export interface BuildRequest {
    * @maxItems 500
    */
   ids: [string, ...string[]];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatMessage".
+ */
+export interface ChatMessage {
+  id: string;
+  paper_id: string;
+  role: "user" | "assistant";
+  content: string;
+  /**
+   * The selected passage or topic a question was about
+   */
+  context?: string | null;
+  citations?: ChatCitation[];
+  model?: string | null;
+  created_at: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatCitation".
+ */
+export interface ChatCitation {
+  sentence_id: string;
+  /**
+   * Copied from the document by code, never written by the model
+   */
+  quote: string;
+  page: number;
+  bboxes?: BBox[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatAsk".
+ */
+export interface ChatAsk {
+  question: string;
+  context_kind?: ("selection" | "topic") | null;
+  context?: string | null;
+}
+/**
+ * One streamed piece of an answer: text as it is written, then the saved message, or an error.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatEvent".
+ */
+export interface ChatEvent {
+  kind: "question" | "text" | "answer" | "error";
+  text?: string;
+  message?: ChatMessage | null;
 }

@@ -1,4 +1,5 @@
 import os
+from collections.abc import AsyncIterator
 from typing import Any
 
 from anthropic import AsyncAnthropic, omit
@@ -6,6 +7,7 @@ from pydantic import BaseModel
 
 from paprish_llm.config import ProviderConfig
 from paprish_llm.types import (
+    ChatRequest,
     LLMError,
     LLMRefusalError,
     LLMResult,
@@ -26,6 +28,17 @@ def build_messages(request: StructuredRequest[Any]) -> list[dict[str, Any]]:
         content.append({"type": "text", "text": request.document, "cache_control": {"type": "ephemeral"}})
     content.append({"type": "text", "text": request.instructions})
     return [{"role": "user", "content": content}]
+
+
+def build_chat(request: ChatRequest) -> list[dict[str, Any]]:
+    messages: list[dict[str, Any]] = []
+    for i, turn in enumerate(request.turns):
+        content: list[dict[str, Any]] = []
+        if i == 0 and request.document is not None:
+            content.append({"type": "text", "text": request.document, "cache_control": {"type": "ephemeral"}})
+        content.append({"type": "text", "text": turn.content})
+        messages.append({"role": turn.role, "content": content})
+    return messages
 
 
 class AnthropicProvider:
@@ -70,3 +83,23 @@ class AnthropicProvider:
                 cache_write_tokens=u.cache_creation_input_tokens or 0,
             ),
         )
+
+    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str]:
+        fallback = spec.ref.model in FALLBACK_MODELS
+        async with self._client.beta.messages.stream(
+            model=spec.ref.model,
+            max_tokens=spec.max_tokens,
+            system=request.system or "",
+            messages=build_chat(request),  # type: ignore[arg-type]
+            thinking={"type": "adaptive"},
+            output_config={"effort": spec.effort},
+            betas=[FALLBACK_BETA] if fallback else omit,
+            fallbacks="default" if fallback else omit,
+        ) as stream:
+            async for text in stream.text_stream:
+                yield text
+            message = await stream.get_final_message()
+        if message.stop_reason == "refusal":
+            raise LLMRefusalError(message.model, getattr(message.stop_details, "category", None))
+        if message.stop_reason == "max_tokens":
+            raise LLMTruncatedError(f"{message.model} hit max_tokens={spec.max_tokens}")

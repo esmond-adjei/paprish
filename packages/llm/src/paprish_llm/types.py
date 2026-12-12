@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal, Protocol
@@ -13,6 +14,7 @@ class Stage(StrEnum):
     SYNTHESIS = "synthesis"
     REFERENCES = "references"
     VERIFY = "verify"
+    CHAT = "chat"
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,21 @@ class StructuredRequest[T: BaseModel]:
 
 
 @dataclass(frozen=True)
+class ChatTurn:
+    role: Literal["user", "assistant"]
+    content: str
+
+
+@dataclass(frozen=True)
+class ChatRequest:
+    """A conversation answered as streamed text; the document leads the first turn so providers can cache it."""
+
+    turns: list[ChatTurn]
+    document: str | None = None
+    system: str | None = None
+
+
+@dataclass(frozen=True)
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
@@ -84,3 +101,7 @@ class Provider(Protocol):
     name: str
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]: ...
+
+    def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str]:
+        """Yields the answer as it is written; raises LLMRefusalError or LLMTruncatedError at the end."""
+        ...

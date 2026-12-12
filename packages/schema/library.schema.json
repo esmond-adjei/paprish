@@ -358,6 +358,192 @@
       "title": "BuildRequest",
       "type": "object"
     },
+    "ChatAsk": {
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "context_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "selection",
+                "topic"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Kind"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "ChatAsk",
+      "type": "object"
+    },
+    "ChatCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "sentence_id": {
+          "title": "Sentence Id",
+          "type": "string"
+        },
+        "quote": {
+          "description": "Copied from the document by code, never written by the model",
+          "title": "Quote",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "bboxes": {
+          "items": {
+            "$ref": "#/$defs/BBox"
+          },
+          "title": "Bboxes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sentence_id",
+        "quote",
+        "page"
+      ],
+      "title": "ChatCitation",
+      "type": "object"
+    },
+    "ChatEvent": {
+      "additionalProperties": false,
+      "description": "One streamed piece of an answer: text as it is written, then the saved message, or an error.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "question",
+            "text",
+            "answer",
+            "error"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatMessage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ChatEvent",
+      "type": "object"
+    },
+    "ChatMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "paper_id": {
+          "title": "Paper Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The selected passage or topic a question was about",
+          "title": "Context"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/ChatCitation"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "paper_id",
+        "role",
+        "content",
+        "created_at"
+      ],
+      "title": "ChatMessage",
+      "type": "object"
+    },
     "Glossary": {
       "additionalProperties": false,
       "properties": {
@@ -971,6 +1157,15 @@
     },
     "build": {
       "$ref": "#/$defs/BuildRequest"
+    },
+    "chat_message": {
+      "$ref": "#/$defs/ChatMessage"
+    },
+    "chat_ask": {
+      "$ref": "#/$defs/ChatAsk"
+    },
+    "chat_event": {
+      "$ref": "#/$defs/ChatEvent"
     }
   },
   "required": [
@@ -990,7 +1185,10 @@
     "zotero_status",
     "zotero_import",
     "zotero_result",
-    "build"
+    "build",
+    "chat_message",
+    "chat_ask",
+    "chat_event"
   ],
   "title": "LibraryContract",
   "type": "object"

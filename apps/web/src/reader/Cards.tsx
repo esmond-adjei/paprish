@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquareText, Plus, Trash2, X } from "lucide-react";
+import { MessageSquareText, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
@@ -72,14 +72,16 @@ const Swatches = ({ value, onPick }: { value?: Colour; onPick: (colour: Colour) 
 export function SelectionBar({
   selected,
   onHighlight,
+  onExplain,
 }: {
   selected: Selected;
   onHighlight: (colour: Colour, note: boolean) => void;
+  onExplain?: () => void;
 }) {
   return (
     <Floating
       at={selected}
-      width={252}
+      width={onExplain ? 336 : 252}
       role="toolbar"
       aria-label="Highlight the selection"
       // Keeps the text selected while a button is pressed.
@@ -94,6 +96,15 @@ export function SelectionBar({
         >
           <MessageSquareText className="size-4" strokeWidth={1.75} /> Note
         </button>
+        {onExplain && (
+          <button
+            type="button"
+            className="flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-[13px] text-ink hover:bg-hover"
+            onClick={onExplain}
+          >
+            <Sparkles className="size-4" strokeWidth={1.75} /> Explain
+          </button>
+        )}
       </div>
     </Floating>
   );

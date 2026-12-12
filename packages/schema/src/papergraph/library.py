@@ -166,6 +166,38 @@ class BuildRequest(Strict):
     ids: list[str] = Field(min_length=1, max_length=500, description="Papers to build maps for, in this order")
 
 
+class ChatCitation(Strict):
+    sentence_id: str
+    quote: str = Field(description="Copied from the document by code, never written by the model")
+    page: int = Field(ge=1)
+    bboxes: list[BBox] = Field(default_factory=list)
+
+
+class ChatMessage(Strict):
+    id: str
+    paper_id: str
+    role: Literal["user", "assistant"]
+    content: str
+    context: str | None = Field(default=None, description="The selected passage or topic a question was about")
+    citations: list[ChatCitation] = Field(default_factory=list)
+    model: str | None = None
+    created_at: datetime
+
+
+class ChatAsk(Strict):
+    question: str = Field(min_length=1, max_length=4000)
+    context_kind: Literal["selection", "topic"] | None = None
+    context: str | None = Field(default=None, max_length=8000)
+
+
+class ChatEvent(Strict):
+    """One streamed piece of an answer: text as it is written, then the saved message, or an error."""
+
+    kind: Literal["question", "text", "answer", "error"]
+    text: str = ""
+    message: ChatMessage | None = None
+
+
 class LibraryContract(Strict):
     """Bundles the API records into one JSON Schema for TypeScript generation; never sent on the wire."""
 
@@ -186,3 +218,6 @@ class LibraryContract(Strict):
     zotero_import: ZoteroImport
     zotero_result: ZoteroImportResult
     build: BuildRequest
+    chat_message: ChatMessage
+    chat_ask: ChatAsk
+    chat_event: ChatEvent

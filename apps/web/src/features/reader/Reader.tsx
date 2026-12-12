@@ -1,5 +1,6 @@
 "use client";
 
+import { useTabActive } from "@/components/TabActions";
 import "pdfjs-dist/web/pdf_viewer.css";
 import {
   ChevronDown,
@@ -93,6 +94,7 @@ export function Reader({
   picked,
   hideFailed,
 }: ReaderProps) {
+  const tabActive = useTabActive();
   const router = useRouter();
   const container = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<PdfView | null>(null);
@@ -277,6 +279,7 @@ export function Reader({
   };
 
   useEffect(() => {
+    if (!tabActive) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
         e.preventDefault();
@@ -285,7 +288,7 @@ export function Reader({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openFind]);
+  }, [openFind, tabActive]);
 
   const fail = (e: unknown) => setProblem(`That was not saved. ${explain(e)}`);
 

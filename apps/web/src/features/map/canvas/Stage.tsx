@@ -3,7 +3,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { type OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
-import { useMap } from "@/features/map/store";
+import { type MapStore, useMapStore } from "@/features/map/store";
 import { LIFT, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
@@ -47,6 +47,8 @@ interface StageProps {
 }
 
 export function Stage(props: StageProps) {
+  // Passed in by hand: the canvas renders in its own React root.
+  const map = useMapStore();
   return (
     // legacy + linear: CSS hex colours reach the screen unchanged, matching the DOM around the canvas.
     <Canvas
@@ -61,7 +63,7 @@ export function Stage(props: StageProps) {
       style={{ position: "absolute", inset: 0, touchAction: "none" }}
       aria-hidden
     >
-      <Bridge {...props} />
+      <Bridge {...props} map={map} />
     </Canvas>
   );
 }
@@ -111,8 +113,8 @@ interface Live {
 }
 
 /** Opens a collapsed node, or closes an open one, and asks the workspace to frame the result. */
-function toggle(layout: ViewLayout, id: string) {
-  const { collapsed, toggleCollapsed, frameBranch } = useMap.getState();
+function toggle(map: MapStore, layout: ViewLayout, id: string) {
+  const { collapsed, toggleCollapsed, frameBranch } = map.getState();
   if (!layout.placed.get(id)?.kids) return;
   const opening = collapsed.has(id);
   toggleCollapsed(id);
@@ -128,7 +130,8 @@ function Bridge({
   fly,
   framing,
   threeD = false,
-}: StageProps) {
+  map,
+}: StageProps & { map: MapStore }) {
   const { scene: root, camera, gl, size, invalidate, set } = useThree();
   const orthoRef = useRef(camera as Camera);
   const cam = orthoRef.current;
@@ -276,19 +279,19 @@ function Bridge({
     if (first) frame(cam, live.current, flight, invalidate, [...layout.placed.keys()], false);
     else if (newView) {
       // Another view puts the topics elsewhere: follow the selection there, or show the whole view.
-      const selected = useMap.getState().selected.at(-1);
+      const selected = map.getState().selected.at(-1);
       if (selected && layout.placed.has(selected)) api.current?.flyTo(selected);
       else api.current?.fit(true);
     }
     invalidate();
-  }, [engine, scene, layout, cam, invalidate, api]);
+  }, [engine, scene, layout, cam, invalidate, api, map]);
 
   // Camera moves that depend on a new layout run here, after the canvas has that layout.
   useEffect(() => {
     if (framing) {
       const kids = layout.links.filter(([a]) => a === framing).map(([, b]) => b);
       if (kids.length) {
-        useMap.getState().frameBranch(null);
+        map.getState().frameBranch(null);
         if (depth.current.on) h.fit3D([framing, ...kids], true);
         else frame(cam, live.current, flight, invalidate, [framing, ...kids], true);
         flown.current = fly.tick;
@@ -299,7 +302,7 @@ function Bridge({
       flown.current = fly.tick;
       api.current?.flyTo(fly.id);
     }
-  }, [layout, framing, fly.id, fly.tick, cam, invalidate, api, h.fit3D]);
+  }, [layout, framing, fly.id, fly.tick, cam, invalidate, api, h.fit3D, map]);
 
   useEffect(() => {
     const in3D = () => depth.current.on;
@@ -435,7 +438,7 @@ function Bridge({
       place(persp, d.orbit, width, height);
       set({ camera: persp });
       engine.set3D(true);
-      const selected = useMap.getState().selected.at(-1);
+      const selected = map.getState().selected.at(-1);
       if (selected && live.current.layout.placed.has(selected)) h.fly3D(selected);
       else h.fit3D([...live.current.layout.placed.keys()], true);
     } else {
@@ -493,7 +496,7 @@ function Bridge({
         minY: -all,
         maxY: all,
       });
-      useMap.getState().setZoom(Math.round(zoom * 100) / 100);
+      map.getState().setZoom(Math.round(zoom * 100) / 100);
       if (animating || d.flight) invalidate();
       return;
     }
@@ -518,7 +521,7 @@ function Bridge({
       minY: -cam.position.y - halfH,
       maxY: -cam.position.y + halfH,
     });
-    useMap.getState().setZoom(Math.round(cam.zoom * 100) / 100);
+    map.getState().setZoom(Math.round(cam.zoom * 100) / 100);
     if (animating || flight.current) invalidate();
   });
 
@@ -611,7 +614,7 @@ function Bridge({
         const dx = e.clientX - drag.x;
         const dy = e.clientY - drag.y;
         if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-        if (!drag.moved) useMap.getState().hover(null);
+        if (!drag.moved) map.getState().hover(null);
         drag.moved = true;
         el.style.cursor = "grabbing";
         if (depth.current.on) {
@@ -637,7 +640,7 @@ function Bridge({
       }
       const hit = hitAt(e.clientX, e.clientY);
       el.style.cursor = hit ? "pointer" : "grab";
-      useMap.getState().hover(hit?.id ?? null);
+      map.getState().hover(hit?.id ?? null);
     };
     const onUp = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
@@ -646,13 +649,13 @@ function Bridge({
       el.style.cursor = "grab";
       if (!wasClick) return;
       const hit = hitAt(e.clientX, e.clientY);
-      const store = useMap.getState();
+      const store = map.getState();
       if (!hit) return store.select(null);
-      if (hit.badge) return toggle(live.current.layout, hit.id);
+      if (hit.badge) return toggle(map, live.current.layout, hit.id);
       store.select(hit.id, { additive: e.shiftKey });
-      if (!e.shiftKey && store.collapsed.has(hit.id)) toggle(live.current.layout, hit.id);
+      if (!e.shiftKey && store.collapsed.has(hit.id)) toggle(map, live.current.layout, hit.id);
     };
-    const onLeave = () => useMap.getState().hover(null);
+    const onLeave = () => map.getState().hover(null);
     const onDouble = (e: MouseEvent) => {
       const hit = hitAt(e.clientX, e.clientY);
       if (depth.current.on) {
@@ -660,10 +663,10 @@ function Bridge({
         return;
       }
       // A single click already opened a collapsed node; double-click closes an open one.
-      if (hit && !hit.badge && !useMap.getState().collapsed.has(hit.id)) {
+      if (hit && !hit.badge && !map.getState().collapsed.has(hit.id)) {
         const layout = live.current.layout;
         if (layout.links.some(([a]) => a === hit.id) && hit.id !== layout.pivot)
-          toggle(live.current.layout, hit.id);
+          toggle(map, live.current.layout, hit.id);
       }
     };
     const onWheel = (e: WheelEvent) => {
@@ -731,7 +734,7 @@ function Bridge({
       el.removeEventListener("dblclick", onDouble);
       el.removeEventListener("wheel", onWheel);
     };
-  }, [gl, cam, engine, invalidate, h, persp]);
+  }, [gl, cam, engine, invalidate, h, persp, map]);
 
   return null;
 }

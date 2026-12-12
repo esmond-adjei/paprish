@@ -5,8 +5,9 @@ import { BookOpen, Columns2, Download, ExternalLink, MessagesSquare, Network } f
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useStore } from "zustand";
 import { Menu } from "@/components/Menu";
-import { TabActions } from "@/components/TabActions";
+import { TabActions, useTabActive } from "@/components/TabActions";
 import { buttonClass } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
@@ -15,7 +16,7 @@ import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
 import { showGraph } from "@/features/map/MapPane";
 import { MapTools } from "@/features/map/panels/MapTools";
-import { useMap } from "@/features/map/store";
+import { createMapStore, MapStoreProvider } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
@@ -74,7 +75,9 @@ export function PaperPage({ id }: { id: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [goTo, setGoTo] = useState<GoTo | null>(null);
   const fromReader = useRef<string | null>(null);
-  const picked = useMap((s) => s.selected.at(-1) ?? null);
+  const [map] = useState(createMapStore);
+  const picked = useStore(map, (s) => s.selected.at(-1) ?? null);
+  const active = useTabActive();
 
   const showMap = present.has("map");
   const showPdf = present.has("pdf");
@@ -83,7 +86,6 @@ export function PaperPage({ id }: { id: string }) {
   const hasDocument = Boolean(paper?.has_document);
 
   useEffect(() => {
-    document.title = paper ? `${paper.title}, Paprish` : "Paprish";
     const known = useTabs.getState().papers.find((t) => t.id === id);
     useTabs.getState().open({ id, title: paper?.title ?? known?.title ?? "Opening the paper" });
   }, [paper, id]);
@@ -127,9 +129,9 @@ export function PaperPage({ id }: { id: string }) {
 
   // Runs without the map on screen too, so a topic selected in another paper never leaks into this one.
   useEffect(() => {
-    if (index && graphKey) showGraph(index, graphKey);
-    else useMap.getState().select(null);
-  }, [index, graphKey]);
+    if (index && graphKey) showGraph(map, index, graphKey);
+    else map.getState().select(null);
+  }, [index, graphKey, map]);
 
   const showSource = (spans: SourceSpan[]) => {
     const boxes = spans.flatMap((s) => s.bboxes ?? []);
@@ -151,13 +153,13 @@ export function PaperPage({ id }: { id: string }) {
 
   const asking = useAsk((s) => s.pending?.tick);
   useEffect(() => {
-    if (asking !== undefined && dock) revealPanel(dock, "chat");
-  }, [asking, dock]);
+    if (asking !== undefined && dock && active) revealPanel(dock, "chat");
+  }, [asking, dock, active]);
 
   const openTopic = (node: string) => {
     reveal("map");
     fromReader.current = node;
-    useMap.getState().select(node, { fly: true });
+    map.getState().select(node, { fly: true });
   };
 
   if (!paper && !poll.error)
@@ -196,78 +198,83 @@ export function PaperPage({ id }: { id: string }) {
   const mapShown = showMap && index !== null;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-page">
-      <TabActions>
-        {mapShown && <MapTools />}
-        <SegmentedControl
-          label="Layout"
-          value={preset}
-          onChange={(key) => dock && applyPreset(dock, key)}
-          options={LAYOUTS}
-        />
-        <IconButton
-          icon={MessagesSquare}
-          label="Ask about the paper"
-          pressed={present.has("chat")}
-          onClick={() => dock && revealPanel(dock, "chat")}
-        />
-        <PanelsMenu api={dock} present={present} available={ALL_PANELS} />
-        <Menu label="Paper actions">
-          {(item) => (
-            <>
-              {paper.has_pdf && (
-                <a className={item} href={api.pdfUrl(id)} target="_blank" rel="noreferrer">
-                  <Download className="size-4 text-icon" /> Open the PDF file
-                </a>
-              )}
-              {paper.arxiv_id && (
-                <a
-                  className={item}
-                  href={`https://arxiv.org/abs/${paper.arxiv_id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalLink className="size-4 text-icon" /> See it on arXiv
-                </a>
-              )}
-              <PaperMenuItems paper={paper} actions={actions} item={item} />
-            </>
-          )}
-        </Menu>
-      </TabActions>
+    <MapStoreProvider value={map}>
+      <div className="flex h-full flex-col overflow-hidden bg-page">
+        <TabActions>
+          {mapShown && <MapTools />}
+          <SegmentedControl
+            label="Layout"
+            value={preset}
+            onChange={(key) => dock && applyPreset(dock, key)}
+            options={LAYOUTS}
+          />
+          <IconButton
+            icon={MessagesSquare}
+            label="Ask about the paper"
+            pressed={present.has("chat")}
+            onClick={() => dock && revealPanel(dock, "chat")}
+          />
+          <PanelsMenu api={dock} present={present} available={ALL_PANELS} />
+          <Menu label="Paper actions">
+            {(item) => (
+              <>
+                {paper.has_pdf && (
+                  <a className={item} href={api.pdfUrl(id)} target="_blank" rel="noreferrer">
+                    <Download className="size-4 text-icon" /> Open the PDF file
+                  </a>
+                )}
+                {paper.arxiv_id && (
+                  <a
+                    className={item}
+                    href={`https://arxiv.org/abs/${paper.arxiv_id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink className="size-4 text-icon" /> See it on arXiv
+                  </a>
+                )}
+                <PaperMenuItems paper={paper} actions={actions} item={item} />
+              </>
+            )}
+          </Menu>
+        </TabActions>
 
-      {notice && (
-        <p role="alert" className="border-b border-line bg-surface px-4 py-2 text-caption text-ink">
-          {notice}
-        </p>
-      )}
-      <MapBar paper={paper} version={wanted} onVersion={setVersion} />
+        {notice && (
+          <p
+            role="alert"
+            className="border-b border-line bg-surface px-4 py-2 text-caption text-ink"
+          >
+            {notice}
+          </p>
+        )}
+        <MapBar paper={paper} version={wanted} onVersion={setVersion} />
 
-      <div className="min-h-0 flex-1">
-        <PanelsContext
-          value={{
-            paper,
-            doc,
-            index,
-            graphKey,
-            palette,
-            goTo,
-            present,
-            onOpenSource: paper.has_pdf
-              ? (spans) => {
-                  reveal("pdf");
-                  showSource(spans);
-                }
-              : undefined,
-            openTopic,
-            retry: () => actions.retry(paper),
-            build: () => actions.build(paper),
-          }}
-        >
-          <Dock components={COMPONENTS} onReady={setDock} onPanels={setPresent} />
-        </PanelsContext>
+        <div className="min-h-0 flex-1">
+          <PanelsContext
+            value={{
+              paper,
+              doc,
+              index,
+              graphKey,
+              palette,
+              goTo,
+              present,
+              onOpenSource: paper.has_pdf
+                ? (spans) => {
+                    reveal("pdf");
+                    showSource(spans);
+                  }
+                : undefined,
+              openTopic,
+              retry: () => actions.retry(paper),
+              build: () => actions.build(paper),
+            }}
+          >
+            <Dock components={COMPONENTS} onReady={setDock} onPanels={setPresent} />
+          </PanelsContext>
+        </div>
+        {actions.dialog}
       </div>
-      {actions.dialog}
-    </div>
+    </MapStoreProvider>
   );
 }

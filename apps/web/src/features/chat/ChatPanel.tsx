@@ -3,6 +3,7 @@
 import { ArrowUp, Square, SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { PanelEmpty } from "@/components/PanelEmpty";
+import { useTabActive } from "@/components/TabActions";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
@@ -33,6 +34,7 @@ export function ChatPanel({
   doc: DocModel | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
 }) {
+  const active = useTabActive();
   const [threads, setThreads] = useState<ChatThread[] | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
@@ -217,7 +219,7 @@ export function ChatPanel({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new request from the PDF or the map
   useEffect(() => {
-    if (pendingTick === undefined || !doc) return;
+    if (pendingTick === undefined || !doc || !active) return;
     const p = useAsk.getState().take();
     if (!p) return;
     if (p.ask && !reading.current) {
@@ -226,7 +228,7 @@ export function ChatPanel({
       setContext(p.context);
       input.current?.focus();
     }
-  }, [pendingTick, doc]);
+  }, [pendingTick, doc, active]);
 
   if (!doc) return <PanelEmpty>You can ask about the paper once it has been read.</PanelEmpty>;
 

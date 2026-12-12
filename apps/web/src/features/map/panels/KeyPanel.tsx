@@ -1,6 +1,6 @@
 "use client";
 
-import { useMap } from "@/features/map/store";
+import { useMap, useMapStore } from "@/features/map/store";
 import { mindChildren, mindPivot } from "@/features/map/views/mind/layout";
 import type { ViewId } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
@@ -52,6 +52,7 @@ const Row = ({ mark, children }: { mark: React.ReactNode; children: React.ReactN
 
 /** Explains every mark on the map, and holds the one filter M1 has. */
 export function KeyPanel({ index, view, top }: { index: GraphIndex; view: ViewId; top: number }) {
+  const map = useMapStore();
   const open = useMap((s) => s.panel === "key");
   const hideFailed = useMap((s) => s.hideFailed);
   if (!open) return null;
@@ -127,7 +128,7 @@ export function KeyPanel({ index, view, top }: { index: GraphIndex; view: ViewId
           type="checkbox"
           className="size-4 cursor-pointer accent-(--accent)"
           checked={!hideFailed}
-          onChange={(e) => useMap.getState().setHideFailed(!e.target.checked)}
+          onChange={(e) => map.getState().setHideFailed(!e.target.checked)}
         />
         Show claims that failed verification
       </label>

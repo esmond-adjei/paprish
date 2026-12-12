@@ -5,13 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { OnTop } from "@/components/OnTop";
 import { Kbd } from "@/components/ui/Kbd";
 import { searchNodes } from "@/features/map/search";
-import { useMap } from "@/features/map/store";
+import { useMap, useMapStore } from "@/features/map/store";
 import { type GraphIndex, TYPE_LABEL } from "@/lib/graph";
 import { plainMath } from "@/lib/math";
 import { nodeColour } from "./colour";
 
 /** Ctrl or Cmd K: find any topic by its words, its summary or its source quote, and fly to it. */
 export function SearchPalette({ index }: { index: GraphIndex }) {
+  const map = useMapStore();
   const open = useMap((s) => s.panel === "search");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -27,10 +28,10 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
 
   if (!open) return null;
 
-  const close = () => useMap.getState().setPanel(null);
+  const close = () => map.getState().setPanel(null);
   const choose = (id: string) => {
     close();
-    useMap.getState().select(id, { fly: true });
+    map.getState().select(id, { fly: true });
   };
 
   return (

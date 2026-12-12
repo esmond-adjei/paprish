@@ -17,8 +17,8 @@ const sourceSerif = Source_Serif_4({
   display: "swap",
 });
 
+// No title here: a paper names the window itself, and a title set here would cover it on every visit.
 export const metadata: Metadata = {
-  title: "Paprish",
   description: "Research papers as interactive, verifiable maps.",
 };
 

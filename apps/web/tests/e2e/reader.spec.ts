@@ -460,3 +460,40 @@ test("a narrow map shows its view buttons as icons that keep their names", async
   await expect(citations).toBeVisible();
   expect((await citations.boundingBox())?.width).toBeLessThan(40);
 });
+
+test("switching between paper tabs keeps each paper as it was, with its own selection", async ({
+  page,
+}) => {
+  await fakeApi(page, [
+    paper({ graph_version: 2 }),
+    paper({ id: "p2", title: "Second", graph_version: 2 }),
+  ]);
+  await page.goto("/p/p2");
+  await expect(page.locator(".mark-map").first()).toBeVisible();
+  await page.goto("/p/p1");
+  await expect(page.locator(".mark-map").first()).toBeVisible();
+  const shown = (page: Page) => page.locator(".page-enter.z-1");
+  const pageBox = (page: Page) => shown(page).getByLabel("Page", { exact: true });
+
+  await shown(page).getByRole("button", { name: "Show outline" }).click();
+  await shown(page).getByTestId("outline").getByRole("treeitem").nth(1).click();
+  await pageBox(page).fill("2");
+  await page.keyboard.press("Enter");
+  await expect(pageBox(page)).toHaveValue("2");
+  const picked = await shown(page)
+    .locator('[role=treeitem][aria-selected="true"]')
+    .getAttribute("data-id");
+
+  await page.getByRole("tab", { name: /Second/ }).click();
+  await expect(shown(page).locator(".mark-map").first()).toBeVisible();
+  await expect(shown(page).locator('[role=treeitem][aria-selected="true"]')).toHaveCount(0);
+  await expect(page.locator(".page-enter")).toHaveCount(2);
+
+  await page.getByRole("tab", { name: /A small paper/ }).click();
+  await expect(shown(page).locator(`[data-id="${picked}"]`)).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(pageBox(page)).toHaveValue("2");
+  await expect(page).toHaveTitle(/A small paper/);
+});

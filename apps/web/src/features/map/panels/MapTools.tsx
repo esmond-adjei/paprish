@@ -3,16 +3,17 @@
 import { CircleHelp, Search } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { Kbd } from "@/components/ui/Kbd";
-import { useMap } from "../store";
+import { useMap, useMapStore } from "../store";
 
 /** Search and the key, for the tab bar while a map is on screen. */
 export function MapTools() {
+  const map = useMapStore();
   const panel = useMap((s) => s.panel);
   return (
     <>
       <button
         type="button"
-        onClick={() => useMap.getState().setPanel(panel === "search" ? null : "search")}
+        onClick={() => map.getState().setPanel(panel === "search" ? null : "search")}
         className="flex h-control w-56 items-center gap-2 border border-edge bg-surface px-2.5 text-left text-ui text-muted hover:bg-hover"
         aria-keyshortcuts="Control+K Meta+K"
         data-testid="open-search"
@@ -29,7 +30,7 @@ export function MapTools() {
         pressed={panel === "key"}
         aria-expanded={panel === "key"}
         aria-controls="map-key"
-        onClick={() => useMap.getState().setPanel(panel === "key" ? null : "key")}
+        onClick={() => map.getState().setPanel(panel === "key" ? null : "key")}
       />
     </>
   );

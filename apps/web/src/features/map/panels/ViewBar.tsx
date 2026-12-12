@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { ToggleButton } from "@/components/ui/ToggleButton";
-import { useMap } from "@/features/map/store";
+import { useMap, useMapStore } from "@/features/map/store";
 import { closedAtDepth } from "@/features/map/views/layers";
 import { VIEWS, type ViewId, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
@@ -47,6 +47,7 @@ export function ViewBar({
   /** Offers to open the outline, which then closes from its own header. */
   outlineToggle?: boolean;
 }) {
+  const map = useMapStore();
   const view = useMap((s) => s.view);
   const quotes = useMap((s) => s.quotes);
   const threeD = useMap((s) => s.threeD);
@@ -64,7 +65,7 @@ export function ViewBar({
           <IconButton
             icon={PanelLeftOpen}
             label="Show outline"
-            onClick={() => useMap.getState().setOutline(true)}
+            onClick={() => map.getState().setOutline(true)}
           />
         </div>
       )}
@@ -76,7 +77,7 @@ export function ViewBar({
             pressed={view === v.id}
             icon={VIEW_ICON[v.id]}
             shortcut={v.key}
-            onClick={() => useMap.getState().setView(v.id)}
+            onClick={() => map.getState().setView(v.id)}
           >
             {v.label}
           </ToggleButton>
@@ -92,7 +93,7 @@ export function ViewBar({
               ? "3D. Scroll to dive, drag to turn, right-drag to move, Ctrl and scroll to zoom, R resets."
               : "3D. Drag to turn, right-drag to move, scroll to zoom, R resets."
           }
-          onClick={() => useMap.getState().setThreeD(!threeD)}
+          onClick={() => map.getState().setThreeD(!threeD)}
         >
           3D
         </ToggleButton>
@@ -107,7 +108,7 @@ export function ViewBar({
               icon={d.icon}
               narrow="md"
               onClick={() => {
-                const store = useMap.getState();
+                const store = map.getState();
                 store.resetCollapsed(
                   Number.isFinite(d.depth) ? closedAtDepth(index, d.depth) : new Set(),
                 );

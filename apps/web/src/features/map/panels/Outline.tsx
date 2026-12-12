@@ -3,7 +3,7 @@
 import { ChevronRight, PanelLeftClose } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
-import { primarySelection, useMap } from "@/features/map/store";
+import { primarySelection, useMap, useMapStore } from "@/features/map/store";
 import { ancestors, type GraphIndex, isFailed, isUnverified, TYPE_LABEL } from "@/lib/graph";
 import { plainMath } from "@/lib/math";
 import { nodeColour } from "./colour";
@@ -29,6 +29,7 @@ export function Outline({
   /** In its own dock panel, whose tab already names and closes it. */
   panel?: boolean;
 }) {
+  const map = useMapStore();
   const root = index.graph.root_id;
   const primary = useMap(primarySelection);
   const selected = useMap((s) => s.selected);
@@ -77,7 +78,7 @@ export function Outline({
 
   const focusRow = (id: string) => {
     setActive(id);
-    useMap.getState().select(id, { fly: true });
+    map.getState().select(id, { fly: true });
     requestAnimationFrame(() =>
       tree.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)?.focus(),
     );
@@ -114,12 +115,12 @@ export function Outline({
       }
       case "Enter":
         e.preventDefault();
-        useMap.getState().select(row.id, { fly: true });
-        useMap.getState().focusInspector();
+        map.getState().select(row.id, { fly: true });
+        map.getState().focusInspector();
         return;
       case " ":
         e.preventDefault();
-        useMap.getState().select(row.id, { fly: true, additive: e.shiftKey });
+        map.getState().select(row.id, { fly: true, additive: e.shiftKey });
         return;
     }
   };
@@ -153,7 +154,7 @@ export function Outline({
         onClick={(e) => {
           e.stopPropagation();
           setActive(id);
-          useMap.getState().select(id, { fly: true, additive: e.shiftKey });
+          map.getState().select(id, { fly: true, additive: e.shiftKey });
         }}
       >
         <div
@@ -256,7 +257,7 @@ export function Outline({
           hidden={panel}
           label="Hide outline"
           tabIndex={visible ? 0 : -1}
-          onClick={() => useMap.getState().setOutline(false)}
+          onClick={() => map.getState().setOutline(false)}
         />
       </div>
       <div

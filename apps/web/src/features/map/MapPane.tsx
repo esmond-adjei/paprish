@@ -2,11 +2,18 @@
 
 import dynamic from "next/dynamic";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useTabActive } from "@/components/TabActions";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { type MapApi, MapApiContext } from "@/features/map/canvas/api";
 import { loadMeasureFonts } from "@/features/map/canvas/engine/fonts";
 import { buildScene } from "@/features/map/canvas/scene";
-import { primarySelection, useMap, VIEW_KEY } from "@/features/map/store";
+import {
+  type MapStore,
+  primarySelection,
+  useMap,
+  useMapStore,
+  VIEW_KEY,
+} from "@/features/map/store";
 import type { HookWindow } from "@/features/map/testHook";
 import { layoutArgument } from "@/features/map/views/argument";
 import { layoutCitations } from "@/features/map/views/citations";
@@ -64,8 +71,8 @@ const typing = (t: EventTarget | null) =>
   (t instanceof HTMLElement && t.isContentEditable);
 
 /** Starts a graph fresh; one already shown keeps its selection, so leaving the map and coming back loses nothing. */
-export function showGraph(index: GraphIndex, graphKey: string, bench = false) {
-  const store = useMap.getState();
+export function showGraph(map: MapStore, index: GraphIndex, graphKey: string, bench = false) {
+  const store = map.getState();
   if (store.graphKey === graphKey) return;
   store.load(graphKey, bench ? new Set() : defaultCollapsed(index), { allEdges: bench });
 }
@@ -93,6 +100,8 @@ export function MapPane({
   detachedDetails = false,
   detachedOutline = false,
 }: MapPaneProps) {
+  const active = useTabActive();
+  const map = useMapStore();
   const graph = index.graph;
   const ready = useMap((s) => s.graphKey === graphKey);
   const collapsed = useMap((s) => s.collapsed);
@@ -158,13 +167,13 @@ export function MapPane({
   }, []);
 
   useEffect(() => {
-    showGraph(index, graphKey, bench);
-  }, [graphKey, index, bench]);
+    showGraph(map, index, graphKey, bench);
+  }, [graphKey, index, bench, map]);
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
-    if (!bench && VIEWS.some((v) => v.id === saved)) useMap.getState().setView(saved as ViewId);
-  }, [bench]);
+    if (!bench && VIEWS.some((v) => v.id === saved)) map.getState().setView(saved as ViewId);
+  }, [bench, map]);
 
   useEffect(() => {
     let alive = true;
@@ -214,8 +223,8 @@ export function MapPane({
   useEffect(() => {
     if (!primary) return;
     const hiddenBy = ancestors(index, primary).filter((a) => collapsed.has(a));
-    if (hiddenBy.length) useMap.getState().expand(hiddenBy);
-  }, [primary, index, collapsed]);
+    if (hiddenBy.length) map.getState().expand(hiddenBy);
+  }, [primary, index, collapsed, map]);
 
   useEffect(() => {
     const n = primary ? index.byId.get(primary) : undefined;
@@ -225,13 +234,14 @@ export function MapPane({
   }, [primary, index, reachable, view, layout]);
 
   useEffect(() => {
-    (window as HookWindow).__paprish = { api, store: useMap, layout, index };
-    useMap.setState({ layout });
-  }, [layout, index]);
+    if (active) (window as HookWindow).__paprish = { api, store: map, layout, index };
+    map.setState({ layout });
+  }, [layout, index, active, map]);
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      const store = useMap.getState();
+      const store = map.getState();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         store.setPanel(store.panel === "search" ? null : "search");
@@ -257,11 +267,11 @@ export function MapPane({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [active, map]);
 
   const onCanvasKey = (e: KeyboardEvent<HTMLElement>) => {
     if (!layout || e.altKey || e.ctrlKey || e.metaKey) return;
-    const store = useMap.getState();
+    const store = map.getState();
     const current = primarySelection(store);
     const select = (id: string | null) => {
       if (!id) return;

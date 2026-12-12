@@ -4,7 +4,7 @@ import { FileText, Library, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import { TabActionsSlot } from "@/components/TabActions";
+import { TabActionsSlot, TabActive } from "@/components/TabActions";
 import { ThemeButton } from "@/components/ThemeButton";
 import { Notices } from "@/components/ui/Notices";
 import { TabBar, type TabItem } from "@/components/ui/TabBar";
@@ -12,8 +12,11 @@ import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
 import { savedDensity, useDensity } from "@/stores/density";
 import { useTabs } from "@/stores/tabs";
+import { PaperPage } from "./p/[id]/PaperPage";
 
 const LIBRARY = "/";
+// Each kept paper holds a WebGL canvas, and browsers allow only a handful at once.
+const KEEP = 5;
 const SETTINGS = "/settings";
 
 /** The window: a bar with the library tab, open papers and the open tab's actions, above the page. */
@@ -25,6 +28,18 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const papers = useTabs((s) => s.papers);
   const density = useDensity((s) => s.density);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const current = path.startsWith("/p/") ? decodeURIComponent(path.slice(3)) : null;
+  const [recent, setRecent] = useState<string[]>([]);
+  // Most recent first; a paper stays mounted while its tab is open, so switching back is instant.
+  const kept = [...new Set([...(current ? [current] : []), ...recent])]
+    .filter((id) => id === current || papers.some((p) => p.id === id))
+    .slice(0, KEEP);
+  const keptKey = kept.join(" ");
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keptKey stands for kept
+  useEffect(() => {
+    setRecent((r) => (r.join(" ") === keptKey ? r : kept));
+  }, [keptKey]);
 
   useEffect(() => {
     useTabs.getState().load();
@@ -71,9 +86,28 @@ export function AppFrame({ children }: { children: ReactNode }) {
         </div>
       </header>
       <TabActionsSlot value={slot}>
-        {/* A new tab's page fades in, so the moments while it draws read as one soft change, not a flicker. */}
-        <div key={path} className="page-enter min-h-0 flex-1">
-          {children}
+        <div className="relative min-h-0 flex-1">
+          {/* A page fades in when first drawn, so the moments while it loads read as one soft change. */}
+          {current ? (
+            children
+          ) : (
+            <div key={path} className="page-enter absolute inset-0">
+              {children}
+            </div>
+          )}
+          {/* Sorted so a paper never moves in the tree, which would remount it. */}
+          {[...kept].sort().map((id) => (
+            <div
+              key={id}
+              inert={id !== current}
+              // content-visibility, not visibility: dockview forces its views visible, which would show through.
+              className={`page-enter absolute inset-0 ${id === current ? "z-1" : "[content-visibility:hidden]"}`}
+            >
+              <TabActive value={id === current}>
+                <PaperPage id={id} />
+              </TabActive>
+            </div>
+          ))}
         </div>
       </TabActionsSlot>
       <Notices />

@@ -1,4 +1,6 @@
-import { create } from "zustand";
+import { createContext, use } from "react";
+import { type StoreApi, useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import type { ViewId, ViewLayout } from "@/features/map/views/types";
 
 export type Panel = "search" | "key" | null;
@@ -43,80 +45,95 @@ export interface MapState {
   setThreeD: (on: boolean) => void;
 }
 
-export const useMap = create<MapState>()((set) => ({
-  graphKey: null,
-  view: "mind",
-  quotes: false,
-  threeD: false,
-  layout: null,
-  selected: [],
-  hovered: null,
-  collapsed: new Set(),
-  hideFailed: true,
-  allEdges: false,
-  outlineOpen: false,
-  panel: null,
-  flyTick: 0,
-  framing: null,
-  inspectorFocusTick: 0,
-  zoom: 1,
-  load: (graphKey, collapsed, opts = {}) =>
-    set({
-      graphKey,
-      collapsed,
-      selected: [],
-      hovered: null,
-      framing: null,
-      allEdges: Boolean(opts.allEdges),
-      hideFailed: !opts.allEdges,
-    }),
-  select: (id, opts = {}) =>
-    set((s) => {
-      if (id === null) return { selected: [] };
-      const selected = opts.additive
-        ? s.selected.includes(id)
-          ? s.selected.filter((x) => x !== id)
-          : [...s.selected, id]
-        : [id];
-      return { selected, flyTick: opts.fly ? s.flyTick + 1 : s.flyTick };
-    }),
-  hover: (id) => set((s) => (s.hovered === id ? s : { hovered: id })),
-  toggleCollapsed: (id) =>
-    set((s) => {
-      const collapsed = new Set(s.collapsed);
-      if (collapsed.has(id)) collapsed.delete(id);
-      else collapsed.add(id);
-      return { collapsed };
-    }),
-  expand: (ids) =>
-    set((s) => {
-      const collapsed = new Set(s.collapsed);
-      let changed = false;
-      for (const id of ids) changed = collapsed.delete(id) || changed;
-      return changed ? { collapsed } : s;
-    }),
-  frameBranch: (framing) => set({ framing }),
-  resetCollapsed: (collapsed) => set({ collapsed }),
-  focusInspector: () => set((s) => ({ inspectorFocusTick: s.inspectorFocusTick + 1 })),
-  setOutline: (outlineOpen) => set({ outlineOpen }),
-  setPanel: (panel) => set({ panel }),
-  setHideFailed: (hideFailed) => set({ hideFailed }),
-  setZoom: (zoom) => set((s) => (s.zoom === zoom ? s : { zoom })),
-  setView: (view) => {
-    localStorage.setItem(VIEW_KEY, view);
-    set((s) => ({ view, hovered: null, threeD: s.threeD || view === "stack" }));
-  },
-  setQuotes: (quotes) => set({ quotes }),
-  setThreeD: (on) =>
-    set((s) => {
-      // Flattened, the depth stack becomes the layers view it is drawn from.
-      if (!on && s.view === "stack") {
-        localStorage.setItem(VIEW_KEY, "layers");
-        return { threeD: false, view: "layers", hovered: null };
-      }
-      return { threeD: on, hovered: null };
-    }),
-}));
+export type MapStore = StoreApi<MapState>;
+
+/** One map's state; each open paper has its own, so papers kept open in the background never share a selection. */
+export const createMapStore = (): MapStore =>
+  createStore<MapState>()((set) => ({
+    graphKey: null,
+    view: "mind",
+    quotes: false,
+    threeD: false,
+    layout: null,
+    selected: [],
+    hovered: null,
+    collapsed: new Set(),
+    hideFailed: true,
+    allEdges: false,
+    outlineOpen: false,
+    panel: null,
+    flyTick: 0,
+    framing: null,
+    inspectorFocusTick: 0,
+    zoom: 1,
+    load: (graphKey, collapsed, opts = {}) =>
+      set({
+        graphKey,
+        collapsed,
+        selected: [],
+        hovered: null,
+        framing: null,
+        allEdges: Boolean(opts.allEdges),
+        hideFailed: !opts.allEdges,
+      }),
+    select: (id, opts = {}) =>
+      set((s) => {
+        if (id === null) return { selected: [] };
+        const selected = opts.additive
+          ? s.selected.includes(id)
+            ? s.selected.filter((x) => x !== id)
+            : [...s.selected, id]
+          : [id];
+        return { selected, flyTick: opts.fly ? s.flyTick + 1 : s.flyTick };
+      }),
+    hover: (id) => set((s) => (s.hovered === id ? s : { hovered: id })),
+    toggleCollapsed: (id) =>
+      set((s) => {
+        const collapsed = new Set(s.collapsed);
+        if (collapsed.has(id)) collapsed.delete(id);
+        else collapsed.add(id);
+        return { collapsed };
+      }),
+    expand: (ids) =>
+      set((s) => {
+        const collapsed = new Set(s.collapsed);
+        let changed = false;
+        for (const id of ids) changed = collapsed.delete(id) || changed;
+        return changed ? { collapsed } : s;
+      }),
+    frameBranch: (framing) => set({ framing }),
+    resetCollapsed: (collapsed) => set({ collapsed }),
+    focusInspector: () => set((s) => ({ inspectorFocusTick: s.inspectorFocusTick + 1 })),
+    setOutline: (outlineOpen) => set({ outlineOpen }),
+    setPanel: (panel) => set({ panel }),
+    setHideFailed: (hideFailed) => set({ hideFailed }),
+    setZoom: (zoom) => set((s) => (s.zoom === zoom ? s : { zoom })),
+    setView: (view) => {
+      localStorage.setItem(VIEW_KEY, view);
+      set((s) => ({ view, hovered: null, threeD: s.threeD || view === "stack" }));
+    },
+    setQuotes: (quotes) => set({ quotes }),
+    setThreeD: (on) =>
+      set((s) => {
+        // Flattened, the depth stack becomes the layers view it is drawn from.
+        if (!on && s.view === "stack") {
+          localStorage.setItem(VIEW_KEY, "layers");
+          return { threeD: false, view: "layers", hovered: null };
+        }
+        return { threeD: on, hovered: null };
+      }),
+  }));
+
+const MapStoreContext = createContext<MapStore>(createMapStore());
+
+export const MapStoreProvider = MapStoreContext;
+
+/** The map store of the page this component is in. */
+export const useMapStore = () => use(MapStoreContext);
+
+export function useMap<T>(selector: (s: MapState) => T): T {
+  return useStore(use(MapStoreContext), selector);
+}
 
 export const VIEW_KEY = "paprish.view";
 

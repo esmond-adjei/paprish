@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { MapPage } from "./MapPage";
+
+export const metadata: Metadata = { title: "Sample map, Paprish" };
 
 export default async function Demo({ searchParams }: PageProps<"/demo">) {
   const q = await searchParams;

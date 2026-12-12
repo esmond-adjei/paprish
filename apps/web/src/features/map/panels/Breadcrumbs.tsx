@@ -1,13 +1,14 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { primarySelection, useMap } from "@/features/map/store";
+import { primarySelection, useMap, useMapStore } from "@/features/map/store";
 import { ancestors, type GraphIndex } from "@/lib/graph";
 import { plainMath } from "@/lib/math";
 import { nodeColour } from "./colour";
 
 /** Where the selection sits: the gist, its branch, and every step down to it. */
 export function Breadcrumbs({ index }: { index: GraphIndex }) {
+  const map = useMapStore();
   const id = useMap(primarySelection);
   if (!id || !index.byId.has(id)) return null;
   const trail = [...ancestors(index, id).reverse(), id];
@@ -29,7 +30,7 @@ export function Breadcrumbs({ index }: { index: GraphIndex }) {
                 type="button"
                 aria-current={last ? "location" : undefined}
                 className={`flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 hover:bg-hover ${last ? "text-ink" : "text-muted"}`}
-                onClick={() => useMap.getState().select(t, { fly: true })}
+                onClick={() => map.getState().select(t, { fly: true })}
                 title={plainMath(n.label)}
               >
                 <span

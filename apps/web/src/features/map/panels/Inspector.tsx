@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Section } from "@/components/ui/Section";
-import { primarySelection, useMap } from "@/features/map/store";
+import { primarySelection, useMap, useMapStore } from "@/features/map/store";
 import type { ViewLayout } from "@/features/map/views/types";
 import { formatNumber, spanPlace, statusText } from "@/lib/describe";
 import { branchOf, EDGE_LABEL, type GraphIndex, isUnverified, TYPE_LABEL } from "@/lib/graph";
@@ -25,6 +25,7 @@ export function Inspector({
   layout: ViewLayout | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
 }) {
+  const map = useMapStore();
   const id = useMap(primarySelection);
   const count = useMap((s) => s.selected.length);
   const focusTick = useMap((s) => s.inspectorFocusTick);
@@ -70,7 +71,7 @@ export function Inspector({
           icon={X}
           label="Close details"
           shortcut="Esc"
-          onClick={() => useMap.getState().select(null)}
+          onClick={() => map.getState().select(null)}
         />
       </div>
       <div className="flex-1 overflow-y-auto pb-8">
@@ -230,6 +231,7 @@ export function Inspector({
 }
 
 function TopicList({ index, ids }: { index: GraphIndex; ids: string[] }) {
+  const map = useMapStore();
   return (
     <ul className="flex flex-col">
       {ids.map((id) => {
@@ -240,7 +242,7 @@ function TopicList({ index, ids }: { index: GraphIndex; ids: string[] }) {
             <button
               type="button"
               className="-mx-2 flex min-h-control w-[calc(100%+1rem)] items-start gap-2.5 px-2 py-1.5 text-left hover:bg-hover"
-              onClick={() => useMap.getState().select(id, { fly: true })}
+              onClick={() => map.getState().select(id, { fly: true })}
             >
               <span
                 className="mt-[7px] size-2 shrink-0 rounded-full"

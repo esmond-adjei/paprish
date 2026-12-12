@@ -20,10 +20,11 @@ import type { GoTo } from "@/features/reader/Reader";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
 import { ApiError, api, explain, isBusy } from "@/lib/api";
-import { indexGraph } from "@/lib/graph";
+import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
 import { useTabs } from "@/stores/tabs";
 import type { DocModel } from "@/types/docmodel";
+import type { PaperRecord } from "@/types/library";
 import type { PaperGraph, SourceSpan } from "@/types/papergraph";
 import {
   applyPreset,
@@ -43,22 +44,33 @@ const LAYOUTS: { value: Preset; label: string; icon: typeof Network }[] = [
   { value: "read", label: "PDF", icon: BookOpen },
 ];
 
+// What each paper last showed, so coming back to its tab draws it at once instead of loading it again.
+const seen = new Map<
+  string,
+  { paper: PaperRecord; doc: DocModel | null; shown: { graph: PaperGraph; version: number } | null }
+>();
+const indexes = new WeakMap<PaperGraph, GraphIndex>();
+
 const ALL_PANELS: ReadonlySet<PanelId> = new Set(["map", "pdf", "details", "outline", "chat"]);
 
 export function PaperPage({ id }: { id: string }) {
   const router = useRouter();
   const palette = useTheme();
+  const [last] = useState(() => seen.get(id));
   const poll = usePoll(
     () => api.paper(id),
     (p) => (p === null || isBusy(p) ? 1200 : 8000),
+    last?.paper ?? null,
   );
   const paper = poll.data;
   const actions = usePaperActions(poll.refresh, () => router.push("/"));
   const [dock, setDock] = useState<DockviewApi | null>(null);
   const [present, setPresent] = useState<ReadonlySet<PanelId>>(new Set());
-  const [doc, setDoc] = useState<DocModel | null>(null);
+  const [doc, setDoc] = useState<DocModel | null>(last?.doc ?? null);
   const [version, setVersion] = useState<number | null>(null);
-  const [shown, setShown] = useState<{ graph: PaperGraph; version: number } | null>(null);
+  const [shown, setShown] = useState<{ graph: PaperGraph; version: number } | null>(
+    last?.shown ?? null,
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const [goTo, setGoTo] = useState<GoTo | null>(null);
   const fromReader = useRef<string | null>(null);
@@ -77,7 +89,7 @@ export function PaperPage({ id }: { id: string }) {
   }, [paper, id]);
 
   useEffect(() => {
-    if (!hasDocument) return;
+    if (!hasDocument || last?.doc) return;
     let alive = true;
     api
       .document(id)
@@ -86,10 +98,10 @@ export function PaperPage({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, hasDocument]);
+  }, [id, hasDocument, last]);
 
   useEffect(() => {
-    if (wanted === null) return;
+    if (wanted === null || shown?.version === wanted) return;
     let alive = true;
     api
       .graph(id, wanted)
@@ -98,9 +110,18 @@ export function PaperPage({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, wanted]);
+  }, [id, wanted, shown?.version]);
 
-  const index = useMemo(() => (shown ? indexGraph(shown.graph) : null), [shown]);
+  const index = useMemo(() => {
+    if (!shown) return null;
+    const known = indexes.get(shown.graph) ?? indexGraph(shown.graph);
+    indexes.set(shown.graph, known);
+    return known;
+  }, [shown]);
+
+  useEffect(() => {
+    if (paper) seen.set(id, { paper, doc, shown });
+  }, [id, paper, doc, shown]);
 
   const graphKey = shown ? `${id}@${shown.version}` : null;
 

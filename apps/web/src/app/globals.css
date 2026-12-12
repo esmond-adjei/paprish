@@ -363,6 +363,16 @@ dialog.overlay[open]::backdrop {
   position-area: block-end span-inline-end;
 }
 
+.page-enter {
+  animation: page-enter 160ms var(--ease) both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes indeterminate {
   from {
     transform: translateX(-100%);

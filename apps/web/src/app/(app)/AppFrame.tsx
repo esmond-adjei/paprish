@@ -71,7 +71,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
         </div>
       </header>
       <TabActionsSlot value={slot}>
-        <div className="min-h-0 flex-1">{children}</div>
+        {/* A new tab's page fades in, so the moments while it draws read as one soft change, not a flicker. */}
+        <div key={path} className="page-enter min-h-0 flex-1">
+          {children}
+        </div>
       </TabActionsSlot>
       <Notices />
     </div>

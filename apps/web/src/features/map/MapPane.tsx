@@ -52,6 +52,9 @@ const ROLE_DESCRIPTION: Record<ViewId, string> = {
 
 const OUTLINE_MIN = 220;
 const OUTLINE_MAX = 640;
+
+// Text is measured once per graph, so returning to a paper skips straight to drawing.
+const measured = new WeakMap<GraphIndex, ReturnType<typeof measureMind>>();
 const DRAWER_W = 400;
 const DOCK_BELOW = 960;
 
@@ -105,7 +108,9 @@ export function MapPane({
   const view = useMap((s) => s.view);
   const quotes = useMap((s) => s.quotes);
   const threeD = useMap((s) => s.threeD);
-  const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(null);
+  const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(
+    () => measured.get(index) ?? null,
+  );
   const mind = useMindLayout(graph, sizes, collapsed, hideFailed, ready);
   // The other views lay out in linear time on the main thread, where text can be measured exactly.
   const other = useMemo((): Laid | null => {
@@ -163,14 +168,16 @@ export function MapPane({
 
   useEffect(() => {
     let alive = true;
-    setSizes(null);
+    const known = measured.get(index);
+    setSizes(known ?? null);
+    if (known) return;
     loadMeasureFonts().then(() => {
-      if (alive)
-        setSizes(
-          measureMind(index, mindPivot(index), (id) =>
-            mindChildren(index, id, { hideFailed: false }),
-          ),
-        );
+      if (!alive) return;
+      const sized = measureMind(index, mindPivot(index), (id) =>
+        mindChildren(index, id, { hideFailed: false }),
+      );
+      measured.set(index, sized);
+      setSizes(sized);
     });
     return () => {
       alive = false;

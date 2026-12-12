@@ -16,6 +16,9 @@ interface Reply {
 }
 
 /** Runs the mind-map layout in a Web Worker; `sizes` (measured text boxes) must be ready first. */
+// The last layout of each graph, shown at once when its map comes back while the worker lays it out again.
+const laidOut = new WeakMap<PaperGraph, ViewLayout>();
+
 export function useMindLayout(
   graph: PaperGraph,
   sizes: ReadonlyMap<string, Size> | null,
@@ -25,7 +28,7 @@ export function useMindLayout(
 ) {
   const [worker, setWorker] = useState<Worker | null>(null);
   const latest = useRef(0);
-  const [layout, setLayout] = useState<ViewLayout | null>(null);
+  const [layout, setLayout] = useState<ViewLayout | null>(() => laidOut.get(graph) ?? null);
 
   useEffect(() => {
     if (!sizes) return;
@@ -33,7 +36,7 @@ export function useMindLayout(
     w.onmessage = (event: MessageEvent<Reply>) => {
       const r = event.data;
       if (r.id !== latest.current) return;
-      setLayout({
+      const next: ViewLayout = {
         view: "mind",
         pivot: r.pivot,
         placed: new Map(r.placed.map((p) => [p.id, p])),
@@ -45,7 +48,9 @@ export function useMindLayout(
         relations: "selection",
         notes: [],
         rules: [],
-      });
+      };
+      laidOut.set(graph, next);
+      setLayout(next);
     };
     w.postMessage({ kind: "init", graph, sizes: [...sizes] } satisfies LayoutRequest);
     setWorker(w);

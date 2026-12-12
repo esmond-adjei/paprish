@@ -9,9 +9,13 @@ export interface Poll<T> {
 }
 
 /** Loads now and again after `delay(data)` ms; polling rather than a stream, so it survives server restarts. */
-export function usePoll<T>(load: () => Promise<T>, delay: (data: T | null) => number): Poll<T> {
+export function usePoll<T>(
+  load: () => Promise<T>,
+  delay: (data: T | null) => number,
+  initial: T | null = null,
+): Poll<T> {
   const [state, setState] = useState<{ data: T | null; error: unknown }>({
-    data: null,
+    data: initial,
     error: null,
   });
   const [tick, setTick] = useState(0);

@@ -2,6 +2,7 @@
 
 import {
   Box,
+  CircleHelp,
   Layers as LayersIcon,
   List,
   ListTree,
@@ -59,6 +60,7 @@ export function ViewBar({
   const collapsed = useMap((s) => s.collapsed);
   const primary = useMap((s) => s.selected.at(-1) ?? null);
   const detailsOpen = useMap((s) => s.detailsOpen);
+  const panel = useMap((s) => s.panel);
   const missing = primary && layout?.view === view && !layout.placed.has(primary);
   const allOpen = collapsed.size === 0;
   const depth =
@@ -127,8 +129,16 @@ export function ViewBar({
           ))}
         </fieldset>
       )}
-      {detailsToggle && (
-        <div className={`${group} ml-auto`}>
+      <div className={`${group} ml-auto`}>
+        <IconButton
+          icon={CircleHelp}
+          label="Key"
+          pressed={panel === "key"}
+          aria-expanded={panel === "key"}
+          aria-controls="map-key"
+          onClick={() => map.getState().setPanel(panel === "key" ? null : "key")}
+        />
+        {detailsToggle && (
           <IconButton
             icon={detailsToggle === "below" ? PanelBottom : PanelRight}
             label={detailsOpen ? "Hide details" : "Show details"}
@@ -136,8 +146,8 @@ export function ViewBar({
             pressed={detailsOpen}
             onClick={() => map.getState().setDetails(!detailsOpen)}
           />
-        </div>
-      )}
+        )}
+      </div>
       {missing && (
         <p
           className="border border-line bg-surface px-3 py-1.5 text-caption text-muted shadow-overlay"

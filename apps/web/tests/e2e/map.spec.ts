@@ -270,6 +270,23 @@ test.describe("mind map", () => {
     await expect(page.getByRole("separator", { name: "Resize outline" })).toHaveCount(0);
   });
 
+  test("the key's button sits on the map, and the key opens right under it", async ({ page }) => {
+    await openDetails(page);
+    const button = page.getByRole("button", { name: "Key" });
+    await button.click();
+    const b = await button.boundingBox();
+    const k = await page.getByTestId("key").boundingBox();
+    const m = await canvas(page).boundingBox();
+    if (!b || !k || !m) throw new Error("not on screen");
+    expect(b.x).toBeGreaterThan(m.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(m.x + m.width);
+    expect(k.y).toBeGreaterThanOrEqual(b.y + b.height);
+    expect(k.y - (b.y + b.height)).toBeLessThan(24);
+    expect(Math.abs(k.x + k.width - (b.x + b.width))).toBeLessThan(60);
+    const drawer = await page.getByRole("complementary", { name: "Details" }).boundingBox();
+    expect(k.x + k.width).toBeLessThanOrEqual(drawer?.x ?? 0);
+  });
+
   test("the key explains the marks and can show failed claims", async ({ page }) => {
     await page.getByRole("button", { name: "Key" }).click();
     const key = page.getByTestId("key");

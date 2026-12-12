@@ -457,7 +457,7 @@ export function MapPane({
           </div>
         </div>
 
-        <KeyPanel index={index} view={view} top={barHeight} />
+        <KeyPanel index={index} view={view} top={barHeight} right={insets.right + 12} />
         <HoverCard index={index} />
         <SearchPalette index={index} />
         <p aria-live="polite" className="sr-only" data-testid="live">

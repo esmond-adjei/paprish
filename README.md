@@ -28,7 +28,7 @@ make dev                 # API on :8000 and web on :3000, reloading on save
 make check   # lint, types, tests and generated-file drift, Python and TypeScript
 make e2e     # browser tests in your installed Chrome
 make bench   # 60 fps check at 2,000 nodes on a production build
-make gen     # after editing packages/schema/src/papergraph/schema.py
+make gen     # after editing packages/schema/src/papergraph/graph.py or api.py
 ```
 
 `/demo` shows the sample map without the API. `/demo?synthetic=2000&seed=3` loads a generated graph of that size.
@@ -50,7 +50,7 @@ The map opens on the paper's main claim with its branches around it. Click a bra
 
 The outline (top left) lists every topic as a tree. Key (top right) explains the colours and marks.
 
-`schema.py` is the single source of truth. `make gen` exports the JSON Schemas and regenerates `apps/web/src/types/`. Never edit generated files by hand; `make check` fails on drift.
+`packages/schema` is the single source of truth: `graph.py` for maps, `document.py` for parsed papers, `api.py` for what the API sends. `make gen` exports the JSON Schemas and regenerates `apps/web/src/types/`. Never edit generated files by hand; `make check` fails on drift.
 
 ## Using the app
 
@@ -75,9 +75,17 @@ See [docs/decisions/004-model-selection.md](docs/decisions/004-model-selection.m
 
 ```
 apps/web/            Next.js 16, React 19, Tailwind 4, TypeScript 7
+  src/app/             routes; the paper page, which combines features, lives beside its route
+  src/features/        library, settings, map (canvas, views, panels), reader, chat
+  src/components/      shared UI
+  src/hooks/ stores/ lib/ types/   shared hooks, app-wide stores, API client and helpers, generated types
 apps/api/            FastAPI, owns the job runner
+  src/paprish_api/     one package per domain (papers, maps, annotations, folders, chat, zotero, settings),
+                       each with its routes in router.py and its tables in store.py; main.py wires them
 packages/schema/     PaperGraph v2 (Pydantic) and its JSON Schemas
 packages/llm/        provider-neutral model selector
-packages/pipeline/   in-process job runner and pipeline stages
+packages/pipeline/   job runner and stages: sources, parse, extract, chat, prompts
 fixtures/            sample graph, recorded API responses
 ```
+
+Code that belongs to one feature stays in its folder; code two features share moves to the shared folders. Tests in `apps/api/tests/test_layers.py` and `apps/web/src/layers.test.ts` fail when an import crosses those lines. See [docs/decisions/017-code-layout.md](docs/decisions/017-code-layout.md).

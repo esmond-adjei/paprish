@@ -98,33 +98,47 @@ Monorepo, pnpm workspaces for the web side and uv for Python.
 
 ```
 apps/web/                 Next.js (App Router), TypeScript, strict mode
-  src/canvas/             engine: scene, cameras, picking, LOD, text, edges, minimap
-  src/views/              mind, layers, argument, citations, stack3d, reader; each with its layout (Web Worker)
-  src/state/              zustand store: selection, filters, view, camera
-  src/ui/                 inspector, toolbar, search palette, outline
-  src/types/papergraph.ts generated, never edited by hand
-apps/api/                 FastAPI, package paprish_api (src layout)
-packages/pipeline/        job runner and stages: parse, extract, verify, references, layout
+  src/app/                routes; pages that combine features (the paper page) live beside their route
+  src/features/           one folder per feature: library, settings, map, reader, chat
+    map/canvas/           engine: scene, cameras, picking, LOD, text, edges
+    map/views/            mind, layers, argument, citations, stack; each with its layout (Web Worker)
+    map/panels/           inspector, key, outline, search palette, view bar
+  src/components/         shared UI: dialog, menu, top bar, floating card, math
+  src/hooks/, src/stores/, src/lib/   shared hooks, app-wide stores, API client and graph helpers
+  src/types/              generated, never edited by hand
+apps/api/                 FastAPI, package paprish_api (src layout), one package per domain
+packages/pipeline/        job runner and stages: sources, parse, extract (with verify and references), chat
   prompts/                versioned prompt files, one per stage
-packages/schema/          papergraph package: schema.py (source of truth) + export
+packages/schema/          papergraph package: graph.py (source of truth), document.py, api.py, export
 packages/llm/             paprish_llm: provider-neutral model selector
 eval/                     coverage benchmark, golden papers, reports
 fixtures/                 sample-papergraph.v2.json and recorded API responses
 compose.yaml              postgres+pgvector and grobid, the only containers
 ```
 
+See `docs/decisions/017-code-layout.md` for the rules between these folders.
+
 ## 6. Schema as the contract
 
-`schema.py` defines PaperGraph v2. Rules the code must keep:
+`packages/schema/src/papergraph/graph.py` defines PaperGraph v2. Rules the code must keep:
 
-- `schema.py` is the only definition. `make gen` exports JSON Schema and regenerates `apps/web/src/types/papergraph.ts` (json-schema-to-typescript). `make check` fails if the generated file differs from the committed one.
+- `graph.py` is the only definition. `make gen` exports JSON Schema and regenerates `apps/web/src/types/papergraph.ts` (json-schema-to-typescript). `make check` fails if the generated file differs from the committed one.
 - Every non-synthetic node has at least one `SourceSpan`. Quotes are copied by code from the parsed document using sentence ids. The model never writes a quote.
 - The `contains` edges form one tree rooted at `root_id`. Depth is derived with `compute_depths`, never stored.
 - Each view picks its own pivot. The mind map centres on the question node, while the depth layers start at the gist.
 - Layout and user edits live in `ViewState` and a separate edits table, never inside the PaperGraph. So regenerating a graph never loses a user's work. Edits refer to node ids. When a regenerated graph drops an id, show the edit as "orphaned" rather than discarding it.
 - Graphs are versioned per paper (`graph_version`). The newest valid version is served. Old versions are kept.
 
-What v2 fixed from the first draft, and why, is listed at the top of `schema.py`.
+What v2 fixed from the first draft, each found while building the view mockups:
+
+1. `SourceSpan` stores the verbatim quote (copied by code, never written by the model), plus page, bounding boxes and the parser's sentence ids. Character offsets are optional because they shift between extractors.
+2. Grouping nodes ("Limits", "Key terms") are marked synthetic and are the only nodes allowed to have no source span.
+3. `evidenced_by` is gone: it was `supports` read backwards.
+4. New edge types: `mitigates`, `departs_from`, `compared_with`, `illustrates`.
+5. Prior work nodes carry a `Reference` with authors, year, title and venue.
+6. Results carry a list of `Metric` objects with unit, dataset, baseline and their own source span, instead of a bare dict of floats.
+7. Contributions are marked with `contribution: bool`.
+8. `depth` is no longer stored. It is derived from the contains tree, and each view chooses its own pivot node.
 
 ## 7. Ingestion and extraction pipeline
 

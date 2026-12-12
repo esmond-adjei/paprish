@@ -128,7 +128,7 @@ test.describe("reader", () => {
     await line(page, "faster sorting").click();
     const mark = page.locator('[data-mark="q1"]');
     await expect(mark).toHaveClass(/mark-active/);
-    await expect(mark).toHaveCSS("outline-color", "rgb(91, 18, 245)");
+    await expect(mark).toHaveCSS("outline-color", "rgb(139, 104, 221)");
   });
 
   test("find, outline and filters", async ({ page }) => {

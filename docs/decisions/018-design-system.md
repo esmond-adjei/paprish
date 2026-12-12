@@ -20,32 +20,46 @@ All tokens live in `apps/web/src/app/globals.css`.
 - **Sizes.** Control heights come in three steps: `control-sm` (24 px), `control` (32 px) and `control-lg` (36 px). There is also `row` and a `gutter`.
   - All of these follow `data-density`. Compact shrinks them, but never below 24 px.
 
+**Depth and motion.** Overlays (tooltips, menus, popovers and dialogs) cast `--overlay-shadow`, a soft shadow that is stronger in dark mode. This amends 003's no-shadow rule for overlays only; panes and cards stay flat. `--motion-fast` (120 ms) and `--motion` (200 ms) with one easing curve time everything that appears or leaves:
+
+- Overlays fade and lift through `@starting-style`, and transition `display` and `overlay` so the exit plays.
+- Conditional elements use `usePresence`, which keeps them mounted for the exit, and `data-presence` styles.
+- Panes slide by width, and sections fold by height through `interpolate-size`.
+- Reduced motion turns all of it off.
+
+**Scrollbars** are thin and take the grey scale in both themes.
+
 **Type** has six named steps, from `text-caption` (13/18) to `text-display` (26/32), plus the `quote` and `eyebrow` utilities. The default size names are removed from the theme, so a size outside the scale has to be written out on purpose.
 
 ## Components
 
 `components/ui` holds the controls every feature builds on:
 
-- `Button` and `buttonClass`, and `IconButton`.
+- `Button` and `buttonClass` (medium and large only; small actions are `IconButton`s), and `IconButton`.
 - `Tooltip` and `Kbd`.
 - `TextField`, `SearchField` and `Checkbox`.
 - `SegmentedControl`, `Toolbar` and `Section`.
 - `Skeleton`, `Loading`, `Delayed`, `Spinner` and `Progress`.
 - `Badge` and `EmptyState`.
+- `Pane`, a side pane that slides open and resizes by drag or arrow keys, `Presence`, and `TabBar`.
 
 Choices worth knowing:
 
 - **Tooltips** are popovers in the top layer, placed with CSS anchor positioning. Dock panels clip anything absolutely positioned, and the top layer avoids that. Hover waits 500 ms, keyboard focus shows the tooltip at once, and Esc hides it.
 - **The segmented control** is built on native radio buttons, so arrow keys and form semantics come free.
 - **Checkboxes** are native inputs inside a label of at least 24 px, so the label is the target.
-- **Status** always says itself in words. Colour is a second signal, never the only one.
+- **Status** always says itself in words. Colour is a second signal, never the only one. The normal state, such as a paper with no map, shows nothing.
+- **Tabs** follow Zotero. The Library tab is pinned, and papers open beside it. Arrow keys move between tabs, Delete or Ctrl W closes one, and so does a middle click.
+- **Resizing** works from the keyboard too. The edge is a focusable separator that arrow keys, Home and End move.
 
 ## The design pages
 
 `/design` is the living reference: every token with its live value and every component, with theme and density switches local to the page. `/design/library` and `/design/paper` are mockups built from the same components. They show where the screens are heading:
 
-- **Library.** Three panes as in Zotero, with "Add papers" moved to a popover. Choosing papers brings up a selection toolbar, and a Show loading switch shows the skeletons.
-- **Paper page.** One top bar, one header per pane carrying that pane's tools, an icon rail for the reader's side panels, and the Ask pane.
+Both mockups share one frame: a tab bar with the pinned Library tab, papers open beside it, and the open tab's own actions on the right.
+
+- **Library.** Three resizable panes as in Zotero, with "Add papers" moved to a popover. The paper icon becomes a checkbox under the pointer, and ticking one brings up icon actions for the chosen papers. Dropped PDFs appear at once and fill in their details. A Show loading switch shows the skeletons.
+- **Paper page.** One header per pane carrying that pane's tools, an icon rail for the reader's side panels, and the Ask pane. A citation in an answer scrolls to its source and lights it for a moment.
 
 We use these pages instead of Storybook: they need nothing extra installed and run in the app itself.
 
@@ -53,11 +67,15 @@ We use these pages instead of Storybook: they need nothing extra installed and r
 
 - **Contrast.** `globals.test.ts` checks every text role at 4.5:1 on every surface, icons and field edges at 3:1, labels on the primary button, and each status colour on the page and on its pale background, in both themes.
 - **Type scale.** `styles.test.ts` keeps raw pixel text sizes out of `components/ui` and `app/design`. Elsewhere it caps them at today's 162, which may only go down as screens move onto the scale.
-- **Browser checks.** `tests/e2e/design.spec.ts` checks that no target on the design pages is under 24 px in either density, that tooltips show and dismiss, and that previewing a theme leaves the saved theme alone.
+- **Browser checks.** `tests/e2e/design.spec.ts` checks:
+  - No target on the design pages is under 24 px in either density.
+  - Tooltips show and dismiss.
+  - Previewing a theme leaves the saved theme alone.
+  - Picking papers, dropping PDFs, tabs, the citation light and keyboard resizing all work.
 
 ## Not yet
 
-The current screens do not use the system yet. Steps 2 to 4 of the plan move them over one screen at a time, and the existing `Menu`, `Dialog` and shared button strings are retired as they go. The density setting reaches the Settings page with that work.
+The real reader already lights up a cited passage when a chat citation is clicked. Before, it only scrolled there and flashed the outline of the open topic, so a quote with no highlight on it gave no sign of where it was. The other screens do not use the system yet. Steps 2 to 4 of the plan move them over one screen at a time, and the existing `Menu`, `Dialog` and shared button strings are retired as they go. The density setting reaches the Settings page with that work.
 
 ## Why not
 

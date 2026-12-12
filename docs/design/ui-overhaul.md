@@ -68,12 +68,18 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 1. **The paper is the content.** Chrome recedes. At most one bar per pane, and no bar for a choice that has one option.
 2. **Frequent in view, rare one step away.** Opening, reading and asking stay visible. Adding papers, settings and exports move to a button, a menu or an empty state.
 3. **One way to do a thing, one look for a control.** A button looks and behaves the same in the library, the reader, the map and the chat.
-4. **Every target 24 px or more.** 32 px in toolbars. Every icon button shows a tooltip with its name and shortcut.
-5. **Never leave the user guessing.** Nothing under 1 s, a skeleton or spinner after, and named progress for anything long. Local actions apply at once, and destructive ones offer undo instead of a confirm dialog.
-6. **Space before lines.** Separate with spacing and a background step first, and use a hairline only when those are not enough.
-7. **Calm colour.** Grey chrome. Cobalt for focus, selection and the one primary action in view. Branch hues only for map meaning. Red only for failure and deletion.
-8. **Density is a setting.** Comfortable by default, Compact for large libraries, as in Zotero.
-9. **The keyboard is first class.** Every action is reachable without a mouse, and shortcuts are discoverable in tooltips and menus.
+4. **Small actions are icons.** A small button is an icon button with a tooltip naming it and its shortcut. Text buttons start at the medium size.
+5. **Every target 24 px or more.** 32 px in toolbars.
+6. **Never leave the user guessing.** Nothing under 1 s, a skeleton or spinner after, and named progress for anything long. Local actions apply at once, and destructive ones offer undo instead of a confirm dialog.
+7. **The normal state shows nothing.** A paper without a map has no badge; only what differs from normal is marked.
+8. **No hints that restate the screen.** A line like "answers cite the page they come from" goes; the interface should make it plain.
+9. **Space before lines.** Separate with spacing and a background step first, and use a hairline only when those are not enough.
+10. **Calm colour.** Grey chrome. Cobalt for focus, selection and the one primary action in view. Branch hues only for map meaning. Red only for failure and deletion.
+11. **Layers have depth.** Tooltips, menus, popovers and dialogs cast a soft shadow so they read as above the page. Nothing else does.
+12. **Motion explains change.** Whatever appears or leaves fades and lifts, panes slide, and sections fold, in 120 to 200 ms. Reduced motion turns it off.
+13. **The user arranges the space.** Panes resize, papers open in tabs as in Zotero, and the layout remembers.
+14. **Density is a setting.** Comfortable by default, Compact for large libraries, as in Zotero.
+15. **The keyboard is first class.** Every action is reachable without a mouse, and shortcuts are discoverable in tooltips and menus.
 
 ## Plan
 
@@ -100,13 +106,16 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 
 - Three panes as in Zotero: folders, the table, and an item pane for the selected paper. The item pane holds sections for abstract, map status and progress, folders, highlights and actions.
 - "Add a paper" becomes a toolbar button and a drop zone. The full form shows only in the empty library.
-- Row actions appear on hover and focus. Checkboxes get full-cell hit areas, and a status column shows map progress.
+- Row actions appear on hover and focus. The paper icon turns into a checkbox under the pointer, and every row shows its checkbox once one is ticked. The map column shows only states that differ from normal.
+- PDFs dropped on the library, or on a folder, appear at once and fill in their title, authors and year from a quick lookup (arXiv id, DOI or the PDF's own header) before the full read, as Zotero does.
+- All three panes resize.
 
 ### 3. Paper page
 
-- One top bar carrying the title, the view switch and the active pane's tools.
+- Papers open in tabs beside a pinned Library tab, as in Zotero. The tab bar also carries the open tab's own actions, such as the view switch.
 - The dock tab strip hides when a single panel is open.
 - Reader sidebar tabs become an icon rail beside sections, like Zotero's side navigation.
+- A citation in the chat scrolls the PDF to its source and lights the passage for a moment. Built in the reader on 12 December 2026.
 
 ### 4. Map, details and chat
 

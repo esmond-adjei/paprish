@@ -4,6 +4,7 @@ import { MessageSquareText, Plus, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
+import { OnTop } from "@/ui/OnTop";
 import { COLOURS, type Colour, ink } from "./highlights";
 import type { Selected } from "./pdfView";
 
@@ -34,14 +35,16 @@ function Floating({
     });
   }, [at.x, at.y, width]);
   return (
-    <div
-      ref={ref}
-      className="fixed z-50 border border-line-strong bg-surface"
-      style={{ ...pos, width }}
-      {...rest}
-    >
-      {children}
-    </div>
+    <OnTop>
+      <div
+        ref={ref}
+        className="fixed z-50 border border-line-strong bg-surface"
+        style={{ ...pos, width }}
+        {...rest}
+      >
+        {children}
+      </div>
+    </OnTop>
   );
 }
 

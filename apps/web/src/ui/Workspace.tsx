@@ -58,10 +58,22 @@ export interface MapPaneProps {
   palette: Palette | null;
   bench?: boolean;
   onOpenSource?: (spans: SourceSpan[]) => void;
+  /** Topic details live in their own panel, so the map draws no drawer for them. */
+  detachedDetails?: boolean;
+  /** The outline lives in its own panel. */
+  detachedOutline?: boolean;
 }
 
 /** The map with its drawers, filling whatever box it is given. */
-export function MapPane({ index, graphKey, palette, bench = false, onOpenSource }: MapPaneProps) {
+export function MapPane({
+  index,
+  graphKey,
+  palette,
+  bench = false,
+  onOpenSource,
+  detachedDetails = false,
+  detachedOutline = false,
+}: MapPaneProps) {
   const graph = index.graph;
   const ready = useMap((s) => s.graphKey === graphKey);
   const collapsed = useMap((s) => s.collapsed);
@@ -71,13 +83,13 @@ export function MapPane({ index, graphKey, palette, bench = false, onOpenSource 
   const hovered = useMap((s) => s.hovered);
   const flyTick = useMap((s) => s.flyTick);
   const framing = useMap((s) => s.framing);
-  const outlineOpen = useMap((s) => s.outlineOpen);
+  const outlineOpen = useMap((s) => s.outlineOpen) && !detachedOutline;
   const primary = useMap(primarySelection);
   const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(null);
   const layout = useMindLayout(graph, sizes, collapsed, hideFailed, ready);
   const api = useRef<MapApi | null>(null);
   const [message, setMessage] = useState("");
-  const drawerOpen = selected.length > 0;
+  const drawerOpen = selected.length > 0 && !detachedDetails;
   const pane = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   // Beside the PDF a side drawer would cover most of the map, so details dock at the bottom.
@@ -159,6 +171,7 @@ export function MapPane({ index, graphKey, palette, bench = false, onOpenSource 
 
   useEffect(() => {
     (window as HookWindow).__paprish = { api, store: useMap, layout, index };
+    useMap.setState({ mindLayout: layout });
   }, [layout, index]);
 
   useEffect(() => {
@@ -267,14 +280,18 @@ export function MapPane({ index, graphKey, palette, bench = false, onOpenSource 
           )}
         </section>
 
-        <aside
-          className={
-            outlineOpen ? "absolute inset-y-0 left-0 z-20 border-r border-line bg-page" : "sr-only"
-          }
-          style={outlineOpen ? { width: OUTLINE_W } : undefined}
-        >
-          <Outline index={index} open={outlineOpen} />
-        </aside>
+        {!detachedOutline && (
+          <aside
+            className={
+              outlineOpen
+                ? "absolute inset-y-0 left-0 z-20 border-r border-line bg-page"
+                : "sr-only"
+            }
+            style={outlineOpen ? { width: OUTLINE_W } : undefined}
+          >
+            <Outline index={index} open={outlineOpen} />
+          </aside>
+        )}
 
         {drawerOpen && (
           <aside

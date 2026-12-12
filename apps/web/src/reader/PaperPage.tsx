@@ -1,18 +1,14 @@
 "use client";
 
+import type { DockviewApi, IDockviewPanelProps } from "dockview-react";
 import { BookOpen, Columns2, Download, ExternalLink, Map as MapIcon, Network } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  type KeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
+import type { Palette } from "@/canvas/palette";
 import { ApiError, api, explain, isBusy, needsMap } from "@/lib/api";
+import type { GraphIndex } from "@/lib/graph";
 import { indexGraph } from "@/lib/graph";
 import { usePoll } from "@/lib/usePoll";
 import { PaperMenuItems } from "@/library/LibraryPage";
@@ -23,23 +19,109 @@ import type { DocModel } from "@/types/docmodel";
 import type { PaperRecord } from "@/types/library";
 import type { PaperGraph, SourceSpan } from "@/types/papergraph";
 import { button, primaryButton } from "@/ui/Dialog";
+import { Inspector } from "@/ui/Inspector";
 import { Menu } from "@/ui/Menu";
+import { Outline } from "@/ui/Outline";
 import { TopBar } from "@/ui/TopBar";
 import { useTheme } from "@/ui/useTheme";
 import { MapPane, showGraph } from "@/ui/Workspace";
+import {
+  applyPreset,
+  Dock,
+  PanelEmpty,
+  type PanelId,
+  PanelsMenu,
+  type Preset,
+  presetOf,
+} from "./Dock";
 import type { GoTo } from "./Reader";
 
 const Reader = dynamic(() => import("./Reader").then((m) => m.Reader), { ssr: false });
 
-type Layout = "map" | "split" | "read";
-const LAYOUTS: { key: Layout; label: string; Icon: typeof Network }[] = [
+const LAYOUTS: { key: Preset; label: string; Icon: typeof Network }[] = [
   { key: "map", label: "Map", Icon: Network },
   { key: "split", label: "Both", Icon: Columns2 },
   { key: "read", label: "PDF", Icon: BookOpen },
 ];
-const LAYOUT_KEY = "paprish.layout";
-const SHARE_KEY = "paprish.share";
-const clampShare = (v: number) => Math.min(0.7, Math.max(0.3, v));
+
+interface Panels {
+  paper: PaperRecord;
+  doc: DocModel | null;
+  index: GraphIndex | null;
+  graphKey: string | null;
+  palette: Palette | null;
+  goTo: GoTo | null;
+  present: ReadonlySet<PanelId>;
+  onOpenSource?: (spans: SourceSpan[]) => void;
+  openTopic: (node: string) => void;
+  retry: () => void;
+  build: () => void;
+}
+
+const PanelsContext = createContext<Panels | null>(null);
+const usePanels = () => {
+  const value = use(PanelsContext);
+  if (!value) throw new Error("panel outside the paper page");
+  return value;
+};
+
+function MapPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  if (!p.index || !p.graphKey)
+    return <Waiting paper={p.paper} onRetry={p.retry} onBuild={p.build} />;
+  return (
+    <MapPane
+      index={p.index}
+      graphKey={p.graphKey}
+      palette={p.palette}
+      onOpenSource={p.onOpenSource}
+      detachedDetails={p.present.has("details")}
+      detachedOutline={p.present.has("outline")}
+    />
+  );
+}
+
+function PdfPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  if (!p.paper.has_pdf) return <Waiting paper={p.paper} onRetry={p.retry} />;
+  return (
+    <Reader
+      paper={p.paper}
+      doc={p.doc}
+      index={p.index}
+      goTo={p.goTo}
+      besideMap={p.present.has("map") && p.index !== null}
+      onTopic={p.openTopic}
+    />
+  );
+}
+
+function DetailsPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  const selected = useMap((s) => s.selected.length > 0);
+  const layout = useMap((s) => s.mindLayout);
+  if (!p.index) return <PanelEmpty>Topic details appear here once the paper has a map.</PanelEmpty>;
+  if (!selected)
+    return <PanelEmpty>Select a topic on the map or a highlight in the PDF.</PanelEmpty>;
+  return (
+    <aside className="size-full overflow-hidden bg-page" aria-label="Details">
+      <Inspector index={p.index} layout={layout} onOpenSource={p.onOpenSource} />
+    </aside>
+  );
+}
+
+function OutlinePanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  if (!p.index) return <PanelEmpty>The outline appears here once the paper has a map.</PanelEmpty>;
+  return (
+    <div className="size-full bg-page">
+      <Outline index={p.index} open panel />
+    </div>
+  );
+}
+
+const COMPONENTS = { map: MapPanel, pdf: PdfPanel, details: DetailsPanel, outline: OutlinePanel };
+const ALL_PANELS: ReadonlySet<PanelId> = new Set(["map", "pdf", "details", "outline"]);
 
 export function PaperPage({ id }: { id: string }) {
   const router = useRouter();
@@ -50,26 +132,21 @@ export function PaperPage({ id }: { id: string }) {
   );
   const paper = poll.data;
   const actions = usePaperActions(poll.refresh, () => router.push("/"));
-  const [layout, setLayoutState] = useState<Layout>("split");
-  const [share, setShare] = useState(0.5);
+  const [dock, setDock] = useState<DockviewApi | null>(null);
+  const [present, setPresent] = useState<ReadonlySet<PanelId>>(new Set());
   const [doc, setDoc] = useState<DocModel | null>(null);
   const [version, setVersion] = useState<number | null>(null);
   const [shown, setShown] = useState<{ graph: PaperGraph; version: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [goTo, setGoTo] = useState<GoTo | null>(null);
-  const split = useRef<HTMLDivElement>(null);
   const fromReader = useRef<string | null>(null);
   const picked = useMap((s) => s.selected.at(-1) ?? null);
 
+  const showMap = present.has("map");
+  const showPdf = present.has("pdf");
   const newest = paper?.graph_version ?? null;
   const wanted = version ?? newest;
   const hasDocument = Boolean(paper?.has_document);
-
-  useEffect(() => {
-    const saved = localStorage.getItem(LAYOUT_KEY) as Layout | null;
-    if (saved && LAYOUTS.some((l) => l.key === saved)) setLayoutState(saved);
-    setShare(clampShare(Number(localStorage.getItem(SHARE_KEY)) || 0.5));
-  }, []);
 
   useEffect(() => {
     document.title = paper ? `${paper.title}, Paprish` : "Paprish";
@@ -118,39 +195,29 @@ export function PaperPage({ id }: { id: string }) {
   useEffect(() => {
     const cameFromReader = fromReader.current === picked;
     fromReader.current = null;
-    if (!picked || cameFromReader || layout !== "split") return;
+    if (!picked || cameFromReader || !showMap || !showPdf) return;
     const boxes = index?.byId.get(picked)?.spans?.flatMap((s) => s.bboxes ?? []) ?? [];
     if (boxes.length) setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
-  }, [picked, index, layout]);
+  }, [picked, index, showMap, showPdf]);
 
-  const setLayout = (next: Layout) => {
-    localStorage.setItem(LAYOUT_KEY, next);
-    setLayoutState(next);
+  const reveal = (id: PanelId) => {
+    if (!dock) return;
+    const panel = dock.getPanel(id);
+    if (panel) panel.api.setActive();
+    else
+      dock.addPanel({
+        id,
+        component: id,
+        title: id === "map" ? "Map" : "PDF",
+        renderer: "always",
+        position: { direction: id === "map" ? "left" : "right" },
+      });
   };
 
   const openTopic = (node: string) => {
-    if (layout !== "split") setLayout("split");
+    reveal("map");
     fromReader.current = node;
     useMap.getState().select(node, { fly: true });
-  };
-
-  const resize = (value: number) => {
-    const next = clampShare(value);
-    localStorage.setItem(SHARE_KEY, String(next));
-    setShare(next);
-  };
-
-  const onDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const r = split.current?.getBoundingClientRect();
-    if (!r || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    resize((e.clientX - r.left) / r.width);
-  };
-
-  const onDividerKey = (e: KeyboardEvent) => {
-    if (e.key === "ArrowLeft") resize(share - 0.05);
-    else if (e.key === "ArrowRight") resize(share + 0.05);
-    else return;
-    e.preventDefault();
   };
 
   if (!paper) {
@@ -175,8 +242,7 @@ export function PaperPage({ id }: { id: string }) {
     );
   }
 
-  const showMap = layout !== "read";
-  const showPdf = layout !== "map";
+  const preset = presetOf(present);
   const notice = actions.error ?? problem ?? (poll.error ? explain(poll.error) : null);
 
   return (
@@ -188,15 +254,16 @@ export function PaperPage({ id }: { id: string }) {
             <button
               key={key}
               type="button"
-              aria-pressed={layout === key}
+              aria-pressed={preset === key}
               className="flex h-8 items-center gap-1.5 px-2.5 text-[13px] text-muted hover:text-ink aria-pressed:bg-hover aria-pressed:text-ink"
-              onClick={() => setLayout(key)}
+              onClick={() => dock && applyPreset(dock, key)}
             >
               <Icon className="size-4" strokeWidth={1.75} />
               {label}
             </button>
           ))}
         </fieldset>
+        <PanelsMenu api={dock} present={present} available={ALL_PANELS} />
         <Menu label="Paper actions">
           {(item) => (
             <>
@@ -228,64 +295,29 @@ export function PaperPage({ id }: { id: string }) {
       )}
       <MapBar paper={paper} version={wanted} onVersion={setVersion} />
 
-      <div ref={split} className="flex min-h-0 flex-1">
-        {showMap && (
-          <div className="relative min-w-0" style={{ width: showPdf ? `${share * 100}%` : "100%" }}>
-            {index && graphKey ? (
-              <MapPane
-                index={index}
-                graphKey={graphKey}
-                palette={palette}
-                onOpenSource={
-                  paper.has_pdf
-                    ? (spans) => {
-                        if (layout === "map") setLayout("split");
-                        showSource(spans);
-                      }
-                    : undefined
+      <div className="min-h-0 flex-1">
+        <PanelsContext
+          value={{
+            paper,
+            doc,
+            index,
+            graphKey,
+            palette,
+            goTo,
+            present,
+            onOpenSource: paper.has_pdf
+              ? (spans) => {
+                  reveal("pdf");
+                  showSource(spans);
                 }
-              />
-            ) : (
-              <Waiting
-                paper={paper}
-                onRetry={() => actions.retry(paper)}
-                onBuild={() => actions.build(paper)}
-              />
-            )}
-          </div>
-        )}
-        {showMap && showPdf && (
-          // biome-ignore lint/a11y/useSemanticElements: an hr cannot be dragged or focused
-          <div
-            role="separator"
-            tabIndex={0}
-            aria-orientation="vertical"
-            aria-label="Resize the map and the PDF"
-            aria-valuenow={Math.round(share * 100)}
-            aria-valuemin={30}
-            aria-valuemax={70}
-            className="relative z-30 w-px shrink-0 cursor-col-resize touch-none bg-line-strong before:absolute before:inset-y-0 before:-left-1 before:w-2.5 hover:bg-accent"
-            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-            onPointerMove={onDrag}
-            onKeyDown={onDividerKey}
-          />
-        )}
-        {showPdf && (
-          <div className="min-w-0 flex-1">
-            {paper.has_pdf ? (
-              <Reader
-                paper={paper}
-                doc={doc}
-                index={index}
-                goTo={goTo}
-                besideMap={showMap && index !== null}
-                onTopic={openTopic}
-              />
-            ) : (
-              <Waiting paper={paper} onRetry={() => actions.retry(paper)} />
-            )}
-          </div>
-        )}
+              : undefined,
+            openTopic,
+            retry: () => actions.retry(paper),
+            build: () => actions.build(paper),
+          }}
+        >
+          <Dock components={COMPONENTS} onReady={setDock} onPanels={setPresent} />
+        </PanelsContext>
       </div>
       {actions.dialog}
     </div>

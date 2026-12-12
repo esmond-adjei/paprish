@@ -27,22 +27,4 @@ Requested by Esmond, 11 December 2026. Build after the current features. Extends
 
 ## Rearrangeable panels
 
-Requested by Esmond, 11 December 2026. Build after the current features.
-
-**What he asked for:** support rearranging (repositioning) the windows.
-
-**Proposed shape, to confirm before building:**
-
-- Move the paper page's panels by dragging their headers: map, PDF, topic details, outline, reader panel, and the chat assistant once it exists.
-- Drop a panel to the left, right, top or bottom of another, or onto it to make tabs. Every divider resizes.
-- The arrangement is remembered, with a "Reset layout" action. Map, Both and PDF stay as one-click presets.
-- Every move also works from the keyboard or a menu, not only by dragging.
-
-**Today:** the map is always left and the PDF right, with one draggable divider. Topic details sit on the right, or at the bottom when the map is narrow. The map already adapts to whatever size it is given.
-
-**Order:** settle this before building the chat panel, so chat is made as a movable panel from the start.
-
-**Open questions:**
-
-- Docked panels only, or also free-floating ones and separate browser windows (for a second monitor)?
-- One arrangement for all papers, or one per paper?
+Built: see [decision 012](decisions/012-rearrangeable-panels.md). The chat assistant should arrive as a dock panel.

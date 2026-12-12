@@ -179,3 +179,58 @@ test("an unknown paper leads back to the library", async ({ page }) => {
   await page.getByRole("link", { name: "Back to your library" }).click();
   await expect(page).toHaveURL("/");
 });
+
+test.describe("panels", () => {
+  test.beforeEach(async ({ page }) => {
+    await fakeApi(page, [paper({ graph_version: 2 })]);
+    await page.goto("/p/p1");
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+  });
+
+  const tabs = (page: Page) => page.getByRole("tab");
+  const left = async (page: Page, name: string) =>
+    (await page.getByRole("tab", { name, exact: true }).boundingBox())?.x ?? -1;
+
+  test("topic details open as their own panel and the layout is remembered", async ({ page }) => {
+    await expect(tabs(page)).toHaveText(["Map", "PDF"]);
+    await page.getByRole("button", { name: "Panels" }).click();
+    await page.getByTestId("panels-menu").getByLabel("Topic details").check();
+    await expect(tabs(page)).toHaveCount(3);
+    await expect(
+      page.getByText("Select a topic on the map or a highlight in the PDF."),
+    ).toBeVisible();
+
+    await line(page, "faster sorting").click();
+    await expect(page.getByRole("complementary", { name: "Details" })).toHaveCount(1);
+    await expect(page.getByTestId("inspector")).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Layout" }).getByRole("button", { pressed: true }),
+    ).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Panels" }).click();
+    await page.getByRole("button", { name: "Move Map to the right" }).click();
+    await expect.poll(() => left(page, "Map")).toBeGreaterThan(await left(page, "PDF"));
+
+    await page.reload();
+    await expect(tabs(page)).toHaveCount(3);
+    expect(await left(page, "Map")).toBeGreaterThan(await left(page, "PDF"));
+
+    await page.getByRole("button", { name: "Panels" }).click();
+    await page.getByRole("button", { name: "Reset layout" }).click();
+    await expect(tabs(page)).toHaveText(["Map", "PDF"]);
+    await expect(
+      page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Both" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("presets keep one click, and a panel closes from its tab", async ({ page }) => {
+    await page.getByRole("button", { name: "PDF", exact: true }).click();
+    await expect(tabs(page)).toHaveText(["PDF"]);
+    await page.getByRole("button", { name: "Map", exact: true }).click();
+    await expect(tabs(page)).toHaveText(["Map"]);
+    await page.getByRole("button", { name: "Both", exact: true }).click();
+    await expect(tabs(page)).toHaveText(["Map", "PDF"]);
+    await page.getByRole("button", { name: "Close Map" }).click();
+    await expect(tabs(page)).toHaveText(["PDF"]);
+  });
+});

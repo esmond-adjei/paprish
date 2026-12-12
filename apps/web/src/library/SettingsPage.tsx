@@ -67,9 +67,9 @@ export function SettingsPage() {
     try {
       await api.setAutoMap(on);
     } catch (e) {
+      setAutoMap(null);
       setProblem(explain(e));
     }
-    setAutoMap(null);
     status.refresh();
   };
 

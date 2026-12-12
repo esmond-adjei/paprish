@@ -315,3 +315,52 @@
   --mark-ink: #ffffff;
   mix-blend-mode: lighten;
 }
+
+/* The dock (dockview) drawn with the app's own tokens, so it follows light, sepia and dark. */
+.dockview-theme-paprish {
+  --dv-group-view-background-color: var(--g1);
+  --dv-tabs-and-actions-container-background-color: var(--g2);
+  --dv-tabs-and-actions-container-height: 32px;
+  --dv-tabs-and-actions-container-font-size: 13px;
+  --dv-activegroup-visiblepanel-tab-background-color: var(--g1);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--g2);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--g1);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--g2);
+  --dv-activegroup-visiblepanel-tab-color: var(--g11);
+  --dv-activegroup-hiddenpanel-tab-color: var(--g8);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--g11);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--g8);
+  --dv-tab-divider-color: var(--g5);
+  --dv-separator-border: var(--g6);
+  --dv-paneview-header-border-color: var(--g5);
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--accent);
+  --dv-drag-over-background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  --dv-drag-over-border-color: var(--accent);
+  --dv-edge-dock-indicator-color: var(--accent);
+  --dv-icon-hover-background-color: var(--g4);
+  --dv-tabs-container-scrollbar-color: var(--g6);
+  --dv-border-radius: 0px;
+  --dv-tab-border-radius: 0px;
+  --dv-sash-border-radius: 0px;
+  --dv-dropdown-border-radius: 0px;
+  --dv-spacing-padding: 0px;
+  --dv-tab-margin: 0;
+  --dv-tab-font-size: inherit;
+  --dv-tab-close-icon-size: inherit;
+  --dv-overlay-z-index: 25;
+  --dv-transition-duration: 0.1s;
+  --dv-active-sash-transition-duration: 0.1s;
+  --dv-active-sash-transition-delay: 0.3s;
+  --dv-floating-group-border: none;
+  --dv-drag-over-border: 2px solid var(--accent);
+  color: var(--g11);
+}
+
+.dockview-theme-paprish .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--g5);
+}
+
+.dockview-theme-paprish .dv-tab {
+  padding: 0 10px;
+}

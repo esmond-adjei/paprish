@@ -6,6 +6,7 @@ import { statusText } from "@/lib/describe";
 import { type GraphIndex, TYPE_LABEL } from "@/lib/graph";
 import { useMap } from "@/state/store";
 import { nodeColour } from "./colour";
+import { OnTop } from "./OnTop";
 
 const DELAY_MS = 300;
 const WIDTH = 320;
@@ -49,20 +50,22 @@ export function HoverCard({ index }: { index: GraphIndex }) {
   const status = statusText(n);
   const span = n.spans?.[0];
   return (
-    <div
-      role="tooltip"
-      data-testid="hover-card"
-      className="pointer-events-none fixed z-20 border border-line-strong bg-surface px-4 py-3"
-      style={{ left: pos.left, top: pos.top, width: WIDTH }}
-    >
-      <p className="flex items-center gap-2 text-[13px] text-muted">
-        <span className="size-2 rounded-full" style={{ background: nodeColour(index, n.id) }} />
-        {TYPE_LABEL[n.type]}
-        {status ? ` · ${status}` : ""}
-      </p>
-      <p className="mt-1 text-[15px] leading-snug font-medium text-ink">{n.label}</p>
-      {n.summary && <p className="mt-1.5 line-clamp-4 text-[14px] text-body">{n.summary}</p>}
-      {span && <p className="quote mt-2 line-clamp-3 text-[14px]">{span.quote}</p>}
-    </div>
+    <OnTop>
+      <div
+        role="tooltip"
+        data-testid="hover-card"
+        className="pointer-events-none fixed z-20 border border-line-strong bg-surface px-4 py-3"
+        style={{ left: pos.left, top: pos.top, width: WIDTH }}
+      >
+        <p className="flex items-center gap-2 text-[13px] text-muted">
+          <span className="size-2 rounded-full" style={{ background: nodeColour(index, n.id) }} />
+          {TYPE_LABEL[n.type]}
+          {status ? ` · ${status}` : ""}
+        </p>
+        <p className="mt-1 text-[15px] leading-snug font-medium text-ink">{n.label}</p>
+        {n.summary && <p className="mt-1.5 line-clamp-4 text-[14px] text-body">{n.summary}</p>}
+        {span && <p className="quote mt-2 line-clamp-3 text-[14px]">{span.quote}</p>}
+      </div>
+    </OnTop>
   );
 }

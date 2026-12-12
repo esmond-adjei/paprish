@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { MindLayout } from "@/views/mind/layout";
 
 export type ThemeChoice = "system" | "light" | "dark";
 export type Panel = "search" | "key" | null;
@@ -20,6 +21,8 @@ export interface MapState {
   framing: string | null;
   inspectorFocusTick: number;
   zoom: number;
+  /** The map's current layout, for panels that show map details outside the map. */
+  mindLayout: MindLayout | null;
   load: (graphKey: string, collapsed: Set<string>, opts?: { allEdges?: boolean }) => void;
   select: (id: string | null, opts?: { additive?: boolean; fly?: boolean }) => void;
   hover: (id: string | null) => void;
@@ -37,6 +40,7 @@ export interface MapState {
 
 export const useMap = create<MapState>()((set) => ({
   graphKey: null,
+  mindLayout: null,
   selected: [],
   hovered: null,
   collapsed: new Set(),

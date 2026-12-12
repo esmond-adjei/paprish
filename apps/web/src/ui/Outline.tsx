@@ -13,7 +13,16 @@ interface Row {
 }
 
 /** The accessible mirror of the canvas: the contains tree as an ARIA tree, synced with selection. */
-export function Outline({ index, open: visible }: { index: GraphIndex; open: boolean }) {
+export function Outline({
+  index,
+  open: visible,
+  panel = false,
+}: {
+  index: GraphIndex;
+  open: boolean;
+  /** In its own dock panel, whose tab already names and closes it. */
+  panel?: boolean;
+}) {
   const root = index.graph.root_id;
   const primary = useMap(primarySelection);
   const selected = useMap((s) => s.selected);
@@ -176,11 +185,16 @@ export function Outline({ index, open: visible }: { index: GraphIndex; open: boo
 
   return (
     <nav aria-label="Outline" className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center border-b border-line py-2 pr-2 pl-4">
+      <div
+        className={
+          panel ? "sr-only" : "flex shrink-0 items-center border-b border-line py-2 pr-2 pl-4"
+        }
+      >
         <h2 className="eyebrow flex-1" id="outline-label">
           Outline
         </h2>
         <button
+          hidden={panel}
           type="button"
           aria-label="Hide outline"
           tabIndex={visible ? 0 : -1}

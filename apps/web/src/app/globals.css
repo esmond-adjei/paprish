@@ -185,67 +185,67 @@
   color: var(--color-emphasis);
 }
 
-/* Highlighter colours by page colour; tests/unit/highlights.test.ts holds their contrast. */
+/* Highlighter colours: tints of the map's branch colours, so a mark matches its topic; tests/unit/highlights.test.ts holds their contrast. */
 :root {
-  --hl-question: #ccb1ff;
-  --hl-claim: #67e3d5;
-  --hl-method: #ffc65c;
-  --hl-result: #92e777;
-  --hl-limitation: #ffa79a;
-  --hl-definition: #ffa5e5;
-  --hl-other: #8bcfff;
-  --hl-yellow: #ffe252;
-  --hl-red: #ff9a9a;
-  --hl-green: #87e38f;
-  --hl-blue: #86cdff;
-  --hl-purple: #ccb1ff;
-  --hl-orange: #ffc65c;
-  --hl-gray: #cfcfcf;
-  --hl-question-edge: #5b12f5;
-  --hl-claim-edge: #007a6c;
-  --hl-method-edge: #c45500;
-  --hl-result-edge: #128200;
-  --hl-limitation-edge: #d91400;
-  --hl-definition-edge: #c4008f;
-  --hl-other-edge: #0058e0;
-  --hl-yellow-edge: #b36200;
-  --hl-red-edge: #d4002a;
-  --hl-green-edge: #128200;
-  --hl-blue-edge: #0058e0;
-  --hl-purple-edge: #5b12f5;
-  --hl-orange-edge: #c45500;
-  --hl-gray-edge: #5a5a5a;
+  --hl-question: #d9d1f7;
+  --hl-claim: #c1dfd9;
+  --hl-method: #e8d4b9;
+  --hl-result: #c7e0c3;
+  --hl-limitation: #f7ccc5;
+  --hl-definition: #eecce3;
+  --hl-other: #d7d7d7;
+  --hl-yellow: #e2d8b5;
+  --hl-red: #f7ccc5;
+  --hl-green: #c7e0c3;
+  --hl-blue: #bfdbf4;
+  --hl-purple: #d9d1f7;
+  --hl-orange: #e8d4b9;
+  --hl-gray: #d7d7d7;
+  --hl-question-edge: #8b68dd;
+  --hl-claim-edge: #2a9d8f;
+  --hl-method-edge: #b9801a;
+  --hl-result-edge: #4f9e47;
+  --hl-limitation-edge: #d65a4f;
+  --hl-definition-edge: #c160a8;
+  --hl-other-edge: #8a8a8a;
+  --hl-yellow-edge: #ad8f00;
+  --hl-red-edge: #d65a4f;
+  --hl-green-edge: #4f9e47;
+  --hl-blue-edge: #268fd8;
+  --hl-purple-edge: #8b68dd;
+  --hl-orange-edge: #b9801a;
+  --hl-gray-edge: #8a8a8a;
 }
 
 .pdf-dark {
-  --hl-question: #5a24b6;
-  --hl-claim: #07554e;
-  --hl-method: #713f07;
-  --hl-result: #145812;
-  --hl-limitation: #901b12;
-  --hl-definition: #8b0767;
-  --hl-other: #0c479f;
-  --hl-yellow: #5e4a07;
-  --hl-red: #90152a;
-  --hl-green: #145812;
-  --hl-blue: #0c479f;
-  --hl-purple: #5a24b6;
-  --hl-orange: #713f07;
-  --hl-gray: #4c4c4c;
-  --hl-question-edge: #b794ff;
-  --hl-claim-edge: #00f0d4;
-  --hl-method-edge: #ffa01f;
-  --hl-result-edge: #4dff3a;
-  --hl-limitation-edge: #ff7a69;
-  --hl-definition-edge: #ff6bd6;
-  --hl-other-edge: #66a9ff;
-  --hl-yellow-edge: #ffd21f;
-  --hl-red-edge: #ff6b85;
-  --hl-green-edge: #4dff3a;
-  --hl-blue-edge: #66a9ff;
-  --hl-purple-edge: #b794ff;
-  --hl-orange-edge: #ffa01f;
-  --hl-gray-edge: #d0d0d0;
+  --hl-question: #4a3d72;
+  --hl-claim: #18524b;
+  --hl-method: #5c4217;
+  --hl-result: #2c5228;
+  --hl-limitation: #6d342f;
+  --hl-definition: #623756;
+  --hl-other: #484848;
+  --hl-yellow: #534716;
+  --hl-red: #6d342f;
+  --hl-green: #2c5228;
+  --hl-blue: #204b6e;
+  --hl-purple: #4a3d72;
+  --hl-orange: #5c4217;
+  --hl-gray: #484848;
+  --hl-question-edge: #9d84ea;
+  --hl-claim-edge: #3fb6a7;
+  --hl-method-edge: #d9a043;
+  --hl-result-edge: #6cbb63;
+  --hl-limitation-edge: #e9776c;
+  --hl-definition-edge: #d47dbc;
+  --hl-other-edge: #8f8f8f;
+  --hl-yellow-edge: #d5b947;
+  --hl-red-edge: #e9776c;
+  --hl-green-edge: #6cbb63;
+  --hl-blue-edge: #4fa8ee;
+  --hl-purple-edge: #9d84ea;
+  --hl-orange-edge: #d9a043;
+  --hl-gray-edge: #8f8f8f;
 }
 
 /* The PDF: marks sit between the page image and its selectable text. */

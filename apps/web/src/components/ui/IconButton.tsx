@@ -20,6 +20,10 @@ export interface IconButtonProps
   /** Marks a toggle as on. */
   pressed?: boolean;
   size?: keyof typeof SIZE;
+  /** For deleting, the one place red is used. */
+  danger?: boolean;
+  /** Where the tooltip opens; "right" suits vertical rails. */
+  tooltipSide?: "below" | "right";
 }
 
 export function IconButton({
@@ -28,12 +32,14 @@ export function IconButton({
   shortcut,
   pressed,
   size = "md",
+  danger = false,
+  tooltipSide = "below",
   className = "",
   type = "button",
   style,
   ...rest
 }: IconButtonProps) {
-  const { anchor, node } = useTooltip(label, shortcut);
+  const { anchor, node } = useTooltip(label, shortcut, tooltipSide);
   const [box, glyph] = SIZE[size];
   return (
     <>
@@ -45,7 +51,7 @@ export function IconButton({
         {...anchor}
         {...rest}
         style={{ ...anchor.style, ...style }}
-        className={`${anchor.className} inline-flex shrink-0 items-center justify-center text-body hover:bg-hover hover:text-ink active:bg-pressed disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-selected aria-pressed:text-accent ${box} ${className}`}
+        className={`${anchor.className} inline-flex shrink-0 items-center justify-center active:bg-pressed ${danger ? "text-danger hover:bg-danger-pale" : "text-body hover:bg-hover hover:text-ink"} disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-selected aria-pressed:text-accent ${box} ${className}`}
       >
         <Icon className={glyph} strokeWidth={1.75} aria-hidden />
       </button>

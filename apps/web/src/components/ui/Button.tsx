@@ -2,7 +2,8 @@ import { Loader2, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md" | "lg";
+/** Small actions are icon only, so they use IconButton instead. */
+export type ButtonSize = "md" | "lg";
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-accent text-on-accent hover:bg-accent-hover",
@@ -12,7 +13,6 @@ const VARIANT: Record<ButtonVariant, string> = {
 };
 
 const SIZE: Record<ButtonSize, string> = {
-  sm: "h-control-sm gap-1.5 px-2 text-caption",
   md: "h-control gap-2 px-3 text-ui",
   lg: "h-control-lg gap-2 px-4 text-ui",
 };
@@ -51,7 +51,7 @@ export function Button({
     >
       {Lead && (
         <Lead
-          className={`${size === "sm" ? "size-3.5" : "size-4"} ${loading ? "animate-spin" : ""}`}
+          className={`size-4 ${loading ? "animate-spin" : ""}`}
           strokeWidth={1.75}
           aria-hidden
         />

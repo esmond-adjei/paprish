@@ -3,6 +3,7 @@
 import { MoreHorizontal } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { iconButton } from "./iconButton";
+import { usePresence } from "./ui/Presence";
 
 const item =
   "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[14px] text-ink no-underline hover:bg-hover focus-visible:bg-hover";
@@ -18,6 +19,7 @@ export function Menu({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const { mounted, state } = usePresence(open);
 
   useEffect(() => {
     if (!open) return;
@@ -51,11 +53,12 @@ export function Menu({
       >
         <MoreHorizontal className="size-[18px]" strokeWidth={1.75} />
       </button>
-      {open && (
+      {mounted && (
         // biome-ignore lint/a11y/noStaticElementInteractions: closes after any action inside is used
         // biome-ignore lint/a11y/useKeyWithClickEvents: the actions inside are real buttons and links
         <div
-          className="absolute top-full right-0 z-50 mt-1 w-60 border border-line-strong bg-surface py-1"
+          data-presence={state}
+          className="absolute top-full right-0 z-50 mt-1 w-60 border border-line-strong bg-surface py-1 shadow-overlay"
           onClick={() => setOpen(false)}
         >
           {children(item)}

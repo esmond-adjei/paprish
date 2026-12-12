@@ -33,7 +33,7 @@ export function Dialog({ title, action, onConfirm, onClose, children }: DialogPr
       onClose={onClose}
       onKeyDown={(e) => e.stopPropagation()}
       aria-label={title}
-      className="m-auto w-[26rem] max-w-[calc(100vw-2rem)] border border-line-strong bg-surface p-5 text-body backdrop:bg-black/40"
+      className="overlay m-auto w-[26rem] max-w-[calc(100vw-2rem)] border border-line-strong bg-surface p-5 text-body"
     >
       <form onSubmit={submit}>
         <h2 className="mb-3 font-sans text-[17px] font-medium">{title}</h2>

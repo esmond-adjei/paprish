@@ -26,6 +26,7 @@
   --success-pale: #e7f4ea;
   --warning: #8a5a00;
   --warning-pale: #fbf1dc;
+  --overlay-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 20px rgb(0 0 0 / 0.08);
   /* Branch hues: line for connectors and underlines, fill for main topics, on for text on the fill. */
   --b-question-line: #8b68dd;
   --b-question-fill: #5a35b0;
@@ -68,6 +69,7 @@
     --success-pale: #10301a;
     --warning: #f0c060;
     --warning-pale: #33270b;
+    --overlay-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
     --b-question-line: #9d84ea;
     --b-question-fill: #b9a5f5;
     --b-claim-line: #3fb6a7;
@@ -109,6 +111,7 @@
   --success-pale: #10301a;
   --warning: #f0c060;
   --warning-pale: #33270b;
+  --overlay-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
   --b-question-line: #9d84ea;
   --b-question-fill: #b9a5f5;
   --b-claim-line: #3fb6a7;
@@ -181,6 +184,7 @@
   --radius-*: initial;
   --radius-full: 9999px;
   --shadow-*: initial;
+  --shadow-overlay: var(--overlay-shadow);
 }
 
 /* Sizes that follow the density setting; 24 px is the smallest target anywhere (WCAG 2.5.8). */
@@ -194,6 +198,9 @@
   --layer-bar: 30;
   --layer-drawer: 40;
   --layer-popover: 50;
+  --motion-fast: 120ms;
+  --motion: 200ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 [data-density="compact"] {
@@ -232,6 +239,19 @@
     outline-offset: 2px;
   }
 
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--g6) transparent;
+  }
+
+  *:hover {
+    scrollbar-color: var(--g7) transparent;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -249,6 +269,69 @@
   anchor-name: var(--anchor);
 }
 
+/* Overlays fade and lift in and out; display and overlay transition so the exit plays before they leave the top layer. */
+:is(.tooltip, .anchored, dialog.overlay) {
+  opacity: 0;
+  translate: 0 -3px;
+  box-shadow: var(--overlay-shadow);
+  transition:
+    opacity var(--motion-fast) var(--ease),
+    translate var(--motion-fast) var(--ease),
+    display var(--motion-fast) allow-discrete,
+    overlay var(--motion-fast) allow-discrete;
+}
+
+:is(.tooltip, .anchored):popover-open,
+dialog.overlay[open] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  :is(.tooltip, .anchored):popover-open,
+  dialog.overlay[open] {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+
+dialog.overlay::backdrop {
+  background: rgb(0 0 0 / 0);
+  transition:
+    background var(--motion) var(--ease),
+    display var(--motion) allow-discrete,
+    overlay var(--motion) allow-discrete;
+}
+
+dialog.overlay[open]::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+@starting-style {
+  dialog.overlay[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+  }
+}
+
+/* Anything mounted with data-presence fades in, and fades out while usePresence keeps it for the exit. */
+[data-presence] {
+  transition:
+    opacity var(--motion) var(--ease),
+    translate var(--motion) var(--ease);
+}
+
+[data-presence="closed"] {
+  opacity: 0;
+  translate: 0 -4px;
+}
+
+@starting-style {
+  [data-presence="open"] {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
 .tooltip {
   position: fixed;
   inset: auto;
@@ -256,6 +339,11 @@
   position-anchor: var(--anchor);
   position-area: block-end;
   position-try-fallbacks: flip-block;
+}
+
+.tooltip[data-side="right"] {
+  position-area: inline-end;
+  position-try-fallbacks: flip-inline;
 }
 
 .anchored {
@@ -389,13 +477,50 @@
   outline: 3px solid var(--edge);
 }
 
-.mark-flash {
-  animation: mark-flash 0.8s ease-in-out 2;
+.mark-focus {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  outline: 2px solid var(--accent);
 }
 
-@keyframes mark-flash {
-  50% {
-    outline-width: 7px;
+/* Without motion the light stays solid until the reader removes it. */
+@media (prefers-reduced-motion: no-preference) {
+  .mark-focus {
+    animation: mark-focus 1.6s ease-out forwards;
+  }
+}
+
+.cite-focus {
+  background-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  outline: 2px solid var(--accent);
+  box-decoration-break: clone;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cite-focus {
+    animation: cite-focus 1.6s ease-out forwards;
+  }
+}
+
+@keyframes cite-focus {
+  0%,
+  55% {
+    background-color: color-mix(in srgb, var(--accent) 28%, transparent);
+    outline-color: var(--accent);
+  }
+  100% {
+    background-color: transparent;
+    outline-color: transparent;
+  }
+}
+
+@keyframes mark-focus {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 

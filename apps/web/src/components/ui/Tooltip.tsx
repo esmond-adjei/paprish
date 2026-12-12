@@ -6,8 +6,8 @@ import { Kbd } from "./Kbd";
 const SHOW_MS = 500;
 const HIDE_MS = 120;
 
-/** A label shown under its anchor on hover after a pause, or at once on keyboard focus; Esc hides it. */
-export function useTooltip(label: ReactNode, shortcut?: string) {
+/** A label shown beside its anchor on hover after a pause, or at once on keyboard focus; Esc hides it. */
+export function useTooltip(label: ReactNode, shortcut?: string, side: "below" | "right" = "below") {
   const name = `--tip-${useId().replace(/[^\w]/g, "")}`;
   const tip = useRef<HTMLSpanElement>(null);
   const timer = useRef(0);
@@ -26,8 +26,8 @@ export function useTooltip(label: ReactNode, shortcut?: string) {
     style: { "--anchor": name } as CSSProperties,
     onPointerEnter: () => show(SHOW_MS),
     onPointerLeave: () => hide(HIDE_MS),
-    onFocus: (e: { currentTarget: Element }) => {
-      if (e.currentTarget.matches(":focus-visible")) show(0);
+    onFocus: (e: { target: EventTarget }) => {
+      if (e.target instanceof Element && e.target.matches(":focus-visible")) show(0);
     },
     onBlur: () => hide(),
     onPointerDown: () => hide(),
@@ -41,6 +41,7 @@ export function useTooltip(label: ReactNode, shortcut?: string) {
       ref={tip}
       popover="manual"
       aria-hidden
+      data-side={side}
       style={{ "--anchor": name } as CSSProperties}
       onPointerEnter={() => window.clearTimeout(timer.current)}
       onPointerLeave={() => hide(HIDE_MS)}

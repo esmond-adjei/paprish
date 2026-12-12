@@ -53,8 +53,12 @@ export function Section({
         </button>
         {actions}
       </div>
-      <div id={body} hidden={!open} className="px-gutter pb-4">
-        {children}
+      <div
+        id={body}
+        data-open={open}
+        className="overflow-hidden transition-[height,visibility] transition-discrete duration-200 ease-(--ease) data-[open=false]:invisible data-[open=false]:h-0"
+      >
+        <div className="px-gutter pb-4">{children}</div>
       </div>
     </section>
   );

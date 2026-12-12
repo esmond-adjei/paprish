@@ -538,6 +538,15 @@ dialog.overlay[open]::backdrop {
   cursor: help;
 }
 
+/* A page waiting to be drawn takes the colour its filter will give white, so it never flashes. */
+.pdf-sepia {
+  --page-bg-color: #f5f5ee;
+}
+
+.pdf-dark {
+  --page-bg-color: #1c1c1c;
+}
+
 .pdf-sepia .canvasWrapper canvas {
   filter: sepia(0.45) brightness(0.96);
 }

@@ -126,6 +126,7 @@ export class PdfView {
       standardFontDataUrl: "/pdfjs/standard_fonts/",
       wasmUrl: "/pdfjs/wasm/",
       iccUrl: "/pdfjs/iccs/",
+      enableHWA: true,
     });
     signal.addEventListener("abort", () => task.destroy());
     const doc = await task.promise;

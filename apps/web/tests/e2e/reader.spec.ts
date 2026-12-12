@@ -38,6 +38,16 @@ test.describe("reader", () => {
     expect((await probe(page)).selected).toEqual(["q1"]);
   });
 
+  test("in the dark tone, a page not yet drawn is dark rather than white", async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem("paprish.reader.theme", "dark"));
+    await page.reload();
+    const sheet = page.locator(".pdfViewer .page").first();
+    await expect(sheet).toBeVisible();
+    expect(
+      await sheet.evaluate((el) => getComputedStyle(el).getPropertyValue("--page-bg-color").trim()),
+    ).toBe("#1c1c1c");
+  });
+
   test("choosing a topic on the map brings its quote into view", async ({ page }) => {
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
     await page.getByTestId("open-search").click();

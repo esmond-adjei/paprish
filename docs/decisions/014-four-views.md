@@ -8,7 +8,7 @@ The map now draws the paper four ways, switched from the bar at the top of the m
 
 - **Mind map**: unchanged.
 - **Layers**: the whole contains tree as an indented outline from the main claim down, prior work included. Main points, Details and Sources open it level by level; Sources adds each topic's source sentence under it, with its page.
-- **Argument**: four columns, Evidence, Methods, Claims and Thesis, joined by every supports, contradicts, mitigates, builds on and illustrates relation, with arrows. Topics that take part in no argument are left out, unless almost nothing is connected.
+- **Argument**: up to five columns read left to right as the paper argues, Question, Methods, Evidence, Claims and Thesis, joined by every supports, contradicts, mitigates, builds on and illustrates relation, with arrows. Topics that take part in no argument are left out, unless almost nothing is connected.
 - **Citations**: prior work in theme lanes along a year axis, under a row of the paper's own contributions and the topics that build on, depart from or compare with that work. Arrows run from the paper to the work; the line style says which relation it is.
 
 ## Shared behaviour
@@ -21,6 +21,6 @@ The map now draws the paper four ways, switched from the bar at the top of the m
 
 ## Deviations from the spec
 
-- **No elkjs for the argument graph.** The spec planned elkjs for layered graphs. The argument graph has four fixed columns given by topic type, so only the order within each column is left to decide. A few barycentre sweeps, about 30 lines, do that well and add nothing to download.
+- **No elkjs for the argument graph.** The spec planned elkjs for layered graphs. The argument graph has fixed columns given by topic type, so only the order within each column is left to decide. A few barycentre sweeps, about 30 lines, do that well and add nothing to download.
 - **Main-thread layouts.** The three new layouts are linear in the number of topics and take under 30 ms for 2,000 topics, so they run on the main thread, where text can be measured exactly. The mind map keeps its Web Worker.
 - **Keys 1 to 4, not 1 to 5.** The reader is a panel of its own now, not a view of the map.

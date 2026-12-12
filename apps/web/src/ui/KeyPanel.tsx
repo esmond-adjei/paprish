@@ -29,7 +29,8 @@ const ABOUT: Record<ViewId, string> = {
   mind: "The main claim in the centre, its branches around it.",
   layers:
     "The whole paper as an outline, from the main claim down to the sentences each topic came from.",
-  argument: "Evidence on the left feeds methods and claims, which feed the thesis on the right.",
+  argument:
+    "Read left to right: the question, the methods, the evidence they give, the claims it backs, the thesis.",
   citations:
     "The work this paper draws on, by theme and year, under the paper's own contributions.",
   stack:

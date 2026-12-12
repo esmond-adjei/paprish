@@ -4,9 +4,10 @@ import { measureNode } from "./mind/style";
 import { bounds, type Laid, LIFT, type Note, type Placed } from "./types";
 
 export const COLUMNS: { title: string; types: NodeType[] }[] = [
-  { title: "Evidence", types: ["result", "figure"] },
+  { title: "Question", types: ["question"] },
   { title: "Methods", types: ["method", "definition"] },
-  { title: "Claims", types: ["question", "claim", "limitation"] },
+  { title: "Evidence", types: ["result", "figure"] },
+  { title: "Claims", types: ["claim", "limitation"] },
   { title: "Thesis", types: ["gist"] },
 ];
 const ARGUMENT: ReadonlySet<EdgeType> = new Set([
@@ -20,7 +21,7 @@ const GAP_X = 140;
 const GAP_Y = 16;
 const SWEEPS = 4;
 
-/** Evidence on the left feeds methods and claims, which feed the thesis on the right. */
+/** Read left to right as the paper argues: the question, the methods, the evidence they give, the claims it backs, the thesis. */
 export function layoutArgument(index: GraphIndex, opts: { hideFailed: boolean }): Laid {
   const pivot = index.graph.root_id;
   const column = new Map<string, number>();

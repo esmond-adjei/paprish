@@ -52,11 +52,18 @@ describe("argument graph", () => {
       [...layout.placed.values()]
         .filter((p) => index.byId.get(p.id)?.type === type)
         .map((p) => p.x + p.w / 2);
-    expect(Math.max(...x("result"))).toBeLessThan(Math.min(...x("method")));
-    expect(Math.max(...x("claim"))).toBeLessThan(Math.min(...x("gist")));
+    const order = ["method", "result", "claim", "gist"].filter((t) => x(t).length);
+    for (let i = 1; i < order.length; i++)
+      expect(Math.max(...x(order[i - 1] as string))).toBeLessThan(
+        Math.min(...x(order[i] as string)),
+      );
+    expect(order.length).toBeGreaterThanOrEqual(3);
     expect(layout.placed.has(sample.root_id)).toBe(true);
     expect(layout.relations).toBe("all");
-    expect(layout.notes.map((n) => n.text)).toEqual(COLUMNS.map((c) => c.title));
+    const titles = COLUMNS.map((c) => c.title);
+    const shown = layout.notes.map((n) => titles.indexOf(n.text));
+    expect(shown).toEqual([...shown].sort((a, b) => a - b));
+    expect(shown.length).toBeGreaterThanOrEqual(3);
     expect(noOverlaps(layout.placed)).toBe(true);
   });
 });

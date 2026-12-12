@@ -1,6 +1,6 @@
 # UI overhaul: principles and plan
 
-Date: 12 December 2026. Status: steps 1 to 5 built in the app, see decision 018. Step 6 is done apart from the automated accessibility scan.
+Date: 12 December 2026. Status: all six steps done in the app, see decision 018.
 
 Esmond asked for a UI overhaul so Paprish stops feeling cluttered: accessible controls, pages that load well, features that are easy to use. Zotero was the suggested model. This page records what the current UI does, what the research says, the principles we will design by, and the order of work. The first step is a design system.
 
@@ -132,7 +132,7 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 
 ### 6. Verify
 
-- An automated accessibility scan of every page in the Playwright suite. Not done yet: it needs the axe-core package.
+- An automated accessibility scan in the Playwright suite (`a11y.spec.ts`, axe-core, WCAG 2.2 AA, both themes), added 12 December 2026. It found the tab close button inside the tab list, a search button named differently from its text, an unlabelled Add papers popover, an empty results list, counts in the icon colour, and the outline covering the view bar beside the PDF, all fixed.
 - A keyboard-only walk through the library, the paper page and Settings, done 12 December 2026. Every control is reached and shows a focus ring; the map canvas draws focus on the topic instead.
 - A screenshot review in both themes and both densities, done 12 December 2026. It found a "Show more" under short abstracts, row actions scrolled out of the table, and mismatched Zotero rows, all fixed.
 

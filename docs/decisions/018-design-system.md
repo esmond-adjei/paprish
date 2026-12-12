@@ -72,6 +72,7 @@ We use these pages instead of Storybook: they need nothing extra installed and r
   - Tooltips show and dismiss.
   - Previewing a theme leaves the saved theme alone.
   - Picking papers, dropping PDFs, tabs, the citation light and keyboard resizing all work.
+- **Accessibility scan.** `tests/e2e/a11y.spec.ts` runs axe-core against WCAG 2.2 AA on every screen, its open panels and the design catalogue, in both themes.
 
 ## In the app
 
@@ -84,7 +85,7 @@ We use these pages instead of Storybook: they need nothing extra installed and r
 
 ## Not yet
 
-An automated accessibility scan in the Playwright suite. Deleting a folder still asks first instead of offering undo. The demo page still uses its own top bar.
+Deleting a folder still asks first instead of offering undo. The demo page still uses its own top bar.
 
 ## Why not
 

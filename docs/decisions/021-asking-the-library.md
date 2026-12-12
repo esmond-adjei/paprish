@@ -1,0 +1,18 @@
+# 021: Asking across the library
+
+Date: 12 December 2026. Status: built.
+
+The chat (decision 013) sees one paper. Esmond's backlog asked for questions across the whole library, such as "which of my papers use diffusion for control?".
+
+## What it does
+
+- **Ask the library**, a button beside the list and table switch, opens a panel where paper details usually show. The answer streams in, cites sentences as numbers like the paper chat, and lists the papers it drew on. A citation opens its paper's tab with the sentence in view.
+- **Passages first, then the model.** Code finds the best-matching sentences across every read paper with BM25 keyword scoring, adds each one's neighbours for context, and keeps at most eight papers. Only those passages go to the model, grouped under numbered papers, so the request fits a local model's context.
+- **Citations are checked by code**, as in the paper chat. The model writes `[2:s0042]` (paper 2, sentence 42); code rewrites each as `[paper_id:s0042]`, drops any it was not given, and copies the quote and its position from the document.
+- **The model is told the passages are partial**, so when they do not answer it says so rather than guessing what the rest of a paper says.
+
+## Choices
+
+- **Keyword search, not embeddings.** It needs no embedding model, no index to keep up to date, and is instant for a library of tens of papers. It misses synonyms: a question about "speed" does not find a paper that only says "latency". Embeddings can come later if that bites.
+- **Answers are not saved.** A library answer lives in the panel and ends if the page goes away. Saving them would need conversations that belong to no single paper; the paper chat already covers the long reading sessions where history matters.
+- **The chat stage's model**, the one chosen in Settings, so it costs nothing on a local model.

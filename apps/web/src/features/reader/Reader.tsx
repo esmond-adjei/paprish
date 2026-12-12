@@ -626,7 +626,7 @@ export function Reader({
             <div className="pdfViewer" />
           </div>
           {!view && (
-            <p className="absolute inset-0 grid place-items-center bg-page px-8 text-center text-[14px] text-muted">
+            <p className="absolute inset-0 grid place-items-center bg-page px-8 text-center text-ui text-muted">
               {failure ?? "Opening the PDF"}
             </p>
           )}

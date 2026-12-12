@@ -18,17 +18,17 @@ export function TopBar({ paper, start, children }: TopBarProps) {
       {start}
       <Link
         href="/"
-        className="px-1 font-mono text-[15px] text-ink no-underline hover:text-accent"
+        className="px-1 font-mono text-reading text-ink no-underline hover:text-accent"
         title="Back to your library"
       >
         paprish
       </Link>
       <span className="h-5 w-px bg-line" aria-hidden />
       <div className="min-w-0 flex-1">
-        <h1 className="truncate font-sans text-[15px] font-medium text-ink" title={paper.title}>
+        <h1 className="truncate font-sans text-reading font-medium text-ink" title={paper.title}>
           {paper.title}
         </h1>
-        <p className="truncate text-[13px] leading-4 text-muted">{paperMeta(paper)}</p>
+        <p className="truncate text-caption leading-4 text-muted">{paperMeta(paper)}</p>
       </div>
       {children}
       <ThemeButton />

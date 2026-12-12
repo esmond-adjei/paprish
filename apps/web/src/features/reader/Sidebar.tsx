@@ -3,7 +3,7 @@
 import { BookA, Download, GalleryVertical, Highlighter, ListTree } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
-import { buttonClass } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import type { DocModel } from "@/types/docmodel";
 import type { Term } from "@/types/library";
 import { type Group, type Mark, OWN } from "./highlights";
@@ -84,7 +84,7 @@ function Highlights({
             key={g.key}
             type="button"
             aria-pressed={!hidden.has(g.key)}
-            className={`flex items-center gap-1.5 border px-2 py-0.5 text-[13px] ${hidden.has(g.key) ? "border-line text-muted" : "border-line-strong bg-surface text-ink"}`}
+            className={`flex items-center gap-1.5 border px-2 py-0.5 text-caption ${hidden.has(g.key) ? "border-line text-muted" : "border-line-strong bg-surface text-ink"}`}
             onClick={() => onToggleGroup(g.key)}
           >
             <span
@@ -99,10 +99,10 @@ function Highlights({
             <span className="font-mono text-muted">{g.count}</span>
           </button>
         ))}
-        <label className="flex w-full cursor-pointer items-center gap-2 pt-1 text-[13px] text-body">
+        <label className="flex w-full cursor-pointer items-center gap-2 pt-1 text-caption text-body">
           <input
             type="checkbox"
-            className="size-4 accent-[var(--accent)]"
+            className="size-4 cursor-pointer accent-(--accent)"
             checked={mainOnly}
             onChange={(e) => onMainOnly(e.target.checked)}
           />
@@ -111,7 +111,7 @@ function Highlights({
         {own && (
           <button
             type="button"
-            className="ml-auto flex items-center gap-1.5 px-1 text-[13px] text-accent hover:underline"
+            className="ml-auto flex items-center gap-1.5 px-1 text-caption text-accent hover:underline"
             onClick={onExport}
           >
             <Download className="size-3.5" /> Save my notes
@@ -119,7 +119,7 @@ function Highlights({
         )}
       </fieldset>
       {marks.length === 0 && (
-        <p className="p-4 text-[14px] text-muted">
+        <p className="p-4 text-ui text-muted">
           {groups.length
             ? "All highlights are hidden."
             : "Select text in the PDF to highlight it or write a note."}
@@ -136,9 +136,9 @@ function Highlights({
             >
               <span className="w-1 shrink-0" style={{ background: m.colour }} />
               <span className="min-w-0">
-                {m.label && <span className="block text-[14px] text-ink">{m.label}</span>}
-                <span className="quote line-clamp-2 text-[13px]">{m.quote}</span>
-                <span className="text-[13px] text-muted">Page {m.page}</span>
+                {m.label && <span className="block text-ui text-ink">{m.label}</span>}
+                <span className="quote line-clamp-2 text-caption">{m.quote}</span>
+                <span className="text-caption text-muted">Page {m.page}</span>
               </span>
             </button>
           </li>
@@ -159,7 +159,7 @@ function Terms({
 }: SidebarProps) {
   if (!terms?.length)
     return (
-      <div className="p-4 text-[14px] text-muted">
+      <div className="p-4 text-ui text-muted">
         <p>
           {findingTerms
             ? "Finding the key terms. This can take a few minutes, and you can keep reading."
@@ -167,23 +167,18 @@ function Terms({
               ? "No key terms were found."
               : "Key terms are underlined in the PDF, with their meaning when you point at one."}
         </p>
-        <button
-          type="button"
-          className={`${buttonClass()} mt-4`}
-          disabled={findingTerms || !doc}
-          onClick={onFindTerms}
-        >
+        <Button className="mt-4" disabled={findingTerms || !doc} onClick={onFindTerms}>
           Find key terms
-        </button>
+        </Button>
       </div>
     );
   const sorted = [...terms].sort((a, b) => a.term.localeCompare(b.term));
   return (
     <>
-      <label className="flex cursor-pointer items-center gap-2 border-b border-line p-3 text-[13px] text-body">
+      <label className="flex cursor-pointer items-center gap-2 border-b border-line p-3 text-caption text-body">
         <input
           type="checkbox"
-          className="size-4 accent-[var(--accent)]"
+          className="size-4 cursor-pointer accent-(--accent)"
           checked={underline}
           onChange={(e) => onUnderline(e.target.checked)}
         />
@@ -198,8 +193,8 @@ function Terms({
               className="w-full px-3 py-2.5 text-left enabled:hover:bg-hover"
               onClick={() => onTerm(t)}
             >
-              <span className="block text-[14px] font-medium text-ink">{t.term}</span>
-              <span className="block text-[13px] text-body">{t.meaning}</span>
+              <span className="block text-ui font-medium text-ink">{t.term}</span>
+              <span className="block text-caption text-body">{t.meaning}</span>
             </button>
           </li>
         ))}
@@ -207,7 +202,7 @@ function Terms({
       <div className="p-3">
         <button
           type="button"
-          className="text-[13px] text-accent underline-offset-2 hover:underline disabled:text-muted"
+          className="text-caption text-accent underline-offset-2 hover:underline disabled:text-muted"
           disabled={findingTerms}
           onClick={onFindTerms}
         >
@@ -280,7 +275,7 @@ function Thumb({
         type="button"
         aria-label={`Page ${n}`}
         aria-current={current ? "page" : undefined}
-        className="flex flex-col items-center gap-1 text-[13px] text-muted aria-[current]:text-ink"
+        className="flex flex-col items-center gap-1 text-caption text-muted aria-[current]:text-ink"
         onClick={() => onGo(n)}
       >
         <canvas
@@ -306,7 +301,7 @@ function Outline({
   const sections = doc?.sections ?? [];
   if (!sections.length)
     return (
-      <p className="p-4 text-[14px] text-muted">
+      <p className="p-4 text-ui text-muted">
         {doc
           ? "No sections were found in this paper."
           : "The outline appears once the pages are read."}
@@ -320,11 +315,11 @@ function Outline({
           <button
             type="button"
             aria-current={s.id === at ? "true" : undefined}
-            className="w-full py-1.5 pr-3 text-left text-[14px] text-body hover:bg-hover hover:text-ink aria-[current]:text-accent"
+            className="w-full py-1.5 pr-3 text-left text-ui text-body hover:bg-hover hover:text-ink aria-[current]:text-accent"
             style={{ paddingLeft: 12 + 14 * ((s.level ?? 1) - 1) }}
             onClick={() => onGo(s.page, s.y)}
           >
-            {s.n && <span className="mr-2 font-mono text-[13px] text-muted">{s.n}</span>}
+            {s.n && <span className="mr-2 font-mono text-caption text-muted">{s.n}</span>}
             {s.title}
           </button>
         </li>

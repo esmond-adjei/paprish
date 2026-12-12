@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
 import { field } from "@/components/Dialog";
-import { buttonClass } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { api, explain } from "@/lib/api";
 import type { ZoteroImportResult, ZoteroStatus } from "@/types/library";
 
@@ -38,8 +38,8 @@ export function ZoteroImport() {
     load();
   }, []);
 
-  if (problem && !status) return <p className="text-[14px] text-muted">{problem}</p>;
-  if (!status) return <p className="text-[14px] text-muted">Looking for your Zotero library</p>;
+  if (problem && !status) return <p className="text-ui text-muted">{problem}</p>;
+  if (!status) return <p className="text-ui text-muted">Looking for your Zotero library</p>;
   const folder = (
     <Folder
       status={status}
@@ -52,7 +52,7 @@ export function ZoteroImport() {
   );
   if (!status.found)
     return (
-      <div className="text-[14px] text-body" data-testid="zotero">
+      <div className="text-ui text-body" data-testid="zotero">
         {folder}
       </div>
     );
@@ -81,7 +81,7 @@ export function ZoteroImport() {
   };
 
   return (
-    <div className="text-[14px] text-body" data-testid="zotero">
+    <div className="text-ui text-body" data-testid="zotero">
       {folder}
       <p className="mt-3">
         Your library has {plural(status.with_pdf ?? 0, "paper")} with a PDF
@@ -93,7 +93,7 @@ export function ZoteroImport() {
           <input
             type="radio"
             name="zotero-scope"
-            className="size-4 accent-[var(--accent)]"
+            className="size-4 cursor-pointer accent-(--accent)"
             checked={whole}
             onChange={() => setWhole(true)}
           />
@@ -103,7 +103,7 @@ export function ZoteroImport() {
           <input
             type="radio"
             name="zotero-scope"
-            className="size-4 accent-[var(--accent)]"
+            className="size-4 cursor-pointer accent-(--accent)"
             checked={!whole}
             disabled={!collections.length}
             onChange={() => setWhole(false)}
@@ -118,12 +118,12 @@ export function ZoteroImport() {
             >
               <input
                 type="checkbox"
-                className="size-4 accent-[var(--accent)]"
+                className="size-4 cursor-pointer accent-(--accent)"
                 checked={chosen.has(c.key)}
                 onChange={() => toggle(c.key)}
               />
               <span className="flex-1">{c.name}</span>
-              <span className="text-[13px] text-muted">
+              <span className="text-caption text-muted">
                 {c.with_pdf} of {plural(c.items, "item")} with a PDF
               </span>
             </label>
@@ -132,22 +132,17 @@ export function ZoteroImport() {
       <label className="mt-3 flex cursor-pointer items-center gap-3 px-1 py-1 text-ink">
         <input
           type="checkbox"
-          className="size-4 accent-[var(--accent)]"
+          className="size-4 cursor-pointer accent-(--accent)"
           checked={annotations}
           onChange={(e) => setAnnotations(e.target.checked)}
         />
         Bring my Zotero highlights and notes
       </label>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={buttonClass("primary")}
-          disabled={busy || nothing}
-          onClick={run}
-        >
+        <Button variant="primary" disabled={busy || nothing} onClick={run}>
           {busy ? "Importing" : "Import"}
-        </button>
-        <span className="text-[13px] text-muted">
+        </Button>
+        <span className="text-caption text-muted">
           Papers are ready to read once imported. Maps are built only when you ask.
         </span>
       </div>
@@ -162,7 +157,7 @@ export function ZoteroImport() {
         </p>
       )}
       {result?.failed?.length ? (
-        <ul className="mt-2 list-disc pl-5 text-[13px] text-muted">
+        <ul className="mt-2 list-disc pl-5 text-caption text-muted">
           {result.failed.map((f) => (
             <li key={f}>{f}</li>
           ))}
@@ -208,21 +203,14 @@ function Folder({
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-muted">Library folder</span>
-        <code className="min-w-0 font-mono text-[13px] break-all text-ink">{status.path}</code>
+        <code className="min-w-0 font-mono text-caption break-all text-ink">{status.path}</code>
         <span className="ml-auto flex gap-2">
           {custom && (
-            <button
-              type="button"
-              className={buttonClass()}
-              disabled={busy}
-              onClick={() => void apply(api.resetZoteroFolder())}
-            >
+            <Button disabled={busy} onClick={() => void apply(api.resetZoteroFolder())}>
               Use the default
-            </button>
+            </Button>
           )}
-          <button type="button" className={buttonClass()} onClick={() => setEditing(true)}>
-            Change
-          </button>
+          <Button onClick={() => setEditing(true)}>Change</Button>
         </span>
         {problem && (
           <p role="alert" className="w-full text-ink">
@@ -237,8 +225,8 @@ function Folder({
       {!status.found && (
         <p className="mb-2">
           No Zotero library found at{" "}
-          <code className="font-mono text-[13px] break-all">{status.path}</code>. Choose the folder
-          that holds <code className="font-mono text-[13px]">zotero.sqlite</code>; in Zotero it is
+          <code className="font-mono text-caption break-all">{status.path}</code>. Choose the folder
+          that holds <code className="font-mono text-caption">zotero.sqlite</code>; in Zotero it is
           shown under Settings, Advanced, Files and Folders, Data Directory Location.
         </p>
       )}
@@ -248,20 +236,18 @@ function Folder({
       <div className="flex flex-wrap gap-2">
         <input
           id="zotero-folder"
-          className={`${field} min-w-64 flex-1 font-mono text-[13px]`}
+          className={`${field} min-w-64 flex-1 font-mono text-caption`}
           value={draft}
           spellCheck={false}
           autoComplete="off"
           placeholder={status.default_path || "~/Zotero"}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <button type="submit" className={buttonClass("primary")} disabled={busy || !draft.trim()}>
+        <Button variant="primary" type="submit" disabled={busy || !draft.trim()}>
           {busy ? "Checking" : "Use this folder"}
-        </button>
+        </Button>
         {status.found && (
-          <button
-            type="button"
-            className={buttonClass()}
+          <Button
             onClick={() => {
               setEditing(false);
               setDraft(status.path);
@@ -269,17 +255,12 @@ function Folder({
             }}
           >
             Cancel
-          </button>
+          </Button>
         )}
         {!status.found && custom && (
-          <button
-            type="button"
-            className={buttonClass()}
-            disabled={busy}
-            onClick={() => void apply(api.resetZoteroFolder())}
-          >
+          <Button disabled={busy} onClick={() => void apply(api.resetZoteroFolder())}>
             Use the default
-          </button>
+          </Button>
         )}
       </div>
       {problem && (

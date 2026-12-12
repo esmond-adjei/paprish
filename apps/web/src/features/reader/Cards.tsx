@@ -4,6 +4,7 @@ import { MessageSquareText, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
+import { IconButton } from "@/components/ui/IconButton";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
 import { COLOURS, type Colour, ink } from "./highlights";
@@ -17,8 +18,7 @@ const Swatches = ({ value, onPick }: { value?: Colour; onPick: (colour: Colour) 
         type="button"
         aria-label={`Highlight in ${c}`}
         aria-pressed={value === c}
-        title={c[0]?.toUpperCase() + c.slice(1)}
-        className="flex size-8 items-center justify-center hover:bg-hover"
+        className="flex size-control items-center justify-center hover:bg-hover"
         onClick={() => onPick(c)}
       >
         <span
@@ -52,7 +52,7 @@ export function SelectionBar({
         <Swatches onPick={(c) => onHighlight(c, false)} />
         <button
           type="button"
-          className="ml-1 flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-[13px] text-ink hover:bg-hover"
+          className="ml-1 flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-caption text-ink hover:bg-hover"
           onClick={() => onHighlight("yellow", true)}
         >
           <MessageSquareText className="size-4" strokeWidth={1.75} /> Note
@@ -60,7 +60,7 @@ export function SelectionBar({
         {onExplain && (
           <button
             type="button"
-            className="flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-[13px] text-ink hover:bg-hover"
+            className="flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-caption text-ink hover:bg-hover"
             onClick={onExplain}
           >
             <Sparkles className="size-4" strokeWidth={1.75} /> Explain
@@ -70,8 +70,6 @@ export function SelectionBar({
     </Floating>
   );
 }
-
-const iconBtn = "flex size-8 items-center justify-center text-icon hover:bg-hover hover:text-ink";
 
 export function NoteCard({
   note,
@@ -109,25 +107,20 @@ export function NoteCard({
       <div className="flex items-center border-b border-line p-1">
         <Swatches value={note.color} onPick={onColour} />
         <span className="flex-1" />
-        <button
-          type="button"
-          className={iconBtn}
-          aria-label="Delete highlight"
-          title="Delete"
+        <IconButton
+          icon={Trash2}
+          label="Delete highlight"
+          danger
           onClick={() => {
             saved.current = text;
             onDelete();
           }}
-        >
-          <Trash2 className="size-4" strokeWidth={1.75} />
-        </button>
-        <button type="button" className={iconBtn} aria-label="Close note" onClick={onClose}>
-          <X className="size-4" strokeWidth={1.75} />
-        </button>
+        />
+        <IconButton icon={X} label="Close note" shortcut="Esc" onClick={onClose} />
       </div>
       <textarea
         ref={box}
-        className="block h-24 w-full resize-none bg-transparent p-3 text-[14px] text-ink outline-none placeholder:text-muted"
+        className="block h-24 w-full resize-none bg-transparent p-3 text-ui text-ink outline-none placeholder:text-muted"
         placeholder="Write a note"
         aria-label="Note"
         value={text}
@@ -169,10 +162,10 @@ export function CitationCard({
     >
       {entries.map((b) => (
         <div key={b.id} className="px-4 py-3">
-          <p className="text-[14px] leading-snug font-medium text-ink">
+          <p className="text-ui leading-snug font-medium text-ink">
             {b.title ?? b.raw ?? "Untitled reference"}
           </p>
-          <p className="mt-1 text-[13px] text-muted">
+          <p className="mt-1 text-caption text-muted">
             {[
               b.authors?.slice(0, 3).join(", ") + ((b.authors?.length ?? 0) > 3 ? " et al." : ""),
               b.venue,
@@ -181,7 +174,7 @@ export function CitationCard({
               .filter(Boolean)
               .join(", ")}
           </p>
-          <p className="mt-2 flex flex-wrap gap-x-4 text-[13px]">
+          <p className="mt-2 flex flex-wrap gap-x-4 text-caption">
             {b.arxiv_id && (
               <button
                 type="button"
@@ -239,12 +232,12 @@ export function TermCard({
       onPointerLeave={onLeave}
     >
       <div className="px-4 py-3">
-        <p className="text-[14px] font-medium text-ink">{term.term}</p>
-        <p className="mt-1 text-[14px] leading-snug text-body">{term.meaning}</p>
+        <p className="text-ui font-medium text-ink">{term.term}</p>
+        <p className="mt-1 text-ui leading-snug text-body">{term.meaning}</p>
         {page !== null && (
           <button
             type="button"
-            className="mt-2 text-[13px] text-accent underline-offset-2 hover:underline"
+            className="mt-2 text-caption text-accent underline-offset-2 hover:underline"
             onClick={onShow}
           >
             Explained on page {page}
@@ -275,25 +268,23 @@ export function TopicCard({
       <div className="flex gap-2 py-3 pr-2 pl-4">
         <span className="mt-[7px] size-2 shrink-0 rounded-full" style={{ background: colour }} />
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] leading-snug font-medium text-ink">
+          <p className="text-ui leading-snug font-medium text-ink">
             <MathText text={label} />
           </p>
           {summary && (
-            <p className="mt-1 text-[13px] text-body">
+            <p className="mt-1 text-caption text-body">
               <MathText text={summary} />
             </p>
           )}
           <button
             type="button"
-            className="mt-2 text-[13px] text-accent underline-offset-2 hover:underline"
+            className="mt-2 text-caption text-accent underline-offset-2 hover:underline"
             onClick={onShow}
           >
             Show on the map
           </button>
         </div>
-        <button type="button" className={iconBtn} aria-label="Close" onClick={onClose}>
-          <X className="size-4" strokeWidth={1.75} />
-        </button>
+        <IconButton icon={X} label="Close" shortcut="Esc" onClick={onClose} />
       </div>
     </Floating>
   );

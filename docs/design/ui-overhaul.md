@@ -1,6 +1,6 @@
 # UI overhaul: principles and plan
 
-Date: 12 December 2026. Status: steps 1 to 4 built in the app, see decision 018. Steps 5 and 6 are next.
+Date: 12 December 2026. Status: steps 1 to 5 built in the app, see decision 018. Step 6 is done apart from the automated accessibility scan.
 
 Esmond asked for a UI overhaul so Paprish stops feeling cluttered: accessible controls, pages that load well, features that are easy to use. Zotero was the suggested model. This page records what the current UI does, what the research says, the principles we will design by, and the order of work. The first step is a design system.
 
@@ -124,17 +124,17 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 - The chat header, composer and suggestions use the shared components, and its hint lines are gone, as is the map's first-visit tip.
 - Raw pixel text sizes are gone except for the two 11 px citation and key marks.
 
-### 5. Loading and feedback
+### 5. Loading and feedback (built)
 
-- Skeletons for the library table and the paper page, with delayed indicators.
-- A quiet notice for background jobs.
-- Undo for deletion.
+- The library table, the paper page and the PDF show a skeleton after 400 ms, and nothing before.
+- Notices at the foot of the window say when a map is ready or failed, unless that paper is on screen, with a button to open it.
+- Deleting papers applies at once with an Undo notice; the server delete runs when the notice goes away or the page closes. Deleting a folder still asks first, because undoing it would mean restoring each paper's folders.
 
 ### 6. Verify
 
-- An automated accessibility scan of every page in the Playwright suite.
-- A keyboard-only walk through each flow.
-- A screenshot review in both themes and both densities.
+- An automated accessibility scan of every page in the Playwright suite. Not done yet: it needs the axe-core package.
+- A keyboard-only walk through the library, the paper page and Settings, done 12 December 2026. Every control is reached and shows a focus ring; the map canvas draws focus on the topic instead.
+- A screenshot review in both themes and both densities, done 12 December 2026. It found a "Show more" under short abstracts, row actions scrolled out of the table, and mismatched Zotero rows, all fixed.
 
 ## Decided
 

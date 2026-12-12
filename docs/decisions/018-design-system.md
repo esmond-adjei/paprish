@@ -79,11 +79,12 @@ We use these pages instead of Storybook: they need nothing extra installed and r
 - **Library.** Built as the mockup shows, with three resizable panes, the item pane, picking, actions on several papers, and dropped PDFs that appear at once. Adding a paper keeps you in the library and selects it.
 - **Paper page.** Its tools moved into the tab bar. A dock group with one panel hides its tab strip. The reader's side panel is an icon rail beside a resizable panel.
 - **Map and chat.** Map controls, topic details, the chat and Settings use the ui components. `ToggleButton` covers the labelled on and off buttons of the view bar.
+- **Feedback.** `Notices` at the foot of the frame carry undo for deleted papers and word of maps that finished elsewhere. Loading shows `Skeleton` inside `Delayed`.
 - **Shared parts.** `Menu` and `Dialog` are built on the ui components, and the old `button`, `primaryButton` and `iconButton` strings are gone.
 
 ## Not yet
 
-Loading skeletons in the app, undo for deletion and an automated accessibility scan (steps 5 and 6 of the overhaul plan). The demo page still uses its own top bar.
+An automated accessibility scan in the Playwright suite. Deleting a folder still asks first instead of offering undo. The demo page still uses its own top bar.
 
 ## Why not
 

@@ -14,7 +14,7 @@ from paprish_api import db
 from paprish_api.config import get_settings
 from paprish_api.papers.library import MODEL_SETTING
 from paprish_api.stores import Stores
-from paprish_llm import LLMError, LLMSettings, ModelSelector, Stage
+from paprish_llm import LLMSettings, ModelSelector, Stage
 from paprish_pipeline.evaluate import PaperResult, QuestionSet, evaluate_paper, generate_questions
 from paprish_pipeline.evaluate.models import CATEGORIES, Question
 
@@ -160,7 +160,8 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> 
                     path.write_text(qset.model_dump_json(indent=2) + "\n")
                 print(f"{p.title}: {len(qset.questions)} questions, answering and grading", flush=True)
                 result = await evaluate_paper(doc, graph, qset, selector, versions[0].model if versions else None)
-            except LLMError as e:
+            # One paper the model cannot handle must not cost the others their results.
+            except Exception as e:
                 print(f"{p.title}: skipped, {e}", flush=True)
                 skipped.append(f"{p.title}: {e}")
                 continue

@@ -1,14 +1,14 @@
 "use client";
 
 import { type LucideIcon, X } from "lucide-react";
-import { type KeyboardEvent, useRef } from "react";
+import { Fragment, type KeyboardEvent, useRef } from "react";
 import { useTooltip } from "./Tooltip";
 
 export interface TabItem {
   id: string;
   label: string;
   icon: LucideIcon;
-  /** Pinned tabs, such as the library, cannot close. */
+  /** Tabs that cannot close, such as the library, are pinned: a fixed tab showing only the icon. */
   closable?: boolean;
 }
 
@@ -35,17 +35,24 @@ function Tab({
 }) {
   const { anchor, node } = useTooltip(tab.label);
   const Icon = tab.icon;
+  const pinned = !tab.closable;
   return (
     <div
       data-presence="open"
-      className={`group relative flex h-full max-w-60 min-w-0 shrink items-center ${
-        on ? "bg-page text-ink" : "text-body hover:bg-hover hover:text-ink"
+      data-on={on || undefined}
+      className={`group relative flex h-control min-w-0 items-center rounded-md ${
+        pinned ? "shrink-0" : "max-w-52 min-w-20 flex-1 basis-52"
+      } ${
+        on
+          ? "bg-surface text-ink shadow-[0_0_0_1px_var(--color-line),0_1px_2px_rgb(0_0_0/0.08)]"
+          : "text-body hover:bg-hover hover:text-ink"
       }`}
     >
       <button
         type="button"
         role="tab"
         aria-selected={on}
+        aria-label={pinned ? tab.label : undefined}
         aria-keyshortcuts={tab.closable ? "Delete" : undefined}
         tabIndex={on ? 0 : -1}
         onClick={onSelect}
@@ -55,10 +62,16 @@ function Tab({
           anchor.onKeyDown(e);
           onKeyDown(e);
         }}
-        className={`${anchor.className} flex h-full min-w-0 flex-1 items-center gap-2 pl-3 text-ui ${tab.closable ? "pr-1" : "pr-3"}`}
+        className={`${anchor.className} flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-ui ${
+          pinned ? "justify-center px-2.5" : "pr-1 pl-2.5"
+        }`}
       >
-        <Icon className="size-4 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
-        <span className="truncate">{tab.label}</span>
+        <Icon
+          className={`size-4 shrink-0 ${on ? "text-accent" : "text-icon"}`}
+          strokeWidth={1.75}
+          aria-hidden
+        />
+        {!pinned && <span className="truncate">{tab.label}</span>}
       </button>
       {node}
       {/* Pointer only: a tablist may hold only tabs, and Delete closes the tab from the keyboard. */}
@@ -66,7 +79,7 @@ function Tab({
         <span
           aria-hidden
           data-close
-          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center text-icon hover:bg-pressed hover:text-ink ${
+          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center rounded text-icon hover:bg-pressed hover:text-ink ${
             on ? "" : "opacity-0 group-hover:opacity-100"
           }`}
           onClick={onClose}
@@ -74,12 +87,11 @@ function Tab({
           <X className="size-3.5" strokeWidth={1.75} />
         </span>
       )}
-      {on && <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-accent" />}
     </div>
   );
 }
 
-/** Open things as tabs, like Zotero's reader: arrows move, Delete or a middle click closes. */
+/** Open things as tabs, like Zotero's: a pinned library, then shrinking tabs; arrows move, Delete or a middle click closes. */
 export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) {
   const root = useRef<HTMLDivElement>(null);
   const keys = (e: KeyboardEvent, index: number) => {
@@ -97,17 +109,31 @@ export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) 
     onSelect(next.id);
     root.current?.querySelectorAll<HTMLElement>("[role=tab]")[tabs.indexOf(next)]?.focus();
   };
+  const at = tabs.findIndex((t) => t.id === active);
   return (
-    <div ref={root} role="tablist" aria-label={label} className="flex h-full min-w-0 items-stretch">
+    <div
+      ref={root}
+      role="tablist"
+      aria-label={label}
+      className="flex h-full min-w-0 flex-1 items-center px-1.5"
+    >
       {tabs.map((t, i) => (
-        <Tab
-          key={t.id}
-          tab={t}
-          on={t.id === active}
-          onSelect={() => onSelect(t.id)}
-          onClose={() => onClose(t.id)}
-          onKeyDown={(e) => keys(e, i)}
-        />
+        <Fragment key={t.id}>
+          {i > 0 && (
+            // Dividers sit between tabs at rest; the open tab needs none beside it.
+            <span
+              aria-hidden
+              className={`mx-0.5 h-4 w-px shrink-0 ${i === at || i - 1 === at ? "bg-transparent" : "bg-line"}`}
+            />
+          )}
+          <Tab
+            tab={t}
+            on={t.id === active}
+            onSelect={() => onSelect(t.id)}
+            onClose={() => onClose(t.id)}
+            onKeyDown={(e) => keys(e, i)}
+          />
+        </Fragment>
       ))}
     </div>
   );

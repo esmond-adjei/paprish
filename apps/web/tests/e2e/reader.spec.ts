@@ -376,3 +376,16 @@ test.describe("asking about the paper", () => {
     await expect(chat(page).getByTestId("answer")).toHaveCount(0);
   });
 });
+
+test("a narrow map shows its view buttons as icons that keep their names", async ({ page }) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/p/p1");
+  await expect(page.locator(".mark-map").first()).toBeVisible();
+  const views = page.getByTestId("views");
+  await expect(views.getByText("Citations", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Show outline" }).click();
+  await expect(views.getByText("Citations", { exact: true })).toBeHidden();
+  const citations = views.getByRole("button", { name: "Citations" });
+  await expect(citations).toBeVisible();
+  expect((await citations.boundingBox())?.width).toBeLessThan(40);
+});

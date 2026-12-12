@@ -1,17 +1,37 @@
 "use client";
 
+import {
+  Box,
+  Layers as LayersIcon,
+  List,
+  ListTree,
+  type LucideIcon,
+  Network,
+  Quote,
+  Scale,
+  SquareStack,
+  TextQuote,
+} from "lucide-react";
 import { ToggleButton } from "@/components/ui/ToggleButton";
 import { useMap } from "@/features/map/store";
 import { closedAtDepth } from "@/features/map/views/layers";
-import { VIEWS, type ViewLayout } from "@/features/map/views/types";
+import { VIEWS, type ViewId, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 
 const group = "flex max-w-full flex-wrap border border-line bg-surface shadow-overlay";
 
+const VIEW_ICON: Record<ViewId, LucideIcon> = {
+  mind: Network,
+  layers: LayersIcon,
+  argument: Scale,
+  citations: Quote,
+  stack: SquareStack,
+};
+
 const DEPTHS = [
-  { label: "Main points", depth: 1, quotes: false },
-  { label: "Details", depth: Number.POSITIVE_INFINITY, quotes: false },
-  { label: "Sources", depth: Number.POSITIVE_INFINITY, quotes: true },
+  { label: "Main points", icon: List, depth: 1, quotes: false },
+  { label: "Details", icon: ListTree, depth: Number.POSITIVE_INFINITY, quotes: false },
+  { label: "Sources", icon: TextQuote, depth: Number.POSITIVE_INFINITY, quotes: true },
 ];
 
 /** Switches between the ways of drawing the paper and into 3D; the layers view adds how deep to open. */
@@ -34,6 +54,7 @@ export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayo
           <ToggleButton
             key={v.id}
             pressed={view === v.id}
+            icon={VIEW_ICON[v.id]}
             shortcut={v.key}
             onClick={() => useMap.getState().setView(v.id)}
           >
@@ -44,6 +65,7 @@ export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayo
       <div className={group}>
         <ToggleButton
           pressed={threeD}
+          icon={Box}
           shortcut="D"
           tip={
             view === "stack"
@@ -62,6 +84,8 @@ export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayo
             <ToggleButton
               key={d.label}
               pressed={depth === i}
+              icon={d.icon}
+              narrow="md"
               onClick={() => {
                 const store = useMap.getState();
                 store.resetCollapsed(

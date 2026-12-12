@@ -361,7 +361,7 @@ export function MapPane({
 
         <div
           ref={viewBar}
-          className="pointer-events-none absolute top-0 z-10 p-3"
+          className="@container pointer-events-none absolute top-0 z-10 p-3"
           style={{ left: insets.left, right: insets.right }}
         >
           <ViewBar index={index} layout={layout} />

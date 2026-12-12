@@ -18,7 +18,8 @@ import { defaultCollapsed, mindChildren, mindPivot } from "@/views/mind/layout";
 import { type Direction, importanceOrder, step } from "@/views/mind/navigate";
 import { measureMind } from "@/views/mind/style";
 import { useMindLayout } from "@/views/mind/useMindLayout";
-import { spatialStep } from "@/views/navigate";
+import { spatialStep, stackStep } from "@/views/navigate";
+import { layoutStack } from "@/views/stack";
 import { type Laid, VIEWS, type ViewId } from "@/views/types";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { Hint } from "./Hint";
@@ -46,6 +47,7 @@ const ROLE_DESCRIPTION: Record<ViewId, string> = {
   layers: "depth layers",
   argument: "argument graph",
   citations: "citation context",
+  stack: "depth stack",
 };
 
 const OUTLINE_W = 320;
@@ -100,6 +102,7 @@ export function MapPane({
   const primary = useMap(primarySelection);
   const view = useMap((s) => s.view);
   const quotes = useMap((s) => s.quotes);
+  const threeD = useMap((s) => s.threeD);
   const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(null);
   const mind = useMindLayout(graph, sizes, collapsed, hideFailed, ready);
   // The other views lay out in linear time on the main thread, where text can be measured exactly.
@@ -107,6 +110,7 @@ export function MapPane({
     if (!sizes || !ready || view === "mind") return null;
     if (view === "layers") return layoutLayers(index, { collapsed, hideFailed, quotes });
     if (view === "argument") return layoutArgument(index, { hideFailed });
+    if (view === "stack") return layoutStack(index, { hideFailed });
     return layoutCitations(index, { hideFailed });
   }, [view, index, collapsed, hideFailed, quotes, sizes, ready]);
   const layout = view === "mind" ? mind : (other?.layout ?? null);
@@ -215,8 +219,13 @@ export function MapPane({
       }
       if (typing(e.target)) return;
       const chosen = VIEWS.find((v) => v.key === e.key);
-      if (chosen && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
+      if (chosen && plain) {
         store.setView(chosen.id);
+      } else if (e.key.toLowerCase() === "d" && plain) {
+        store.setThreeD(!store.threeD);
+      } else if (e.key.toLowerCase() === "r" && plain && store.threeD) {
+        api.current?.fit();
       } else if (e.key === "/" && !store.panel) {
         e.preventDefault();
         store.setPanel("search");
@@ -246,7 +255,9 @@ export function MapPane({
       return select(
         layout.view === "mind"
           ? step(index, layout, current, dir)
-          : spatialStep(layout, current, dir),
+          : layout.view === "stack"
+            ? stackStep(layout, current, dir)
+            : spatialStep(layout, current, dir),
       );
     }
     switch (e.key) {
@@ -291,7 +302,7 @@ export function MapPane({
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas region takes keys for map navigation
           tabIndex={0}
           role="application"
-          aria-label={`${VIEWS.find((v) => v.id === view)?.label}. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom, 1 to 4 change the view.`}
+          aria-label={`${VIEWS.find((v) => v.id === view)?.label}. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom, 1 to 5 change the view, D switches 3D.`}
           aria-roledescription={ROLE_DESCRIPTION[view]}
           onKeyDown={onCanvasKey}
           data-testid="canvas"
@@ -306,6 +317,7 @@ export function MapPane({
               fly={{ id: primary, tick: flyTick }}
               framing={framing}
               continuous={bench}
+              threeD={threeD}
             />
           ) : (
             <p className="absolute inset-0 grid place-items-center text-[14px] text-muted">

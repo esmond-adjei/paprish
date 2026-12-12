@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { Orbit } from "./orbit";
 import type { Tier } from "./tiers";
 
 export interface ScreenRect {
@@ -25,6 +26,10 @@ export interface MapApi {
   /** Centre of a node's expand or collapse badge in client coordinates, if it has one. */
   projectBadge(id: string): { x: number; y: number } | null;
   textCount(): number;
+  /** The 3D camera while the map is in 3D, with how far it has risen (0 flat to 1). */
+  orbit(): (Orbit & { k: number }) | null;
+  /** Moves the 3D camera at once; ignored in 2D. */
+  setOrbit(o: Partial<Orbit>): void;
 }
 
 export const MapApiContext = createContext<{ current: MapApi | null }>({ current: null });

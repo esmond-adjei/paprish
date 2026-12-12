@@ -1,7 +1,7 @@
 import { type GraphIndex, isFailed } from "@/lib/graph";
 import type { EdgeType, NodeType } from "@/types/papergraph";
 import { measureNode } from "./mind/style";
-import { bounds, type Laid, type Note, type Placed } from "./types";
+import { bounds, type Laid, LIFT, type Note, type Placed } from "./types";
 
 export const COLUMNS: { title: string; types: NodeType[] }[] = [
   { title: "Evidence", types: ["result", "figure"] },
@@ -98,6 +98,7 @@ export function layoutArgument(index: GraphIndex, opts: { hideFailed: boolean })
         role: b.role,
         side: 1,
         depth: b.id === pivot ? 0 : 1,
+        z: c * LIFT.argument,
         parent: null,
         branch: b.id,
         kids: 0,
@@ -115,6 +116,7 @@ export function layoutArgument(index: GraphIndex, opts: { hideFailed: boolean })
       font: "sansMedium",
       tone: "muted",
       anchorX: "center",
+      z: c * LIFT.argument,
     });
     x += width + GAP_X;
   });

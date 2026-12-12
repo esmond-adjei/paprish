@@ -47,6 +47,7 @@ describe("node mesh", () => {
     m.setStyles(many, []);
     m.setRects(
       new Float32Array(many.flatMap((v) => [v.rect.x, v.rect.y, v.rect.w, v.rect.h])),
+      new Float32Array(many.length),
       many.length,
     );
     expect(m.mesh.geometry).not.toBe(small);

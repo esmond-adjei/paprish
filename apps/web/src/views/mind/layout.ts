@@ -1,7 +1,7 @@
 import type { GraphIndex } from "@/lib/graph";
 import { isFailed } from "@/lib/graph";
 import { closedAtDepth } from "../layers";
-import { bounds, type Placed, type ViewLayout } from "../types";
+import { bounds, LIFT, type Placed, type ViewLayout } from "../types";
 import type { Role } from "./style";
 
 /** Horizontal gap from a parent to its children, by the parent's role. */
@@ -86,6 +86,7 @@ export function layoutMind(index: GraphIndex, opts: MindOptions): ViewLayout {
       role: s.role,
       side,
       depth: parent.depth + 1,
+      z: -(parent.depth + 1) * LIFT.mind,
       parent: parent.id,
       branch,
       kids: mindChildren(index, id, opts).length,
@@ -113,6 +114,7 @@ export function layoutMind(index: GraphIndex, opts: MindOptions): ViewLayout {
     role: ps.role,
     side: 0,
     depth: 0,
+    z: 0,
     parent: null,
     branch: null,
     kids: mindChildren(index, pivot, opts).length,

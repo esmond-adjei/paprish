@@ -2,7 +2,7 @@ import { wrapLines } from "@/canvas/engine/text";
 import { type GraphIndex, isFailed } from "@/lib/graph";
 import type { EdgeType, Node } from "@/types/papergraph";
 import { measureNode } from "./mind/style";
-import { bounds, type Laid, type Note, type Placed } from "./types";
+import { bounds, type Laid, LIFT, type Note, type Placed } from "./types";
 
 const TIES: ReadonlySet<EdgeType> = new Set(["builds_on", "departs_from", "compared_with"]);
 const LABEL_W = 190;
@@ -62,6 +62,7 @@ export function layoutCitations(index: GraphIndex, opts: { hideFailed: boolean }
   const colW = Math.max(160, ...[...boxes.values()].map((b) => b.w)) + 36;
   const left = LABEL_W;
   const gridW = Math.max(years.length, 3) * colW;
+  // The paper's own topics float on a raised plane above the work it cites.
   const put = (n: Node, x: number, y: number) => {
     const b = boxes.get(n.id);
     if (!b) return;
@@ -74,6 +75,7 @@ export function layoutCitations(index: GraphIndex, opts: { hideFailed: boolean }
       role: "main",
       side: 1,
       depth: 1,
+      z: n.type === "prior_work" ? 0 : LIFT.citations,
       parent: null,
       branch: n.id,
       kids: 0,
@@ -81,8 +83,9 @@ export function layoutCitations(index: GraphIndex, opts: { hideFailed: boolean }
     });
     lines.set(n.id, { lines: b.lines });
   };
-  const laneName = (key: string, text: string, y: number) =>
+  const laneName = (key: string, text: string, y: number, z = 0) =>
     notes.push({
+      z,
       key,
       text: wrapLines(text, "sansMedium", 14, LABEL_W - 24, 3).join("\n"),
       x: 0,
@@ -95,7 +98,7 @@ export function layoutCitations(index: GraphIndex, opts: { hideFailed: boolean }
 
   let y = 0;
   const paperYear = index.graph.paper.year;
-  laneName("lane:paper", paperYear ? `This paper, ${paperYear}` : "This paper", y);
+  laneName("lane:paper", paperYear ? `This paper, ${paperYear}` : "This paper", y, LIFT.citations);
   for (let r = 0; r < own.length; r += PER_ROW) {
     const row = own.slice(r, r + PER_ROW);
     row.forEach((n, i) => {

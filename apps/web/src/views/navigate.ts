@@ -26,3 +26,14 @@ export function spatialStep(layout: ViewLayout, from: string, dir: Direction): s
   }
   return best;
 }
+
+/** In the depth stack: up to the parent's floor, down to the first child, sideways along the floor. */
+export function stackStep(layout: ViewLayout, from: string, dir: Direction): string | null {
+  const here = layout.placed.get(from);
+  if (!here) return null;
+  if (dir === "up") return here.parent;
+  if (dir === "down") return layout.links.find(([a]) => a === from)?.[1] ?? null;
+  const floor = [...layout.placed.values()].filter((p) => p.depth === here.depth);
+  const at = floor.findIndex((p) => p.id === from);
+  return floor[at + (dir === "right" ? 1 : -1)]?.id ?? null;
+}

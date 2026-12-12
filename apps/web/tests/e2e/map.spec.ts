@@ -311,3 +311,72 @@ test.describe("other views", () => {
     expect(type).toMatch(/claim|limitation|question/);
   });
 });
+
+test.describe("3D", () => {
+  test.beforeEach(async ({ page }) => {
+    await openMap(page);
+  });
+
+  const orbit = (page: Page) =>
+    page.evaluate(() => (window as HookWindow).__paprish?.api.current?.orbit() ?? null);
+
+  test("D tilts the map up into 3D, topics stay clickable, and D lands back on the same flat view", async ({
+    page,
+  }) => {
+    const before = await centreOf(page, "r1");
+    await page.keyboard.press("d");
+    await expect.poll(async () => (await orbit(page))?.k).toBe(1);
+    expect((await orbit(page))?.pitch).toBeGreaterThan(0.5);
+    await expect(page.getByRole("button", { name: "3D" })).toHaveAttribute("aria-pressed", "true");
+    expect((await probe(page)).tier).toBe("map");
+
+    const r1 = await centreOf(page, "r1");
+    await page.mouse.click(r1.x, r1.y);
+    await expect.poll(async () => (await probe(page)).selected).toEqual(["r1"]);
+    await expect(drawerHeading(page)).toContainText("Results");
+    await page.keyboard.press("Escape");
+
+    await page.keyboard.press("r");
+    await expect.poll(async () => (await orbit(page))?.yaw).toBeCloseTo(0);
+    await page.keyboard.press("d");
+    await expect.poll(async () => orbit(page)).toBeNull();
+    await settle(page);
+    const after = await centreOf(page, "r1");
+    expect(Math.abs(after.x - before.x)).toBeLessThan(400);
+    expect(Math.abs(after.y - before.y)).toBeLessThan(400);
+  });
+
+  test("dragging turns the camera and R sets it upright again", async ({ page }) => {
+    await page.keyboard.press("d");
+    await expect.poll(async () => (await orbit(page))?.k).toBe(1);
+    const box = await canvas(page).boundingBox();
+    if (!box) throw new Error("no canvas");
+    const y = box.y + box.height - 60;
+    await page.mouse.move(box.x + 80, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 280, y - 40, { steps: 8 });
+    await page.mouse.up();
+    expect(Math.abs((await orbit(page))?.yaw ?? 0)).toBeGreaterThan(0.4);
+    await page.keyboard.press("r");
+    await expect.poll(async () => Math.abs((await orbit(page))?.yaw ?? 1)).toBeLessThan(0.01);
+  });
+
+  test("the depth stack opens in 3D, scrolling dives down its floors, and flattening shows layers", async ({
+    page,
+  }) => {
+    await page.keyboard.press("5");
+    await expect.poll(async () => (await probe(page)).view).toBe("stack");
+    await expect.poll(async () => (await orbit(page))?.k).toBe(1);
+    expect((await orbit(page))?.tz).toBeCloseTo(0);
+    const box = await canvas(page).boundingBox();
+    if (!box) throw new Error("no canvas");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(async () => (await orbit(page))?.tz ?? 0).toBeLessThan(-200);
+
+    await page.keyboard.press("d");
+    await expect.poll(async () => (await probe(page)).view).toBe("layers");
+    await expect.poll(async () => orbit(page)).toBeNull();
+    await expect(page.getByRole("button", { name: "3D" })).toHaveAttribute("aria-pressed", "false");
+  });
+});

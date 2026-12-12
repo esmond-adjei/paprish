@@ -66,6 +66,19 @@ export interface Relation {
   dash: DashStyle;
   arrow: boolean;
   vertical: boolean;
+  /** A straight thread between centres, for tree links between floors of the depth stack. */
+  thread?: boolean;
+}
+
+export interface Floor {
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+  fill: string;
+  stroke: string;
 }
 
 export interface PageNote extends Note {
@@ -109,6 +122,7 @@ export interface Scene {
   relations: Relation[];
   notes: PageNote[];
   rules: Rule[];
+  floors: Floor[];
   /** Relations pass behind topics when every one is drawn, so they never cover a label. */
   relationsBehind: boolean;
   focus: Set<string> | null;
@@ -215,6 +229,8 @@ export function buildScene(input: SceneInput): Scene {
   }
 
   const ribbons: Ribbon[] = [];
+  const relations: Relation[] = [];
+  const threads = layout.view === "stack";
   for (const [a, b] of layout.links) {
     const from = layout.placed.get(a);
     const to = layout.placed.get(b);
@@ -222,6 +238,20 @@ export function buildScene(input: SceneInput): Scene {
     const width =
       from.role === "central" ? [5, 2.6] : from.role === "main" ? [2.4, 1.8] : [1.8, 1.8];
     const onPath = path.has(a) && path.has(b);
+    if (threads) {
+      relations.push({
+        key: `${a}>${b}`,
+        from: a,
+        to: b,
+        color: colourOf(to).line,
+        alpha: focus && !onPath && !(focus.has(a) && focus.has(b)) ? DIM * 0.6 : 0.7,
+        dash: "solid",
+        arrow: false,
+        vertical: false,
+        thread: true,
+      });
+      continue;
+    }
     ribbons.push({
       key: `${a}>${b}`,
       from: a,
@@ -234,7 +264,6 @@ export function buildScene(input: SceneInput): Scene {
     });
   }
 
-  const relations: Relation[] = [];
   const seen = new Set<string>();
   const everyRelation = layout.relations === "all";
   const addRelation = (e: Edge, color: string, alpha: number) => {
@@ -265,5 +294,16 @@ export function buildScene(input: SceneInput): Scene {
 
   const notes = layout.notes.map((n) => ({ ...n, color: n.tone === "ink" ? p.ink : p.muted }));
   const rules = layout.rules.map((points) => ({ points, color: p.line }));
-  return { nodes, badges, ribbons, relations, notes, rules, relationsBehind: everyRelation, focus };
+  const floors = (layout.planes ?? []).map((f) => ({ ...f, fill: p.ink, stroke: p.lineStrong }));
+  return {
+    nodes,
+    badges,
+    ribbons,
+    relations,
+    notes,
+    rules,
+    floors,
+    relationsBehind: everyRelation,
+    focus,
+  };
 }

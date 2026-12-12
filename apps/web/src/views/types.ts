@@ -1,14 +1,24 @@
 import type { FontId } from "@/canvas/engine/text";
 import type { Role } from "./mind/style";
 
-export type ViewId = "mind" | "layers" | "argument" | "citations";
+export type ViewId = "mind" | "layers" | "argument" | "citations" | "stack";
 
 export const VIEWS: { id: ViewId; label: string; key: string }[] = [
   { id: "mind", label: "Mind map", key: "1" },
   { id: "layers", label: "Layers", key: "2" },
   { id: "argument", label: "Argument", key: "3" },
   { id: "citations", label: "Citations", key: "4" },
+  { id: "stack", label: "Depth stack", key: "5" },
 ];
+
+/** Height in 3D between neighbouring levels of each view, in layout units. */
+export const LIFT: Record<ViewId, number> = {
+  mind: 170,
+  layers: 110,
+  argument: 160,
+  citations: 260,
+  stack: 440,
+};
 
 export interface Placed {
   id: string;
@@ -25,6 +35,8 @@ export interface Placed {
   /** Children this node can show, open or closed. */
   kids: number;
   hiddenChildren: number;
+  /** Height in 3D; 2D ignores it. */
+  z?: number;
 }
 
 /** Text drawn on the page rather than in a topic: column headings, lane names, quotes. */
@@ -38,6 +50,17 @@ export interface Note {
   tone: "muted" | "ink";
   anchorX: "left" | "center" | "right";
   lineHeight?: number;
+  z?: number;
+}
+
+/** A translucent floor under one level of the depth stack. */
+export interface Plane {
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
 }
 
 export interface ViewLayout {
@@ -57,6 +80,7 @@ export interface ViewLayout {
   notes: Note[];
   /** Straight rules in layout space: lane dividers and axes. */
   rules: [x0: number, y0: number, x1: number, y1: number][];
+  planes?: Plane[];
 }
 
 /** A layout and the wrapped label of every topic in it. */

@@ -2,13 +2,25 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import type { OrthographicCamera } from "three";
+import { type OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
 import type { GraphIndex } from "@/lib/graph";
 import { useMap } from "@/state/store";
-import type { ViewLayout } from "@/views/types";
+import { LIFT, type ViewLayout } from "@/views/types";
 import { type MapApi, useMapApi } from "./api";
 import { Engine } from "./engine/engine";
 import { loadMeasureFonts } from "./engine/fonts";
+import {
+  blend,
+  clampDist,
+  clampPitch,
+  distForZoom,
+  fitOrbit,
+  type Orbit,
+  PITCH_3D,
+  pan,
+  place,
+  zoomForDist,
+} from "./orbit";
 import type { Palette } from "./palette";
 import { PickIndex } from "./picking";
 import type { Scene } from "./scene";
@@ -31,6 +43,7 @@ interface StageProps {
   /** A node just opened, to frame with its children once they are laid out. */
   framing: string | null;
   continuous?: boolean;
+  threeD?: boolean;
 }
 
 export function Stage(props: StageProps) {
@@ -67,6 +80,27 @@ interface Flight {
 
 type Camera = OrthographicCamera;
 type FlightRef = { current: Flight | null };
+
+interface OrbitFlight {
+  from: Orbit;
+  to: Orbit;
+  k0: number;
+  k1: number;
+  start: number;
+  ms: number;
+  done?: () => void;
+}
+
+/** Everything about the 3D camera; k runs 0 (flat) to 1 (full height) while tilting in or out. */
+interface Depth {
+  on: boolean;
+  k: number;
+  orbit: Orbit;
+  flight: OrbitFlight | null;
+}
+
+const TILT_MS = 500;
+const corner = new Vector3();
 interface Live {
   index: GraphIndex;
   layout: ViewLayout;
@@ -85,9 +119,26 @@ function toggle(layout: ViewLayout, id: string) {
   if (opening) frameBranch(id);
 }
 
-function Bridge({ index, layout, scene, palette, insets, fly, framing }: StageProps) {
-  const { scene: root, camera, gl, size, invalidate } = useThree();
-  const cam = camera as Camera;
+function Bridge({
+  index,
+  layout,
+  scene,
+  palette,
+  insets,
+  fly,
+  framing,
+  threeD = false,
+}: StageProps) {
+  const { scene: root, camera, gl, size, invalidate, set } = useThree();
+  const orthoRef = useRef(camera as Camera);
+  const cam = orthoRef.current;
+  const persp = useMemo(() => new PerspectiveCamera(), []);
+  const depth = useRef<Depth>({
+    on: false,
+    k: 0,
+    orbit: { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 0, dist: 1000 },
+    flight: null,
+  });
   const api = useMapApi();
   const flight = useRef<Flight | null>(null);
   const shownLayout = useRef<ViewLayout | null>(null);
@@ -99,6 +150,97 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
   useEffect(() => {
     live.current = { index, layout, pick, scene, size, insets };
   });
+
+  // Stable for the life of the canvas: they read only refs and fixed objects.
+  const h = useMemo(() => {
+    /** World position of a node's centre at full 3D height. */
+    const worldOf = (id: string): [number, number, number] | null => {
+      const p = live.current.layout.placed.get(id);
+      return p ? [p.x + p.w / 2, -(p.y + p.h / 2), p.z ?? 0] : null;
+    };
+    const orbitFly = (to: Orbit, k1: number, ms = TILT_MS, done?: () => void) => {
+      const d = depth.current;
+      const instant = ms === 0 || reducedMotion();
+      d.flight = {
+        from: d.orbit,
+        to,
+        k0: d.k,
+        k1,
+        start: performance.now(),
+        ms: instant ? 0 : ms,
+        done,
+      };
+      invalidate();
+    };
+    /** Frames these nodes in 3D, keeping the current angle; the depth stack opens on its top floors. */
+    /** Frames these nodes; `upright` also returns to the starting angle, as R does. */
+    const fit3D = (ids: string[], animate: boolean, upright = false) => {
+      const { layout: l, size: s } = live.current;
+      const d = depth.current;
+      const keep = d.on && !upright;
+      const pitch = keep && d.orbit.pitch > 0.2 ? d.orbit.pitch : PITCH_3D;
+      let pts = ids.flatMap((id) => {
+        const p = l.placed.get(id);
+        if (!p) return [];
+        const z = p.z ?? 0;
+        return [
+          [p.x, -p.y, z],
+          [p.x + p.w, -(p.y + p.h), z],
+        ] as [number, number, number][];
+      });
+      const whole = ids.length >= l.placed.size;
+      if (l.view === "stack" && whole) {
+        const top = (l.planes ?? []).slice(0, 2);
+        pts = top.flatMap((f) => [
+          [f.x, -f.y, 0],
+          [f.x + f.w, -(f.y + f.h), 0],
+        ]);
+      }
+      const o = fitOrbit(pts, keep ? d.orbit.yaw : 0, pitch, s.width, s.height);
+      if (!o) return;
+      if (l.view === "stack" && whole) o.tz = 0;
+      orbitFly(o, 1, animate ? TILT_MS : 0);
+    };
+    const fly3D = (id: string, closer = false) => {
+      const w = worldOf(id);
+      const p = live.current.layout.placed.get(id);
+      if (!w || !p) return;
+      const d = depth.current;
+      const readable = distForZoom(1, live.current.size.height);
+      const dist = closer ? readable : Math.min(d.orbit.dist, readable * 2.2);
+      orbitFly({ ...d.orbit, tx: w[0], ty: w[1], tz: w[2], dist }, 1);
+    };
+    /** Client coordinates of a world point through the 3D camera, or null behind it. */
+    const screenOf = (x: number, y: number, z: number) => {
+      corner.set(x, y, z).project(persp);
+      if (corner.z > 1) return null;
+      const box = gl.domElement.getBoundingClientRect();
+      return {
+        x: box.left + ((corner.x + 1) / 2) * box.width,
+        y: box.top + ((1 - corner.y) / 2) * box.height,
+      };
+    };
+    /** A layout rect at height z, as the screen quad it covers. */
+    const quadOf = (x: number, y: number, w: number, h: number, z: number) => {
+      const out: { x: number; y: number }[] = [];
+      for (const [cx, cy] of [
+        [x, y],
+        [x + w, y],
+        [x + w, y + h],
+        [x, y + h],
+      ] as const) {
+        const q = screenOf(cx, -cy, z);
+        if (!q) return null;
+        out.push(q);
+      }
+      return out;
+    };
+    const cutOf = () => {
+      const d = depth.current;
+      return live.current.layout.view === "stack" ? d.orbit.tz + LIFT.stack * 0.5 : 1e9;
+    };
+    return { worldOf, orbitFly, fit3D, fly3D, screenOf, quadOf, cutOf };
+  }, [gl, persp, invalidate]);
 
   useEffect(() => {
     root.add(engine.group);
@@ -136,7 +278,7 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       // Another view puts the topics elsewhere: follow the selection there, or show the whole view.
       const selected = useMap.getState().selected.at(-1);
       if (selected && layout.placed.has(selected)) api.current?.flyTo(selected);
-      else frame(cam, live.current, flight, invalidate, [...layout.placed.keys()], true);
+      else api.current?.fit(true);
     }
     invalidate();
   }, [engine, scene, layout, cam, invalidate, api]);
@@ -147,7 +289,8 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       const kids = layout.links.filter(([a]) => a === framing).map(([, b]) => b);
       if (kids.length) {
         useMap.getState().frameBranch(null);
-        frame(cam, live.current, flight, invalidate, [framing, ...kids], true);
+        if (depth.current.on) h.fit3D([framing, ...kids], true);
+        else frame(cam, live.current, flight, invalidate, [framing, ...kids], true);
         flown.current = fly.tick;
         return;
       }
@@ -156,11 +299,13 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       flown.current = fly.tick;
       api.current?.flyTo(fly.id);
     }
-  }, [layout, framing, fly.id, fly.tick, cam, invalidate, api]);
+  }, [layout, framing, fly.id, fly.tick, cam, invalidate, api, h.fit3D]);
 
   useEffect(() => {
+    const in3D = () => depth.current.on;
     const impl: MapApi = {
       flyTo(id) {
+        if (in3D()) return h.fly3D(id);
         const p = live.current.layout.placed.get(id);
         if (!p) return;
         const { size: s, insets: inset } = live.current;
@@ -183,17 +328,18 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
           zoom,
         });
       },
-      fit: (animate = true) =>
-        frame(
-          cam,
-          live.current,
-          flight,
-          invalidate,
-          [...live.current.layout.placed.keys()],
-          animate,
-        ),
-      fitIds: (ids, animate = true) => frame(cam, live.current, flight, invalidate, ids, animate),
+      fit: (animate = true) => {
+        const ids = [...live.current.layout.placed.keys()];
+        if (in3D()) h.fit3D(ids, animate, true);
+        else frame(cam, live.current, flight, invalidate, ids, animate);
+      },
+      fitIds: (ids, animate = true) =>
+        in3D() ? h.fit3D(ids, animate) : frame(cam, live.current, flight, invalidate, ids, animate),
       zoomBy(f) {
+        if (in3D()) {
+          const o = depth.current.orbit;
+          return h.orbitFly({ ...o, dist: clampDist(o.dist / f) }, 1, 180);
+        }
         startFlight(
           cam,
           flight,
@@ -203,6 +349,17 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
         );
       },
       setView(x, y, zoom) {
+        if (in3D()) {
+          const d = depth.current;
+          d.flight = null;
+          d.orbit = {
+            ...d.orbit,
+            tx: x,
+            ty: -y,
+            dist: clampDist(distForZoom(zoom, live.current.size.height)),
+          };
+          return invalidate();
+        }
         flight.current = null;
         cam.position.x = x;
         cam.position.y = -y;
@@ -210,11 +367,21 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
         cam.updateProjectionMatrix();
         invalidate();
       },
-      zoom: () => cam.zoom,
-      tier: () => tierOf(cam.zoom),
+      zoom: () =>
+        in3D() ? zoomForDist(depth.current.orbit.dist, live.current.size.height) : cam.zoom,
+      tier: () => (in3D() ? "map" : tierOf(cam.zoom)),
       project(id) {
         const r = engine.rectOf(id);
         if (!r) return null;
+        if (in3D()) {
+          const q = h.quadOf(r.x, r.y, r.w, r.h, engine.zOf(id));
+          if (!q) return null;
+          const xs = q.map((p) => p.x);
+          const ys = q.map((p) => p.y);
+          const x = Math.min(...xs);
+          const y = Math.min(...ys);
+          return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+        }
         const box = gl.domElement.getBoundingClientRect();
         const x = box.left + box.width / 2 + (r.x - cam.position.x) * cam.zoom;
         const y = box.top + box.height / 2 + (r.y + cam.position.y) * cam.zoom;
@@ -223,6 +390,7 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       projectBadge(id) {
         const c = engine.badgeAt(id);
         if (!c || !live.current.scene.badges.some((b) => b.id === id)) return null;
+        if (in3D()) return h.screenOf(c[0], -c[1], engine.zOf(id));
         const box = gl.domElement.getBoundingClientRect();
         return {
           x: box.left + box.width / 2 + (c[0] - cam.position.x) * cam.zoom,
@@ -230,15 +398,107 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
         };
       },
       textCount: () => engine.textCount(),
+      orbit: () => (in3D() ? { ...depth.current.orbit, k: depth.current.k } : null),
+      setOrbit(o) {
+        if (!in3D()) return;
+        const d = depth.current;
+        d.flight = null;
+        d.k = 1;
+        d.orbit = { ...d.orbit, ...o };
+        invalidate();
+      },
     };
     api.current = impl;
     return () => {
       if (api.current === impl) api.current = null;
     };
-  }, [api, cam, engine, gl, invalidate]);
+  }, [api, cam, engine, gl, invalidate, h]);
+
+  // Tilting in starts from exactly what the flat camera shows; tilting out lands back on it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the 3D helpers read only refs
+  useEffect(() => {
+    const d = depth.current;
+    if (threeD === d.on) return;
+    const { width, height } = live.current.size;
+    flight.current = null;
+    if (threeD) {
+      if (d.k === 0)
+        d.orbit = {
+          tx: cam.position.x,
+          ty: cam.position.y,
+          tz: 0,
+          yaw: 0,
+          pitch: 0,
+          dist: distForZoom(cam.zoom, height),
+        };
+      d.on = true;
+      place(persp, d.orbit, width, height);
+      set({ camera: persp });
+      engine.set3D(true);
+      const selected = useMap.getState().selected.at(-1);
+      if (selected && live.current.layout.placed.has(selected)) h.fly3D(selected);
+      else h.fit3D([...live.current.layout.placed.keys()], true);
+    } else {
+      d.on = false;
+      const o = d.orbit;
+      const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomForDist(o.dist, height)));
+      const flat: Orbit = {
+        tx: o.tx,
+        ty: o.ty,
+        tz: 0,
+        yaw: 0,
+        pitch: 0,
+        dist: distForZoom(zoom, height),
+      };
+      h.orbitFly(flat, 0, TILT_MS, () => {
+        cam.position.set(flat.tx, flat.ty, 100);
+        cam.zoom = zoom;
+        cam.left = -width / 2;
+        cam.right = width / 2;
+        cam.top = height / 2;
+        cam.bottom = -height / 2;
+        cam.updateProjectionMatrix();
+        set({ camera: cam });
+        engine.set3D(false);
+      });
+    }
+    invalidate();
+  }, [threeD]);
 
   useFrame(() => {
     const now = performance.now();
+    const d = depth.current;
+    if (d.flight) {
+      const f3 = d.flight;
+      const t = f3.ms === 0 ? 1 : Math.min(1, (now - f3.start) / f3.ms);
+      const k = ease(t);
+      d.orbit = blend(f3.from, f3.to, k);
+      d.k = f3.k0 + (f3.k1 - f3.k0) * k;
+      if (t >= 1) {
+        d.flight = null;
+        f3.done?.();
+      }
+    }
+    if (d.on || d.k > 0 || d.flight) {
+      place(persp, d.orbit, size.width, size.height);
+      engine.setSpread(ease(d.k));
+      engine.setCut(h.cutOf());
+      const zoom = zoomForDist(d.orbit.dist, size.height);
+      const all = Number.POSITIVE_INFINITY;
+      const animating = engine.frame(now, {
+        zoom,
+        depth: true,
+        minX: -all,
+        maxX: all,
+        minY: -all,
+        maxY: all,
+      });
+      useMap.getState().setZoom(Math.round(zoom * 100) / 100);
+      if (animating || d.flight) invalidate();
+      return;
+    }
+    engine.setSpread(0);
+    engine.setCut(1e9);
     const f = flight.current;
     if (f) {
       const t = Math.min(1, (now - f.start) / f.ms);
@@ -264,7 +524,7 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
 
   useEffect(() => {
     const el = gl.domElement;
-    let drag: { x: number; y: number; moved: boolean; id: number } | null = null;
+    let drag: { x: number; y: number; moved: boolean; id: number; pan: boolean } | null = null;
     const apply = () => {
       cam.updateProjectionMatrix();
       invalidate();
@@ -275,8 +535,56 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       const sy = clientY - r.top - r.height / 2;
       return { x: cam.position.x + sx / cam.zoom, y: -(cam.position.y - sy / cam.zoom) };
     };
+    const inside = (q: { x: number; y: number }[], x: number, y: number) => {
+      let sign = 0;
+      for (let i = 0; i < 4; i++) {
+        const a = q[i];
+        const b = q[(i + 1) % 4];
+        if (!a || !b) return false;
+        const c = Math.sign((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x));
+        if (c === 0) continue;
+        if (sign === 0) sign = c;
+        else if (c !== sign) return false;
+      }
+      return true;
+    };
+    /** In 3D: the nearest badge or node whose projected quad holds the pointer. */
+    const hit3D = (clientX: number, clientY: number): { id: string; badge: boolean } | null => {
+      const cut = h.cutOf();
+      let best: { id: string; badge: boolean } | null = null;
+      let bestDist = Number.POSITIVE_INFINITY;
+      const consider = (
+        id: string,
+        badge: boolean,
+        x: number,
+        y: number,
+        w: number,
+        ht: number,
+        z: number,
+      ) => {
+        if (z > cut + 60) return;
+        const q = h.quadOf(x, y, w, ht, z);
+        if (!q || !inside(q, clientX, clientY)) return;
+        const dist = persp.position.distanceTo(corner.set(x + w / 2, -(y + ht / 2), z));
+        // Badges sit on their node, so they win ties with it.
+        if (dist - (badge ? 1 : 0) < bestDist) {
+          bestDist = dist - (badge ? 1 : 0);
+          best = { id, badge };
+        }
+      };
+      for (const b of live.current.scene.badges) {
+        const c = engine.badgeAt(b.id);
+        if (c) consider(b.id, true, c[0] - b.hw, c[1] - b.r, b.hw * 2, b.r * 2, engine.zOf(b.id));
+      }
+      for (const v of live.current.scene.nodes) {
+        const r = engine.rectOf(v.id);
+        if (r) consider(v.id, false, r.x, r.y, r.w, r.h, engine.zOf(v.id));
+      }
+      return best;
+    };
     /** What is under the pointer: a badge, a node, or nothing. */
     const hitAt = (clientX: number, clientY: number): { id: string; badge: boolean } | null => {
+      if (depth.current.on) return hit3D(clientX, clientY);
       const p = toLayout(clientX, clientY);
       for (const b of live.current.scene.badges) {
         const c = engine.badgeAt(b.id);
@@ -290,9 +598,12 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
     };
 
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 && e.button !== 1) return;
+      const d3 = depth.current.on;
+      if (e.button !== 0 && e.button !== 1 && !(d3 && e.button === 2)) return;
       flight.current = null;
-      drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+      if (d3) depth.current.flight = null;
+      const panning = d3 && (e.button !== 0 || e.shiftKey);
+      drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId, pan: panning };
       el.setPointerCapture(e.pointerId);
     };
     const onMove = (e: PointerEvent) => {
@@ -303,6 +614,20 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
         if (!drag.moved) useMap.getState().hover(null);
         drag.moved = true;
         el.style.cursor = "grabbing";
+        if (depth.current.on) {
+          const d = depth.current;
+          d.orbit = drag.pan
+            ? pan(d.orbit, dx, dy, live.current.size.height)
+            : {
+                ...d.orbit,
+                yaw: d.orbit.yaw - dx * 0.004,
+                pitch: clampPitch(d.orbit.pitch - dy * 0.004),
+              };
+          drag.x = e.clientX;
+          drag.y = e.clientY;
+          invalidate();
+          return;
+        }
         cam.position.x -= dx / cam.zoom;
         cam.position.y += dy / cam.zoom;
         drag.x = e.clientX;
@@ -330,6 +655,10 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
     const onLeave = () => useMap.getState().hover(null);
     const onDouble = (e: MouseEvent) => {
       const hit = hitAt(e.clientX, e.clientY);
+      if (depth.current.on) {
+        if (hit) h.fly3D(hit.id, true);
+        return;
+      }
       // A single click already opened a collapsed node; double-click closes an open one.
       if (hit && !hit.badge && !useMap.getState().collapsed.has(hit.id)) {
         const layout = live.current.layout;
@@ -344,6 +673,27 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       const mouseWheel =
         e.deltaMode === 1 ||
         (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
+      if (depth.current.on) {
+        const d = depth.current;
+        d.flight = null;
+        const step = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+        const l = live.current.layout;
+        if (l.view === "stack" && !e.ctrlKey && !e.metaKey) {
+          // Scrolling dives down through the floors, never past the top or bottom one.
+          const floors = l.planes ?? [];
+          const bottom = Math.min(0, ...floors.map((f) => f.z));
+          d.orbit = { ...d.orbit, tz: Math.min(0, Math.max(bottom, d.orbit.tz - step * 1.6)) };
+        } else if (e.ctrlKey || e.metaKey || mouseWheel) {
+          d.orbit = {
+            ...d.orbit,
+            dist: clampDist(d.orbit.dist * Math.exp(step * (e.ctrlKey ? 0.01 : 0.0015))),
+          };
+        } else {
+          d.orbit = pan(d.orbit, -e.deltaX, -e.deltaY, live.current.size.height);
+        }
+        invalidate();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || mouseWheel) {
         const before = toLayout(e.clientX, e.clientY);
         const step = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
@@ -359,7 +709,11 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       apply();
     };
 
+    const onMenu = (e: MouseEvent) => {
+      if (depth.current.on) e.preventDefault();
+    };
     el.style.cursor = "grab";
+    el.addEventListener("contextmenu", onMenu);
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
@@ -368,6 +722,7 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
     el.addEventListener("dblclick", onDouble);
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
+      el.removeEventListener("contextmenu", onMenu);
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
@@ -376,7 +731,7 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       el.removeEventListener("dblclick", onDouble);
       el.removeEventListener("wheel", onWheel);
     };
-  }, [gl, cam, engine, invalidate]);
+  }, [gl, cam, engine, invalidate, h, persp]);
 
   return null;
 }

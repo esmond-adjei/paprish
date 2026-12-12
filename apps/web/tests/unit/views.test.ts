@@ -4,7 +4,8 @@ import { sample } from "@/lib/sample";
 import { COLUMNS, layoutArgument } from "@/views/argument";
 import { layoutCitations } from "@/views/citations";
 import { closedAtDepth, layoutLayers } from "@/views/layers";
-import type { Placed } from "@/views/types";
+import { LEVEL_NAMES, layoutStack, SOURCES } from "@/views/stack";
+import { LIFT, type Placed } from "@/views/types";
 
 const index = indexGraph(sample);
 const overlap = (a: Placed, b: Placed) =>
@@ -81,5 +82,48 @@ describe("citation context", () => {
     expect(lowestOwn).toBeLessThan(highestPrior);
     expect(layout.notes.some((n) => n.text.startsWith("This paper"))).toBe(true);
     expect(noOverlaps(layout.placed)).toBe(true);
+  });
+});
+
+describe("depth stack", () => {
+  const { layout } = layoutStack(index, { hideFailed: false });
+  const placed = [...layout.placed.values()];
+
+  it("puts each depth on its own floor, the main claim on top and source sentences at the bottom", () => {
+    expect(layout.placed.size).toBe(sample.nodes.length);
+    for (const p of placed) expect(p.z).toBe(-p.depth * LIFT.stack);
+    const deepest = Math.max(...placed.map((p) => p.depth));
+    const floors = layout.planes ?? [];
+    expect(floors).toHaveLength(deepest + 2);
+    expect(floors[0]?.z).toBeCloseTo(0);
+    expect(floors.at(-1)?.z).toBe(-(deepest + 1) * LIFT.stack);
+    const labels = layout.notes.filter((n) => n.key.startsWith("floor:")).map((n) => n.text);
+    expect(labels[0]).toBe(LEVEL_NAMES[0]);
+    expect(labels.at(-1)).toBe(SOURCES);
+    expect(layout.notes.filter((n) => n.key.startsWith("source:")).length).toBeGreaterThan(20);
+  });
+
+  it("links every child one floor below its parent, and no two topics on a floor overlap", () => {
+    for (const [a, b] of layout.links) {
+      const pa = layout.placed.get(a);
+      const pb = layout.placed.get(b);
+      expect((pa?.depth ?? 0) + 1).toBe(pb?.depth);
+    }
+    for (let d = 0; d <= Math.max(...placed.map((p) => p.depth)); d++)
+      expect(noOverlaps(new Map(placed.filter((p) => p.depth === d).map((p) => [p.id, p])))).toBe(
+        true,
+      );
+  });
+
+  it("keeps every topic inside its floor", () => {
+    for (const p of placed) {
+      const f = layout.planes?.find((pl) => pl.z === p.z);
+      expect(f).toBeDefined();
+      if (!f) continue;
+      expect(p.x).toBeGreaterThanOrEqual(f.x);
+      expect(p.x + p.w).toBeLessThanOrEqual(f.x + f.w);
+      expect(p.y).toBeGreaterThanOrEqual(f.y);
+      expect(p.y + p.h).toBeLessThanOrEqual(f.y + f.h);
+    }
   });
 });

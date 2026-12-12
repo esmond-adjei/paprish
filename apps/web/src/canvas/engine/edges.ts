@@ -21,6 +21,22 @@ export interface Anchor {
 }
 
 type Point = [number, number];
+type ZOf = (id: string) => number;
+
+/** Lines test against the topics' depth in 3D but never hide one another. */
+export function setLineDepth(m: ShaderMaterial, on: boolean) {
+  m.depthTest = on;
+  m.depthWrite = false;
+}
+
+function straight(a: Anchor, b: Anchor, segments = SEGMENTS): Point[] {
+  const from: Point = [a.x + a.w / 2, a.y + a.h / 2];
+  const to: Point = [b.x + b.w / 2, b.y + b.h / 2];
+  return Array.from({ length: segments + 1 }, (_, i): Point => {
+    const t = i / segments;
+    return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+  });
+}
 
 /** Cubic with horizontal tangents between two points, in layout space. */
 export function cubic(a: Point, b: Point, segments = SEGMENTS): Point[] {
@@ -127,6 +143,7 @@ export function curvePoints(a: Anchor, b: Anchor): Point[] {
 
 const ribbonVertex = /* glsl */ `
 attribute vec2 aCenter;
+attribute float aZ;
 attribute vec2 aNormal;
 attribute float aSide;
 attribute float aWidth;
@@ -138,7 +155,7 @@ void main() {
   float hw = max(aWidth * 0.5, 0.6 / uZoom);
   vec2 p = aCenter + aNormal * aSide * hw;
   vColor = aColor;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, aZ, 1.0);
 }`;
 
 const ribbonFragment = /* glsl */ `
@@ -170,10 +187,11 @@ export class RibbonMesh {
     this.mesh.renderOrder = 1;
   }
 
-  set(ribbons: readonly Ribbon[], rectOf: (id: string) => Placed | undefined) {
+  set(ribbons: readonly Ribbon[], rectOf: (id: string) => Placed | undefined, zOf: ZOf) {
     const perRibbon = (SEGMENTS + 1) * 2;
     const n = ribbons.length * perRibbon;
     const center = new Float32Array(n * 2);
+    const zs = new Float32Array(n);
     const normal = new Float32Array(n * 2);
     const side = new Float32Array(n);
     const width = new Float32Array(n);
@@ -187,6 +205,8 @@ export class RibbonMesh {
       const dir = b.side === -1 ? -1 : 1;
       const pts = r.elbow ? elbowPoints(a, b) : cubic(outAnchor(a, dir), inAnchor(b));
       tmp.set(r.color);
+      const za = zOf(r.from);
+      const zb = zOf(r.to);
       const base = v;
       pts.forEach((pt, i) => {
         const prev = pts[Math.max(0, i - 1)] as Point;
@@ -199,6 +219,7 @@ export class RibbonMesh {
         const w = r.w0 + (r.w1 - r.w0) * (i / SEGMENTS);
         for (const s of [-1, 1]) {
           center.set(pt, v * 2);
+          zs[v] = za + (zb - za) * (i / SEGMENTS);
           normal.set([-ty, tx], v * 2);
           side[v] = s;
           width[v] = w;
@@ -213,6 +234,7 @@ export class RibbonMesh {
     }
     const g = this.mesh.geometry;
     g.setAttribute("aCenter", new BufferAttribute(center, 2));
+    g.setAttribute("aZ", new BufferAttribute(zs, 1));
     g.setAttribute("aNormal", new BufferAttribute(normal, 2));
     g.setAttribute("aSide", new BufferAttribute(side, 1));
     g.setAttribute("aWidth", new BufferAttribute(width, 1));
@@ -283,7 +305,7 @@ export class RelationMesh {
     this.lines.renderOrder = 3;
   }
 
-  set(relations: readonly Relation[], rectOf: (id: string) => Anchor | undefined) {
+  set(relations: readonly Relation[], rectOf: (id: string) => Anchor | undefined, zOf: ZOf) {
     const verts = relations.length * (SEGMENTS + 2) * 2;
     const pos = new Float32Array(verts * 3);
     const dist = new Float32Array(verts);
@@ -294,18 +316,21 @@ export class RelationMesh {
       const a = rectOf(e.from);
       const b = rectOf(e.to);
       if (!a || !b) continue;
-      const pts = e.vertical ? verticalPoints(a, b) : curvePoints(a, b);
+      const pts = e.thread ? straight(a, b) : e.vertical ? verticalPoints(a, b) : curvePoints(a, b);
       tmp.set(e.color);
+      const za = zOf(e.from);
+      const zb = zOf(e.to);
+      const zAt = (i: number) => za + (zb - za) * (i / SEGMENTS);
       let d = 0;
       for (let i = 0; i < SEGMENTS; i++) {
         const p = pts[i] as Point;
         const q = pts[i + 1] as Point;
         const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        for (const [pt, dd] of [
-          [p, d],
-          [q, d + len],
+        for (const [pt, dd, z] of [
+          [p, d, zAt(i)],
+          [q, d + len, zAt(i + 1)],
         ] as const) {
-          pos.set([pt[0], -pt[1], 0], v * 3);
+          pos.set([pt[0], -pt[1], z], v * 3);
           dist[v] = dd;
           color.set([tmp.r, tmp.g, tmp.b, e.alpha], v * 4);
           dash[v] = DASH[e.dash];
@@ -325,7 +350,7 @@ export class RelationMesh {
             tip[1] - uy * ARROW - ux * ARROW * 0.55 * s,
           ];
           for (const pt of [tip, wing]) {
-            pos.set([pt[0], -pt[1], 0], v * 3);
+            pos.set([pt[0], -pt[1], zb], v * 3);
             dist[v] = 0;
             color.set([tmp.r, tmp.g, tmp.b, e.alpha], v * 4);
             dash[v] = 0;

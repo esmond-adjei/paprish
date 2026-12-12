@@ -44,10 +44,13 @@ export interface Item {
   y: number;
   screenConstant: boolean;
   letterSpacing: number;
+  z?: number;
 }
 
 export interface Viewport {
   zoom: number;
+  /** A 3D camera: every topic at full text, nothing culled by the 2D window. */
+  depth?: boolean;
   minX: number;
   maxX: number;
   minY: number;

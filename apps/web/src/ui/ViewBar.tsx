@@ -14,10 +14,11 @@ const DEPTHS = [
   { label: "Sources", depth: Number.POSITIVE_INFINITY, quotes: true },
 ];
 
-/** Switches between the four ways of drawing the paper; the layers view adds how deep to open. */
+/** Switches between the ways of drawing the paper and into 3D; the layers view adds how deep to open. */
 export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayout | null }) {
   const view = useMap((s) => s.view);
   const quotes = useMap((s) => s.quotes);
+  const threeD = useMap((s) => s.threeD);
   const collapsed = useMap((s) => s.collapsed);
   const primary = useMap((s) => s.selected.at(-1) ?? null);
   const missing = primary && layout?.view === view && !layout.placed.has(primary);
@@ -42,6 +43,22 @@ export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayo
           </button>
         ))}
       </fieldset>
+      <button
+        type="button"
+        aria-pressed={threeD}
+        title="3D (D)"
+        className={`${seg} border border-line bg-surface`}
+        onClick={() => useMap.getState().setThreeD(!threeD)}
+      >
+        3D
+      </button>
+      {threeD && (
+        <p className="border border-line bg-surface px-3 py-1.5 text-[13px] text-muted">
+          {view === "stack"
+            ? "Scroll to dive. Drag to turn, right-drag to move, Ctrl and scroll to zoom. R resets."
+            : "Drag to turn, right-drag to move, scroll to zoom. R resets."}
+        </p>
+      )}
       {view === "layers" && (
         <fieldset className="flex border border-line bg-surface">
           <legend className="sr-only">How deep</legend>

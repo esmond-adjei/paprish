@@ -32,6 +32,8 @@ const ABOUT: Record<ViewId, string> = {
   argument: "Evidence on the left feeds methods and claims, which feed the thesis on the right.",
   citations:
     "The work this paper draws on, by theme and year, under the paper's own contributions.",
+  stack:
+    "Each level of the paper on its own floor: the main claim on top, source sentences at the bottom. Scroll to dive down.",
 };
 
 function count(index: GraphIndex, id: string): number {

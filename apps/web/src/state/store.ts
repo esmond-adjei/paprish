@@ -24,6 +24,8 @@ export interface MapState {
   view: ViewId;
   /** The layers view shows each topic's source sentence. */
   quotes: boolean;
+  /** Perspective camera you orbit; the depth stack exists only here. */
+  threeD: boolean;
   /** The map's current layout, for panels that show map details outside the map. */
   layout: ViewLayout | null;
   load: (graphKey: string, collapsed: Set<string>, opts?: { allEdges?: boolean }) => void;
@@ -41,12 +43,14 @@ export interface MapState {
   setZoom: (zoom: number) => void;
   setView: (view: ViewId) => void;
   setQuotes: (quotes: boolean) => void;
+  setThreeD: (on: boolean) => void;
 }
 
 export const useMap = create<MapState>()((set) => ({
   graphKey: null,
   view: "mind",
   quotes: false,
+  threeD: false,
   layout: null,
   selected: [],
   hovered: null,
@@ -105,9 +109,18 @@ export const useMap = create<MapState>()((set) => ({
   setZoom: (zoom) => set((s) => (s.zoom === zoom ? s : { zoom })),
   setView: (view) => {
     localStorage.setItem(VIEW_KEY, view);
-    set({ view, hovered: null });
+    set((s) => ({ view, hovered: null, threeD: s.threeD || view === "stack" }));
   },
   setQuotes: (quotes) => set({ quotes }),
+  setThreeD: (on) =>
+    set((s) => {
+      // Flattened, the depth stack becomes the layers view it is drawn from.
+      if (!on && s.view === "stack") {
+        localStorage.setItem(VIEW_KEY, "layers");
+        return { threeD: false, view: "layers", hovered: null };
+      }
+      return { threeD: on, hovered: null };
+    }),
 }));
 
 export const VIEW_KEY = "paprish.view";

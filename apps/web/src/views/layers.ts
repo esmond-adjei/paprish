@@ -1,7 +1,7 @@
 import { wrapLines } from "@/canvas/engine/text";
 import { type GraphIndex, isFailed } from "@/lib/graph";
 import { measureNode, type Role, roleOf } from "./mind/style";
-import { bounds, type Laid, type Note, type Placed } from "./types";
+import { bounds, type Laid, LIFT, type Note, type Placed } from "./types";
 
 const INDENT = 34;
 const GAP: Record<Role, number> = { central: 18, main: 10, sub: 6 };
@@ -50,6 +50,7 @@ export function layoutLayers(index: GraphIndex, opts: LayersOptions): Laid {
       role,
       side: 1,
       depth,
+      z: -depth * LIFT.layers,
       parent,
       branch,
       kids: kids.length,
@@ -76,6 +77,7 @@ export function layoutLayers(index: GraphIndex, opts: LayersOptions): Laid {
         font: "serif",
         tone: "muted",
         anchorX: "left",
+        z: -depth * LIFT.layers,
       });
       y += 6 + wrapped.length * QUOTE.size * QUOTE.lineHeight + 4;
     }

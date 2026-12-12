@@ -58,7 +58,7 @@ export class TextLayer {
       }
       t.color = it.color;
       t.fillOpacity = it.alpha;
-      t.position.set(it.x, -it.y, 0);
+      t.position.set(it.x, -it.y, it.z ?? 0);
       if (it.screenConstant) {
         t.scale.setScalar(1 / zoom);
         t.position.x += it.nudge[0] / zoom;

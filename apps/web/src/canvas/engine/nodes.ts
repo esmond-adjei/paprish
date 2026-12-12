@@ -7,7 +7,7 @@ import {
   ShaderMaterial,
 } from "three";
 import { UNDERLINE } from "@/views/mind/style";
-import type { Badge, NodeVisual } from "../scene";
+import type { Badge, Floor, NodeVisual } from "../scene";
 
 const KIND = { box: 0, underline: 1, badge: 2 } as const;
 const RING = { none: 0, neighbour: 1, selected: 2 } as const;
@@ -18,8 +18,11 @@ attribute vec4 iFill;
 attribute vec3 iStroke;
 attribute vec4 iStyle;
 attribute float iFlags;
+attribute float iZ;
 uniform float uZoom;
 uniform float uPadPx;
+uniform float uCut;
+varying float vFade;
 varying vec2 vPx;
 varying vec2 vOuter;
 varying vec2 vInner;
@@ -40,7 +43,9 @@ void main() {
   vStroke = iStroke;
   vStyle = iStyle;
   vFlags = iFlags;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(world.x, -world.y, 0.0, 1.0);
+  // Floors above the camera's dive fade out of the way.
+  vFade = 1.0 - smoothstep(uCut, uCut + 120.0, iZ);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(world.x, -world.y, iZ, 1.0);
 }`;
 
 const fragment = /* glsl */ `
@@ -55,6 +60,7 @@ varying vec4 vFill;
 varying vec3 vStroke;
 varying vec4 vStyle;
 varying float vFlags;
+varying float vFade;
 
 float sdRound(vec2 p, vec2 b, float r) {
   vec2 q = abs(p) - b + r;
@@ -113,6 +119,7 @@ void main() {
     if (m > 0.0) col = vec4(mix(col.rgb, uAccent, m), max(col.a, m * (ring > 1.5 ? 1.0 : 0.7)));
   }
 
+  col.a *= vFade;
   if (col.a <= 0.003) discard;
   gl_FragColor = vec4(col.rgb, col.a * alpha);
 }`;
@@ -131,6 +138,7 @@ const INSTANCED: [name: string, size: number][] = [
   ["iStroke", 3],
   ["iStyle", 4],
   ["iFlags", 1],
+  ["iZ", 1],
 ];
 
 function makeGeometry(capacity: number, from?: InstancedBufferGeometry): InstancedBufferGeometry {
@@ -161,6 +169,7 @@ export class NodeMesh {
     uPadPx: { value: 6 },
     uUnderline: { value: UNDERLINE },
     uAccent: { value: new Color() },
+    uCut: { value: 1e9 },
   };
 
   constructor() {
@@ -224,12 +233,45 @@ export class NodeMesh {
     this.mesh.geometry.instanceCount = total;
   }
 
-  /** Node rects first, then badge rects, in the order given to setStyles. */
-  setRects(rects: Float32Array, count: number) {
+  /** Translucent floors with a dashed edge, for the depth stack. */
+  setFloors(floors: readonly Floor[]) {
+    this.ensure(floors.length);
+    const f = this.attr("iFill").array as Float32Array;
+    const s = this.attr("iStroke").array as Float32Array;
+    const st = this.attr("iStyle").array as Float32Array;
+    const fl = this.attr("iFlags").array as Float32Array;
+    floors.forEach((p, i) => {
+      rgb(p.fill, f, i * 4);
+      f[i * 4 + 3] = 0.055;
+      rgb(p.stroke, s, i * 3);
+      st.set([1, 1, 28, KIND.box], i * 4);
+      fl[i] = 0;
+    });
+    for (const n of ["iFill", "iStroke", "iStyle", "iFlags"]) this.attr(n).needsUpdate = true;
+    this.nodeCount = floors.length;
+    this.mesh.geometry.instanceCount = floors.length;
+  }
+
+  /** Node rects first, then badge rects, in the order given to setStyles; heights alongside. */
+  setRects(rects: Float32Array, zs: Float32Array, count: number) {
     this.ensure(count);
     const attr = this.attr("iRect");
     (attr.array as Float32Array).set(rects.subarray(0, count * 4));
     attr.needsUpdate = true;
+    const z = this.attr("iZ");
+    (z.array as Float32Array).set(zs.subarray(0, count));
+    z.needsUpdate = true;
+  }
+
+  setCut(z: number) {
+    this.uniforms.uCut.value = z;
+  }
+
+  /** 3D draws in depth order with a depth buffer; 2D draws in a fixed order without one. */
+  setDepth(on: boolean, write: boolean, order: number) {
+    this.mesh.material.depthTest = on;
+    this.mesh.material.depthWrite = on && write;
+    this.mesh.renderOrder = order;
   }
 
   get nodes() {

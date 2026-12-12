@@ -36,3 +36,42 @@ test.each([
     expect(contrast(edge, fill), `${key} outline on its fill`).toBeGreaterThanOrEqual(2);
   }
 });
+
+const block = (opener: string) =>
+  new Map(
+    [...(css.split(opener)[1]?.split("}")[0] ?? "").matchAll(/--([\w-]+): (#\w{6})/g)].map((m) => [
+      m[1] ?? "",
+      m[2] ?? "",
+    ]),
+  );
+const light = block('[data-theme="light"] {');
+const dark = block('\n[data-theme="dark"] {');
+
+test("the system dark theme matches the chosen dark theme", () => {
+  expect([...block(':root:not([data-theme="light"]) {')]).toEqual([...dark]);
+});
+
+const BACKGROUNDS = ["g1", "g2", "g3", "g4", "accent-pale"];
+
+test.each([
+  ["light", light],
+  ["dark", dark],
+])("%s tokens meet WCAG AA contrast", (_, t) => {
+  const c = (a: string, b: string) => contrast(t.get(a) ?? "", t.get(b) ?? "");
+  for (const bg of BACKGROUNDS) {
+    for (const text of ["g8", "g9", "g10", "g11"]) {
+      expect(c(text, bg), `${text} text on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  for (const bg of ["g1", "g2", "g3"]) {
+    expect(c("accent", bg), `link on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    expect(c("g7", bg), `icons and control edges on ${bg}`).toBeGreaterThanOrEqual(3);
+  }
+  expect(c("on-accent", "accent"), "label on a primary button").toBeGreaterThanOrEqual(4.5);
+  expect(c("on-accent", "accent-hover"), "label on a hovered primary").toBeGreaterThanOrEqual(4.5);
+  for (const tone of ["danger", "success", "warning"]) {
+    for (const bg of ["g1", "g2", `${tone}-pale`]) {
+      expect(c(tone, bg), `${tone} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});

@@ -41,7 +41,7 @@ from paprish_pipeline.extract.render import Part, render_document, split_parts
 log = structlog.get_logger()
 
 PIPELINE_VERSION = "0.3.0"
-PROMPT_VERSION = "2026-12-12.1"
+PROMPT_VERSION = "2026-12-12.2"
 
 Report = Callable[[str, float, str], Awaitable[None]]
 

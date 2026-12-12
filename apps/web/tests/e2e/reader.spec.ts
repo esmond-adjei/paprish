@@ -260,6 +260,8 @@ test.describe("asking about the paper", () => {
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
     await answer.getByRole("button", { name: "Source 1, page 2" }).click();
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
+    await expect(page.locator(".mark-focus").first()).toBeVisible();
+    await expect(page.locator(".mark-focus")).toHaveCount(0, { timeout: 4000 });
 
     await answer.getByRole("button", { name: "Keep as note" }).click();
     await expect(answer.getByRole("status")).toHaveText("Kept as a note on page 2");

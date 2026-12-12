@@ -252,7 +252,7 @@ export function Reader({
     const first = goTo?.boxes[0];
     if (!view || !first) return;
     view.goTo(first.page, first.y0);
-    view.flash();
+    view.focus(goTo.boxes);
   }, [view, goTo]);
 
   const toggleSidebar = useCallback((open: boolean) => {

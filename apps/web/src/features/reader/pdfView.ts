@@ -49,7 +49,8 @@ export class PdfView {
   private readonly layers = new Map<number, HTMLDivElement>();
   private marks: Mark[] = [];
   private active: string | null = null;
-  private flashUntil = 0;
+  private focused: BBox[] = [];
+  private focusTimer = 0;
   private terms: Term[] = [];
   private notHere: BBox[] = [];
   private readonly termUses = new Map<number, { term: Term; boxes: BBox[] }[]>();
@@ -265,8 +266,14 @@ export class PdfView {
     );
   }
 
-  flash() {
-    this.flashUntil = performance.now() + FLASH_MS;
+  /** Lights up a passage for a moment, so the eye finds what a link pointed at. */
+  focus(boxes: BBox[]) {
+    this.focused = boxes;
+    window.clearTimeout(this.focusTimer);
+    this.focusTimer = window.setTimeout(() => {
+      this.focused = [];
+      for (const n of this.layers.keys()) this.draw(n);
+    }, FLASH_MS);
     for (const n of this.layers.keys()) this.draw(n);
   }
 
@@ -280,7 +287,6 @@ export class PdfView {
       layer.className = "mark-layer";
       this.layers.set(n, layer);
     }
-    const flash = performance.now() < this.flashUntil;
     const cells: HTMLElement[] = [];
     const place = (b: BBox) =>
       `left:calc(${b.x0}px*var(--mark-scale));top:calc(${b.y0}px*var(--mark-scale));width:calc(${b.x1 - b.x0}px*var(--mark-scale));height:calc(${b.y1 - b.y0}px*var(--mark-scale));`;
@@ -291,11 +297,18 @@ export class PdfView {
         if (b.page !== n) continue;
         const el = document.createElement("div");
         const active = m.id === this.active;
-        el.className = `mark mark-${m.kind}${active ? " mark-active" : ""}${active && flash ? " mark-flash" : ""}`;
+        el.className = `mark mark-${m.kind}${active ? " mark-active" : ""}`;
         el.dataset.mark = m.id;
         el.style.cssText = `${place(b)}--mark:${m.colour};--edge:${m.edge}`;
         cells.push(el);
       }
+    }
+    for (const b of this.focused) {
+      if (b.page !== n) continue;
+      const el = document.createElement("div");
+      el.className = "mark-focus";
+      el.style.cssText = place(b);
+      cells.push(el);
     }
     for (const use of this.termUses.get(n) ?? []) {
       for (const b of use.boxes) {

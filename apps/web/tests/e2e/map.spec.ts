@@ -229,3 +229,85 @@ test.describe("mind map", () => {
     await expect(page.getByTestId("hint")).toHaveCount(0);
   });
 });
+
+test.describe("other views", () => {
+  test.beforeEach(async ({ page }) => {
+    await openMap(page);
+  });
+
+  const views = (page: Page) => page.getByTestId("views");
+  const inside = async (page: Page, id: string) => {
+    const c = await centreOf(page, id);
+    const box = await canvas(page).boundingBox();
+    return Boolean(
+      box && c.x > box.x && c.x < box.x + box.width && c.y > box.y && c.y < box.y + box.height,
+    );
+  };
+
+  test("each view redraws the same topics and keeps the selection in sight", async ({ page }) => {
+    const m1 = await centreOf(page, "m1");
+    await page.mouse.click(m1.x, m1.y);
+    await expect.poll(async () => (await probe(page)).selected).toEqual(["m1"]);
+
+    for (const [key, view, label] of [
+      ["2", "layers", "Layers"],
+      ["3", "argument", "Argument"],
+      ["4", "citations", "Citations"],
+    ] as const) {
+      await page.keyboard.press(key);
+      await expect.poll(async () => (await probe(page)).view).toBe(view);
+      await expect(views(page).getByRole("button", { name: label })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect((await probe(page)).selected).toEqual(["m1"]);
+      await settle(page);
+      expect(await inside(page, "m1")).toBe(true);
+    }
+
+    await page.reload();
+    await page.waitForFunction(() => Boolean((window as HookWindow).__paprish?.layout));
+    await expect.poll(async () => (await probe(page)).view).toBe("citations");
+    await views(page).getByRole("button", { name: "Mind map" }).click();
+    await expect.poll(async () => (await probe(page)).view).toBe("mind");
+  });
+
+  test("layers open level by level, down to the source sentences", async ({ page }) => {
+    await views(page).getByRole("button", { name: "Layers" }).click();
+    await expect(page.getByRole("button", { name: "Main points" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const top = (await probe(page)).placed;
+    await page.getByRole("button", { name: "Details" }).click();
+    await expect.poll(async () => (await probe(page)).placed).toBeGreaterThan(top);
+    expect((await probe(page)).notes).toBe(0);
+    await page.getByRole("button", { name: "Sources" }).click();
+    await expect.poll(async () => (await probe(page)).notes).toBeGreaterThan(20);
+    await page.getByRole("button", { name: "Main points" }).click();
+    await expect.poll(async () => (await probe(page)).collapsed).toContain("p0");
+    expect((await probe(page)).placed).toBe(top);
+  });
+
+  test("a topic outside the view says so, and arrow keys follow the layout", async ({ page }) => {
+    const l1 = await centreOf(page, "l1");
+    await page.mouse.click(l1.x, l1.y);
+    await page.keyboard.press("4");
+    const note = page.getByRole("status").filter({ hasText: "not part of this view" });
+    await expect(note).toBeVisible();
+    await page.keyboard.press("1");
+    await expect(note).toHaveCount(0);
+
+    await page.keyboard.press("3");
+    await expect.poll(async () => (await probe(page)).view).toBe("argument");
+    await page.evaluate(() => (window as HookWindow).__paprish?.store.getState().select("g0"));
+    await canvas(page).focus();
+    await page.keyboard.press("ArrowLeft");
+    const picked = (await probe(page)).selected[0] ?? "";
+    const type = await page.evaluate(
+      (id) => (window as HookWindow).__paprish?.index.byId.get(id)?.type,
+      picked,
+    );
+    expect(type).toMatch(/claim|limitation|question/);
+  });
+});

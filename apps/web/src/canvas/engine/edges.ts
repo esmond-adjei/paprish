@@ -1,8 +1,16 @@
 import { BufferAttribute, BufferGeometry, Color, LineSegments, Mesh, ShaderMaterial } from "three";
-import type { Placed } from "@/views/mind/layout";
-import { type DashStyle, inAnchor, outAnchor, type Relation, type Ribbon } from "../scene";
+import type { Placed } from "@/views/types";
+import {
+  type DashStyle,
+  inAnchor,
+  outAnchor,
+  type Relation,
+  type Ribbon,
+  type Rule,
+} from "../scene";
 
 const SEGMENTS = 20;
+const ARROW = 8;
 const DASH: Record<DashStyle, number> = { solid: 0, dashed: 1, dotted: 2, dashdot: 3 };
 
 export interface Anchor {
@@ -32,15 +40,88 @@ export function cubic(a: Point, b: Point, segments = SEGMENTS): Point[] {
   return out;
 }
 
+/** Bottom of the upper box to the top of the lower one, with vertical tangents; side by side falls back to a curve. */
+export function verticalPoints(a: Anchor, b: Anchor, segments = SEGMENTS): Point[] {
+  const down = b.y >= a.y + a.h;
+  const up = a.y >= b.y + b.h;
+  if (!down && !up) return curvePoints(a, b);
+  const from: Point = [a.x + a.w / 2, down ? a.y + a.h : a.y];
+  const to: Point = [b.x + b.w / 2, down ? b.y : b.y + b.h];
+  const bend = (to[1] - from[1]) / 2;
+  const out: Point[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const u = 1 - t;
+    const x =
+      u * u * u * from[0] + 3 * u * u * t * from[0] + 3 * u * t * t * to[0] + t * t * t * to[0];
+    const y =
+      u * u * u * from[1] +
+      3 * u * u * t * (from[1] + bend) +
+      3 * u * t * t * (to[1] - bend) +
+      t * t * t * to[1];
+    out.push([x, y]);
+  }
+  return out;
+}
+
+/** A cubic that bulges out to `reach` on the right, from one right edge to another. */
+function loop(a: Point, b: Point, reach: number, segments = SEGMENTS): Point[] {
+  const out: Point[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const u = 1 - t;
+    const x = u * u * u * a[0] + 3 * u * u * t * reach + 3 * u * t * t * reach + t * t * t * b[0];
+    const y = u * u * u * a[1] + 3 * u * u * t * a[1] + 3 * u * t * t * b[1] + t * t * t * b[1];
+    out.push([x, y]);
+  }
+  return out;
+}
+
+/** Down from under the parent, then right into the child, as an indented list draws it; resampled to `segments`. */
+export function elbowPoints(a: Placed, b: Placed, segments = SEGMENTS): Point[] {
+  const x0 = a.x + ELBOW_INDENT;
+  const [x1, y1] = inAnchor(b);
+  const y0 = a.y + a.h;
+  const r = Math.min(8, Math.abs(y1 - y0), Math.abs(x1 - x0));
+  const path: Point[] = [
+    [x0, y0],
+    [x0, y1 - r],
+  ];
+  for (let i = 1; i <= 4; i++) {
+    const t = (i / 4) * (Math.PI / 2);
+    path.push([x0 + r - r * Math.cos(t), y1 - r + r * Math.sin(t)]);
+  }
+  path.push([x1, y1]);
+  const lengths = path
+    .slice(1)
+    .map((p, i) => Math.hypot(p[0] - (path[i]?.[0] ?? 0), p[1] - (path[i]?.[1] ?? 0)));
+  const total = lengths.reduce((s, l) => s + l, 0) || 1;
+  const out: Point[] = [];
+  for (let k = 0; k <= segments; k++) {
+    let want = (k / segments) * total;
+    let i = 0;
+    while (i < lengths.length - 1 && want > (lengths[i] ?? 0)) want -= lengths[i++] ?? 0;
+    const p = path[i] as Point;
+    const q = path[i + 1] as Point;
+    const t = (lengths[i] ?? 0) > 0 ? want / (lengths[i] ?? 1) : 0;
+    out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+  }
+  return out;
+}
+
+/** How far right of its parent's left edge an indented child's line drops. */
+export const ELBOW_INDENT = 14;
+
 /** Curve between the facing sides of two node boxes, for relations. */
 export function curvePoints(a: Anchor, b: Anchor): Point[] {
-  const ac = a.x + a.w / 2;
-  const bc = b.x + b.w / 2;
-  const right = bc >= ac;
+  // Boxes stacked in one column join with a loop out to the right, never through each other.
+  if (a.x < b.x + b.w + 40 && b.x < a.x + a.w + 40) {
+    const out = Math.max(a.x + a.w, b.x + b.w);
+    return loop([a.x + a.w, a.y + a.h / 2], [b.x + b.w, b.y + b.h / 2], out + 36);
+  }
+  const right = b.x + b.w / 2 >= a.x + a.w / 2;
   const from: Point = [right ? a.x + a.w : a.x, a.y + a.h / 2];
   const to: Point = [right ? b.x : b.x + b.w, b.y + b.h / 2];
-  if (Math.abs(from[0] - to[0]) < 40)
-    return cubic([a.x + a.w, a.y + a.h / 2], [b.x + b.w, b.y + b.h / 2]);
   return cubic(from, to);
 }
 
@@ -104,7 +185,7 @@ export class RibbonMesh {
       const b = rectOf(r.to);
       if (!a || !b) continue;
       const dir = b.side === -1 ? -1 : 1;
-      const pts = cubic(outAnchor(a, dir), inAnchor(b));
+      const pts = r.elbow ? elbowPoints(a, b) : cubic(outAnchor(a, dir), inAnchor(b));
       tmp.set(r.color);
       const base = v;
       pts.forEach((pt, i) => {
@@ -203,7 +284,7 @@ export class RelationMesh {
   }
 
   set(relations: readonly Relation[], rectOf: (id: string) => Anchor | undefined) {
-    const verts = relations.length * SEGMENTS * 2;
+    const verts = relations.length * (SEGMENTS + 2) * 2;
     const pos = new Float32Array(verts * 3);
     const dist = new Float32Array(verts);
     const color = new Float32Array(verts * 4);
@@ -213,7 +294,7 @@ export class RelationMesh {
       const a = rectOf(e.from);
       const b = rectOf(e.to);
       if (!a || !b) continue;
-      const pts = curvePoints(a, b);
+      const pts = e.vertical ? verticalPoints(a, b) : curvePoints(a, b);
       tmp.set(e.color);
       let d = 0;
       for (let i = 0; i < SEGMENTS; i++) {
@@ -232,6 +313,26 @@ export class RelationMesh {
         }
         d += len;
       }
+      if (e.arrow) {
+        const tip = pts[SEGMENTS] as Point;
+        const back = pts[SEGMENTS - 2] as Point;
+        const len = Math.hypot(tip[0] - back[0], tip[1] - back[1]) || 1;
+        const ux = (tip[0] - back[0]) / len;
+        const uy = (tip[1] - back[1]) / len;
+        for (const s of [-1, 1]) {
+          const wing: Point = [
+            tip[0] - ux * ARROW + uy * ARROW * 0.55 * s,
+            tip[1] - uy * ARROW - ux * ARROW * 0.55 * s,
+          ];
+          for (const pt of [tip, wing]) {
+            pos.set([pt[0], -pt[1], 0], v * 3);
+            dist[v] = 0;
+            color.set([tmp.r, tmp.g, tmp.b, e.alpha], v * 4);
+            dash[v] = 0;
+            v++;
+          }
+        }
+      }
     }
     const g = this.lines.geometry;
     g.setAttribute("position", new BufferAttribute(pos, 3));
@@ -243,6 +344,50 @@ export class RelationMesh {
 
   setZoom(zoom: number) {
     this.uniforms.uZoom.value = zoom;
+  }
+
+  dispose() {
+    this.lines.geometry.dispose();
+    this.lines.material.dispose();
+  }
+}
+
+/** Lane dividers and axes: plain straight lines under everything else. */
+export class RuleMesh {
+  readonly lines: LineSegments<BufferGeometry, ShaderMaterial>;
+
+  constructor() {
+    this.lines = new LineSegments(
+      new BufferGeometry(),
+      new ShaderMaterial({
+        vertexShader: lineVertex,
+        fragmentShader: lineFragment,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { uZoom: { value: 1 } },
+      }),
+    );
+    this.lines.frustumCulled = false;
+    this.lines.renderOrder = 0;
+  }
+
+  set(rules: readonly Rule[]) {
+    const n = rules.length * 2;
+    const pos = new Float32Array(n * 3);
+    const color = new Float32Array(n * 4);
+    rules.forEach((r, i) => {
+      const [x0, y0, x1, y1] = r.points;
+      tmp.set(r.color);
+      pos.set([x0, -y0, 0, x1, -y1, 0], i * 6);
+      color.set([tmp.r, tmp.g, tmp.b, 1, tmp.r, tmp.g, tmp.b, 1], i * 8);
+    });
+    const g = this.lines.geometry;
+    g.setAttribute("position", new BufferAttribute(pos, 3));
+    g.setAttribute("aDist", new BufferAttribute(new Float32Array(n), 1));
+    g.setAttribute("aColor", new BufferAttribute(color, 4));
+    g.setAttribute("aDash", new BufferAttribute(new Float32Array(n), 1));
+    g.setDrawRange(0, n);
   }
 
   dispose() {

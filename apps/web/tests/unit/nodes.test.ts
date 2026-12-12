@@ -13,6 +13,7 @@ const visual = (i: number): NodeVisual => ({
     side: 1,
     depth: 2,
     parent: null,
+    kids: 0,
     hiddenChildren: 0,
     role: "sub",
     branch: "b",

@@ -4,6 +4,35 @@ import { branchKey, branchVar } from "@/canvas/palette";
 import type { GraphIndex } from "@/lib/graph";
 import { useMap } from "@/state/store";
 import { mindChildren, mindPivot } from "@/views/mind/layout";
+import type { ViewId } from "@/views/types";
+
+const LINE: Record<string, string> = {
+  solid: "border-t-[1.5px] border-solid",
+  dashed: "border-t-[1.5px] border-dashed",
+  dotted: "border-t-2 border-dotted",
+};
+
+const RELATIONS: Partial<Record<ViewId, [style: string, text: string][]>> = {
+  argument: [
+    ["solid", "Supports, or builds on: the arrow points at what it backs"],
+    ["dashed", "Contradicts"],
+    ["dotted", "Illustrates"],
+  ],
+  citations: [
+    ["solid", "Builds on"],
+    ["dashed", "Departs from"],
+    ["dotted", "Compared with"],
+  ],
+};
+
+const ABOUT: Record<ViewId, string> = {
+  mind: "The main claim in the centre, its branches around it.",
+  layers:
+    "The whole paper as an outline, from the main claim down to the sentences each topic came from.",
+  argument: "Evidence on the left feeds methods and claims, which feed the thesis on the right.",
+  citations:
+    "The work this paper draws on, by theme and year, under the paper's own contributions.",
+};
 
 function count(index: GraphIndex, id: string): number {
   return (index.children.get(id) ?? []).reduce((s, c) => s + 1 + count(index, c), 0);
@@ -19,7 +48,7 @@ const Row = ({ mark, children }: { mark: React.ReactNode; children: React.ReactN
 );
 
 /** Explains every mark on the map, and holds the one filter M1 has. */
-export function KeyPanel({ index }: { index: GraphIndex }) {
+export function KeyPanel({ index, view }: { index: GraphIndex; view: ViewId }) {
   const open = useMap((s) => s.panel === "key");
   const hideFailed = useMap((s) => s.hideFailed);
   if (!open) return null;
@@ -31,7 +60,22 @@ export function KeyPanel({ index }: { index: GraphIndex }) {
       className="absolute top-2 right-3 z-40 w-80 border border-line-strong bg-surface p-4 text-[14px] text-body"
       data-testid="key"
     >
-      <h2 className="eyebrow mb-3">Branches</h2>
+      <p className="mb-4 text-[14px] text-body">{ABOUT[view]}</p>
+      {RELATIONS[view] && (
+        <>
+          <h2 className="eyebrow mb-3">Arrows</h2>
+          <ul className="mb-5 space-y-2">
+            {RELATIONS[view]?.map(([style, text]) => (
+              <Row key={text} mark={<span className={`w-10 border-muted ${LINE[style]}`} />}>
+                {text}
+              </Row>
+            ))}
+          </ul>
+        </>
+      )}
+      <h2 className="eyebrow mb-3">
+        {view === "mind" || view === "layers" ? "Branches" : "Colours"}
+      </h2>
       <ul className="space-y-1.5">
         {branches.map((b) => {
           const n = index.byId.get(b);

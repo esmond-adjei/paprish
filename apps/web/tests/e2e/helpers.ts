@@ -9,6 +9,8 @@ export interface Probe {
   selected: string[];
   collapsed: string[];
   hovered: string | null;
+  view: string;
+  notes: number;
 }
 
 /** Reads state through the window.__paprish test hook. */
@@ -24,6 +26,8 @@ export async function probe(page: Page): Promise<Probe> {
       selected: s.selected,
       collapsed: [...s.collapsed],
       hovered: s.hovered,
+      view: p.layout?.view ?? "",
+      notes: p.layout?.notes.length ?? 0,
     };
   });
 }

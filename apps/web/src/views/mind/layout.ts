@@ -1,5 +1,7 @@
 import type { GraphIndex } from "@/lib/graph";
 import { isFailed } from "@/lib/graph";
+import { closedAtDepth } from "../layers";
+import { bounds, type Placed, type ViewLayout } from "../types";
 import type { Role } from "./style";
 
 /** Horizontal gap from a parent to its children, by the parent's role. */
@@ -11,29 +13,6 @@ export interface Size {
   w: number;
   h: number;
   role: Role;
-}
-
-export interface Placed {
-  id: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  role: Role;
-  side: -1 | 0 | 1;
-  depth: number;
-  parent: string | null;
-  /** The pivot's child this node descends from; its colour is the branch colour. */
-  branch: string | null;
-  hiddenChildren: number;
-}
-
-export interface MindLayout {
-  pivot: string;
-  placed: Map<string, Placed>;
-  links: [parent: string, child: string][];
-  width: number;
-  height: number;
 }
 
 export interface MindOptions {
@@ -60,14 +39,9 @@ export function mindChildren(
   });
 }
 
-/** Main topics start closed, so the first screen is the centre and its branches. */
+/** Main topics start closed, so the first screen is the centre and its branches; prior work included, for the layers view. */
 export function defaultCollapsed(index: GraphIndex): Set<string> {
-  const pivot = mindPivot(index);
-  return new Set(
-    mindChildren(index, pivot, { hideFailed: false }).filter(
-      (b) => mindChildren(index, b, { hideFailed: false }).length,
-    ),
-  );
+  return closedAtDepth(index, 1);
 }
 
 function countDescendants(index: GraphIndex, id: string, hideFailed: boolean): number {
@@ -77,7 +51,7 @@ function countDescendants(index: GraphIndex, id: string, hideFailed: boolean): n
   return total;
 }
 
-export function layoutMind(index: GraphIndex, opts: MindOptions): MindLayout {
+export function layoutMind(index: GraphIndex, opts: MindOptions): ViewLayout {
   const pivot = mindPivot(index);
   const placed = new Map<string, Placed>();
   const links: [string, string][] = [];
@@ -114,6 +88,7 @@ export function layoutMind(index: GraphIndex, opts: MindOptions): MindLayout {
       depth: parent.depth + 1,
       parent: parent.id,
       branch,
+      kids: mindChildren(index, id, opts).length,
       hiddenChildren: opts.collapsed.has(id) ? countDescendants(index, id, opts.hideFailed) : 0,
     };
     placed.set(id, me);
@@ -140,6 +115,7 @@ export function layoutMind(index: GraphIndex, opts: MindOptions): MindLayout {
     depth: 0,
     parent: null,
     branch: null,
+    kids: mindChildren(index, pivot, opts).length,
     hiddenChildren: opts.collapsed.has(pivot) ? countDescendants(index, pivot, opts.hideFailed) : 0,
   };
   placed.set(pivot, root);
@@ -163,17 +139,18 @@ export function layoutMind(index: GraphIndex, opts: MindOptions): MindLayout {
     }
   }
 
-  let minX = 0;
-  let maxX = 0;
-  let minY = 0;
-  let maxY = 0;
-  for (const p of placed.values()) {
-    minX = Math.min(minX, p.x);
-    maxX = Math.max(maxX, p.x + p.w);
-    minY = Math.min(minY, p.y);
-    maxY = Math.max(maxY, p.y + p.h);
-  }
-  return { pivot, placed, links, width: maxX - minX, height: maxY - minY };
+  return {
+    view: "mind",
+    pivot,
+    placed,
+    links,
+    ...bounds(placed.values()),
+    vertical: false,
+    elbow: false,
+    relations: "selection",
+    notes: [],
+    rules: [],
+  };
 }
 
 /**

@@ -5,8 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { OrthographicCamera } from "three";
 import type { GraphIndex } from "@/lib/graph";
 import { useMap } from "@/state/store";
-import type { MindLayout } from "@/views/mind/layout";
-import { mindChildren } from "@/views/mind/layout";
+import type { ViewLayout } from "@/views/types";
 import { type MapApi, useMapApi } from "./api";
 import { Engine } from "./engine/engine";
 import { loadMeasureFonts } from "./engine/fonts";
@@ -23,7 +22,7 @@ export interface Insets {
 
 interface StageProps {
   index: GraphIndex;
-  layout: MindLayout;
+  layout: ViewLayout;
   scene: Scene;
   palette: Palette;
   insets: Insets;
@@ -70,7 +69,7 @@ type Camera = OrthographicCamera;
 type FlightRef = { current: Flight | null };
 interface Live {
   index: GraphIndex;
-  layout: MindLayout;
+  layout: ViewLayout;
   pick: PickIndex;
   scene: Scene;
   size: { width: number; height: number };
@@ -78,9 +77,9 @@ interface Live {
 }
 
 /** Opens a collapsed node, or closes an open one, and asks the workspace to frame the result. */
-function toggle(index: GraphIndex, id: string) {
-  const { collapsed, hideFailed, toggleCollapsed, frameBranch } = useMap.getState();
-  if (!mindChildren(index, id, { hideFailed }).length) return;
+function toggle(layout: ViewLayout, id: string) {
+  const { collapsed, toggleCollapsed, frameBranch } = useMap.getState();
+  if (!layout.placed.get(id)?.kids) return;
   const opening = collapsed.has(id);
   toggleCollapsed(id);
   if (opening) frameBranch(id);
@@ -91,7 +90,7 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
   const cam = camera as Camera;
   const api = useMapApi();
   const flight = useRef<Flight | null>(null);
-  const shownLayout = useRef<MindLayout | null>(null);
+  const shownLayout = useRef<ViewLayout | null>(null);
   const flown = useRef(0);
   const engine = useMemo(() => new Engine(() => invalidate()), [invalidate]);
   const pick = useMemo(() => new PickIndex(layout.placed.values()), [layout]);
@@ -129,11 +128,18 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
   useEffect(() => {
     const first = shownLayout.current === null;
     const changed = shownLayout.current !== layout;
+    const newView = !first && shownLayout.current?.view !== layout.view;
     shownLayout.current = layout;
     engine.setScene(scene, changed, changed && !first && !reducedMotion(), performance.now());
     if (first) frame(cam, live.current, flight, invalidate, [...layout.placed.keys()], false);
+    else if (newView) {
+      // Another view puts the topics elsewhere: follow the selection there, or show the whole view.
+      const selected = useMap.getState().selected.at(-1);
+      if (selected && layout.placed.has(selected)) api.current?.flyTo(selected);
+      else frame(cam, live.current, flight, invalidate, [...layout.placed.keys()], true);
+    }
     invalidate();
-  }, [engine, scene, layout, cam, invalidate]);
+  }, [engine, scene, layout, cam, invalidate, api]);
 
   // Camera moves that depend on a new layout run here, after the canvas has that layout.
   useEffect(() => {
@@ -316,9 +322,9 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       const hit = hitAt(e.clientX, e.clientY);
       const store = useMap.getState();
       if (!hit) return store.select(null);
-      if (hit.badge) return toggle(live.current.index, hit.id);
+      if (hit.badge) return toggle(live.current.layout, hit.id);
       store.select(hit.id, { additive: e.shiftKey });
-      if (!e.shiftKey && store.collapsed.has(hit.id)) toggle(live.current.index, hit.id);
+      if (!e.shiftKey && store.collapsed.has(hit.id)) toggle(live.current.layout, hit.id);
     };
     const onLeave = () => useMap.getState().hover(null);
     const onDouble = (e: MouseEvent) => {
@@ -327,7 +333,7 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       if (hit && !hit.badge && !useMap.getState().collapsed.has(hit.id)) {
         const layout = live.current.layout;
         if (layout.links.some(([a]) => a === hit.id) && hit.id !== layout.pivot)
-          toggle(live.current.index, hit.id);
+          toggle(live.current.layout, hit.id);
       }
     };
     const onWheel = (e: WheelEvent) => {

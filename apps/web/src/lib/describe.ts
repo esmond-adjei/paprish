@@ -9,11 +9,11 @@ const STATUS: Record<string, string> = {
 };
 
 /** The sentence the live region reads, e.g. "Result, 28.4 BLEU English to German, verified". */
-export function announce(n: Node, shown = true): string {
+export function announce(n: Node, shown = true, where = "the mind map"): string {
   const parts = [TYPE_LABEL[n.type], n.label];
   const status = n.verification?.status && STATUS[n.verification.status];
   if (status && !n.synthetic) parts.push(status);
-  if (!shown) parts.push("not shown in the mind map");
+  if (!shown) parts.push(`not shown in ${where}`);
   return parts.join(", ");
 }
 

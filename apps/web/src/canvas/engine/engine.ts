@@ -1,10 +1,10 @@
 import { Group } from "three";
-import type { Placed } from "@/views/mind/layout";
+import type { Placed } from "@/views/types";
 import { declutter, type Label, nodeBox } from "../declutter";
 import type { Palette } from "../palette";
 import { type Badge, badgeCentre, type NodeVisual, type Scene } from "../scene";
 import { tierOf } from "../tiers";
-import { RelationMesh, RibbonMesh } from "./edges";
+import { RelationMesh, RibbonMesh, RuleMesh } from "./edges";
 import { NodeMesh } from "./nodes";
 import { type Item, nodeItems, type Viewport } from "./text";
 import { TextLayer } from "./textLayer";
@@ -18,8 +18,18 @@ export class Engine {
   private nodeMesh = new NodeMesh();
   private ribbons = new RibbonMesh();
   private relations = new RelationMesh();
+  private rules = new RuleMesh();
   private text: TextLayer;
-  private scene: Scene = { nodes: [], badges: [], ribbons: [], relations: [], focus: null };
+  private scene: Scene = {
+    nodes: [],
+    badges: [],
+    ribbons: [],
+    relations: [],
+    notes: [],
+    rules: [],
+    relationsBehind: false,
+    focus: null,
+  };
   private current = new Map<string, Placed>();
   private from = new Map<string, Placed>();
   private tweenStart = -1;
@@ -28,7 +38,7 @@ export class Engine {
   private textDirty = true;
 
   constructor(onTextSynced: () => void) {
-    this.group.add(this.ribbons.mesh, this.nodeMesh.mesh, this.relations.lines);
+    this.group.add(this.rules.lines, this.ribbons.mesh, this.nodeMesh.mesh, this.relations.lines);
     this.text = new TextLayer(this.group, onTextSynced);
   }
 
@@ -57,6 +67,8 @@ export class Engine {
     }
     this.scene = scene;
     this.nodeMesh.setStyles(scene.nodes, scene.badges);
+    this.rules.set(scene.rules);
+    this.relations.lines.renderOrder = scene.relationsBehind ? 1.5 : 3;
     this.writeGeometry();
     this.textDirty = true;
   }
@@ -135,7 +147,29 @@ export class Engine {
       });
     }
     if (!far) for (const b of this.scene.badges) items.push(this.badgeItem(b));
-    return far ? declutter(labels, view.zoom, boxes) : items;
+    const m = 400 / view.zoom;
+    const notes = this.scene.notes
+      .filter((n) => n.y > view.minY - m && n.y < view.maxY + m)
+      .map(
+        (n): Item => ({
+          key: `note:${n.key}`,
+          font: n.font,
+          text: n.text,
+          size: n.size,
+          lineHeight: n.lineHeight ?? 1.3,
+          align: n.anchorX,
+          color: n.color,
+          alpha: 1,
+          x: n.x,
+          y: n.y,
+          screenConstant: false,
+          letterSpacing: 0,
+          anchorX: n.anchorX,
+          anchorY: "top",
+          nudge: [0, 0],
+        }),
+      );
+    return [...(far ? declutter(labels, view.zoom, boxes) : items), ...notes];
   }
 
   private badgeItem(b: Badge): Item {
@@ -185,6 +219,7 @@ export class Engine {
     this.nodeMesh.dispose();
     this.ribbons.dispose();
     this.relations.dispose();
+    this.rules.dispose();
   }
 }
 

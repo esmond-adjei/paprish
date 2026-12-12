@@ -110,7 +110,7 @@ function PdfPanel(_: IDockviewPanelProps) {
 function DetailsPanel(_: IDockviewPanelProps) {
   const p = usePanels();
   const selected = useMap((s) => s.selected.length > 0);
-  const layout = useMap((s) => s.mindLayout);
+  const layout = useMap((s) => s.layout);
   if (!p.index) return <PanelEmpty>Topic details appear here once the paper has a map.</PanelEmpty>;
   if (!selected)
     return <PanelEmpty>Select a topic on the map or a highlight in the PDF.</PanelEmpty>;

@@ -1,5 +1,5 @@
-import type { Placed } from "@/views/mind/layout";
 import { DOT_ROOM, ROLES } from "@/views/mind/style";
+import type { Placed } from "@/views/types";
 import { type NodeVisual, outAnchor } from "../scene";
 import { FAR_LABEL_IMPORTANCE, tierOf } from "../tiers";
 

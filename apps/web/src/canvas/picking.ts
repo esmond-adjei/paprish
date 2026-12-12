@@ -1,4 +1,4 @@
-import type { Placed } from "@/views/mind/layout";
+import type { Placed } from "@/views/types";
 
 const CELL = 512;
 

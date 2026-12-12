@@ -22,7 +22,7 @@ describe("mind map layout", () => {
 
   it("opens on the centre and its branches, each closed with a count of what is inside", () => {
     const collapsed = defaultCollapsed(index);
-    expect([...collapsed].sort()).toEqual(["a1", "k1", "l1", "m1", "r1"]);
+    expect([...collapsed].sort()).toEqual(["a1", "k1", "l1", "m1", "p0", "r1"]);
     const layout = mind(index, collapsed);
     expect(layout.placed.size).toBe(1 + MAIN.length);
     expect(layout.placed.get("r1")?.hiddenChildren).toBe(7);

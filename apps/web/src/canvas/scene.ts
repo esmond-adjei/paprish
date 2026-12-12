@@ -1,9 +1,8 @@
 import type { GraphIndex } from "@/lib/graph";
 import { isUnverified } from "@/lib/graph";
 import type { Edge } from "@/types/papergraph";
-import type { MindLayout, Placed } from "@/views/mind/layout";
-import { mindChildren } from "@/views/mind/layout";
 import { ROLES } from "@/views/mind/style";
+import type { Note, Placed, ViewLayout } from "@/views/types";
 import { branchKey, type Palette } from "./palette";
 
 export type NodeKind = "box" | "underline";
@@ -51,6 +50,7 @@ export interface Ribbon {
   alpha: number;
   w0: number;
   w1: number;
+  elbow: boolean;
 }
 
 export interface Relation {
@@ -60,6 +60,17 @@ export interface Relation {
   color: string;
   alpha: number;
   dash: DashStyle;
+  arrow: boolean;
+  vertical: boolean;
+}
+
+export interface PageNote extends Note {
+  color: string;
+}
+
+export interface Rule {
+  points: [number, number, number, number];
+  color: string;
 }
 
 export const EDGE_STYLE: Record<Edge["type"], { dash: DashStyle; strength: number }> = {
@@ -78,7 +89,7 @@ const BADGE_R = 10;
 
 export interface SceneInput {
   index: GraphIndex;
-  layout: MindLayout;
+  layout: ViewLayout;
   lines: ReadonlyMap<string, { lines: string[] }>;
   palette: Palette;
   selected: readonly string[];
@@ -92,6 +103,10 @@ export interface Scene {
   badges: Badge[];
   ribbons: Ribbon[];
   relations: Relation[];
+  notes: PageNote[];
+  rules: Rule[];
+  /** Relations pass behind topics when every one is drawn, so they never cover a label. */
+  relationsBehind: boolean;
   focus: Set<string> | null;
 }
 
@@ -113,7 +128,7 @@ export function badgeCentre(p: Placed): [number, number] {
   return [x + side * (BADGE_R + 3), y];
 }
 
-function pathToPivot(layout: MindLayout, id: string): string[] {
+function pathToPivot(layout: ViewLayout, id: string): string[] {
   const out: string[] = [];
   for (let cur: string | null = id; cur !== null; cur = layout.placed.get(cur)?.parent ?? null)
     out.push(cur);
@@ -169,10 +184,8 @@ export function buildScene(input: SceneInput): Scene {
       branchLine: central ? p.ink : colour.line,
     });
 
-    const hasKids =
-      mindChildren(index, rect.id, { hideFailed: input.hideFailed ?? true }).length > 0;
     const showCollapse =
-      hasKids && expanded.has(rect.id) && (isSel || rect.id === hovered) && !central;
+      rect.kids > 0 && expanded.has(rect.id) && (isSel || rect.id === hovered) && !central;
     if (rect.hiddenChildren > 0 || showCollapse) {
       const [x, y] = badgeCentre(rect);
       badges.push({
@@ -203,11 +216,13 @@ export function buildScene(input: SceneInput): Scene {
       alpha: focus && !onPath && !(focus.has(a) && focus.has(b)) ? DIM : 1,
       w0: width[0] ?? 2,
       w1: width[1] ?? 2,
+      elbow: layout.elbow,
     });
   }
 
   const relations: Relation[] = [];
   const seen = new Set<string>();
+  const everyRelation = layout.relations === "all";
   const addRelation = (e: Edge, color: string, alpha: number) => {
     if (e.type === "contains" || seen.has(e.id)) return;
     if (!layout.placed.has(e.source) || !layout.placed.has(e.target)) return;
@@ -219,6 +234,8 @@ export function buildScene(input: SceneInput): Scene {
       color,
       alpha,
       dash: EDGE_STYLE[e.type].dash,
+      arrow: everyRelation,
+      vertical: layout.vertical,
     });
   };
   for (const id of sel) {
@@ -226,7 +243,13 @@ export function buildScene(input: SceneInput): Scene {
       addRelation(e, p.accent, EDGE_STYLE[e.type].strength * (0.45 + 0.55 * (e.confidence ?? 1)));
     }
   }
-  if (allEdges) for (const e of index.graph.edges) addRelation(e, p.lineStrong, focus ? DIM : 0.7);
+  if (allEdges || everyRelation)
+    for (const e of index.graph.edges) {
+      const touches = focus?.has(e.source) && focus.has(e.target);
+      addRelation(e, everyRelation ? p.icon : p.lineStrong, focus && !touches ? DIM * 0.6 : 0.75);
+    }
 
-  return { nodes, badges, ribbons, relations, focus };
+  const notes = layout.notes.map((n) => ({ ...n, color: n.tone === "ink" ? p.ink : p.muted }));
+  const rules = layout.rules.map((points) => ({ points, color: p.line }));
+  return { nodes, badges, ribbons, relations, notes, rules, relationsBehind: everyRelation, focus };
 }

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PaperGraph } from "@/types/papergraph";
-import type { MindLayout, Placed, Size } from "./layout";
+import type { Placed, ViewLayout } from "../types";
+import type { Size } from "./layout";
 import type { LayoutRequest } from "./layout.worker";
 
 interface Reply {
@@ -24,7 +25,7 @@ export function useMindLayout(
 ) {
   const [worker, setWorker] = useState<Worker | null>(null);
   const latest = useRef(0);
-  const [layout, setLayout] = useState<MindLayout | null>(null);
+  const [layout, setLayout] = useState<ViewLayout | null>(null);
 
   useEffect(() => {
     if (!sizes) return;
@@ -33,11 +34,17 @@ export function useMindLayout(
       const r = event.data;
       if (r.id !== latest.current) return;
       setLayout({
+        view: "mind",
         pivot: r.pivot,
         placed: new Map(r.placed.map((p) => [p.id, p])),
         links: r.links,
         width: r.width,
         height: r.height,
+        vertical: false,
+        elbow: false,
+        relations: "selection",
+        notes: [],
+        rules: [],
       });
     };
     w.postMessage({ kind: "init", graph, sizes: [...sizes] } satisfies LayoutRequest);

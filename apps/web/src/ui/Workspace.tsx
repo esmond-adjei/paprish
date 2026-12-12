@@ -9,12 +9,17 @@ import { buildScene } from "@/canvas/scene";
 import { announce } from "@/lib/describe";
 import { ancestors, type GraphIndex, indexGraph } from "@/lib/graph";
 import type { HookWindow } from "@/lib/testHook";
-import { primarySelection, useMap } from "@/state/store";
+import { primarySelection, useMap, VIEW_KEY } from "@/state/store";
 import type { PaperGraph, SourceSpan } from "@/types/papergraph";
+import { layoutArgument } from "@/views/argument";
+import { layoutCitations } from "@/views/citations";
+import { layoutLayers } from "@/views/layers";
 import { defaultCollapsed, mindChildren, mindPivot } from "@/views/mind/layout";
 import { type Direction, importanceOrder, step } from "@/views/mind/navigate";
 import { measureMind } from "@/views/mind/style";
 import { useMindLayout } from "@/views/mind/useMindLayout";
+import { spatialStep } from "@/views/navigate";
+import { type Laid, VIEWS, type ViewId } from "@/views/types";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { Hint } from "./Hint";
 import { HoverCard } from "./HoverCard";
@@ -24,6 +29,7 @@ import { Outline } from "./Outline";
 import { SearchPalette } from "./SearchPalette";
 import { TopBar } from "./TopBar";
 import { useTheme } from "./useTheme";
+import { ViewBar } from "./ViewBar";
 import { ZoomControls } from "./ZoomControls";
 
 const Stage = dynamic(() => import("@/canvas/Stage").then((m) => m.Stage), { ssr: false });
@@ -33,6 +39,13 @@ const ARROWS: Record<string, Direction> = {
   ArrowRight: "right",
   ArrowUp: "up",
   ArrowDown: "down",
+};
+
+const ROLE_DESCRIPTION: Record<ViewId, string> = {
+  mind: "mind map",
+  layers: "depth layers",
+  argument: "argument graph",
+  citations: "citation context",
 };
 
 const OUTLINE_W = 320;
@@ -85,8 +98,19 @@ export function MapPane({
   const framing = useMap((s) => s.framing);
   const outlineOpen = useMap((s) => s.outlineOpen) && !detachedOutline;
   const primary = useMap(primarySelection);
+  const view = useMap((s) => s.view);
+  const quotes = useMap((s) => s.quotes);
   const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(null);
-  const layout = useMindLayout(graph, sizes, collapsed, hideFailed, ready);
+  const mind = useMindLayout(graph, sizes, collapsed, hideFailed, ready);
+  // The other views lay out in linear time on the main thread, where text can be measured exactly.
+  const other = useMemo((): Laid | null => {
+    if (!sizes || !ready || view === "mind") return null;
+    if (view === "layers") return layoutLayers(index, { collapsed, hideFailed, quotes });
+    if (view === "argument") return layoutArgument(index, { hideFailed });
+    return layoutCitations(index, { hideFailed });
+  }, [view, index, collapsed, hideFailed, quotes, sizes, ready]);
+  const layout = view === "mind" ? mind : (other?.layout ?? null);
+  const lines = view === "mind" ? sizes : (other?.lines ?? null);
   const api = useRef<MapApi | null>(null);
   const [message, setMessage] = useState("");
   const drawerOpen = selected.length > 0 && !detachedDetails;
@@ -116,6 +140,11 @@ export function MapPane({
   }, [graphKey, index, bench]);
 
   useEffect(() => {
+    const saved = localStorage.getItem(VIEW_KEY);
+    if (!bench && VIEWS.some((v) => v.id === saved)) useMap.getState().setView(saved as ViewId);
+  }, [bench]);
+
+  useEffect(() => {
     let alive = true;
     setSizes(null);
     loadMeasureFonts().then(() => {
@@ -143,11 +172,11 @@ export function MapPane({
 
   const scene = useMemo(
     () =>
-      layout && palette && sizes
+      layout && palette && lines
         ? buildScene({
             index,
             layout,
-            lines: sizes,
+            lines,
             palette,
             selected,
             hovered,
@@ -155,7 +184,7 @@ export function MapPane({
             allEdges,
           })
         : null,
-    [index, layout, sizes, palette, selected, hovered, hideFailed, allEdges],
+    [index, layout, lines, palette, selected, hovered, hideFailed, allEdges],
   );
 
   useEffect(() => {
@@ -166,12 +195,14 @@ export function MapPane({
 
   useEffect(() => {
     const n = primary ? index.byId.get(primary) : undefined;
-    setMessage(n ? announce(n, reachable.has(n.id)) : "");
-  }, [primary, index, reachable]);
+    if (!n) return setMessage("");
+    const shown = view === "mind" ? reachable.has(n.id) : Boolean(layout?.placed.has(n.id));
+    setMessage(announce(n, shown, `the ${ROLE_DESCRIPTION[view]} view`));
+  }, [primary, index, reachable, view, layout]);
 
   useEffect(() => {
     (window as HookWindow).__paprish = { api, store: useMap, layout, index };
-    useMap.setState({ mindLayout: layout });
+    useMap.setState({ layout });
   }, [layout, index]);
 
   useEffect(() => {
@@ -183,7 +214,10 @@ export function MapPane({
         return;
       }
       if (typing(e.target)) return;
-      if (e.key === "/" && !store.panel) {
+      const chosen = VIEWS.find((v) => v.key === e.key);
+      if (chosen && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        store.setView(chosen.id);
+      } else if (e.key === "/" && !store.panel) {
         e.preventDefault();
         store.setPanel("search");
       } else if (e.key === "Escape") {
@@ -209,7 +243,11 @@ export function MapPane({
     if (dir) {
       e.preventDefault();
       if (!current || !layout.placed.has(current)) return select(layout.pivot);
-      return select(step(index, layout, current, dir));
+      return select(
+        layout.view === "mind"
+          ? step(index, layout, current, dir)
+          : spatialStep(layout, current, dir),
+      );
     }
     switch (e.key) {
       case "Tab": {
@@ -225,11 +263,7 @@ export function MapPane({
         }
         return;
       case " ":
-        if (
-          current &&
-          mindChildren(index, current, { hideFailed }).length &&
-          current !== layout.pivot
-        ) {
+        if (current && layout.placed.get(current)?.kids && current !== layout.pivot) {
           e.preventDefault();
           const opening = store.collapsed.has(current);
           store.toggleCollapsed(current);
@@ -257,8 +291,8 @@ export function MapPane({
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas region takes keys for map navigation
           tabIndex={0}
           role="application"
-          aria-label="Mind map. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom."
-          aria-roledescription="mind map"
+          aria-label={`${VIEWS.find((v) => v.id === view)?.label}. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom, 1 to 4 change the view.`}
+          aria-roledescription={ROLE_DESCRIPTION[view]}
           onKeyDown={onCanvasKey}
           data-testid="canvas"
         >
@@ -304,6 +338,13 @@ export function MapPane({
         )}
 
         <div
+          className="pointer-events-none absolute top-0 z-10 p-3"
+          style={{ left: insets.left, right: insets.right }}
+        >
+          <ViewBar index={index} layout={layout} />
+        </div>
+
+        <div
           className="pointer-events-none absolute top-0 z-10 flex flex-col justify-end p-3"
           style={{ left: insets.left, right: insets.right, bottom: insets.bottom }}
           data-testid="free-area"
@@ -317,7 +358,7 @@ export function MapPane({
           </div>
         </div>
 
-        <KeyPanel index={index} />
+        <KeyPanel index={index} view={view} />
         <HoverCard index={index} />
         <SearchPalette index={index} />
         <p aria-live="polite" className="sr-only" data-testid="live">

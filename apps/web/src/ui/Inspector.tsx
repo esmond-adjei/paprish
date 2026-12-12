@@ -7,7 +7,7 @@ import { branchOf, EDGE_LABEL, type GraphIndex, isUnverified, TYPE_LABEL } from 
 import { useChat } from "@/reader/chatStore";
 import { primarySelection, useMap } from "@/state/store";
 import type { Edge, Node, SourceSpan } from "@/types/papergraph";
-import type { MindLayout } from "@/views/mind/layout";
+import type { ViewLayout } from "@/views/types";
 import { nodeColour } from "./colour";
 
 const H3 = ({ children }: { children: string }) => (
@@ -21,7 +21,7 @@ export function Inspector({
   onOpenSource,
 }: {
   index: GraphIndex;
-  layout: MindLayout | null;
+  layout: ViewLayout | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
 }) {
   const id = useMap(primarySelection);
@@ -226,7 +226,9 @@ export function Inspector({
           <p className="mt-6 text-[13px] text-muted">
             {n.verification?.status === "failed"
               ? "Hidden on the map because it failed verification. Turn it on under Key."
-              : "Not drawn on the mind map. Prior work belongs to the citation view."}
+              : layout?.view === "mind"
+                ? "Not drawn on the mind map. Prior work belongs to the citation view."
+                : "Not part of this view. Switch views to see it."}
           </p>
         )}
       </div>

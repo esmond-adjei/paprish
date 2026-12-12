@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { MindLayout } from "@/views/mind/layout";
+import type { ViewId, ViewLayout } from "@/views/types";
 
 export type ThemeChoice = "system" | "light" | "dark";
 export type Panel = "search" | "key" | null;
@@ -21,8 +21,11 @@ export interface MapState {
   framing: string | null;
   inspectorFocusTick: number;
   zoom: number;
+  view: ViewId;
+  /** The layers view shows each topic's source sentence. */
+  quotes: boolean;
   /** The map's current layout, for panels that show map details outside the map. */
-  mindLayout: MindLayout | null;
+  layout: ViewLayout | null;
   load: (graphKey: string, collapsed: Set<string>, opts?: { allEdges?: boolean }) => void;
   select: (id: string | null, opts?: { additive?: boolean; fly?: boolean }) => void;
   hover: (id: string | null) => void;
@@ -36,11 +39,15 @@ export interface MapState {
   setTheme: (theme: ThemeChoice) => void;
   setHideFailed: (hide: boolean) => void;
   setZoom: (zoom: number) => void;
+  setView: (view: ViewId) => void;
+  setQuotes: (quotes: boolean) => void;
 }
 
 export const useMap = create<MapState>()((set) => ({
   graphKey: null,
-  mindLayout: null,
+  view: "mind",
+  quotes: false,
+  layout: null,
   selected: [],
   hovered: null,
   collapsed: new Set(),
@@ -96,6 +103,13 @@ export const useMap = create<MapState>()((set) => ({
   setTheme: (theme) => set({ theme }),
   setHideFailed: (hideFailed) => set({ hideFailed }),
   setZoom: (zoom) => set((s) => (s.zoom === zoom ? s : { zoom })),
+  setView: (view) => {
+    localStorage.setItem(VIEW_KEY, view);
+    set({ view, hovered: null });
+  },
+  setQuotes: (quotes) => set({ quotes }),
 }));
+
+export const VIEW_KEY = "paprish.view";
 
 export const primarySelection = (s: Pick<MapState, "selected">) => s.selected.at(-1) ?? null;

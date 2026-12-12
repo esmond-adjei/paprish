@@ -1,5 +1,5 @@
 import type { GraphIndex } from "@/lib/graph";
-import type { MindLayout, Placed } from "./layout";
+import type { Placed, ViewLayout } from "../types";
 
 export type Direction = "left" | "right" | "up" | "down";
 
@@ -11,7 +11,7 @@ const centre = (p: Placed) => [p.x + p.w / 2, p.y + p.h / 2] as const;
  */
 export function step(
   _index: GraphIndex,
-  layout: MindLayout,
+  layout: ViewLayout,
   from: string,
   dir: Direction,
 ): string | null {
@@ -44,7 +44,7 @@ export function step(
 }
 
 /** Visible nodes from most to least important, for Tab. */
-export function importanceOrder(index: GraphIndex, layout: MindLayout): string[] {
+export function importanceOrder(index: GraphIndex, layout: ViewLayout): string[] {
   return [...layout.placed.keys()].sort((a, b) => {
     const d = (index.byId.get(b)?.importance ?? 0) - (index.byId.get(a)?.importance ?? 0);
     return d !== 0 ? d : a.localeCompare(b);

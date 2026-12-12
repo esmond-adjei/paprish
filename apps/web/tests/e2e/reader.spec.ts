@@ -514,3 +514,14 @@ test("a finished map still loading says it is opening, not that the paper is bei
   await expect(page.getByText("Getting the paper ready")).toHaveCount(0);
   await expect(page.locator(".mark-map").first()).toBeVisible();
 });
+
+test("the library stays as it was behind a paper tab", async ({ page }) => {
+  await fakeApi(page, [paper({ graph_version: 2 }), paper({ id: "p2", title: "Second" })]);
+  await page.goto("/");
+  await page.getByRole("searchbox", { name: "Find a paper" }).fill("Second");
+  await page.getByTestId("paper-table").locator("tbody tr").first().dblclick();
+  await expect(page).toHaveURL(/\/p\/p2$/);
+  await page.getByRole("tab", { name: "Library" }).click();
+  await expect(page.getByRole("searchbox", { name: "Find a paper" })).toHaveValue("Second");
+  await expect(page).toHaveTitle("Paprish");
+});

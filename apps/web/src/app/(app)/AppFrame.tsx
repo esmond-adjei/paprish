@@ -8,6 +8,7 @@ import { TabActionsSlot, TabActive } from "@/components/TabActions";
 import { ThemeButton } from "@/components/ThemeButton";
 import { Notices } from "@/components/ui/Notices";
 import { TabBar, type TabItem } from "@/components/ui/TabBar";
+import { LibraryPage } from "@/features/library/LibraryPage";
 import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
 import { savedDensity, useDensity } from "@/stores/density";
@@ -35,6 +36,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
     .filter((id) => id === current || papers.some((p) => p.id === id))
     .slice(0, KEEP);
   const keptKey = kept.join(" ");
+  const onLibrary = path === LIBRARY;
+  const [libraryKept, setLibraryKept] = useState(onLibrary);
+  useEffect(() => {
+    if (onLibrary) setLibraryKept(true);
+  }, [onLibrary]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: keptKey stands for kept
   useEffect(() => {
@@ -88,11 +94,21 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <TabActionsSlot value={slot}>
         <div className="relative min-h-0 flex-1">
           {/* A page fades in when first drawn, so the moments while it loads read as one soft change. */}
-          {current ? (
+          {current || onLibrary ? (
             children
           ) : (
             <div key={path} className="page-enter absolute inset-0">
               {children}
+            </div>
+          )}
+          {(libraryKept || onLibrary) && (
+            <div
+              inert={!onLibrary}
+              className={`page-enter absolute inset-0 ${onLibrary ? "z-1" : "[content-visibility:hidden]"}`}
+            >
+              <TabActive value={onLibrary}>
+                <LibraryPage />
+              </TabActive>
             </div>
           )}
           {/* Sorted so a paper never moves in the tree, which would remount it. */}

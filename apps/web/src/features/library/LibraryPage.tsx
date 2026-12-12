@@ -3,7 +3,7 @@
 import { FileDown, FolderInput, List, Settings, Sparkles, Table, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TabActions } from "@/components/TabActions";
+import { TabActions, useTabActive } from "@/components/TabActions";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
@@ -76,8 +76,14 @@ const placeholder = (file: File, i: number, into: string | null): PaperRecord =>
 
 export function LibraryPage() {
   const router = useRouter();
+  const active = useTabActive();
   const papers = usePoll(api.papers, (list) => (list === null || list.some(isBusy) ? 1500 : 10000));
   const actions = usePaperActions(papers.refresh);
+  const { refresh } = papers;
+  // Kept alive behind paper tabs, so fetch again on coming back: papers may have arrived meanwhile.
+  useEffect(() => {
+    if (active) refresh();
+  }, [active, refresh]);
   const [query, setQuery] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
@@ -208,6 +214,7 @@ export function LibraryPage() {
     });
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && selecting) setChosen(new Set());
       if (e.key === "k" && (e.ctrlKey || e.metaKey)) {
@@ -217,7 +224,7 @@ export function LibraryPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selecting]);
+  }, [selecting, active]);
 
   const drop = {
     onDragEnter: (e: DragEvent) => {

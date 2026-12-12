@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { LibraryPage } from "@/features/library/LibraryPage";
 
 export const metadata: Metadata = { title: "Paprish" };
 
+// The app frame draws the library itself and keeps it alive behind paper tabs.
 export default function Home() {
-  return <LibraryPage />;
+  return null;
 }

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import type { HookWindow, PaprishHook } from "@/lib/testHook";
+import type { HookWindow, PaprishHook } from "@/features/map/testHook";
 import { badgeOf, centreOf, openMap, probe, settle } from "./helpers";
 
 const canvas = (page: Page) => page.getByTestId("canvas");

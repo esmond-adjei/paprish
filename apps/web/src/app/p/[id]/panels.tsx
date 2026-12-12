@@ -1,0 +1,117 @@
+"use client";
+
+import type { IDockviewPanelProps } from "dockview-react";
+import dynamic from "next/dynamic";
+import { createContext, use } from "react";
+import { PanelEmpty } from "@/components/PanelEmpty";
+import { ChatPanel } from "@/features/chat/ChatPanel";
+import { MapPane } from "@/features/map/MapPane";
+import { Inspector } from "@/features/map/panels/Inspector";
+import { Outline } from "@/features/map/panels/Outline";
+import { useMap } from "@/features/map/store";
+import type { GoTo } from "@/features/reader/Reader";
+import type { GraphIndex } from "@/lib/graph";
+import type { Palette } from "@/lib/palette";
+import type { DocModel } from "@/types/docmodel";
+import type { PaperRecord } from "@/types/library";
+import type { SourceSpan } from "@/types/papergraph";
+import type { PanelId } from "./Dock";
+import { Waiting } from "./MapBar";
+
+export interface Panels {
+  paper: PaperRecord;
+  doc: DocModel | null;
+  index: GraphIndex | null;
+  graphKey: string | null;
+  palette: Palette | null;
+  goTo: GoTo | null;
+  present: ReadonlySet<PanelId>;
+  onOpenSource?: (spans: SourceSpan[]) => void;
+  openTopic: (node: string) => void;
+  retry: () => void;
+  build: () => void;
+}
+
+export const PanelsContext = createContext<Panels | null>(null);
+
+export const usePanels = () => {
+  const value = use(PanelsContext);
+  if (!value) throw new Error("panel outside the paper page");
+  return value;
+};
+
+export function MapPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  if (!p.index || !p.graphKey)
+    return <Waiting paper={p.paper} onRetry={p.retry} onBuild={p.build} />;
+  return (
+    <MapPane
+      index={p.index}
+      graphKey={p.graphKey}
+      palette={p.palette}
+      onOpenSource={p.onOpenSource}
+      detachedDetails={p.present.has("details")}
+      detachedOutline={p.present.has("outline")}
+    />
+  );
+}
+
+export function PdfPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  const picked = useMap((s) => s.selected.at(-1) ?? null);
+  const hideFailed = useMap((s) => s.hideFailed);
+  if (!p.paper.has_pdf) return <Waiting paper={p.paper} onRetry={p.retry} />;
+  return (
+    <Reader
+      paper={p.paper}
+      doc={p.doc}
+      index={p.index}
+      goTo={p.goTo}
+      besideMap={p.present.has("map") && p.index !== null}
+      onTopic={p.openTopic}
+      picked={picked}
+      hideFailed={hideFailed}
+    />
+  );
+}
+
+export function DetailsPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  const selected = useMap((s) => s.selected.length > 0);
+  const layout = useMap((s) => s.layout);
+  if (!p.index) return <PanelEmpty>Topic details appear here once the paper has a map.</PanelEmpty>;
+  if (!selected)
+    return <PanelEmpty>Select a topic on the map or a highlight in the PDF.</PanelEmpty>;
+  return (
+    <aside className="size-full overflow-hidden bg-page" aria-label="Details">
+      <Inspector index={p.index} layout={layout} onOpenSource={p.onOpenSource} />
+    </aside>
+  );
+}
+
+export function OutlinePanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  if (!p.index) return <PanelEmpty>The outline appears here once the paper has a map.</PanelEmpty>;
+  return (
+    <div className="size-full bg-page">
+      <Outline index={p.index} open panel />
+    </div>
+  );
+}
+
+export function AskPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  return <ChatPanel paperId={p.paper.id} doc={p.doc} onOpenSource={p.onOpenSource} />;
+}
+
+export const COMPONENTS = {
+  map: MapPanel,
+  pdf: PdfPanel,
+  details: DetailsPanel,
+  outline: OutlinePanel,
+  chat: AskPanel,
+};
+
+export const Reader = dynamic(() => import("@/features/reader/Reader").then((m) => m.Reader), {
+  ssr: false,
+});

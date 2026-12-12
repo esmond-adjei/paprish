@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { sample } from "@/lib/sample";
-import { syntheticGraph } from "@/lib/synthetic";
-import { Workspace } from "@/ui/Workspace";
+import { sample } from "@/features/map/demo/sample";
+import { syntheticGraph } from "@/features/map/demo/synthetic";
+import { Workspace } from "@/features/map/Workspace";
 
 export function MapPage({
   synthetic,

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { HookWindow, PaprishHook } from "@/lib/testHook";
+import type { HookWindow, PaprishHook } from "@/features/map/testHook";
 
 export interface Probe {
   zoom: number;

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { HookWindow, PaprishHook } from "@/lib/testHook";
+import type { HookWindow, PaprishHook } from "@/features/map/testHook";
 import { openMap, probe, renderer } from "./helpers";
 
 test("renders the sample mind map", async ({ page }) => {

@@ -1,0 +1,203 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { usePoll } from "@/hooks/usePoll";
+import { useTheme } from "@/hooks/useTheme";
+import { api, explain } from "@/lib/api";
+import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
+import type { AppStatus } from "@/types/library";
+import { ZoteroImport } from "./ZoteroImport";
+
+const THEMES: [ThemeChoice, string][] = [
+  ["system", "Same as my computer"],
+  ["light", "Light"],
+  ["dark", "Dark"],
+];
+
+const Service = ({ name, up, down }: { name: string; up: boolean; down: string }) => (
+  <li className="flex items-baseline gap-3 py-3 text-[14px]">
+    <span
+      aria-hidden
+      className={`size-2 shrink-0 self-center rounded-full ${up ? "bg-accent" : "border border-ink"}`}
+    />
+    <span className="w-36 shrink-0 text-ink">{name}</span>
+    <span className="text-muted">{up ? "Running" : down}</span>
+  </li>
+);
+
+const Choice = ({
+  group,
+  label,
+  note,
+  checked,
+  onPick,
+}: {
+  group: string;
+  label: string;
+  note?: string;
+  checked: boolean;
+  onPick: () => void;
+}) => (
+  <label className="flex cursor-pointer items-center gap-3 px-1 py-2.5 text-[14px] text-ink hover:bg-hover">
+    <input
+      type="radio"
+      name={group}
+      className="size-4 accent-[var(--accent)]"
+      checked={checked}
+      onChange={onPick}
+    />
+    <span className="flex-1">{label}</span>
+    {note && <span className="text-[13px] text-muted">{note}</span>}
+  </label>
+);
+
+export function SettingsPage() {
+  useTheme();
+  const theme = useThemeChoice((s) => s.theme);
+  const status = usePoll(api.status, () => 5000);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const [picked, setPicked] = useState<string | null>(null);
+  const [autoMap, setAutoMap] = useState<boolean | null>(null);
+
+  const toggleAutoMap = async (on: boolean) => {
+    setProblem(null);
+    setAutoMap(on);
+    try {
+      await api.setAutoMap(on);
+    } catch (e) {
+      setAutoMap(null);
+      setProblem(explain(e));
+    }
+    status.refresh();
+  };
+
+  const pick = async (model: string) => {
+    setProblem(null);
+    setPicked(model);
+    try {
+      await api.setModel(model);
+    } catch (e) {
+      setPicked(null);
+      setProblem(explain(e));
+    }
+    status.refresh();
+  };
+
+  return (
+    <main className="min-h-dvh">
+      <header className="flex h-14 items-center border-b border-line px-5">
+        <Link href="/" className="font-mono text-[15px] text-ink no-underline hover:text-accent">
+          paprish
+        </Link>
+      </header>
+      <div className="mx-auto max-w-2xl px-5 py-12">
+        <h1 className="text-[26px] leading-tight">Settings</h1>
+        {(status.error || problem) && (
+          <p
+            role="alert"
+            className="mt-5 border border-line-strong bg-surface px-4 py-3 text-[14px] text-ink"
+          >
+            {problem ?? explain(status.error)}
+          </p>
+        )}
+
+        <h2 className="eyebrow mt-10 mb-2">Model that builds maps</h2>
+        {status.data && (
+          <Models status={status.data} model={picked ?? status.data.model} onPick={pick} />
+        )}
+        {status.data && (
+          <label className="mt-4 flex cursor-pointer items-start gap-3 px-1 py-2 text-[14px] text-ink">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-[var(--accent)]"
+              checked={autoMap ?? status.data.auto_map ?? false}
+              onChange={(e) => toggleAutoMap(e.target.checked)}
+            />
+            <span>
+              Build the map as soon as a paper is added
+              <span className="block text-[13px] text-muted">
+                Off: a paper is ready to read in seconds, and you build its map when you want one.
+                Leave it off when adding many papers at once.
+              </span>
+            </span>
+          </label>
+        )}
+
+        <h2 id="zotero" className="eyebrow mt-10 mb-2 scroll-mt-6">
+          Zotero
+        </h2>
+        <ZoteroImport />
+
+        <h2 className="eyebrow mt-10 mb-2">Appearance</h2>
+        <div className="divide-y divide-line border-y border-line">
+          {THEMES.map(([value, label]) => (
+            <Choice
+              key={value}
+              group="theme"
+              label={label}
+              checked={theme === value}
+              onPick={() => useThemeChoice.getState().setTheme(value)}
+            />
+          ))}
+        </div>
+
+        <h2 className="eyebrow mt-10 mb-2">What is running</h2>
+        {status.data && (
+          <ul className="divide-y divide-line border-y border-line">
+            <Service
+              name="Library"
+              up={status.data.database}
+              down="Not running. Papers cannot be opened until it is back."
+            />
+            <Service
+              name="Paper parser"
+              up={status.data.parser}
+              down="Not running. New papers still open, without sections or references."
+            />
+            <Service
+              name="Model"
+              up={status.data.model_ready}
+              down="Not answering. You can read and highlight, but new maps will fail."
+            />
+          </ul>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Models({
+  status,
+  model,
+  onPick,
+}: {
+  status: AppStatus;
+  model: string;
+  onPick: (ref: string) => void;
+}) {
+  const listed = status.choices.some((c) => c.ref === model);
+  return (
+    <>
+      <div className="divide-y divide-line border-y border-line">
+        {!listed && (
+          <Choice group="model" label={model} note="Not answering" checked onPick={() => {}} />
+        )}
+        {status.choices.map((c) => (
+          <Choice
+            key={c.ref}
+            group="model"
+            label={c.name}
+            note={c.local ? "Your own server, free" : `${c.provider}, costs money per paper`}
+            checked={c.ref === model}
+            onPick={() => onPick(c.ref)}
+          />
+        ))}
+      </div>
+      <p className="mt-2.5 text-[13px] text-muted">
+        Used for new papers and new maps. Maps you already have stay as they are.
+      </p>
+    </>
+  );
+}

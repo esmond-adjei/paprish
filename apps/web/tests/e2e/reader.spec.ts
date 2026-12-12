@@ -163,7 +163,7 @@ test.describe("reader", () => {
   test("earlier map versions stay available", async ({ page }) => {
     const root = () =>
       page.evaluate(() => {
-        const w = window as unknown as import("@/lib/testHook").HookWindow;
+        const w = window as unknown as import("@/features/map/testHook").HookWindow;
         return w.__paprish?.index.byId.get("g0")?.label;
       });
     await expect.poll(root).toBe("Map version 2");

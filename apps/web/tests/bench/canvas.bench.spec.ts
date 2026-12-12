@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import type { MapApi } from "@/canvas/api";
-import type { HookWindow, PaprishHook } from "@/lib/testHook";
+import type { MapApi } from "@/features/map/canvas/api";
+import type { HookWindow, PaprishHook } from "@/features/map/testHook";
 import { openMap, renderer } from "../e2e/helpers";
 
 const NODES = 2000;

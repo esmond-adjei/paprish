@@ -1,0 +1,123 @@
+import { create } from "zustand";
+import type { ViewId, ViewLayout } from "@/features/map/views/types";
+
+export type Panel = "search" | "key" | null;
+
+export interface MapState {
+  graphKey: string | null;
+  selected: string[];
+  hovered: string | null;
+  collapsed: Set<string>;
+  hideFailed: boolean;
+  /** Draw every relation, not only the selection's; used by the benchmark. */
+  allEdges: boolean;
+  outlineOpen: boolean;
+  panel: Panel;
+  /** Bumped to ask the camera to fly to the primary selection. */
+  flyTick: number;
+  /** A node just opened by the user; the workspace frames it with its children once laid out. */
+  framing: string | null;
+  inspectorFocusTick: number;
+  zoom: number;
+  view: ViewId;
+  /** The layers view shows each topic's source sentence. */
+  quotes: boolean;
+  /** Perspective camera you orbit; the depth stack exists only here. */
+  threeD: boolean;
+  /** The map's current layout, for panels that show map details outside the map. */
+  layout: ViewLayout | null;
+  load: (graphKey: string, collapsed: Set<string>, opts?: { allEdges?: boolean }) => void;
+  select: (id: string | null, opts?: { additive?: boolean; fly?: boolean }) => void;
+  hover: (id: string | null) => void;
+  toggleCollapsed: (id: string) => void;
+  expand: (ids: Iterable<string>) => void;
+  frameBranch: (id: string | null) => void;
+  resetCollapsed: (ids: Set<string>) => void;
+  focusInspector: () => void;
+  setOutline: (open: boolean) => void;
+  setPanel: (panel: Panel) => void;
+  setHideFailed: (hide: boolean) => void;
+  setZoom: (zoom: number) => void;
+  setView: (view: ViewId) => void;
+  setQuotes: (quotes: boolean) => void;
+  setThreeD: (on: boolean) => void;
+}
+
+export const useMap = create<MapState>()((set) => ({
+  graphKey: null,
+  view: "mind",
+  quotes: false,
+  threeD: false,
+  layout: null,
+  selected: [],
+  hovered: null,
+  collapsed: new Set(),
+  hideFailed: true,
+  allEdges: false,
+  outlineOpen: false,
+  panel: null,
+  flyTick: 0,
+  framing: null,
+  inspectorFocusTick: 0,
+  zoom: 1,
+  load: (graphKey, collapsed, opts = {}) =>
+    set({
+      graphKey,
+      collapsed,
+      selected: [],
+      hovered: null,
+      framing: null,
+      allEdges: Boolean(opts.allEdges),
+      hideFailed: !opts.allEdges,
+    }),
+  select: (id, opts = {}) =>
+    set((s) => {
+      if (id === null) return { selected: [] };
+      const selected = opts.additive
+        ? s.selected.includes(id)
+          ? s.selected.filter((x) => x !== id)
+          : [...s.selected, id]
+        : [id];
+      return { selected, flyTick: opts.fly ? s.flyTick + 1 : s.flyTick };
+    }),
+  hover: (id) => set((s) => (s.hovered === id ? s : { hovered: id })),
+  toggleCollapsed: (id) =>
+    set((s) => {
+      const collapsed = new Set(s.collapsed);
+      if (collapsed.has(id)) collapsed.delete(id);
+      else collapsed.add(id);
+      return { collapsed };
+    }),
+  expand: (ids) =>
+    set((s) => {
+      const collapsed = new Set(s.collapsed);
+      let changed = false;
+      for (const id of ids) changed = collapsed.delete(id) || changed;
+      return changed ? { collapsed } : s;
+    }),
+  frameBranch: (framing) => set({ framing }),
+  resetCollapsed: (collapsed) => set({ collapsed }),
+  focusInspector: () => set((s) => ({ inspectorFocusTick: s.inspectorFocusTick + 1 })),
+  setOutline: (outlineOpen) => set({ outlineOpen }),
+  setPanel: (panel) => set({ panel }),
+  setHideFailed: (hideFailed) => set({ hideFailed }),
+  setZoom: (zoom) => set((s) => (s.zoom === zoom ? s : { zoom })),
+  setView: (view) => {
+    localStorage.setItem(VIEW_KEY, view);
+    set((s) => ({ view, hovered: null, threeD: s.threeD || view === "stack" }));
+  },
+  setQuotes: (quotes) => set({ quotes }),
+  setThreeD: (on) =>
+    set((s) => {
+      // Flattened, the depth stack becomes the layers view it is drawn from.
+      if (!on && s.view === "stack") {
+        localStorage.setItem(VIEW_KEY, "layers");
+        return { threeD: false, view: "layers", hovered: null };
+      }
+      return { threeD: on, hovered: null };
+    }),
+}));
+
+export const VIEW_KEY = "paprish.view";
+
+export const primarySelection = (s: Pick<MapState, "selected">) => s.selected.at(-1) ?? null;

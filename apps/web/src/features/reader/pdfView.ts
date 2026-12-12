@@ -41,6 +41,7 @@ const FLASH_MS = 1600;
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 6;
+const WHEEL_STEP = 1.1;
 // The page is stretched at once and drawn sharp again once the pinch pauses.
 const REDRAW_MS = 300;
 
@@ -100,17 +101,23 @@ export class PdfView {
       () => events.onMoved(container.scrollTop / Math.max(1, container.scrollHeight)),
       { signal, passive: true },
     );
-    // A pinch or Ctrl+wheel arrives as a wheel event with ctrlKey set; claim it so only the PDF zooms, not the page.
+    // A trackpad pinch arrives as a wheel event with ctrlKey set though no Ctrl key is down; a real Ctrl+wheel
+    // has the key down. Either is claimed here so only the PDF zooms, not the page.
+    let ctrlHeld = false;
+    const held = (e: KeyboardEvent) => {
+      ctrlHeld = e.ctrlKey || e.metaKey;
+    };
+    window.addEventListener("keydown", held, { signal });
+    window.addEventListener("keyup", held, { signal });
+    window.addEventListener("blur", () => (ctrlHeld = false), { signal });
     let pending = 1;
     container.addEventListener(
       "wheel",
       (e) => {
         if (!e.ctrlKey && !e.metaKey) return;
         e.preventDefault();
-        pending *=
-          e.deltaMode === WheelEvent.DOM_DELTA_PIXEL
-            ? Math.exp(-e.deltaY / 100)
-            : 1.1 ** -Math.sign(e.deltaY);
+        const pinch = !ctrlHeld && e.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
+        pending *= pinch ? Math.exp(-e.deltaY / 100) : WHEEL_STEP ** -Math.sign(e.deltaY);
         const scale = viewer.currentScale;
         const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale * pending));
         // pdf.js rounds each change to 1%, so a slow pinch adds up here until it moves the page.
@@ -364,7 +371,8 @@ export class PdfView {
         cells.push(el);
       }
     }
-    layer.style.setProperty("--mark-scale", String(p.viewport.scale));
+    // pdf.js updates this the moment a zoom starts, before it draws the page again, so marks follow a pinch.
+    layer.style.setProperty("--mark-scale", "var(--total-scale-factor)");
     layer.replaceChildren(...cells);
     if (layer.previousElementSibling !== canvas) canvas.after(layer);
   }

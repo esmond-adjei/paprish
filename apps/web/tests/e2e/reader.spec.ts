@@ -44,17 +44,49 @@ test.describe("reader", () => {
   }) => {
     const zoom = page.getByTestId("pdf-zoom");
     const percent = async () => Number((await zoom.textContent())?.replace("%", ""));
+    // Where the first highlight sits on its page, as a share of the page's height.
+    const markOnPage = () =>
+      page
+        .locator(".mark-map")
+        .first()
+        .evaluate((m) => {
+          const p = m.closest(".page")?.getBoundingClientRect();
+          return p ? (m.getBoundingClientRect().y - p.y) / p.height : -1;
+        });
     await expect(page.locator(".mark-map").first()).toBeVisible();
     const before = await percent();
+    const at = await markOnPage();
     const box = await page.locator(".pdf-scroll").boundingBox();
     if (!box) throw new Error("no PDF");
     await page.mouse.move(box.x + box.width / 2, box.y + 200);
+
     await page.keyboard.down("Control");
-    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -40);
+    await page.mouse.wheel(0, -100);
     await page.keyboard.up("Control");
-    await expect.poll(percent).toBeGreaterThan(before);
-    const pinched = await percent();
+    await expect.poll(percent).toBe(Math.round(before * 1.1));
+    // Mid-zoom, before the page is drawn again, the highlight keeps its place on the page.
+    expect(Math.abs((await markOnPage()) - at)).toBeLessThan(0.005);
+
+    // A trackpad pinch: Ctrl is set on the event, but no key is down.
+    await page.evaluate(() => {
+      const el = document.querySelector(".pdf-scroll") as HTMLElement;
+      const r = el.getBoundingClientRect();
+      for (let i = 0; i < 4; i++)
+        el.dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaY: -5,
+            ctrlKey: true,
+            clientX: r.x + 100,
+            clientY: r.y + 100,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+    });
+    await expect.poll(percent).toBeGreaterThan(Math.round(before * 1.1));
+    expect(await percent()).toBeLessThan(Math.round(before * 1.35));
     expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+    const pinched = await percent();
 
     await page.locator(".pdf-scroll").focus();
     await page.keyboard.press("Control+Minus");

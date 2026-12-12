@@ -49,7 +49,7 @@ export function Section({
             aria-hidden
           />
           <span className="truncate">{title}</span>
-          {count !== undefined && <span className="text-icon">{count}</span>}
+          {count !== undefined && <span className="text-muted">{count}</span>}
         </button>
         {actions}
       </div>

@@ -65,7 +65,7 @@ function Swatch({ token, role, className }: { token: string; role: string; class
       <div className="min-w-0">
         <p className="font-mono text-caption text-ink">{token}</p>
         <p className="text-caption text-muted">
-          {role} <span className="font-mono text-icon">{value}</span>
+          {role} <span className="font-mono text-muted">{value}</span>
         </p>
       </div>
     </div>

@@ -1,45 +1,39 @@
 "use client";
 
 import { Minus, Plus, Scan } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
+import { Toolbar } from "@/components/ui/Toolbar";
 import { useMapApi } from "@/features/map/canvas/api";
-
-const btn = "flex size-10 items-center justify-center text-body hover:bg-hover hover:text-ink";
 
 export function ZoomControls() {
   const api = useMapApi();
   return (
-    <div
-      role="toolbar"
-      aria-label="Zoom"
-      className="pointer-events-auto flex flex-col border border-line bg-surface"
+    <Toolbar
+      label="Zoom"
+      orientation="vertical"
+      className="pointer-events-auto border border-line bg-surface shadow-overlay"
     >
-      <button
-        type="button"
-        className={btn}
-        aria-label="Zoom in"
-        title="Zoom in (+)"
+      <IconButton
+        icon={Plus}
+        size="lg"
+        label="Zoom in"
+        shortcut="+"
         onClick={() => api.current?.zoomBy(1.4)}
-      >
-        <Plus className="size-[18px]" strokeWidth={1.75} />
-      </button>
-      <button
-        type="button"
-        className={`${btn} border-y border-line`}
-        aria-label="Zoom out"
-        title="Zoom out (-)"
+      />
+      <IconButton
+        icon={Minus}
+        size="lg"
+        label="Zoom out"
+        shortcut="-"
         onClick={() => api.current?.zoomBy(1 / 1.4)}
-      >
-        <Minus className="size-[18px]" strokeWidth={1.75} />
-      </button>
-      <button
-        type="button"
-        className={btn}
-        aria-label="Show the whole map"
-        title="Show the whole map (0)"
+      />
+      <IconButton
+        icon={Scan}
+        size="lg"
+        label="Show the whole map"
+        shortcut="0"
         onClick={() => api.current?.fit()}
-      >
-        <Scan className="size-[18px]" strokeWidth={1.75} />
-      </button>
-    </div>
+      />
+    </Toolbar>
   );
 }

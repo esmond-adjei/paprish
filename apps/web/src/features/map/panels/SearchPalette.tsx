@@ -46,7 +46,8 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
           role="dialog"
           aria-modal="true"
           aria-label="Search the paper"
-          className="relative h-fit w-[min(640px,92vw)] border border-line-strong bg-surface"
+          data-presence="open"
+          className="relative h-fit w-[min(640px,92vw)] border border-line-strong bg-surface shadow-overlay"
           data-testid="search"
         >
           <div className="flex items-center gap-3 border-b border-line px-4">
@@ -58,7 +59,7 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
               aria-controls="search-results"
               aria-activedescendant={hits[active] ? `hit-${hits[active].id}` : undefined}
               aria-autocomplete="list"
-              className="h-14 flex-1 bg-transparent text-[17px] text-ink outline-none placeholder:text-icon"
+              className="h-14 flex-1 bg-transparent text-title text-ink outline-none placeholder:text-icon"
               placeholder="Search topics, summaries and quotes"
               value={query}
               onChange={(e) => {
@@ -82,7 +83,7 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
                 }
               }}
             />
-            <kbd className="font-mono text-[12px] text-icon">Esc</kbd>
+            <kbd className="font-mono text-caption text-icon">Esc</kbd>
           </div>
           {query.trim() && (
             <div
@@ -92,7 +93,7 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
               className="max-h-[50vh] overflow-y-auto py-1"
             >
               {hits.length === 0 && (
-                <p className="px-4 py-3 text-[14px] text-muted">Nothing in this paper matches.</p>
+                <p className="px-4 py-3 text-ui text-muted">Nothing in this paper matches.</p>
               )}
               {hits.map((h, i) => {
                 const n = index.byId.get(h.id);
@@ -117,10 +118,10 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
                       style={{ background: nodeColour(index, h.id) }}
                     />
                     <span className="min-w-0">
-                      <span className="block truncate text-[15px] text-ink">
+                      <span className="block truncate text-reading text-ink">
                         {plainMath(n.label)}
                       </span>
-                      <span className="block truncate text-[13px] text-muted">
+                      <span className="block truncate text-caption text-muted">
                         {TYPE_LABEL[n.type]}
                         {h.field !== "label" && (
                           <>

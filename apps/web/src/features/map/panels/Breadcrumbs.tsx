@@ -17,7 +17,7 @@ export function Breadcrumbs({ index }: { index: GraphIndex }) {
       className="pointer-events-auto max-w-full"
       data-testid="breadcrumbs"
     >
-      <ol className="flex items-center gap-1 overflow-hidden border border-line bg-surface px-2 py-1.5 text-[13px]">
+      <ol className="flex items-center gap-1 overflow-hidden border border-line bg-surface px-2 py-1.5 text-caption shadow-overlay">
         {trail.map((t, i) => {
           const n = index.byId.get(t);
           if (!n) return null;

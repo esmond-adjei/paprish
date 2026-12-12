@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { IconButton } from "@/components/ui/IconButton";
 import { primarySelection, useMap } from "@/features/map/store";
 import { ancestors, type GraphIndex, isFailed, isUnverified, TYPE_LABEL } from "@/lib/graph";
 import { plainMath } from "@/lib/math";
@@ -143,7 +144,7 @@ export function Outline({
         }}
       >
         <div
-          className={`flex min-h-8 items-start gap-1 pr-3 text-[14px] leading-5 ${isSel ? "bg-accent text-on-accent" : "text-body hover:bg-hover"}`}
+          className={`flex min-h-8 items-start gap-1 pr-3 text-ui leading-5 ${isSel ? "bg-accent text-on-accent" : "text-body hover:bg-hover"}`}
           style={{ paddingLeft: 4 + (depth - 1) * 14 }}
         >
           <button
@@ -188,22 +189,21 @@ export function Outline({
     <nav aria-label="Outline" className="flex h-full min-h-0 flex-col">
       <div
         className={
-          panel ? "sr-only" : "flex shrink-0 items-center border-b border-line py-2 pr-2 pl-4"
+          panel
+            ? "sr-only"
+            : "flex h-control-lg shrink-0 items-center border-b border-line pr-1 pl-gutter"
         }
       >
         <h2 className="eyebrow flex-1" id="outline-label">
           Outline
         </h2>
-        <button
+        <IconButton
+          icon={X}
           hidden={panel}
-          type="button"
-          aria-label="Hide outline"
+          label="Hide outline"
           tabIndex={visible ? 0 : -1}
-          className="flex size-8 items-center justify-center text-icon hover:bg-hover hover:text-ink"
           onClick={() => useMap.getState().setOutline(false)}
-        >
-          <X className="size-[18px]" strokeWidth={1.75} />
-        </button>
+        />
       </div>
       <div
         ref={tree}

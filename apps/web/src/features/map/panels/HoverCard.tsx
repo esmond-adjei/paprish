@@ -55,23 +55,23 @@ export function HoverCard({ index }: { index: GraphIndex }) {
       <div
         role="tooltip"
         data-testid="hover-card"
-        className="pointer-events-none fixed z-20 border border-line-strong bg-surface px-4 py-3"
+        className="pointer-events-none fixed z-20 border border-line-strong bg-surface px-4 py-3 shadow-overlay"
         style={{ left: pos.left, top: pos.top, width: WIDTH }}
       >
-        <p className="flex items-center gap-2 text-[13px] text-muted">
+        <p className="flex items-center gap-2 text-caption text-muted">
           <span className="size-2 rounded-full" style={{ background: nodeColour(index, n.id) }} />
           {TYPE_LABEL[n.type]}
           {status ? ` · ${status}` : ""}
         </p>
-        <p className="mt-1 text-[15px] leading-snug font-medium text-ink">
+        <p className="mt-1 text-reading leading-snug font-medium text-ink">
           <MathText text={n.label} />
         </p>
         {n.summary && (
-          <p className="mt-1.5 line-clamp-4 text-[14px] text-body">
+          <p className="mt-1.5 line-clamp-4 text-ui text-body">
             <MathText text={n.summary} />
           </p>
         )}
-        {span && <p className="quote mt-2 line-clamp-3 text-[14px]">{span.quote}</p>}
+        {span && <p className="quote mt-2 line-clamp-3 text-ui">{span.quote}</p>}
       </div>
     </OnTop>
   );

@@ -26,7 +26,6 @@ test.describe("mind map", () => {
       expect(c.y).toBeGreaterThan(56);
       expect(c.y).toBeLessThan(view.height);
     }
-    await expect(page.getByTestId("hint")).toBeVisible();
     await expect(page.getByTestId("inspector")).toHaveCount(0);
   });
 
@@ -219,14 +218,6 @@ test.describe("mind map", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.getByRole("button", { name: /Theme/ }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-theme");
-  });
-
-  test("the tip stays dismissed", async ({ page }) => {
-    await page.getByRole("button", { name: "Dismiss the tip" }).click();
-    await expect(page.getByTestId("hint")).toHaveCount(0);
-    await page.reload();
-    await page.waitForTimeout(800);
-    await expect(page.getByTestId("hint")).toHaveCount(0);
   });
 });
 

@@ -60,10 +60,11 @@ export function KeyPanel({ index, view }: { index: GraphIndex; view: ViewId }) {
     <section
       id="map-key"
       aria-label="Map key"
-      className="absolute top-2 right-3 z-40 w-80 border border-line-strong bg-surface p-4 text-[14px] text-body"
+      data-presence="open"
+      className="absolute top-2 right-3 z-40 w-80 border border-line-strong bg-surface p-4 text-ui text-body shadow-overlay"
       data-testid="key"
     >
-      <p className="mb-4 text-[14px] text-body">{ABOUT[view]}</p>
+      <p className="mb-4 text-ui text-body">{ABOUT[view]}</p>
       {RELATIONS[view] && (
         <>
           <h2 className="eyebrow mb-3">Arrows</h2>
@@ -90,7 +91,7 @@ export function KeyPanel({ index, view }: { index: GraphIndex; view: ViewId }) {
                 style={{ background: branchVar(branchKey(n.type), "fill") }}
               />
               <span className="flex-1 truncate">{n.label}</span>
-              <span className="font-mono text-[13px] text-muted">{count(index, b)}</span>
+              <span className="font-mono text-caption text-muted">{count(index, b)}</span>
             </li>
           );
         })}
@@ -123,7 +124,7 @@ export function KeyPanel({ index, view }: { index: GraphIndex; view: ViewId }) {
       <label className="mt-5 flex cursor-pointer items-center gap-2.5 border-t border-line pt-4">
         <input
           type="checkbox"
-          className="size-4 accent-[var(--accent)]"
+          className="size-4 cursor-pointer accent-(--accent)"
           checked={!hideFailed}
           onChange={(e) => useMap.getState().setHideFailed(!e.target.checked)}
         />

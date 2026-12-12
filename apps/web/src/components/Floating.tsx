@@ -33,7 +33,7 @@ export function Floating({
     <OnTop>
       <div
         ref={ref}
-        className="fixed z-50 border border-line-strong bg-surface"
+        className="fixed z-50 border border-line-strong bg-surface shadow-overlay"
         style={{ ...pos, width }}
         {...rest}
       >

@@ -22,7 +22,6 @@ import { ancestors, type GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
 import type { SourceSpan } from "@/types/papergraph";
 import { Breadcrumbs } from "./panels/Breadcrumbs";
-import { Hint } from "./panels/Hint";
 import { HoverCard } from "./panels/HoverCard";
 import { Inspector } from "./panels/Inspector";
 import { KeyPanel } from "./panels/KeyPanel";
@@ -320,7 +319,7 @@ export function MapPane({
               threeD={threeD}
             />
           ) : (
-            <p className="absolute inset-0 grid place-items-center text-[14px] text-muted">
+            <p className="absolute inset-0 grid place-items-center text-ui text-muted">
               Laying out the map
             </p>
           )}
@@ -363,7 +362,6 @@ export function MapPane({
         >
           <div className="flex items-end gap-3">
             <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-              {!(docked && drawerOpen) && <Hint />}
               <Breadcrumbs index={index} />
             </div>
             <ZoomControls />

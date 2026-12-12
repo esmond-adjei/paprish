@@ -1,12 +1,12 @@
 "use client";
 
+import { ToggleButton } from "@/components/ui/ToggleButton";
 import { useMap } from "@/features/map/store";
 import { closedAtDepth } from "@/features/map/views/layers";
 import { VIEWS, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 
-const seg =
-  "h-8 px-3 text-[13px] text-muted hover:bg-hover hover:text-ink aria-pressed:bg-hover aria-pressed:text-ink";
+const group = "flex border border-line bg-surface shadow-overlay";
 
 const DEPTHS = [
   { label: "Main points", depth: 1, quotes: false },
@@ -28,46 +28,40 @@ export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayo
 
   return (
     <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-      <fieldset className="flex border border-line bg-surface" data-testid="views">
+      <fieldset className={group} data-testid="views">
         <legend className="sr-only">View</legend>
         {VIEWS.map((v) => (
-          <button
+          <ToggleButton
             key={v.id}
-            type="button"
-            aria-pressed={view === v.id}
-            title={`${v.label} (${v.key})`}
-            className={seg}
+            pressed={view === v.id}
+            shortcut={v.key}
             onClick={() => useMap.getState().setView(v.id)}
           >
             {v.label}
-          </button>
+          </ToggleButton>
         ))}
       </fieldset>
-      <button
-        type="button"
-        aria-pressed={threeD}
-        title="3D (D)"
-        className={`${seg} border border-line bg-surface`}
-        onClick={() => useMap.getState().setThreeD(!threeD)}
-      >
-        3D
-      </button>
-      {threeD && (
-        <p className="border border-line bg-surface px-3 py-1.5 text-[13px] text-muted">
-          {view === "stack"
-            ? "Scroll to dive. Drag to turn, right-drag to move, Ctrl and scroll to zoom. R resets."
-            : "Drag to turn, right-drag to move, scroll to zoom. R resets."}
-        </p>
-      )}
+      <div className={group}>
+        <ToggleButton
+          pressed={threeD}
+          shortcut="D"
+          tip={
+            view === "stack"
+              ? "3D. Scroll to dive, drag to turn, right-drag to move, Ctrl and scroll to zoom, R resets."
+              : "3D. Drag to turn, right-drag to move, scroll to zoom, R resets."
+          }
+          onClick={() => useMap.getState().setThreeD(!threeD)}
+        >
+          3D
+        </ToggleButton>
+      </div>
       {view === "layers" && (
-        <fieldset className="flex border border-line bg-surface">
+        <fieldset className={group}>
           <legend className="sr-only">How deep</legend>
           {DEPTHS.map((d, i) => (
-            <button
+            <ToggleButton
               key={d.label}
-              type="button"
-              aria-pressed={depth === i}
-              className={seg}
+              pressed={depth === i}
               onClick={() => {
                 const store = useMap.getState();
                 store.resetCollapsed(
@@ -77,13 +71,13 @@ export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayo
               }}
             >
               {d.label}
-            </button>
+            </ToggleButton>
           ))}
         </fieldset>
       )}
       {missing && (
         <p
-          className="border border-line bg-surface px-3 py-1.5 text-[13px] text-muted"
+          className="border border-line bg-surface px-3 py-1.5 text-caption text-muted shadow-overlay"
           role="status"
         >
           The selected topic is not part of this view.

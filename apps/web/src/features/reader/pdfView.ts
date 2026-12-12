@@ -39,6 +39,11 @@ export interface ViewEvents {
 
 const FLASH_MS = 1600;
 
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 6;
+// The page is stretched at once and drawn sharp again once the pinch pauses.
+const REDRAW_MS = 300;
+
 /** Wraps the pdf.js viewer: pages, zoom, find, and a layer of marks under the text of each page. */
 export class PdfView {
   readonly doc: PDFDocumentProxy;
@@ -94,6 +99,42 @@ export class PdfView {
       "scroll",
       () => events.onMoved(container.scrollTop / Math.max(1, container.scrollHeight)),
       { signal, passive: true },
+    );
+    // A pinch or Ctrl+wheel arrives as a wheel event with ctrlKey set; claim it so only the PDF zooms, not the page.
+    let pending = 1;
+    container.addEventListener(
+      "wheel",
+      (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        pending *=
+          e.deltaMode === WheelEvent.DOM_DELTA_PIXEL
+            ? Math.exp(-e.deltaY / 100)
+            : 1.1 ** -Math.sign(e.deltaY);
+        const scale = viewer.currentScale;
+        const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale * pending));
+        // pdf.js rounds each change to 1%, so a slow pinch adds up here until it moves the page.
+        if (Math.abs(next - scale) < 0.01) return;
+        pending = 1;
+        viewer.updateScale({
+          scaleFactor: next / scale,
+          drawingDelay: REDRAW_MS,
+          origin: [e.clientX, e.clientY],
+        } as never);
+      },
+      { signal, passive: false },
+    );
+    container.addEventListener(
+      "keydown",
+      (e) => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        if (e.key === "=" || e.key === "+") this.zoom(1);
+        else if (e.key === "-") this.zoom(-1);
+        else if (e.key === "0") this.fit("page-width");
+        else return;
+        e.preventDefault();
+      },
+      { signal },
     );
     let width = container.clientWidth;
     const resize = new ResizeObserver(() => {

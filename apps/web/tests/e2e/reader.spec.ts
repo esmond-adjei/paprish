@@ -39,6 +39,30 @@ test.describe("reader", () => {
     expect((await probe(page)).selected).toEqual(["q1"]);
   });
 
+  test("a pinch, Ctrl and the wheel, or Ctrl and plus or minus zoom the PDF and not the page", async ({
+    page,
+  }) => {
+    const zoom = page.getByTestId("pdf-zoom");
+    const percent = async () => Number((await zoom.textContent())?.replace("%", ""));
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+    const before = await percent();
+    const box = await page.locator(".pdf-scroll").boundingBox();
+    if (!box) throw new Error("no PDF");
+    await page.mouse.move(box.x + box.width / 2, box.y + 200);
+    await page.keyboard.down("Control");
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -40);
+    await page.keyboard.up("Control");
+    await expect.poll(percent).toBeGreaterThan(before);
+    const pinched = await percent();
+    expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+
+    await page.locator(".pdf-scroll").focus();
+    await page.keyboard.press("Control+Minus");
+    await expect.poll(percent).toBeLessThan(pinched);
+    await page.keyboard.press("Control+0");
+    await expect.poll(percent).toBe(before);
+  });
+
   test("in the dark tone, a page not yet drawn is dark rather than white", async ({ page }) => {
     await page.evaluate(() => localStorage.setItem("paprish.reader.theme", "dark"));
     await page.reload();

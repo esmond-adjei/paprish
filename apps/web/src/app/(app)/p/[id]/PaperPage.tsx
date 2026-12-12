@@ -9,6 +9,7 @@ import { Menu } from "@/components/Menu";
 import { TabActions } from "@/components/TabActions";
 import { buttonClass } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
@@ -138,23 +139,32 @@ export function PaperPage({ id }: { id: string }) {
     useMap.getState().select(node, { fly: true });
   };
 
+  if (!paper && !poll.error)
+    return (
+      <Delayed>
+        <Loading label="Opening the paper">
+          <div className="flex h-full">
+            <div className="flex flex-1 justify-center overflow-hidden bg-subtle pt-6">
+              <Skeleton className="aspect-[8.5/11] w-[min(42rem,90%)] self-start" />
+            </div>
+            <div className="hidden flex-1 flex-col gap-3 border-l border-line p-gutter md:flex">
+              {[60, 85, 45, 70].map((w) => (
+                <Skeleton key={w} className="h-3" style={{ width: `${w}%` }} />
+              ))}
+            </div>
+          </div>
+        </Loading>
+      </Delayed>
+    );
   if (!paper) {
     const missing = poll.error instanceof ApiError && poll.error.status === 404;
     return (
       <main className="grid h-full place-items-center px-6 text-center text-reading text-muted">
         <div>
-          <p>
-            {missing
-              ? "This paper is not in your library."
-              : poll.error
-                ? explain(poll.error)
-                : "Opening the paper"}
-          </p>
-          {Boolean(poll.error) && (
-            <Link href="/" className={`${buttonClass()} mt-5`}>
-              Back to your library
-            </Link>
-          )}
+          <p>{missing ? "This paper is not in your library." : explain(poll.error)}</p>
+          <Link href="/" className={`${buttonClass()} mt-5`}>
+            Back to your library
+          </Link>
         </div>
       </main>
     );

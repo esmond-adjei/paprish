@@ -22,6 +22,7 @@ import {
 } from "react";
 import type { Point } from "@/components/Floating";
 import { IconButton } from "@/components/ui/IconButton";
+import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { api, explain } from "@/lib/api";
@@ -625,11 +626,20 @@ export function Reader({
           >
             <div className="pdfViewer" />
           </div>
-          {!view && (
-            <p className="absolute inset-0 grid place-items-center bg-page px-8 text-center text-ui text-muted">
-              {failure ?? "Opening the PDF"}
-            </p>
-          )}
+          {!view &&
+            (failure ? (
+              <p className="absolute inset-0 grid place-items-center bg-page px-8 text-center text-ui text-muted">
+                {failure}
+              </p>
+            ) : (
+              <div className="absolute inset-0 flex justify-center bg-page pt-6">
+                <Delayed>
+                  <Loading label="Opening the PDF">
+                    <Skeleton className="aspect-[8.5/11] w-[min(42rem,90%)] self-start" />
+                  </Loading>
+                </Delayed>
+              </div>
+            ))}
         </div>
       </div>
 

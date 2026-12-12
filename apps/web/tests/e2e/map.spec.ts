@@ -225,6 +225,18 @@ test.describe("mind map", () => {
     await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
   });
 
+  test("O and I open and close the outline and the details", async ({ page }) => {
+    await canvas(page).focus();
+    await page.keyboard.press("o");
+    await expect(page.getByTestId("outline")).toBeVisible();
+    await page.keyboard.press("i");
+    await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+    await page.keyboard.press("o");
+    await page.keyboard.press("i");
+    await expect(page.getByRole("button", { name: "Show outline" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Details" })).toHaveCount(0);
+  });
+
   test("details docked below a narrow map resize by their top edge", async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 700 });
     await openDetails(page);

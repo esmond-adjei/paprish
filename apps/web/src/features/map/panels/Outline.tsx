@@ -256,6 +256,7 @@ export function Outline({
           icon={PanelLeftClose}
           hidden={panel}
           label="Hide outline"
+          shortcut="O"
           tabIndex={visible ? 0 : -1}
           onClick={() => map.getState().setOutline(false)}
         />

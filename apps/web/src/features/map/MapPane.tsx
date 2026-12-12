@@ -261,6 +261,10 @@ export function MapPane({
       const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
       if (chosen && plain) {
         store.setView(chosen.id);
+      } else if (e.key.toLowerCase() === "o" && plain && !detachedOutline) {
+        store.setOutline(!store.outlineOpen);
+      } else if (e.key.toLowerCase() === "i" && plain && !detachedDetails) {
+        store.setDetails(!store.detailsOpen);
       } else if (e.key.toLowerCase() === "d" && plain) {
         store.setThreeD(!store.threeD);
       } else if (e.key.toLowerCase() === "r" && plain && store.threeD) {
@@ -277,7 +281,7 @@ export function MapPane({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, map, detachedDetails]);
+  }, [active, map, detachedDetails, detachedOutline]);
 
   const onCanvasKey = (e: KeyboardEvent<HTMLElement>) => {
     if (!layout || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -342,7 +346,7 @@ export function MapPane({
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas region takes keys for map navigation
           tabIndex={0}
           role="application"
-          aria-label={`${VIEWS.find((v) => v.id === view)?.label}. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom, 1 to 5 change the view, D switches 3D.`}
+          aria-label={`${VIEWS.find((v) => v.id === view)?.label}. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom, 1 to 5 change the view, D switches 3D, O the outline, I the details.`}
           aria-roledescription={ROLE_DESCRIPTION[view]}
           onKeyDown={onCanvasKey}
           data-testid="canvas"

@@ -71,6 +71,7 @@ export function ViewBar({
           <IconButton
             icon={PanelLeftOpen}
             label="Show outline"
+            shortcut="O"
             onClick={() => map.getState().setOutline(true)}
           />
         </div>
@@ -131,6 +132,7 @@ export function ViewBar({
           <IconButton
             icon={detailsToggle === "below" ? PanelBottom : PanelRight}
             label={detailsOpen ? "Hide details" : "Show details"}
+            shortcut="I"
             pressed={detailsOpen}
             onClick={() => map.getState().setDetails(!detailsOpen)}
           />

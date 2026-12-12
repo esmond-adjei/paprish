@@ -275,3 +275,23 @@ test("the table view sorts by any column, remembers it, and opens a paper on dou
   await page.getByTestId("paper-table").getByText("Alpha paper", { exact: true }).dblclick();
   await expect(page).toHaveURL(/\/p\/a$/);
 });
+
+test("the details pane shows the abstract and links the DOI", async ({ page }) => {
+  await fakeApi(page, [
+    paper({ abstract: "We sort fast and well.", doi: "10.1/sorted", graph_version: null }),
+    paper({ id: "p2", title: "Bare paper" }),
+  ]);
+  await page.goto("/");
+  await rows(page).filter({ hasText: "A small paper" }).click();
+  const details = page.getByRole("complementary", { name: "Paper details" });
+  await expect(details.getByRole("region", { name: "Abstract" })).toContainText("We sort fast");
+  await expect(details.getByRole("link", { name: "10.1/sorted" })).toHaveAttribute(
+    "href",
+    "https://doi.org/10.1/sorted",
+  );
+  await expect(details.getByRole("button", { name: "Build map" })).toBeVisible();
+
+  await rows(page).filter({ hasText: "Bare paper" }).click();
+  await expect(details.getByRole("region", { name: "Abstract" })).toHaveCount(0);
+  await expect(details.getByRole("button", { name: "Abstract" })).toHaveCount(0);
+});

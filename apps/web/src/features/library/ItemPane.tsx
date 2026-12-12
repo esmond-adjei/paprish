@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlignLeft,
   BookOpen,
   Folder,
   FolderInput,
@@ -25,10 +26,11 @@ import { Progress } from "./Progress";
 import { isReading } from "./parts";
 import type { PaperActions } from "./usePaperActions";
 
-type Key = "map" | "highlights" | "folders" | "details";
+type Key = "map" | "abstract" | "highlights" | "folders" | "details";
 
 const RAIL: [Key, string, typeof Network][] = [
   ["map", "Map", Network],
+  ["abstract", "Abstract", AlignLeft],
   ["highlights", "Highlights", Highlighter],
   ["folders", "Folders", Folder],
   ["details", "Details", Info],
@@ -90,11 +92,13 @@ export function ItemPane({
 }) {
   const [open, setOpen] = useState<Record<Key, boolean>>({
     map: true,
+    abstract: true,
     highlights: true,
     folders: true,
     details: true,
   });
   const [notes, setNotes] = useState<Annotation[] | null>(null);
+  const [more, setMore] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const reading = isReading(paper);
   const meta = paperMeta(paper);
@@ -154,6 +158,18 @@ export function ItemPane({
               <MapStatus paper={paper} actions={actions} onOpen={onOpen} />
             </Section>
           </div>
+          {paper.abstract && (
+            <div data-section="abstract">
+              <Section title="Abstract" {...section("abstract")}>
+                <p className={`text-reading text-body ${more ? "" : "line-clamp-5"}`}>
+                  {paper.abstract}
+                </p>
+                <Button variant="ghost" className="-ml-3 mt-1" onClick={() => setMore(!more)}>
+                  {more ? "Show less" : "Show more"}
+                </Button>
+              </Section>
+            </div>
+          )}
           <div data-section="highlights">
             <Section
               title="Highlights"
@@ -254,6 +270,21 @@ export function ItemPane({
                     SOURCE[paper.source]
                   )}
                 </dd>
+                {paper.doi && (
+                  <>
+                    <dt className="text-muted">DOI</dt>
+                    <dd className="min-w-0 break-all">
+                      <a
+                        href={`https://doi.org/${paper.doi}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-accent underline underline-offset-2"
+                      >
+                        {paper.doi}
+                      </a>
+                    </dd>
+                  </>
+                )}
                 <dt className="text-muted">Added</dt>
                 <dd className="text-ink">{added.format(new Date(paper.created_at))}</dd>
               </dl>
@@ -266,7 +297,7 @@ export function ItemPane({
         orientation="vertical"
         className="w-11 shrink-0 items-center border-l border-line py-2"
       >
-        {RAIL.map(([key, label, icon]) => (
+        {RAIL.filter(([key]) => key !== "abstract" || paper.abstract).map(([key, label, icon]) => (
           <IconButton
             key={key}
             icon={icon}

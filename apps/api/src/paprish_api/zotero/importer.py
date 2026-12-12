@@ -155,6 +155,8 @@ async def import_items(library: Library, zotero_dir: Path, request: ZoteroImport
             year=item.year,
             venue=item.venue,
             arxiv_id=item.arxiv_id,
+            doi=item.doi,
+            abstract=item.abstract,
             sha256=digest,
             source="zotero",
             status=PaperStatus.PARSING,

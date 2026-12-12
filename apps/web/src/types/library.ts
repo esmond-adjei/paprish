@@ -45,6 +45,8 @@ export interface PaperRecord {
   year?: number | null;
   venue?: string | null;
   arxiv_id?: string | null;
+  doi?: string | null;
+  abstract?: string | null;
   source: "upload" | "arxiv" | "sample" | "zotero";
   tags?: string[];
   /**

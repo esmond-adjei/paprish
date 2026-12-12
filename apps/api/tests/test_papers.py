@@ -16,7 +16,8 @@ from paprish_api.papers import library as papers_library
 from paprish_api.testing import PDF, add, finish, upload
 from paprish_llm import LLMError
 from paprish_pipeline.sources.arxiv import ArxivError
-from paprish_pipeline.testing import small_doc
+from paprish_pipeline.sources.lookup import DetailsLookupError, Found
+from paprish_pipeline.testing import make_pdf, small_doc
 
 
 def test_upload_is_read_now_and_mapped_on_request(client: TestClient) -> None:
@@ -40,6 +41,59 @@ def test_upload_is_read_now_and_mapped_on_request(client: TestClient) -> None:
     assert '"stage":"extracting"' in client.get(f"/papers/{pid}/events").text
     assert client.get(f"/papers/{pid}").json()["graph_version"] == 1
     PaperGraph.model_validate(client.get(f"/papers/{pid}/graph").json())
+
+
+FOUND = Found(
+    title="Found Title",
+    authors=["Grace Hopper"],
+    year=2020,
+    venue="Journal of Order",
+    abstract="We sort fast.",
+    arxiv_id="2001.00001",
+    doi="10.1/sorted",
+)
+
+
+def test_upload_details_come_from_a_quick_lookup_before_the_read(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def found(data: bytes) -> Found:
+        return FOUND
+
+    monkeypatch.setattr(papers_library, "lookup", found)
+    pid = upload(client).json()["paper"]["id"]
+    assert "Looking up details" in client.get(f"/papers/{pid}/events").text
+    paper = client.get(f"/papers/{pid}").json()
+    assert (paper["title"], paper["authors"], paper["year"], paper["venue"]) == (
+        "Found Title",
+        ["Grace Hopper"],
+        2020,
+        "Journal of Order",
+    )
+    assert (paper["abstract"], paper["doi"], paper["arxiv_id"]) == ("We sort fast.", "10.1/sorted", "2001.00001")
+
+
+def test_a_failed_lookup_falls_back_to_the_full_read(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fails(data: bytes) -> Found:
+        raise DetailsLookupError("Crossref is down")
+
+    monkeypatch.setattr(papers_library, "lookup", fails)
+    paper = finish(client, upload(client).json()["paper"]["id"])
+    assert (paper["status"], paper["title"], paper["doi"]) == ("ready", "Small Paper", None)
+
+
+def test_a_looked_up_arxiv_id_already_in_the_library_is_not_taken(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = client.post("/papers/arxiv", json={"url": "2001.00001"}).json()["paper"]["id"]
+    finish(client, first)
+
+    async def found(data: bytes) -> Found:
+        return FOUND
+
+    monkeypatch.setattr(papers_library, "lookup", found)
+    paper = finish(client, upload(client, make_pdf(["Another copy."])).json()["paper"]["id"])
+    assert (paper["status"], paper["title"], paper["arxiv_id"]) == ("ready", "Found Title", None)
 
 
 def test_same_file_is_added_once(client: TestClient) -> None:

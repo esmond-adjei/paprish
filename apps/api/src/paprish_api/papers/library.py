@@ -24,6 +24,7 @@ from paprish_pipeline.jobs import Report
 from paprish_pipeline.parse import parse_pdf
 from paprish_pipeline.parse.pdf import pdf_meta
 from paprish_pipeline.sources.arxiv import ArxivError, fetch_meta, fetch_pdf, parse_arxiv_id
+from paprish_pipeline.sources.lookup import DetailsLookupError, lookup
 
 log = structlog.get_logger()
 
@@ -208,6 +209,30 @@ class Library:
         finally:
             self.active.pop(paper_id, None)
 
+    async def _look_up(self, paper: PaperRecord, data: bytes, report: Report) -> bool:
+        """Fills in details from arXiv or Crossref when the first page names the paper, before the slow full read."""
+        await report("parsing", 5, "Looking up details")
+        try:
+            found = await lookup(data)
+        except DetailsLookupError as exc:
+            log.warning("details lookup failed", paper_id=paper.id, error=str(exc))
+            return False
+        if found is None:
+            return False
+        fields: dict[str, object] = {
+            "title": found.title,
+            "authors": found.authors,
+            "year": found.year,
+            "venue": found.venue,
+            "doi": found.doi,
+            "abstract": found.abstract,
+        }
+        # arxiv_id is unique, and the same paper may already be in the library from arXiv.
+        if found.arxiv_id and not paper.arxiv_id and await self.stores.papers.find(arxiv_id=found.arxiv_id) is None:
+            fields["arxiv_id"] = found.arxiv_id
+        await self.stores.papers.update(paper.id, **{k: v for k, v in fields.items() if v})
+        return True
+
     async def _pipeline(self, paper_id: str, report: Report, build_map: bool) -> bool:
         """Returns whether a map was made."""
         paper = await self.stores.papers.require(paper_id)
@@ -220,7 +245,12 @@ class Library:
             try:
                 meta = await fetch_meta(paper.arxiv_id)
                 await self.stores.papers.update(
-                    paper_id, title=meta.title, authors=meta.authors, year=meta.year, venue=meta.venue
+                    paper_id,
+                    title=meta.title,
+                    authors=meta.authors,
+                    year=meta.year,
+                    venue=meta.venue,
+                    abstract=meta.summary,
                 )
             except ArxivError as exc:
                 log.warning("arxiv metadata failed", arxiv_id=paper.arxiv_id, error=str(exc))
@@ -235,14 +265,18 @@ class Library:
 
         doc = await self.stores.papers.document(paper_id)
         if doc is None:
+            found = paper.source == "upload" and await self._look_up(paper, data, report)
             await report("parsing", 12, "Finding sentences, sections and references")
             async with self._parse_gate:
                 doc = await parse_pdf(data, self.grobid_url)
             await self.stores.papers.save_document(paper_id, doc)
             fields: dict[str, object] = {"page_count": len(doc.pages)}
-            if paper.source == "upload" and doc.title:
+            if paper.source == "upload" and doc.title and not found:
                 fields["title"] = doc.title
                 fields["authors"] = doc.authors
+            abstract = " ".join(s.text for s in doc.sentences if s.section == "Abstract")
+            if abstract and not (await self.stores.papers.require(paper_id)).abstract:
+                fields["abstract"] = abstract
             await self.stores.papers.update(paper_id, **fields)
             await report("parsing", 30, f"Parsed {len(doc.sentences)} sentences on {len(doc.pages)} pages")
 

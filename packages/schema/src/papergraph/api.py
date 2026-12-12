@@ -34,6 +34,8 @@ class PaperRecord(Strict):
     year: int | None = None
     venue: str | None = None
     arxiv_id: str | None = None
+    doi: str | None = None
+    abstract: str | None = None
     source: Literal["upload", "arxiv", "sample", "zotero"]
     tags: list[str] = Field(default_factory=list)
     collections: list[str] = Field(default_factory=list, description="Zotero collections, as 'Parent / Child'")

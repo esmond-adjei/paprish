@@ -161,13 +161,14 @@ create table tags (tagID integer primary key, name text);
 create table itemTags (itemID int, tagID int);
 create table deletedItems (itemID int);
 insert into itemTypes values (1, 'journalArticle'), (2, 'attachment'), (3, 'annotation'), (4, 'note');
-insert into fields values (1, 'title'), (2, 'date'), (3, 'publicationTitle'), (4, 'url'), (5, 'DOI');
+insert into fields values (1, 'title'), (2, 'date'), (3, 'publicationTitle'), (4, 'url'), (5, 'DOI'),
+  (6, 'abstractNote');
 insert into creatorTypes values (1, 'author'), (2, 'editor');
 """
 
 
 def make_zotero(folder: Path, papers: list[dict[str, Any]]) -> Path:
-    """A minimal Zotero data folder; each paper dict may hold title, date, venue, url, authors, tags,
+    """A minimal Zotero data folder; each paper dict may hold title, date, venue, url, doi, abstract, authors, tags,
     collection, pdf (bytes), annotations (Zotero-style dicts) and trashed."""
     folder.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(folder / "zotero.sqlite")
@@ -177,7 +178,7 @@ def make_zotero(folder: Path, papers: list[dict[str, Any]]) -> Path:
     for n, p in enumerate(papers):
         item = next(next_id)
         conn.execute("insert into items values (?, 1, ?, 1, ?)", (item, f"2026-01-{n + 1:02d}", f"ITEM{n:04d}"))
-        for field_id, key in ((1, "title"), (2, "date"), (3, "venue"), (4, "url"), (5, "doi")):
+        for field_id, key in ((1, "title"), (2, "date"), (3, "venue"), (4, "url"), (5, "doi"), (6, "abstract")):
             if p.get(key):
                 value_id = next(next_id)
                 conn.execute("insert into itemDataValues values (?, ?)", (value_id, p[key]))

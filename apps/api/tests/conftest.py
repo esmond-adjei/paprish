@@ -50,10 +50,14 @@ def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
     async def pdf(arxiv_id: str) -> bytes:
         return PDF
 
+    async def nothing_found(data: bytes) -> None:
+        return None
+
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     monkeypatch.setattr(library, "parse_pdf", parse)
     monkeypatch.setattr(library, "fetch_meta", meta)
     monkeypatch.setattr(library, "fetch_pdf", pdf)
+    monkeypatch.setattr(library, "lookup", nothing_found)
     monkeypatch.setattr(library, "ModelSelector", lambda: FakeSelector(small_paper_answers()))
     with TestClient(main.create_app()) as c:
         yield c

@@ -25,6 +25,8 @@ _EDITABLE = {
     "error",
     "page_count",
     "arxiv_id",
+    "doi",
+    "abstract",
     "tags",
     "collections",
 }
@@ -53,6 +55,8 @@ class PaperStore:
             year=row["year"],
             venue=row["venue"],
             arxiv_id=row["arxiv_id"],
+            doi=row["doi"],
+            abstract=row["abstract"],
             source=row["source"],
             tags=row["tags"],
             collections=row["collections"],
@@ -76,6 +80,8 @@ class PaperStore:
         year: int | None = None,
         venue: str | None = None,
         arxiv_id: str | None = None,
+        doi: str | None = None,
+        abstract: str | None = None,
         sha256: str | None = None,
         paper_id: str | None = None,
         zotero_key: str | None = None,
@@ -84,8 +90,8 @@ class PaperStore:
     ) -> PaperRecord:
         row = await self.pool.fetchrow(
             """insert into papers (id, title, authors, year, venue, arxiv_id, sha256, source, status,
-                                   zotero_key, tags, collections)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id""",
+                                   zotero_key, tags, collections, doi, abstract)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id""",
             paper_id or new_id(),
             title,
             authors or [],
@@ -98,6 +104,8 @@ class PaperStore:
             zotero_key,
             tags or [],
             collections or [],
+            doi,
+            abstract,
         )
         assert row is not None
         return await self.require(row["id"])

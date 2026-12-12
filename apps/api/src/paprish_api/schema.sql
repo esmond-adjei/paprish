@@ -18,6 +18,8 @@ create table if not exists papers (
 alter table papers add column if not exists zotero_key text unique;
 alter table papers add column if not exists tags jsonb not null default '[]';
 alter table papers add column if not exists collections jsonb not null default '[]';
+alter table papers add column if not exists doi text;
+alter table papers add column if not exists abstract text;
 
 create table if not exists documents (
   paper_id text primary key references papers on delete cascade,

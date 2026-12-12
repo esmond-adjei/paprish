@@ -54,6 +54,7 @@ class ZoteroItem:
     year: int | None = None
     venue: str | None = None
     doi: str | None = None
+    abstract: str | None = None
     arxiv_id: str | None = None
     tags: list[str] = field(default_factory=list)
     collections: list[str] = field(default_factory=list)
@@ -202,6 +203,7 @@ def read_library(data_dir: Path) -> tuple[list[ZoteroCollection], list[ZoteroIte
                 year=_year(fields.get("date")),
                 venue=next((fields[f] for f in _VENUE_FIELDS if fields.get(f)), None),
                 doi=fields.get("DOI") or None,
+                abstract=" ".join((fields.get("abstractNote") or "").split()) or None,
                 arxiv_id=_arxiv(fields),
                 tags=[
                     t["name"]

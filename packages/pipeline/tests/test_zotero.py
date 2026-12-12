@@ -16,6 +16,7 @@ def test_reads_items_collections_tags_and_highlights(tmp_path: Path) -> None:
                 "title": "Attention",
                 "date": "2017-06-12",
                 "venue": "NeurIPS",
+                "abstract": "  The dominant\n models. ",
                 "url": "https://arxiv.org/abs/1706.03762v7",
                 "authors": ["Ashish Vaswani", "Noam Shazeer"],
                 "tags": ["transformers"],
@@ -36,6 +37,7 @@ def test_reads_items_collections_tags_and_highlights(tmp_path: Path) -> None:
     first, second = items
     assert (first.year, first.venue, first.arxiv_id, first.tags) == (2017, "NeurIPS", "1706.03762v7", ["transformers"])
     assert first.authors == ["Ashish Vaswani", "Noam Shazeer"]
+    assert (first.abstract, second.abstract) == ("The dominant models.", None)
     assert first.pdf is not None
     assert first.pdf.read_bytes() == PDF
     assert [(a.kind, a.text, a.comment, a.rects) for a in first.annotations] == [

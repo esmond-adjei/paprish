@@ -66,7 +66,7 @@ We use these pages instead of Storybook: they need nothing extra installed and r
 ## Guard rails
 
 - **Contrast.** `globals.test.ts` checks every text role at 4.5:1 on every surface, icons and field edges at 3:1, labels on the primary button, and each status colour on the page and on its pale background, in both themes.
-- **Type scale.** `styles.test.ts` keeps raw pixel text sizes out of `components/ui` and `app/design`. Elsewhere it caps them at 119, down from 162 before the library, frame and reader moved over. The cap may only go down.
+- **Type scale.** `styles.test.ts` keeps raw pixel text sizes out of `components/ui` and `app/design`. Elsewhere it caps them at 2, down from 162 before the app moved over: the 11 px citation mark in answers and the badge in the map key. The cap may only go down.
 - **Browser checks.** `tests/e2e/design.spec.ts` checks:
   - No target on the design pages is under 24 px in either density.
   - Tooltips show and dismiss.
@@ -78,11 +78,12 @@ We use these pages instead of Storybook: they need nothing extra installed and r
 - **Frame.** The app's routes sit in an `(app)` group whose layout draws the tab bar: the pinned Library tab, a tab per open paper (kept across reloads) and the open tab's own actions, which pages place there through `TabActions`. `/design` and `/demo` stay outside the frame.
 - **Library.** Built as the mockup shows, with three resizable panes, the item pane, picking, actions on several papers, and dropped PDFs that appear at once. Adding a paper keeps you in the library and selects it.
 - **Paper page.** Its tools moved into the tab bar. A dock group with one panel hides its tab strip. The reader's side panel is an icon rail beside a resizable panel.
-- **Shared parts.** `Menu` and `Dialog` are built on the ui components, and the old `button` and `primaryButton` strings are gone.
+- **Map and chat.** Map controls, topic details, the chat and Settings use the ui components. `ToggleButton` covers the labelled on and off buttons of the view bar.
+- **Shared parts.** `Menu` and `Dialog` are built on the ui components, and the old `button`, `primaryButton` and `iconButton` strings are gone.
 
 ## Not yet
 
-The map panels, the chat and Settings still use their own controls, and the density setting is not on the Settings page yet. A quick details lookup for dropped PDFs, before the full read, is still to do.
+Loading skeletons in the app, undo for deletion and an automated accessibility scan (steps 5 and 6 of the overhaul plan). The demo page still uses its own top bar.
 
 ## Why not
 

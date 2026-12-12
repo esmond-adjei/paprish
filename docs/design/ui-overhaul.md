@@ -1,6 +1,6 @@
 # UI overhaul: principles and plan
 
-Date: 12 December 2026. Status: steps 1 to 3 built in the app, see decision 018. Steps 4 to 6 are next.
+Date: 12 December 2026. Status: steps 1 to 4 built in the app, see decision 018. Steps 5 and 6 are next.
 
 Esmond asked for a UI overhaul so Paprish stops feeling cluttered: accessible controls, pages that load well, features that are easy to use. Zotero was the suggested model. This page records what the current UI does, what the research says, the principles we will design by, and the order of work. The first step is a design system.
 
@@ -104,10 +104,10 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 
 ### 2. Library (built)
 
-- Three panes as in Zotero: folders, the table, and an item pane for the selected paper. The item pane holds sections for map status and progress, highlights, folders and details. There is no abstract section yet, because the server does not keep a paper's abstract.
+- Three panes as in Zotero: folders, the table, and an item pane for the selected paper. The item pane holds sections for map status and progress, highlights, folders and details. An abstract section shows when the lookup or Zotero found one.
 - "Add a paper" becomes an "Add papers" button in the tab bar that opens an arXiv field, PDF upload and Zotero import. Adding never leaves the library: the new paper is selected and opens from the item pane.
 - Row actions appear on hover and focus. The paper icon turns into a checkbox under the pointer, and every row shows its checkbox once one is ticked. The map column shows only states that differ from normal.
-- PDFs dropped on the library, or on a folder, appear at once and fill in their title and authors as the server reads them. A quicker lookup from the arXiv id, DOI or the PDF's own header, before the full read, is still to do.
+- PDFs dropped on the library, or on a folder, appear at once and fill in their title and authors as the server reads them. Before the full read, the server looks up the arXiv id or DOI printed on the first page, on arXiv or Crossref, and fills in the title, authors, year, venue and abstract.
 - All three panes resize, and their widths are kept.
 - Several chosen papers can be mapped, moved or deleted together.
 
@@ -118,10 +118,11 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 - Reader sidebar tabs become an icon rail beside a resizable panel that slides open and shut.
 - A citation in the chat scrolls the PDF to its source and lights the passage for a moment. Built in the reader on 12 December 2026.
 
-### 4. Map, details and chat
+### 4. Map, details and chat (built)
 
-- Inspector, Outline and Key move onto the Section and Toolbar components.
-- The chat composer and empty states move onto the shared components.
+- Topic details use Section and Badge; the map's zoom, views, outline, search and key use IconButton and a new ToggleButton. The 3D help moved into the 3D button's tooltip.
+- The chat header, composer and suggestions use the shared components, and its hint lines are gone, as is the map's first-visit tip.
+- Raw pixel text sizes are gone except for the two 11 px citation and key marks.
 
 ### 5. Loading and feedback
 

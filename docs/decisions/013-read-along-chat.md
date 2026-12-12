@@ -16,7 +16,7 @@ Esmond asked for a chat assistant beside the paper, to help while reading: ask q
 
 ## Choices for the open questions
 
-- **Answers only.** The assistant does not add highlights, notes or map topics by itself; Keep as note is the reader's choice. Acting can come later if wanted.
+- **The reader acts, the assistant suggests.** The assistant does not add highlights, notes or map topics by itself. Each answer offers **Keep as note** and **Highlight the cited sentences**, which turns every sentence the answer cites into a yellow highlight, skipping any already highlighted. So "find every claim about runtime" becomes highlights in one click, with no tool calls for a small local model to get wrong. Adding map topics waits until the map can be edited by hand.
 - **One paper at a time.** Each conversation sees one paper's text. Questions across the library need search over many papers, a larger piece of work.
 - **The same model as map building**, the one chosen in Settings, through a new `chat` stage with low effort and a shorter output limit, so replies come quickly. Chat does not wait for a map being built; on a local model that answers one request at a time, a reply may be slower while a map is building.
 

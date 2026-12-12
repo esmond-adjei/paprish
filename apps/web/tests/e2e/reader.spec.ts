@@ -351,6 +351,33 @@ test.describe("asking about the paper", () => {
     expect(api.asked.at(-1)).toMatchObject({ chat_id: "c1" });
   });
 
+  test("an answer's cited sentences become highlights in one click, once", async ({ page }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
+    await page.keyboard.press("Enter");
+    const answer = chat(page).getByTestId("answer");
+    await expect(answer).toContainText("It sorts quickly");
+    const before = await page.locator(".mark-own").count();
+    await answer.hover();
+    await answer.getByRole("button", { name: "Highlight the cited sentence" }).click();
+    await expect(answer.getByRole("status")).toHaveText("Highlighted 1 sentence");
+    expect(api.notes).toHaveLength(1);
+    expect(api.notes[0]).toMatchObject({ kind: "highlight", page: 2, color: "yellow" });
+    await expect(page.locator(".mark-own")).toHaveCount(before + 1);
+    await expect(answer.getByRole("button", { name: /Highlight the cited/ })).toHaveCount(0);
+
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("And again?");
+    await page.keyboard.press("Enter");
+    const second = chat(page).getByTestId("answer").nth(1);
+    await expect(second).toContainText("It sorts quickly");
+    await second.hover();
+    await second.getByRole("button", { name: "Highlight the cited sentence" }).click();
+    await expect(second.getByRole("status")).toHaveText(
+      "Every cited sentence was already highlighted",
+    );
+    expect(api.notes).toHaveLength(1);
+  });
+
   test("a conversation can be renamed from the list", async ({ page }) => {
     await page.getByRole("button", { name: "Ask about the paper" }).click();
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");

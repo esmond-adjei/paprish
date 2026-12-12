@@ -11,16 +11,16 @@ export interface ChatContext {
 interface AskState {
   /** Set by "Explain" and "Ask about this topic"; the chat panel takes it once it is open. */
   pending: { context: ChatContext; ask?: string; tick: number } | null;
-  /** A note the chat made, for the PDF to show without reloading its notes. */
-  kept: Annotation | null;
+  /** Notes and highlights the chat made, for the PDF to show without reloading its notes. */
+  kept: Annotation[];
   request: (context: ChatContext, ask?: string) => void;
   take: () => AskState["pending"];
-  keep: (note: Annotation) => void;
+  keep: (notes: Annotation[]) => void;
 }
 
 export const useAsk = create<AskState>((set, get) => ({
   pending: null,
-  kept: null,
+  kept: [],
   request: (context, ask) =>
     set({ pending: { context, ask, tick: (get().pending?.tick ?? 0) + 1 } }),
   take: () => {
@@ -28,5 +28,5 @@ export const useAsk = create<AskState>((set, get) => ({
     if (p) set({ pending: null });
     return p;
   },
-  keep: (note) => set({ kept: note }),
+  keep: (notes) => set({ kept: notes }),
 }));

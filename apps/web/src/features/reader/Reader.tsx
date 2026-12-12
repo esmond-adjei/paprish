@@ -170,8 +170,9 @@ export function Reader({
 
   const kept = useAsk((s) => s.kept);
   useEffect(() => {
-    if (kept?.paper_id === id)
-      setNotes((list) => (list.some((a) => a.id === kept.id) ? list : [...list, kept]));
+    const mine = kept.filter((a) => a.paper_id === id);
+    if (mine.length)
+      setNotes((list) => [...list, ...mine.filter((a) => !list.some((b) => b.id === a.id))]);
   }, [kept, id]);
 
   useEffect(() => {

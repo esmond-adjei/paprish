@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, NotebookPen } from "lucide-react";
+import { ChevronRight, Highlighter, NotebookPen } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
@@ -80,8 +80,41 @@ export function Answer({
         color: "blue",
         comment: noteText(text, sources),
       });
-      useAsk.getState().keep(note);
+      useAsk.getState().keep([note]);
       setKept(`Kept as a note on page ${first.page}`);
+    } catch (e) {
+      setKept(explain(e));
+    }
+  };
+
+  const [marked, setMarked] = useState(false);
+  const cited = [...new Map([...sources.values()].map((c) => [c.sentence_id, c])).values()];
+  const highlight = async () => {
+    try {
+      const have = await api.annotations(paperId);
+      const fresh = cited.filter(
+        (c) =>
+          !have.some((a) => a.kind === "highlight" && a.page === c.page && a.quote === c.quote),
+      );
+      const made = await Promise.all(
+        fresh.map((c) =>
+          api.annotate(paperId, {
+            kind: "highlight",
+            page: c.page,
+            bboxes: c.bboxes ?? [],
+            quote: c.quote,
+            color: "yellow",
+          }),
+        ),
+      );
+      useAsk.getState().keep(made);
+      setMarked(true);
+      const n = made.length;
+      setKept(
+        n === 0
+          ? "Every cited sentence was already highlighted"
+          : `Highlighted ${n} ${n === 1 ? "sentence" : "sentences"}`,
+      );
     } catch (e) {
       setKept(explain(e));
     }
@@ -133,6 +166,19 @@ export function Answer({
                 label="Keep as note"
                 className="-ml-1"
                 onClick={keep}
+              />
+            )}
+            {cited.length > 0 && !marked && (
+              <IconButton
+                icon={Highlighter}
+                size="sm"
+                label={
+                  cited.length === 1
+                    ? "Highlight the cited sentence"
+                    : `Highlight the ${cited.length} cited sentences`
+                }
+                className={first && !kept ? "" : "-ml-1"}
+                onClick={highlight}
               />
             )}
             {model && <span className="ml-auto truncate">{model}</span>}

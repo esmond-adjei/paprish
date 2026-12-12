@@ -9,6 +9,7 @@ import type {
   ChatMessage,
   ChatThread,
   Glossary,
+  LibraryEvent,
   MapVersion,
   PaperCreated,
   PaperRecord,
@@ -144,6 +145,9 @@ export const api = {
   /** Leaving the stream does not stop the answer; stopAnswer does. */
   ask: (id: string, body: ChatAsk, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
     stream(`${paper(id)}/chat`, { ...json("POST", body), signal }, onEvent),
+  /** Answered from the best passages across every read paper; not saved. */
+  askLibrary: (question: string, onEvent: (e: LibraryEvent) => void, signal?: AbortSignal) =>
+    stream("/library/ask", { ...json("POST", { question }), signal }, onEvent),
   zotero: () => call<ZoteroStatus>("/zotero"),
   setZoteroFolder: (path: string) => call<ZoteroStatus>("/zotero/folder", json("PUT", { path })),
   resetZoteroFolder: () => call<ZoteroStatus>("/zotero/folder", { method: "DELETE" }),

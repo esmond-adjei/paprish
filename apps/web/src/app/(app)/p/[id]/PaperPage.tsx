@@ -23,6 +23,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { ApiError, api, explain, isBusy } from "@/lib/api";
 import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
+import { useJump } from "@/stores/jump";
 import { useTabs } from "@/stores/tabs";
 import type { DocModel } from "@/types/docmodel";
 import type { PaperRecord } from "@/types/library";
@@ -150,6 +151,16 @@ export function PaperPage({ id }: { id: string }) {
   const reveal = (id: PanelId) => {
     if (dock) revealPanel(dock, id);
   };
+
+  // A sentence picked from an answer across the library, shown once the paper and its PDF can take it.
+  const jump = useJump((s) => (s.to?.paperId === id ? s.to.tick : undefined));
+  useEffect(() => {
+    if (jump === undefined || !active || !dock || !paper?.has_pdf) return;
+    const boxes = useJump.getState().take(id);
+    if (!boxes?.length) return;
+    revealPanel(dock, "pdf");
+    setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
+  }, [jump, active, dock, paper?.has_pdf, id]);
 
   const asking = useAsk((s) => s.pending?.tick);
   useEffect(() => {

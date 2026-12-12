@@ -167,3 +167,26 @@ def test_a_failed_answer_leaves_no_question_behind(client: TestClient) -> None:
 
 def test_chat_needs_a_parsed_paper(client: TestClient, stuck: str) -> None:
     assert client.post(f"/papers/{stuck}/chat", json={"question": "Hello?"}).status_code == 409
+
+
+def test_a_question_across_the_library_answers_from_matching_passages(client: TestClient) -> None:
+    pid = add(client, build=False)
+    answers = _answers(client)
+    answers["chat"] = "One paper sorts 40K items in 2.5 s [1:s0005], another [7:s0001]."
+    sent = _events(client.post("/library/ask", json={"question": "How many items get sorted?"}).text)
+    assert "".join(e["text"] for e in sent if e["kind"] == "text") == answers["chat"]
+    final = sent[-1]
+    assert final["kind"] == "answer"
+    assert final["answer"]["content"] == f"One paper sorts 40K items in 2.5 s [{pid}:s0005], another."
+    assert [(c["paper_id"], c["sentence_id"]) for c in final["answer"]["citations"]] == [(pid, "s0005")]
+    assert final["answer"]["papers"] == 1
+    assert "PAPER 1:" in answers["chat_requests"][-1].document
+
+    sent = _events(client.post("/library/ask", json={"question": "zebra giraffe"}).text)
+    assert [e["kind"] for e in sent] == ["error"]
+    assert "No paper in the library" in sent[0]["text"]
+
+    answers["chat"] = LLMError("offline")
+    sent = _events(client.post("/library/ask", json={"question": "items sorted"}).text)
+    assert sent[-1]["kind"] == "error"
+    assert "offline" in sent[-1]["text"]

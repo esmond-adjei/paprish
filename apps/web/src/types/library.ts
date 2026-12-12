@@ -35,6 +35,8 @@ export interface LibraryContract {
   chat_event: ChatEvent;
   chat_thread: ChatThread;
   chat_rename: ChatRename;
+  library_ask: LibraryAsk;
+  library_event: LibraryEvent;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -469,4 +471,53 @@ export interface ChatThread {
  */
 export interface ChatRename {
   title: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "LibraryAsk".
+ */
+export interface LibraryAsk {
+  question: string;
+}
+/**
+ * A piece of an answer across the library: reasoning and text as written, then the checked answer or an error.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "LibraryEvent".
+ */
+export interface LibraryEvent {
+  kind: "thinking" | "text" | "answer" | "error";
+  text?: string;
+  answer?: LibraryAnswer | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "LibraryAnswer".
+ */
+export interface LibraryAnswer {
+  /**
+   * Citations are written [paper_id:s0042]
+   */
+  content: string;
+  citations?: LibraryCitation[];
+  /**
+   * How many papers the passages given to the model came from
+   */
+  papers: number;
+  model: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "LibraryCitation".
+ */
+export interface LibraryCitation {
+  paper_id: string;
+  title: string;
+  sentence_id: string;
+  /**
+   * Copied from the document by code, never written by the model
+   */
+  quote: string;
+  page: number;
+  bboxes?: BBox[];
 }

@@ -238,6 +238,34 @@ class ChatEvent(Strict):
     message: ChatMessage | None = None
 
 
+class LibraryAsk(Strict):
+    question: str = Field(min_length=1, max_length=4000)
+
+
+class LibraryCitation(Strict):
+    paper_id: str
+    title: str
+    sentence_id: str
+    quote: str = Field(description="Copied from the document by code, never written by the model")
+    page: int = Field(ge=1)
+    bboxes: list[BBox] = Field(default_factory=list)
+
+
+class LibraryAnswer(Strict):
+    content: str = Field(description="Citations are written [paper_id:s0042]")
+    citations: list[LibraryCitation] = Field(default_factory=list)
+    papers: int = Field(description="How many papers the passages given to the model came from")
+    model: str
+
+
+class LibraryEvent(Strict):
+    """A piece of an answer across the library: reasoning and text as written, then the checked answer or an error."""
+
+    kind: Literal["thinking", "text", "answer", "error"]
+    text: str = ""
+    answer: LibraryAnswer | None = None
+
+
 class LibraryContract(Strict):
     """Bundles the API records into one JSON Schema for TypeScript generation; never sent on the wire."""
 
@@ -266,3 +294,5 @@ class LibraryContract(Strict):
     chat_event: ChatEvent
     chat_thread: ChatThread
     chat_rename: ChatRename
+    library_ask: LibraryAsk
+    library_event: LibraryEvent

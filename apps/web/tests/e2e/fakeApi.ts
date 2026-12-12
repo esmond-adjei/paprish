@@ -241,6 +241,39 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       return json([...api.folders].sort());
     }
     if (pathname === "/papers" && method === "GET") return json(api.papers);
+    if (pathname === "/library/ask") {
+      const question: string = req.postDataJSON().question;
+      api.asked.push({ library: question });
+      const first = api.papers[0];
+      const events =
+        typeof api.reply !== "string" || !first
+          ? [{ kind: "error", text: typeof api.reply === "string" ? "No papers" : api.reply.error }]
+          : [
+              { kind: "text", text: "One paper sorts fast [1:s0007]." },
+              {
+                kind: "answer",
+                answer: {
+                  content: `One paper sorts fast [${first.id}:s0007].`,
+                  citations: [
+                    {
+                      paper_id: first.id,
+                      title: first.title,
+                      sentence_id: "s0007",
+                      quote: "Our method sorts faster.",
+                      page: 2,
+                      bboxes: [lineBox(0, 2)],
+                    },
+                  ],
+                  papers: 1,
+                  model: "local:small",
+                },
+              },
+            ];
+      return route.fulfill({
+        contentType: "text/event-stream",
+        body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+      });
+    }
     if (pathname === "/papers/build") {
       const ids: string[] = req.postDataJSON().ids;
       const queued = api.papers.filter((x) => ids.includes(x.id));

@@ -752,6 +752,135 @@
       "title": "JobEvent",
       "type": "object"
     },
+    "LibraryAnswer": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "Citations are written [paper_id:s0042]",
+          "title": "Content",
+          "type": "string"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/LibraryCitation"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "papers": {
+          "description": "How many papers the passages given to the model came from",
+          "title": "Papers",
+          "type": "integer"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "content",
+        "papers",
+        "model"
+      ],
+      "title": "LibraryAnswer",
+      "type": "object"
+    },
+    "LibraryAsk": {
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "LibraryAsk",
+      "type": "object"
+    },
+    "LibraryCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "paper_id": {
+          "title": "Paper Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "sentence_id": {
+          "title": "Sentence Id",
+          "type": "string"
+        },
+        "quote": {
+          "description": "Copied from the document by code, never written by the model",
+          "title": "Quote",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "bboxes": {
+          "items": {
+            "$ref": "#/$defs/BBox"
+          },
+          "title": "Bboxes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "paper_id",
+        "title",
+        "sentence_id",
+        "quote",
+        "page"
+      ],
+      "title": "LibraryCitation",
+      "type": "object"
+    },
+    "LibraryEvent": {
+      "additionalProperties": false,
+      "description": "A piece of an answer across the library: reasoning and text as written, then the checked answer or an error.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "thinking",
+            "text",
+            "answer",
+            "error"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "LibraryEvent",
+      "type": "object"
+    },
     "MapVersion": {
       "additionalProperties": false,
       "properties": {
@@ -1393,6 +1522,12 @@
     },
     "chat_rename": {
       "$ref": "#/$defs/ChatRename"
+    },
+    "library_ask": {
+      "$ref": "#/$defs/LibraryAsk"
+    },
+    "library_event": {
+      "$ref": "#/$defs/LibraryEvent"
     }
   },
   "required": [
@@ -1420,7 +1555,9 @@
     "chat_ask",
     "chat_event",
     "chat_thread",
-    "chat_rename"
+    "chat_rename",
+    "library_ask",
+    "library_event"
   ],
   "title": "LibraryContract",
   "type": "object"

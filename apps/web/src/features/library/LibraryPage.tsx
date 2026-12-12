@@ -1,6 +1,16 @@
 "use client";
 
-import { FileDown, FolderInput, List, Settings, Sparkles, Table, Trash2, X } from "lucide-react";
+import {
+  FileDown,
+  FolderInput,
+  List,
+  MessageSquareText,
+  Settings,
+  Sparkles,
+  Table,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TabActions, useTabActive } from "@/components/TabActions";
@@ -14,9 +24,11 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { usePoll } from "@/hooks/usePoll";
 import { api, explain, isBusy, needsMap } from "@/lib/api";
+import { useJump } from "@/stores/jump";
 import { useTrash } from "@/stores/trash";
-import type { PaperRecord } from "@/types/library";
+import type { LibraryCitation, PaperRecord } from "@/types/library";
 import { AddPapers } from "./AddPapers";
+import { AskLibrary } from "./AskLibrary";
 import { Folders } from "./Folders";
 import { ALL, inFolder, movedTo, SEP, UNFILED } from "./folders";
 import { ItemPane } from "./ItemPane";
@@ -131,6 +143,12 @@ export function LibraryPage() {
   const realFolder = folder !== ALL && folder !== UNFILED ? folder : null;
   const open = (p: PaperRecord) => {
     if (!p.id.startsWith(PENDING)) router.push(`/p/${p.id}`);
+  };
+
+  const [asking, setAsking] = useState(false);
+  const openAt = (c: LibraryCitation) => {
+    useJump.getState().go(c.paper_id, c.bboxes ?? []);
+    router.push(`/p/${c.paper_id}`);
   };
 
   const dropPaper = async (id: string, target: string | null) => {
@@ -291,6 +309,12 @@ export function LibraryPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <IconButton
+            icon={MessageSquareText}
+            label="Ask the library"
+            pressed={asking}
+            onClick={() => setAsking((a) => !a)}
+          />
           <SegmentedControl
             label="Show papers as"
             size="sm"
@@ -442,13 +466,17 @@ export function LibraryPage() {
         min={300}
         max={560}
         edge="left"
-        open={Boolean(paper)}
+        open={asking || Boolean(paper)}
       >
-        <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
-          {paper && (
-            <ItemPane key={paper.id} paper={paper} actions={actions} onOpen={() => open(paper)} />
-          )}
-        </aside>
+        {asking ? (
+          <AskLibrary onClose={() => setAsking(false)} onOpen={openAt} />
+        ) : (
+          <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
+            {paper && (
+              <ItemPane key={paper.id} paper={paper} actions={actions} onOpen={() => open(paper)} />
+            )}
+          </aside>
+        )}
       </Pane>
 
       <Presence show={dragging > 0} className="pointer-events-none absolute inset-2 z-20">

@@ -6,9 +6,21 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse
 
-from papergraph import ChatAsk, ChatEvent, ChatMessage, ChatRename, ChatThread, DocModel
+from papergraph import (
+    ChatAsk,
+    ChatEvent,
+    ChatMessage,
+    ChatRename,
+    ChatThread,
+    DocModel,
+    LibraryAnswer,
+    LibraryAsk,
+    LibraryEvent,
+)
 from paprish_api.chat.turns import ChatTurns, StillAnsweringError, Turn, UnknownChatError
 from paprish_api.deps import Db, Existing, Lib
+from paprish_llm import Thought
+from paprish_pipeline import library as across
 
 router = APIRouter(tags=["chat"])
 
@@ -91,3 +103,36 @@ async def ask(turns: Turns, turn: Annotated[Turn, Depends(started)]) -> AsyncIte
     yield ChatEvent(kind="question", message=turn.question)
     async for event in turns.follow(turn, from_start=True):
         yield event
+
+
+@router.post("/library/ask", response_class=EventSourceResponse)
+async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[LibraryEvent]:
+    """Finds the best passages across every read paper and streams an answer from them; it is not saved."""
+    papers = []
+    for p in await db.papers.search():
+        if p.has_document and (doc := await db.papers.document(p.id)):
+            papers.append(across.Paper(p.id, p.title, doc))
+    passages = across.search(papers, body.question)
+    if not passages.papers:
+        yield LibraryEvent(kind="error", text="No paper in the library mentions those words. Try other words.")
+        return
+    model, pieces = across.ask(passages, body.question, library.selector)
+    written: list[str] = []
+    try:
+        async for piece in pieces:
+            if isinstance(piece, Thought):
+                yield LibraryEvent(kind="thinking", text=piece.text)
+            else:
+                written.append(piece)
+                yield LibraryEvent(kind="text", text=piece)
+    except Exception as exc:
+        yield LibraryEvent(kind="error", text=f"The model could not answer: {exc}")
+        return
+    text = across.clean("".join(written), passages)
+    if not text:
+        yield LibraryEvent(kind="error", text="The model gave no answer. Try asking again.")
+        return
+    answer = LibraryAnswer(
+        content=text, citations=across.citations(text, papers), papers=len(passages.papers), model=model
+    )
+    yield LibraryEvent(kind="answer", answer=answer)

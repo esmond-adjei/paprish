@@ -339,3 +339,34 @@ test("the details pane stays shut until a paper is chosen, and its menu is never
   );
   expect(top).toContain("Delete");
 });
+
+test("a question across the library cites papers, and a citation opens its paper", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  const panel = page.getByRole("region", { name: "Ask the library" });
+  await expect(panel.getByRole("textbox", { name: "Your question" })).toBeFocused();
+  await page.keyboard.type("Which paper sorts fastest?");
+  await page.keyboard.press("Enter");
+  await expect(panel.getByTestId("library-answer")).toHaveText(/One paper sorts fast\s*1/);
+  expect(api.asked).toContainEqual({ library: "Which paper sorts fastest?" });
+  await expect(panel).toContainText("From 1 paper that matched, by local:small.");
+
+  await panel.getByTestId("library-answer").getByRole("button", { name: /1/ }).click();
+  await expect(page).toHaveURL(/\/p\/p1$/);
+  await expect(page.locator(".mark-focus").first()).toBeVisible();
+});
+
+test("a library question the model fails on says why", async ({ page }) => {
+  const api = await fakeApi(page, [paper()]);
+  api.reply = { error: "No paper in the library mentions those words. Try other words." };
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  await page.keyboard.type("zebras");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("region", { name: "Ask the library" }).getByRole("alert"),
+  ).toContainText("No paper in the library mentions those words");
+});

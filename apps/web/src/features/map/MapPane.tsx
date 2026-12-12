@@ -122,8 +122,19 @@ export function MapPane({
   // Beside the PDF a side drawer would cover most of the map, so details dock at the bottom.
   const docked = box.w > 0 && box.w < DOCK_BELOW;
   const sheet = Math.round(box.h * 0.45);
+  const viewBar = useRef<HTMLDivElement>(null);
+  const [barHeight, setBarHeight] = useState(56);
+  // The view bar wraps on a narrow map, so the key opens below wherever it ends.
+  useEffect(() => {
+    const el = viewBar.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => setBarHeight(el.offsetHeight));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
   const insets = {
-    left: outlineOpen && !docked ? OUTLINE_W : 0,
+    left: outlineOpen ? OUTLINE_W : 0,
     right: drawerOpen && !docked ? DRAWER_W : 0,
     bottom: drawerOpen && docked ? sheet : 0,
   };
@@ -349,6 +360,7 @@ export function MapPane({
         )}
 
         <div
+          ref={viewBar}
           className="pointer-events-none absolute top-0 z-10 p-3"
           style={{ left: insets.left, right: insets.right }}
         >
@@ -368,7 +380,7 @@ export function MapPane({
           </div>
         </div>
 
-        <KeyPanel index={index} view={view} />
+        <KeyPanel index={index} view={view} top={barHeight} />
         <HoverCard index={index} />
         <SearchPalette index={index} />
         <p aria-live="polite" className="sr-only" data-testid="live">

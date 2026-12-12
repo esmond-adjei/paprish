@@ -51,7 +51,7 @@ const Row = ({ mark, children }: { mark: React.ReactNode; children: React.ReactN
 );
 
 /** Explains every mark on the map, and holds the one filter M1 has. */
-export function KeyPanel({ index, view }: { index: GraphIndex; view: ViewId }) {
+export function KeyPanel({ index, view, top }: { index: GraphIndex; view: ViewId; top: number }) {
   const open = useMap((s) => s.panel === "key");
   const hideFailed = useMap((s) => s.hideFailed);
   if (!open) return null;
@@ -61,7 +61,8 @@ export function KeyPanel({ index, view }: { index: GraphIndex; view: ViewId }) {
       id="map-key"
       aria-label="Map key"
       data-presence="open"
-      className="absolute top-2 right-3 z-40 w-80 border border-line-strong bg-surface p-4 text-ui text-body shadow-overlay"
+      style={{ top, maxHeight: `calc(100% - ${top + 12}px)` }}
+      className="absolute right-3 z-40 w-80 overflow-y-auto border border-line-strong bg-surface p-4 text-ui text-body shadow-overlay"
       data-testid="key"
     >
       <p className="mb-4 text-ui text-body">{ABOUT[view]}</p>

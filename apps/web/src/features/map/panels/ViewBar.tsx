@@ -6,7 +6,7 @@ import { closedAtDepth } from "@/features/map/views/layers";
 import { VIEWS, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 
-const group = "flex border border-line bg-surface shadow-overlay";
+const group = "flex max-w-full flex-wrap border border-line bg-surface shadow-overlay";
 
 const DEPTHS = [
   { label: "Main points", depth: 1, quotes: false },

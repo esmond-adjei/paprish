@@ -190,6 +190,20 @@ test.describe("mind map", () => {
     await expect(page.getByRole("tree")).toHaveCount(1);
   });
 
+  test("the outline opens from the map, resizes, and closes from its header", async ({ page }) => {
+    await page.getByRole("button", { name: "Show outline" }).click();
+    await expect(page.getByRole("button", { name: "Show outline" })).toHaveCount(0);
+    const tree = page.getByTestId("outline");
+    const before = (await tree.boundingBox())?.width ?? 0;
+    await page.getByRole("separator", { name: "Resize outline" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await tree.boundingBox())?.width ?? 0).toBe(before + 32);
+    await page.getByRole("button", { name: "Hide outline" }).click();
+    await expect(page.getByRole("button", { name: "Show outline" })).toBeVisible();
+    await expect(page.getByRole("separator", { name: "Resize outline" })).toHaveCount(0);
+  });
+
   test("the key explains the marks and can show failed claims", async ({ page }) => {
     await page.getByRole("button", { name: "Key" }).click();
     const key = page.getByTestId("key");

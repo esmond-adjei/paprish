@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { type MapApi, MapApiContext } from "@/features/map/canvas/api";
 import { loadMeasureFonts } from "@/features/map/canvas/engine/fonts";
 import { buildScene } from "@/features/map/canvas/scene";
@@ -49,7 +50,8 @@ const ROLE_DESCRIPTION: Record<ViewId, string> = {
   stack: "depth stack",
 };
 
-const OUTLINE_W = 320;
+const OUTLINE_MIN = 220;
+const OUTLINE_MAX = 640;
 const DRAWER_W = 400;
 const DOCK_BELOW = 960;
 
@@ -98,6 +100,7 @@ export function MapPane({
   const flyTick = useMap((s) => s.flyTick);
   const framing = useMap((s) => s.framing);
   const outlineOpen = useMap((s) => s.outlineOpen) && !detachedOutline;
+  const [outlineWidth, setOutlineWidth] = useStoredWidth("map.outline", 320);
   const primary = useMap(primarySelection);
   const view = useMap((s) => s.view);
   const quotes = useMap((s) => s.quotes);
@@ -134,7 +137,7 @@ export function MapPane({
   }, []);
 
   const insets = {
-    left: outlineOpen ? OUTLINE_W : 0,
+    left: outlineOpen ? outlineWidth : 0,
     right: drawerOpen && !docked ? DRAWER_W : 0,
     bottom: drawerOpen && docked ? sheet : 0,
   };
@@ -338,15 +341,21 @@ export function MapPane({
 
         {!detachedOutline && (
           <aside
-            className={
-              outlineOpen
-                ? "absolute inset-y-0 left-0 z-20 border-r border-line bg-page"
-                : "sr-only"
-            }
+            className={outlineOpen ? "absolute inset-y-0 left-0 z-20 flex bg-page" : "sr-only"}
             // Ends above a docked details sheet, which would otherwise hide the end of the list.
-            style={outlineOpen ? { width: OUTLINE_W, bottom: insets.bottom } : undefined}
+            style={outlineOpen ? { bottom: insets.bottom } : undefined}
           >
-            <Outline index={index} open={outlineOpen} />
+            <Pane
+              label="outline"
+              width={outlineWidth}
+              onWidth={setOutlineWidth}
+              min={OUTLINE_MIN}
+              max={Math.max(OUTLINE_MIN, Math.min(OUTLINE_MAX, box.w - 160))}
+              edge="right"
+              resizable={outlineOpen}
+            >
+              <Outline index={index} open={outlineOpen} />
+            </Pane>
           </aside>
         )}
 

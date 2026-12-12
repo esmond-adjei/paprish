@@ -21,6 +21,8 @@ export interface PaneProps {
   /** The side the drag handle sits on, facing the rest of the layout. */
   edge: "left" | "right";
   open?: boolean;
+  /** Offers the drag handle; off while the pane is shown elsewhere or only to assistive tech. */
+  resizable?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -34,6 +36,7 @@ export function Pane({
   max = 560,
   edge,
   open = true,
+  resizable = true,
   className = "",
   children,
 }: PaneProps) {
@@ -68,7 +71,7 @@ export function Pane({
       <div style={{ width }} className={`flex h-full min-h-0 flex-col ${className}`}>
         {children}
       </div>
-      {open && (
+      {open && resizable && (
         // biome-ignore lint/a11y/useSemanticElements: an hr cannot take focus or be dragged
         <div
           role="separator"

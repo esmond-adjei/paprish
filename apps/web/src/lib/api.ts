@@ -99,6 +99,14 @@ export const api = {
     return call<PaperCreated>("/papers", { method: "POST", body });
   },
   rename: (id: string, title: string) => call<PaperRecord>(paper(id), json("PATCH", { title })),
+  move: (id: string, collections: string[]) =>
+    call<PaperRecord>(paper(id), json("PATCH", { collections })),
+  folders: () => call<string[]>("/folders"),
+  addFolder: (path: string) => call<string[]>("/folders", json("POST", { path })),
+  renameFolder: (path: string, to: string) =>
+    call<string[]>("/folders", json("PATCH", { path, to })),
+  deleteFolder: (path: string) =>
+    call<string[]>(`/folders?${new URLSearchParams({ path })}`, { method: "DELETE" }),
   remove: (id: string) => call<void>(paper(id), { method: "DELETE" }),
   retry: (id: string) => call<PaperCreated>(`${paper(id)}/retry`, { method: "POST" }),
   buildMap: (id: string) => call<PaperCreated>(`${paper(id)}/extract`, { method: "POST" }),

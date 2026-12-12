@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from paprish_api import chat as chat_routes
+from paprish_api import folders as folder_routes
 from paprish_api import status as status_routes
 from paprish_api import store
 from paprish_api import zotero as zotero_routes
@@ -122,6 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(router)
     app.include_router(status_routes.router)
     app.include_router(zotero_routes.router)
+    app.include_router(folder_routes.router)
     app.include_router(chat_routes.router)
 
     @app.get("/healthz", tags=["ops"])

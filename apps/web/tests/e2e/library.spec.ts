@@ -173,7 +173,85 @@ test("a Zotero collection imports from settings and can be filtered in the libra
 
   await zotero.getByRole("link", { name: "Open the library" }).click();
   await expect(rows(page)).toHaveCount(2);
-  await page.getByLabel("Collection").selectOption("CSPs");
+  const folders = page.getByRole("navigation", { name: "Folders" });
+  await folders.getByRole("button", { name: "CSPs", exact: true }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("From Zotero");
+  await folders.getByRole("button", { name: /^Library/ }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).not.toContainText("From Zotero");
+});
+
+test("papers can be filed in folders by menu or by dragging, and new papers land in the open folder", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [
+    paper({ id: "a", title: "Alpha paper" }),
+    paper({ id: "b", title: "Beta paper" }),
+  ]);
+  await page.goto("/");
+  const folders = page.getByRole("navigation", { name: "Folders" });
+  await folders.getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Folder name").fill("Reading");
+  await page.getByRole("button", { name: "Create" }).click();
+  expect(api.folders).toEqual(["Reading"]);
+  await expect(page.getByText("No papers in this folder yet.")).toBeVisible();
+
+  await folders.getByRole("button", { name: /^All papers/ }).click();
+  await act(page, "Alpha paper", "Move to folder");
+  await page.getByLabel("Folder", { exact: true }).selectOption("Reading");
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect.poll(() => api.papers.find((p) => p.id === "a")?.collections).toEqual(["Reading"]);
+
+  await rows(page).filter({ hasText: "Beta paper" }).dragTo(folders.getByTestId("folder"));
+  await expect.poll(() => api.papers.find((p) => p.id === "b")?.collections).toEqual(["Reading"]);
+  await folders.getByRole("button", { name: "Reading", exact: true }).click();
+  await expect(rows(page)).toHaveCount(2);
+
+  await rows(page)
+    .filter({ hasText: "Beta paper" })
+    .dragTo(folders.getByRole("button", { name: /^Library/ }));
+  await expect.poll(() => api.papers.find((p) => p.id === "b")?.collections).toEqual([]);
+  await expect(rows(page)).toHaveCount(1);
+
+  await page.getByTestId("file").setInputFiles({
+    name: "new.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+  await expect(page).toHaveURL(/\/p\//);
+  expect(api.papers.find((p) => p.id === "new")?.collections).toEqual(["Reading"]);
+});
+
+test("the table view sorts by any column, remembers it, and opens a paper on double-click", async ({
+  page,
+}) => {
+  await fakeApi(page, [
+    paper({ id: "a", title: "Alpha paper", year: 2019, authors: ["Ada Lovelace", "B"] }),
+    paper({ id: "b", title: "Beta paper", year: 2024, authors: ["Grace Hopper"] }),
+    paper({ id: "c", title: "Gamma paper", year: null }),
+  ]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Table" }).click();
+  const table = page.getByTestId("paper-table");
+  const titles = () => table.locator("tbody tr td:nth-child(2)").allInnerTexts();
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(table).toContainText("Lovelace et al.");
+
+  await table.getByRole("button", { name: "Year" }).click();
+  expect(await titles()).toEqual(["Alpha paper", "Beta paper", "Gamma paper"]);
+  await table.getByRole("button", { name: "Year" }).click();
+  expect(await titles()).toEqual(["Beta paper", "Alpha paper", "Gamma paper"]);
+  await expect(table.getByRole("columnheader", { name: "Year" })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
+  expect(
+    await page.getByTestId("paper-table").locator("tbody tr td:nth-child(2)").allInnerTexts(),
+  ).toEqual(["Beta paper", "Alpha paper", "Gamma paper"]);
+  await page.getByTestId("paper-table").getByText("Alpha paper").dblclick();
+  await expect(page).toHaveURL(/\/p\/a$/);
 });

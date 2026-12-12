@@ -5,10 +5,13 @@ import { api, explain } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
 import { Dialog, field } from "@/ui/Dialog";
 
-type Ask = { kind: "rename" | "rebuild" | "delete"; paper: PaperRecord };
+type Ask = { kind: "rename" | "rebuild" | "delete" | "move"; paper: PaperRecord };
+const NONE = "";
 
 export interface PaperActions {
   rename: (p: PaperRecord) => void;
+  /** Asks which folder the paper belongs in. */
+  move: (p: PaperRecord) => void;
   /** Builds the first map at once; asks before replacing an existing one. */
   build: (p: PaperRecord) => void;
   remove: (p: PaperRecord) => void;
@@ -24,6 +27,8 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
   const [ask, setAsk] = useState<Ask | null>(null);
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [folders, setFolders] = useState<string[]>([]);
+  const [folder, setFolder] = useState(NONE);
 
   const run = async (work: Promise<unknown>, then = onDone) => {
     setAsk(null);
@@ -58,6 +63,34 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
         />
       </Dialog>
     );
+  if (ask?.kind === "move")
+    dialog = (
+      <Dialog
+        title="Move to folder"
+        action="Move"
+        onClose={() => setAsk(null)}
+        onConfirm={() => run(api.move(ask.paper.id, folder === NONE ? [] : [folder]))}
+      >
+        <select
+          className={field}
+          aria-label="Folder"
+          value={folder}
+          onChange={(e) => setFolder(e.target.value)}
+        >
+          <option value={NONE}>Library (no folder)</option>
+          {folders.map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </select>
+        {(ask.paper.collections?.length ?? 0) > 1 && (
+          <p className="mt-2 text-muted">
+            It is in {ask.paper.collections?.length} folders now; moving puts it in just this one.
+          </p>
+        )}
+      </Dialog>
+    );
   if (ask?.kind === "rebuild")
     dialog = (
       <Dialog
@@ -85,6 +118,11 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
 
   return {
     rename: open("rename"),
+    move: (p) => {
+      setFolder(p.collections?.[0] ?? NONE);
+      setAsk({ kind: "move", paper: p });
+      api.folders().then(setFolders, () => setFolders([]));
+    },
     build: (p) => (p.graph_version ? open("rebuild")(p) : run(api.buildMap(p.id))),
     remove: open("delete"),
     stop: (p) => run(api.cancel(p.id)),

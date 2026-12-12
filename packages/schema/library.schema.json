@@ -558,6 +558,47 @@
       "title": "ChatMessage",
       "type": "object"
     },
+    "FolderIn": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Like 'Parent / Child'",
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "FolderIn",
+      "type": "object"
+    },
+    "FolderRename": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "to": {
+          "description": "The new full path, which may sit under another parent",
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "to"
+      ],
+      "title": "FolderRename",
+      "type": "object"
+    },
     "Glossary": {
       "additionalProperties": false,
       "properties": {
@@ -730,15 +771,37 @@
       "additionalProperties": false,
       "properties": {
         "title": {
-          "maxLength": 500,
-          "minLength": 1,
-          "title": "Title",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "collections": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 100,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Folder paths like 'Parent / Child'; replaces the paper's folders",
+          "title": "Collections"
         }
       },
-      "required": [
-        "title"
-      ],
       "title": "PaperPatch",
       "type": "object"
     },
@@ -1168,6 +1231,12 @@
     "paper_patch": {
       "$ref": "#/$defs/PaperPatch"
     },
+    "folder_in": {
+      "$ref": "#/$defs/FolderIn"
+    },
+    "folder_rename": {
+      "$ref": "#/$defs/FolderRename"
+    },
     "glossary": {
       "$ref": "#/$defs/Glossary"
     },
@@ -1217,6 +1286,8 @@
     "annotation_in",
     "annotation_patch",
     "paper_patch",
+    "folder_in",
+    "folder_rename",
     "glossary",
     "map_version",
     "app_status",

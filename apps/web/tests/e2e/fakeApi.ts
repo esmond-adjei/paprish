@@ -127,6 +127,7 @@ export interface FakeApi {
   status: AppStatus;
   zotero: ZoteroStatus;
   imports: ZoteroImport[];
+  folders: string[];
   chat: ChatMessage[];
   /** The next answer, cited as page 2's first line; an error message fails it instead. */
   reply: string | { error: string };
@@ -166,6 +167,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       imported: 0,
     },
     imports: [],
+    folders: [],
     chat: [],
     reply: "It sorts quickly [s0007].",
     thinking: "",
@@ -223,6 +225,14 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
         paper({ id: "z1", title: "From Zotero", source: "zotero", collections: ["CSPs"] }),
       );
       return json({ added: 4, skipped: 0, without_pdf: 1, annotations: 2, failed: [] });
+    }
+    if (pathname === "/folders") {
+      if (method === "POST") api.folders.push(req.postDataJSON().path);
+      if (method === "DELETE") {
+        const gone = searchParams.get("path") ?? "";
+        api.folders = api.folders.filter((f) => f !== gone && !f.startsWith(`${gone} / `));
+      }
+      return json([...api.folders].sort());
     }
     if (pathname === "/papers" && method === "GET") return json(api.papers);
     if (pathname === "/papers/build") {

@@ -508,3 +508,25 @@ def test_a_failed_answer_leaves_no_question_behind(client: TestClient) -> None:
 
 def test_chat_needs_a_parsed_paper(client: TestClient, stuck: str) -> None:
     assert client.post(f"/papers/{stuck}/chat", json={"question": "Hello?"}).status_code == 409
+
+
+def test_folders_hold_papers_and_can_be_made_renamed_moved_and_deleted(client: TestClient) -> None:
+    pid = _add(client, build=False)
+    assert client.get("/folders").json() == []
+
+    assert client.post("/folders", json={"path": " Reading /  Graphs "}).json() == ["Reading", "Reading / Graphs"]
+    moved = client.patch(f"/papers/{pid}", json={"collections": ["Reading / Graphs", "Reading / Graphs"]}).json()
+    assert moved["collections"] == ["Reading / Graphs"]
+    assert client.patch(f"/papers/{pid}", json={"title": "Renamed"}).json()["collections"] == ["Reading / Graphs"]
+    assert client.patch(f"/papers/{pid}", json={"collections": ["Reading / "]}).status_code == 422
+
+    renamed = client.patch("/folders", json={"path": "Reading", "to": "Done / Read"}).json()
+    assert renamed == ["Done", "Done / Read", "Done / Read / Graphs"]
+    assert client.get(f"/papers/{pid}").json()["collections"] == ["Done / Read / Graphs"]
+    assert client.patch("/folders", json={"path": "Done", "to": "Done / Inner"}).status_code == 422
+    assert client.patch("/folders", json={"path": "Nowhere", "to": "Else"}).status_code == 404
+
+    client.post("/folders", json={"path": "Empty"})
+    assert client.delete("/folders", params={"path": "Done / Read"}).json() == ["Done", "Empty"]
+    paper = client.get(f"/papers/{pid}").json()
+    assert (paper["collections"], paper["title"]) == ([], "Renamed")

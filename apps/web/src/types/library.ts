@@ -18,6 +18,8 @@ export interface LibraryContract {
   annotation_in: AnnotationIn;
   annotation_patch: AnnotationPatch;
   paper_patch: PaperPatch;
+  folder_in: FolderIn;
+  folder_rename: FolderRename;
   glossary: Glossary;
   map_version: MapVersion;
   app_status: AppStatus;
@@ -166,7 +168,32 @@ export interface AnnotationPatch {
  * via the `definition` "PaperPatch".
  */
 export interface PaperPatch {
-  title: string;
+  title?: string | null;
+  /**
+   * Folder paths like 'Parent / Child'; replaces the paper's folders
+   */
+  collections?: string[] | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "FolderIn".
+ */
+export interface FolderIn {
+  /**
+   * Like 'Parent / Child'
+   */
+  path: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "FolderRename".
+ */
+export interface FolderRename {
+  path: string;
+  /**
+   * The new full path, which may sit under another parent
+   */
+  to: string;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

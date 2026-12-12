@@ -81,3 +81,6 @@ create table if not exists chat_messages (
 );
 create index if not exists chat_messages_paper on chat_messages (paper_id, created_at);
 alter table chat_messages add column if not exists thinking text;
+
+-- Folders also come from papers.collections; this keeps empty ones.
+create table if not exists folders (path text primary key);

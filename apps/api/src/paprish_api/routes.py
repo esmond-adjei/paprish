@@ -21,6 +21,7 @@ from papergraph import (
     PaperPatch,
     PaperRecord,
 )
+from paprish_api.folder_paths import clean
 from paprish_api.library import Library
 from paprish_llm import LLMError
 from paprish_pipeline.arxiv import ArxivError
@@ -86,9 +87,13 @@ async def get_paper(library: Lib, paper_id: str) -> PaperRecord:
 
 
 @router.patch("/papers/{paper_id}")
-async def rename_paper(library: Lib, paper_id: str, body: PaperPatch) -> PaperRecord:
+async def patch_paper(library: Lib, paper_id: str, body: PaperPatch) -> PaperRecord:
+    """Renames the paper or moves it between folders."""
     await _paper(library, paper_id)
-    await library.store.update(paper_id, title=body.title.strip() or "Untitled paper")
+    if body.title is not None:
+        await library.store.update(paper_id, title=body.title.strip() or "Untitled paper")
+    if body.collections is not None:
+        await library.store.update(paper_id, collections=list(dict.fromkeys(clean(c) for c in body.collections)))
     return await _paper(library, paper_id)
 
 

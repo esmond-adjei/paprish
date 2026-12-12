@@ -97,7 +97,19 @@ class Glossary(Strict):
 
 
 class PaperPatch(Strict):
-    title: str = Field(min_length=1, max_length=500)
+    title: str | None = Field(default=None, min_length=1, max_length=500)
+    collections: list[str] | None = Field(
+        default=None, max_length=100, description="Folder paths like 'Parent / Child'; replaces the paper's folders"
+    )
+
+
+class FolderIn(Strict):
+    path: str = Field(min_length=1, max_length=500, description="Like 'Parent / Child'")
+
+
+class FolderRename(Strict):
+    path: str = Field(min_length=1, max_length=500)
+    to: str = Field(min_length=1, max_length=500, description="The new full path, which may sit under another parent")
 
 
 class MapVersion(Strict):
@@ -215,6 +227,8 @@ class LibraryContract(Strict):
     annotation_in: AnnotationIn
     annotation_patch: AnnotationPatch
     paper_patch: PaperPatch
+    folder_in: FolderIn
+    folder_rename: FolderRename
     glossary: Glossary
     map_version: MapVersion
     app_status: AppStatus

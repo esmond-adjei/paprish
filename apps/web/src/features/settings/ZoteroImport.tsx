@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
-import { button, field, primaryButton } from "@/components/Dialog";
+import { field } from "@/components/Dialog";
+import { buttonClass } from "@/components/ui/Button";
 import { api, explain } from "@/lib/api";
 import type { ZoteroImportResult, ZoteroStatus } from "@/types/library";
 
@@ -138,7 +139,12 @@ export function ZoteroImport() {
         Bring my Zotero highlights and notes
       </label>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className={primaryButton} disabled={busy || nothing} onClick={run}>
+        <button
+          type="button"
+          className={buttonClass("primary")}
+          disabled={busy || nothing}
+          onClick={run}
+        >
           {busy ? "Importing" : "Import"}
         </button>
         <span className="text-[13px] text-muted">
@@ -207,14 +213,14 @@ function Folder({
           {custom && (
             <button
               type="button"
-              className={button}
+              className={buttonClass()}
               disabled={busy}
               onClick={() => void apply(api.resetZoteroFolder())}
             >
               Use the default
             </button>
           )}
-          <button type="button" className={button} onClick={() => setEditing(true)}>
+          <button type="button" className={buttonClass()} onClick={() => setEditing(true)}>
             Change
           </button>
         </span>
@@ -249,13 +255,13 @@ function Folder({
           placeholder={status.default_path || "~/Zotero"}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <button type="submit" className={primaryButton} disabled={busy || !draft.trim()}>
+        <button type="submit" className={buttonClass("primary")} disabled={busy || !draft.trim()}>
           {busy ? "Checking" : "Use this folder"}
         </button>
         {status.found && (
           <button
             type="button"
-            className={button}
+            className={buttonClass()}
             onClick={() => {
               setEditing(false);
               setDraft(status.path);
@@ -268,7 +274,7 @@ function Folder({
         {!status.found && custom && (
           <button
             type="button"
-            className={button}
+            className={buttonClass()}
             disabled={busy}
             onClick={() => void apply(api.resetZoteroFolder())}
           >

@@ -1,0 +1,69 @@
+"use client";
+
+import { FileText } from "lucide-react";
+import { Badge, type Tone } from "@/components/ui/Badge";
+import { Spinner } from "@/components/ui/Loading";
+import { isBusy } from "@/lib/api";
+import type { PaperRecord } from "@/types/library";
+
+/** Still being fetched or parsed, so its title and authors may change. */
+export const isReading = (p: PaperRecord) => isBusy(p) && !p.has_document;
+
+const mapping = (p: PaperRecord) => p.status === "extracting" || p.status === "verifying";
+
+/** Only states worth noticing get a badge; a paper with no map shows nothing. */
+export function mapBadge(p: PaperRecord): [Tone, string] | null {
+  if (mapping(p)) return ["accent", "Mapping"];
+  if (p.status === "failed") return ["danger", "Failed"];
+  if (p.graph_version) return ["success", "Map ready"];
+  return null;
+}
+
+export function MapBadge({ paper }: { paper: PaperRecord }) {
+  const badge = mapBadge(paper);
+  if (!badge) return null;
+  return (
+    <Badge tone={badge[0]}>
+      {badge[1]}
+      {mapping(paper) && (
+        <span className="font-mono tabular-nums">{Math.round(paper.progress?.percent ?? 0)}%</span>
+      )}
+    </Badge>
+  );
+}
+
+/** The paper icon becomes a checkbox under the pointer, and every row shows checkboxes once one is ticked. */
+export function Pick({
+  paper,
+  selecting,
+  checked,
+  onChange,
+}: {
+  paper: PaperRecord;
+  selecting: boolean;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  const show = selecting ? "" : "opacity-0 group-hover/pick:opacity-100 focus-visible:opacity-100";
+  return (
+    <label className="group/pick relative inline-flex size-control-sm shrink-0 cursor-pointer items-center justify-center">
+      <input
+        type="checkbox"
+        aria-label={`Choose ${paper.title}`}
+        checked={checked}
+        onChange={onChange}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className={`size-4 cursor-pointer accent-(--accent) transition-opacity duration-150 ${show}`}
+      />
+      {!selecting && (
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-icon transition-opacity duration-150 group-hover/pick:opacity-0 group-has-focus-visible/pick:opacity-0">
+          {isReading(paper) ? (
+            <Spinner />
+          ) : (
+            <FileText className="size-4" strokeWidth={1.75} aria-hidden />
+          )}
+        </span>
+      )}
+    </label>
+  );
+}

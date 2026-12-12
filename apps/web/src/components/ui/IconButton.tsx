@@ -1,7 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import { useTooltip } from "./Tooltip";
 
 const SIZE = {
@@ -10,8 +10,7 @@ const SIZE = {
   lg: ["size-control-lg", "size-[18px]"],
 } as const;
 
-export interface IconButtonProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label"> {
+export interface IconButtonProps extends Omit<ComponentProps<"button">, "children" | "aria-label"> {
   icon: LucideIcon;
   /** Read by screen readers and shown as the tooltip. */
   label: string;

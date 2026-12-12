@@ -5,16 +5,16 @@ import { Dialog, field } from "@/components/Dialog";
 import { api, explain } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
 
-type Ask = { kind: "rename" | "rebuild" | "delete" | "move"; paper: PaperRecord };
+type Ask = { kind: "rename" | "rebuild" | "delete" | "move"; papers: PaperRecord[] };
 const NONE = "";
 
 export interface PaperActions {
   rename: (p: PaperRecord) => void;
-  /** Asks which folder the paper belongs in. */
-  move: (p: PaperRecord) => void;
+  /** Asks which folder the papers belong in. */
+  move: (p: PaperRecord | PaperRecord[]) => void;
   /** Builds the first map at once; asks before replacing an existing one. */
   build: (p: PaperRecord) => void;
-  remove: (p: PaperRecord) => void;
+  remove: (p: PaperRecord | PaperRecord[]) => void;
   stop: (p: PaperRecord) => void;
   retry: (p: PaperRecord) => void;
   error: string | null;
@@ -40,19 +40,24 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
       setError(explain(e));
     }
   };
-  const open = (kind: Ask["kind"]) => (paper: PaperRecord) => {
-    setTitle(paper.title);
-    setAsk({ kind, paper });
+  const open = (kind: Ask["kind"]) => (p: PaperRecord | PaperRecord[]) => {
+    const papers = Array.isArray(p) ? p : [p];
+    setTitle(papers[0]?.title ?? "");
+    setAsk({ kind, papers });
   };
+  const only = ask?.papers[0];
+  const many = (ask?.papers.length ?? 0) > 1;
+  const each = (work: (p: PaperRecord) => Promise<unknown>) =>
+    Promise.all((ask?.papers ?? []).map(work));
 
   let dialog: ReactNode = null;
-  if (ask?.kind === "rename")
+  if (ask?.kind === "rename" && only)
     dialog = (
       <Dialog
         title="Rename paper"
         action="Rename"
         onClose={() => setAsk(null)}
-        onConfirm={() => title.trim() && run(api.rename(ask.paper.id, title.trim()))}
+        onConfirm={() => title.trim() && run(api.rename(only.id, title.trim()))}
       >
         <input
           className={field}
@@ -63,13 +68,13 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
         />
       </Dialog>
     );
-  if (ask?.kind === "move")
+  if (ask?.kind === "move" && only)
     dialog = (
       <Dialog
-        title="Move to folder"
+        title={many ? `Move ${ask.papers.length} papers to a folder` : "Move to folder"}
         action="Move"
         onClose={() => setAsk(null)}
-        onConfirm={() => run(api.move(ask.paper.id, folder === NONE ? [] : [folder]))}
+        onConfirm={() => run(each((p) => api.move(p.id, folder === NONE ? [] : [folder])))}
       >
         <select
           className={field}
@@ -84,43 +89,51 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
             </option>
           ))}
         </select>
-        {(ask.paper.collections?.length ?? 0) > 1 && (
+        {!many && (only.collections?.length ?? 0) > 1 && (
           <p className="mt-2 text-muted">
-            It is in {ask.paper.collections?.length} folders now; moving puts it in just this one.
+            It is in {only.collections?.length} folders now; moving puts it in just this one.
           </p>
         )}
       </Dialog>
     );
-  if (ask?.kind === "rebuild")
+  if (ask?.kind === "rebuild" && only)
     dialog = (
       <Dialog
         title="Build a new map"
         action="Build"
         onClose={() => setAsk(null)}
-        onConfirm={() => run(api.buildMap(ask.paper.id))}
+        onConfirm={() => run(api.buildMap(only.id))}
       >
         The model reads the paper again, which can take several minutes. Your highlights stay, and
         the current map is kept as an earlier version.
       </Dialog>
     );
-  if (ask?.kind === "delete")
+  if (ask?.kind === "delete" && only)
     dialog = (
       <Dialog
-        title="Delete paper"
+        title={many ? `Delete ${ask.papers.length} papers` : "Delete paper"}
         action="Delete"
+        danger
         onClose={() => setAsk(null)}
-        onConfirm={() => run(api.remove(ask.paper.id), onDeleted)}
+        onConfirm={() =>
+          run(
+            each((p) => api.remove(p.id)),
+            onDeleted,
+          )
+        }
       >
-        This removes <b className="font-medium text-ink">{ask.paper.title}</b> with its PDF, maps,
-        highlights and notes. It cannot be undone.
+        This removes{" "}
+        <b className="font-medium text-ink">{many ? `${ask.papers.length} papers` : only.title}</b>{" "}
+        with {many ? "their" : "its"} PDF, maps, highlights and notes. It cannot be undone.
       </Dialog>
     );
 
   return {
     rename: open("rename"),
     move: (p) => {
-      setFolder(p.collections?.[0] ?? NONE);
-      setAsk({ kind: "move", paper: p });
+      const papers = Array.isArray(p) ? p : [p];
+      setFolder(papers.length === 1 ? (papers[0]?.collections?.[0] ?? NONE) : NONE);
+      setAsk({ kind: "move", papers });
       api.folders().then(setFolders, () => setFolders([]));
     },
     build: (p) => (p.graph_version ? open("rebuild")(p) : run(api.buildMap(p.id))),

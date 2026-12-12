@@ -244,8 +244,9 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     if (pathname === "/papers" || pathname === "/papers/arxiv") {
       const url: string = pathname === "/papers" ? "" : req.postDataJSON().url;
       if (url && !/\d{4}\.\d{4,5}/.test(url)) return json({ detail: "not an arXiv id" }, 422);
+      const taken = api.papers.filter((x) => x.id.startsWith("new")).length;
       const made = paper({
-        id: "new",
+        id: taken ? `new-${taken + 1}` : "new",
         title: "New paper",
         graph_version: null,
         has_document: false,

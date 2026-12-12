@@ -1,70 +1,81 @@
 "use client";
 
 import { FolderInput, Map as MapIcon, Pencil, RefreshCw, Square, Trash2 } from "lucide-react";
-import Link from "next/link";
 import { Menu } from "@/components/Menu";
-import { isBusy, needsMap } from "@/lib/api";
+import { Skeleton } from "@/components/ui/Loading";
+import { isBusy } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
 import type { PaperRecord } from "@/types/library";
 import { PAPER_DRAG } from "./folders";
 import { Progress } from "./Progress";
+import { isReading, MapBadge, Pick } from "./parts";
 import type { PaperActions } from "./usePaperActions";
 
 export function PaperRow({
   paper,
   actions,
   chosen,
+  selecting,
   onChoose,
+  selected,
+  onSelect,
+  onOpen,
 }: {
   paper: PaperRecord;
   actions: PaperActions;
   chosen: boolean;
-  onChoose?: () => void;
+  selecting: boolean;
+  onChoose: () => void;
+  selected: boolean;
+  onSelect: () => void;
+  onOpen: () => void;
 }) {
+  const reading = isReading(paper);
   const meta = [
     paperMeta(paper),
     paper.page_count ? `${paper.page_count} ${paper.page_count === 1 ? "page" : "pages"}` : null,
     paper.collections?.length ? paper.collections.join(", ") : null,
-    needsMap(paper) ? "No map yet" : null,
   ]
     .filter(Boolean)
     .join(" · ");
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the title button carries the keyboard path
     <li
-      className="flex items-start gap-3 py-4"
+      data-on={selected || undefined}
+      data-presence="open"
+      className="group flex items-start gap-2 border-b border-line px-2 py-3 hover:bg-hover data-on:bg-selected"
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(PAPER_DRAG, paper.id);
         e.dataTransfer.effectAllowed = "move";
       }}
+      onClick={(e) => {
+        if (!(e.target as Element).closest("label, [aria-expanded]")) onSelect();
+      }}
+      onDoubleClick={onOpen}
     >
-      <span className="grid h-6 w-5 shrink-0 place-items-center">
-        {onChoose && (
-          <input
-            type="checkbox"
-            className="size-4 accent-[var(--accent)]"
-            checked={chosen}
-            onChange={onChoose}
-            aria-label={`Choose ${paper.title} for a map`}
-          />
-        )}
-      </span>
+      <Pick paper={paper} selecting={selecting} checked={chosen} onChange={onChoose} />
       <div className="min-w-0 flex-1">
-        <Link
-          href={`/p/${paper.id}`}
-          className="block truncate text-[16px] font-medium text-ink no-underline hover:text-accent"
+        <button
+          type="button"
+          onKeyDown={(e) => e.key === "Enter" && onOpen()}
+          className={`block w-full truncate text-left text-reading font-medium ${reading ? "text-muted" : "text-ink"}`}
           title={paper.title}
         >
           {paper.title}
-        </Link>
-        {meta && <p className="truncate text-[13px] text-muted">{meta}</p>}
-        {isBusy(paper) && (
+        </button>
+        {reading && !meta ? (
+          <Skeleton className="mt-1.5 h-3 w-40" />
+        ) : (
+          meta && <p className="truncate text-caption text-muted">{meta}</p>
+        )}
+        {isBusy(paper) && !reading && (
           <div className="mt-2.5 max-w-md">
             <Progress paper={paper} />
           </div>
         )}
         {paper.status === "failed" && (
-          <p className="mt-1.5 text-[13px] text-ink">
+          <p className="mt-1.5 text-caption text-ink">
             {paper.error === "Stopped" ? "Stopped." : `Could not finish: ${paper.error}`}{" "}
             <button
               type="button"
@@ -76,7 +87,14 @@ export function PaperRow({
           </p>
         )}
       </div>
-      <Menu label={`Actions for ${paper.title}`}>
+      <span className="pt-0.5">
+        <MapBadge paper={paper} />
+      </span>
+      <Menu
+        label={`Actions for ${paper.title}`}
+        size="sm"
+        className="opacity-0 group-hover:opacity-100 group-data-on:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+      >
         {(item) => <PaperMenuItems paper={paper} actions={actions} item={item} />}
       </Menu>
     </li>

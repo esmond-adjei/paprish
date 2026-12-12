@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { fakeApi, paper } from "./fakeApi";
 
-const rows = (page: Page) => page.getByTestId("papers").getByRole("listitem");
+const rows = (page: Page) => page.getByTestId("paper-table").locator("tbody tr");
 const act = async (page: Page, title: string, name: string) => {
   await page.getByRole("button", { name: `Actions for ${title}` }).click();
   await page.getByRole("button", { name, exact: true }).click();
@@ -12,18 +12,22 @@ test("a pasted arXiv link opens the paper while it gets ready", async ({ page })
   await page.goto("/");
   await expect(page.getByText("Nothing here yet")).toBeVisible();
 
+  await page.getByRole("button", { name: "Add papers" }).click();
   await page.getByLabel("arXiv link or id").fill("hello");
-  await page.getByRole("button", { name: "Read" }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText("not an arXiv link");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("#add-papers").getByRole("alert")).toContainText("not an arXiv link");
 
   await page.getByLabel("arXiv link or id").fill("https://arxiv.org/abs/1234.56789");
   await page.keyboard.press("Enter");
+  await expect(page.locator("#add-papers")).toBeHidden();
+  const details = page.getByRole("complementary", { name: "Paper details" });
+  await details.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/\/p\/new$/);
   await expect(page.getByText("Getting the paper ready")).toBeVisible();
   await expect(page.locator(".textLayer span").first()).toContainText("faster sorting");
 });
 
-test("one PDF opens at once, several stay in the library", async ({ page }) => {
+test("added PDFs show at once and stay in the library", async ({ page }) => {
   const api = await fakeApi(page, []);
   await page.goto("/");
   const file = (name: string) => ({
@@ -33,9 +37,10 @@ test("one PDF opens at once, several stay in the library", async ({ page }) => {
   });
   await page.getByTestId("file").setInputFiles([file("a.pdf"), file("b.pdf")]);
   await expect(rows(page)).toHaveCount(2);
-  expect(api.calls).toEqual(["POST /papers", "POST /papers"]);
+  await expect.poll(() => api.calls).toEqual(["POST /papers", "POST /papers"]);
   await page.getByTestId("file").setInputFiles(file("c.pdf"));
-  await expect(page).toHaveURL(/\/p\/new$/);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("papers can be found, renamed, stopped, retried and deleted", async ({ page }) => {
@@ -53,16 +58,18 @@ test("papers can be found, renamed, stopped, retried and deleted", async ({ page
   await act(page, "Other", "Rename");
   await page.getByLabel("Title").fill("Better name");
   await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click();
-  await expect(page.getByRole("link", { name: "Better name" })).toBeVisible();
+  await expect(rows(page).filter({ hasText: "Better name" })).toBeVisible();
 
   await act(page, "Better name", "Build a new map");
   await page.getByRole("dialog").getByRole("button", { name: "Build" }).click();
-  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(rows(page).filter({ hasText: "Better name" })).toContainText("Mapping");
   await act(page, "Better name", "Stop");
-  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: "Better name" })).not.toContainText("Mapping");
 
-  await expect(page.getByText("Stopped.")).toBeVisible();
-  await page.getByRole("button", { name: "Try again" }).click();
+  await rows(page).filter({ hasText: "Broken" }).click();
+  const details = page.getByRole("complementary", { name: "Paper details" });
+  await expect(details.getByText("Stopped.")).toBeVisible();
+  await details.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("progressbar")).toBeVisible();
 
   await act(page, "Better name", "Delete");
@@ -81,17 +88,19 @@ test("maps are built on request, one paper or several", async ({ page }) => {
     paper({ id: "c", title: "Mapped" }),
   ]);
   await page.goto("/");
-  await expect(rows(page).filter({ hasText: "No map yet" })).toHaveCount(2);
+  await expect(rows(page).filter({ hasText: "Map ready" })).toHaveCount(1);
   await expect(page.getByTestId("build-bar")).toContainText("2 papers have no map yet");
 
-  await page.getByRole("button", { name: "Choose all of them" }).click();
-  await page.getByLabel("Choose First for a map").uncheck();
-  await page.getByRole("button", { name: "Build its map" }).click();
-  await expect(rows(page).filter({ hasText: "Second" }).getByRole("progressbar")).toBeVisible();
+  await page.getByLabel("Choose Second").check();
+  await expect(page.getByRole("toolbar", { name: "Chosen papers" })).toContainText("1 chosen");
+  await page.getByRole("button", { name: "Build maps" }).click();
+  await expect(rows(page).filter({ hasText: "Second" })).toContainText("Mapping");
   expect(api.calls).toContain("POST /papers/build");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("toolbar", { name: "Chosen papers" })).toHaveCount(0);
 
   await act(page, "First", "Build the map");
-  await expect(rows(page).filter({ hasText: "First" }).getByRole("progressbar")).toBeVisible();
+  await expect(rows(page).filter({ hasText: "First" })).toContainText("Mapping");
   expect(api.calls).toContain("POST /papers/a/extract");
   await expect(page.getByTestId("build-bar")).toHaveCount(0);
 });
@@ -129,6 +138,12 @@ test("settings choose the model and say what is not running", async ({ page }) =
   await auto.check();
   await expect.poll(() => api.status.auto_map).toBe(true);
   await expect(auto).toBeChecked();
+
+  await expect(page.locator("html")).toHaveAttribute("data-density", "comfortable");
+  await page.getByLabel(/^Compact/).check();
+  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
 });
 
 test("the Zotero folder can be changed, is checked, and can go back to the default", async ({
@@ -160,7 +175,8 @@ test("a Zotero collection imports from settings and can be filtered in the libra
 }) => {
   const api = await fakeApi(page, [paper()]);
   await page.goto("/");
-  await page.getByRole("link", { name: "import from Zotero" }).click();
+  await page.getByRole("button", { name: "Add papers" }).click();
+  await page.getByRole("button", { name: "Import from Zotero" }).click();
   const zotero = page.getByTestId("zotero");
   await expect(zotero).toContainText("12 papers with a PDF");
   await zotero.getByLabel("Chosen collections").check();
@@ -219,8 +235,8 @@ test("papers can be filed in folders by menu or by dragging, and new papers land
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4"),
   });
-  await expect(page).toHaveURL(/\/p\//);
-  expect(api.papers.find((p) => p.id === "new")?.collections).toEqual(["Reading"]);
+  await expect(rows(page).filter({ hasText: "new" })).toBeVisible();
+  await expect.poll(() => api.papers.find((p) => p.id === "new")?.collections).toEqual(["Reading"]);
 });
 
 test("the table view sorts by any column, remembers it, and opens a paper on double-click", async ({
@@ -232,7 +248,9 @@ test("the table view sorts by any column, remembers it, and opens a paper on dou
     paper({ id: "c", title: "Gamma paper", year: null }),
   ]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Table" }).click();
+  await page.getByRole("radio", { name: "List" }).check({ force: true });
+  await expect(page.getByTestId("papers").getByRole("listitem")).toHaveCount(3);
+  await page.getByRole("radio", { name: "Table" }).check({ force: true });
   const table = page.getByTestId("paper-table");
   const titles = () => table.locator("tbody tr td:nth-child(2)").allInnerTexts();
   await expect(table.locator("tbody tr")).toHaveCount(3);
@@ -248,10 +266,12 @@ test("the table view sorts by any column, remembers it, and opens a paper on dou
   );
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
-  expect(
-    await page.getByTestId("paper-table").locator("tbody tr td:nth-child(2)").allInnerTexts(),
-  ).toEqual(["Beta paper", "Alpha paper", "Gamma paper"]);
-  await page.getByTestId("paper-table").getByText("Alpha paper").dblclick();
+  await expect(page.getByRole("radio", { name: "Table" })).toBeChecked();
+  await expect(page.getByTestId("paper-table").locator("tbody tr td:nth-child(2)")).toHaveText([
+    "Beta paper",
+    "Alpha paper",
+    "Gamma paper",
+  ]);
+  await page.getByTestId("paper-table").getByText("Alpha paper", { exact: true }).dblclick();
   await expect(page).toHaveURL(/\/p\/a$/);
 });

@@ -1,18 +1,24 @@
 "use client";
 
-import { FileUp, List, Map as MapIcon, Search, Settings, Table2 } from "lucide-react";
-import Link from "next/link";
+import { FileDown, FolderInput, List, Settings, Sparkles, Table, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type DragEvent, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { button, field, primaryButton } from "@/components/Dialog";
-import { iconButton } from "@/components/iconButton";
-import { ThemeButton } from "@/components/ThemeButton";
+import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
+import { TabActions } from "@/components/TabActions";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { SearchField } from "@/components/ui/Field";
+import { IconButton } from "@/components/ui/IconButton";
+import { Loading, Skeleton } from "@/components/ui/Loading";
+import { Pane, useStoredWidth } from "@/components/ui/Pane";
+import { Presence } from "@/components/ui/Presence";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Toolbar } from "@/components/ui/Toolbar";
 import { usePoll } from "@/hooks/usePoll";
-import { useTheme } from "@/hooks/useTheme";
 import { api, explain, isBusy, needsMap } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
+import { AddPapers } from "./AddPapers";
 import { Folders } from "./Folders";
 import { ALL, inFolder, movedTo, SEP, UNFILED } from "./folders";
+import { ItemPane } from "./ItemPane";
 import { PaperMenuItems, PaperRow } from "./PaperRow";
 import { PaperTable } from "./PaperTable";
 import { usePaperActions } from "./usePaperActions";
@@ -38,6 +44,8 @@ const matches = (p: PaperRecord, query: string) => {
 type Listing = "list" | "table";
 const FOLDER_KEY = "paprish.folder";
 const LISTING_KEY = "paprish.listing";
+const PENDING = "pending:";
+const SKELETON_ROWS = [52, 69, 41, 58, 75, 47, 64, 44];
 
 const withParents = (paths: string[]) =>
   [
@@ -46,25 +54,47 @@ const withParents = (paths: string[]) =>
     ),
   ].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 
+const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
+const fileTitle = (name: string) => name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ");
+
+/** A row shown the moment a PDF is dropped, until the server has the paper. */
+const placeholder = (file: File, i: number, into: string | null): PaperRecord => {
+  const now = new Date().toISOString();
+  return {
+    id: `${PENDING}${Date.now()}-${i}`,
+    title: fileTitle(file.name),
+    source: "upload",
+    status: "fetching",
+    collections: into ? [into] : [],
+    has_document: false,
+    created_at: now,
+    updated_at: now,
+  };
+};
+
 export function LibraryPage() {
-  useTheme();
   const router = useRouter();
   const papers = usePoll(api.papers, (list) => (list === null || list.some(isBusy) ? 1500 : 10000));
   const actions = usePaperActions(papers.refresh);
-  const [link, setLink] = useState("");
   const [query, setQuery] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useState<string | null>(null);
   const [folder, setFolderState] = useState(ALL);
   const [kept, setKept] = useState<string[]>([]);
-  const [listing, setListingState] = useState<Listing>("list");
-  const files = useRef<HTMLInputElement>(null);
+  const [listing, setListingState] = useState<Listing>("table");
+  const [pending, setPending] = useState<PaperRecord[]>([]);
+  const [dragging, setDragging] = useState(0);
+  const [navWidth, setNavWidth] = useStoredWidth("library.nav", 240);
+  const [itemWidth, setItemWidth] = useStoredWidth("library.item", 368);
+  const depth = useRef(0);
+  const search = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    document.title = "Paprish";
     setFolderState(localStorage.getItem(FOLDER_KEY) ?? ALL);
-    setListingState(localStorage.getItem(LISTING_KEY) === "table" ? "table" : "list");
+    setListingState(localStorage.getItem(LISTING_KEY) === "list" ? "list" : "table");
     api.folders().then(setKept, () => {});
   }, []);
   const setFolder = useCallback((f: string) => {
@@ -75,12 +105,24 @@ export function LibraryPage() {
     setListingState(l);
     localStorage.setItem(LISTING_KEY, l);
   };
+
+  const all = papers.data ?? [];
+  useEffect(() => {
+    if (!papers.data) return;
+    const ids = new Set(papers.data.map((p) => p.id));
+    setChosen((was) =>
+      [...was].every((id) => ids.has(id)) ? was : new Set([...was].filter((id) => ids.has(id))),
+    );
+    setPending((was) => (was.some((p) => ids.has(p.id)) ? was.filter((p) => !ids.has(p.id)) : was));
+  }, [papers.data]);
+
   const realFolder = folder !== ALL && folder !== UNFILED ? folder : null;
-  const fileInto = async (id: string) => {
-    if (realFolder) await api.move(id, [realFolder]);
+  const open = (p: PaperRecord) => {
+    if (!p.id.startsWith(PENDING)) router.push(`/p/${p.id}`);
   };
+
   const dropPaper = async (id: string, target: string | null) => {
-    const p = papers.data?.find((x) => x.id === id);
+    const p = all.find((x) => x.id === id);
     if (!p) return;
     const next = movedTo(p, target, folder);
     if (next.join("\n") === (p.collections ?? []).join("\n")) return;
@@ -93,160 +135,118 @@ export function LibraryPage() {
     }
   };
 
-  const toggle = (id: string) =>
-    setChosen((was) => {
-      const next = new Set(was);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const buildChosen = async (ids: string[]) => {
+  const addFiles = async (files: File[], into: string | null) => {
+    const pdfs = files.filter(isPdf);
+    if (!pdfs.length) return;
+    setProblem(null);
+    const rows = pdfs.map((f, i) => placeholder(f, i, into));
+    setPending((was) => [...rows, ...was]);
+    const failed: string[] = [];
+    let first: string | null = null;
+    for (const [i, file] of pdfs.entries()) {
+      const row = rows[i]?.id;
+      try {
+        const { paper } = await api.upload(file);
+        if (into) await api.move(paper.id, [into]);
+        first ??= paper.id;
+        const real = { ...paper, collections: into ? [into] : paper.collections };
+        setPending((was) => was.map((p) => (p.id === row ? real : p)));
+        papers.refresh();
+      } catch (err) {
+        failed.push(`${file.name}: ${explain(err)}`);
+        setPending((was) => was.filter((p) => p.id !== row));
+      }
+    }
+    if (first) setSelected(first);
+    if (failed.length) setProblem(failed.join(" "));
+  };
+
+  const added = async (id: string) => {
+    if (realFolder) await api.move(id, [realFolder]);
+    papers.refresh();
+    setSelected(id);
+  };
+
+  const buildMaps = async (ids: string[]) => {
     setProblem(null);
     try {
       await api.buildMaps(ids);
-      setChosen(new Set());
       papers.refresh();
     } catch (err) {
       setProblem(explain(err));
     }
   };
 
-  const addLink = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!link.trim() || adding) return;
-    setAdding(true);
-    setProblem(null);
-    try {
-      const { paper } = await api.addArxiv(link.trim());
-      await fileInto(paper.id);
-      router.push(`/p/${paper.id}`);
-    } catch (err) {
-      setProblem(
-        (err as { status?: number }).status === 422
-          ? "That is not an arXiv link. Paste one like arxiv.org/abs/1706.03762, or add the PDF instead."
-          : explain(err),
-      );
-      setAdding(false);
-    }
-  };
-
-  const addFiles = async (list: FileList | null) => {
-    const chosen = [...(list ?? [])];
-    if (!chosen.length || adding) return;
-    setAdding(true);
-    setProblem(null);
-    const failed: string[] = [];
-    let only: string | null = null;
-    for (const file of chosen) {
-      try {
-        const { paper } = await api.upload(file);
-        await fileInto(paper.id);
-        only = chosen.length === 1 ? paper.id : null;
-      } catch (err) {
-        failed.push(`${file.name}: ${explain(err)}`);
-      }
-    }
-    if (only) return router.push(`/p/${only}`);
-    setProblem(failed.length ? failed.join(" ") : null);
-    setAdding(false);
-    papers.refresh();
-  };
-
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    addFiles(e.dataTransfer.files);
-  };
-
-  const all = papers.data ?? [];
   const folders = withParents([...kept, ...all.flatMap((p) => p.collections ?? [])]);
   const known = folder === ALL || folder === UNFILED || folders.includes(folder);
-  const here = inFolder(all, known ? folder : ALL);
+  const arriving = pending.filter((p) => !all.some((a) => a.id === p.id));
+  const here = inFolder([...arriving, ...all], known ? folder : ALL);
   const shown = query.trim() ? here.filter((p) => matches(p, query.trim())) : here;
   const notice = papers.error ? explain(papers.error) : (problem ?? actions.error);
   const unmapped = shown.filter(needsMap);
-  const picked = unmapped.filter((p) => chosen.has(p.id)).map((p) => p.id);
+  const picked = all.filter((p) => chosen.has(p.id));
+  const selecting = picked.length > 0;
+  const paper = shown.find((p) => p.id === selected && !p.id.startsWith(PENDING));
+  const title =
+    folder === UNFILED
+      ? "Library"
+      : realFolder && known
+        ? (realFolder.split(SEP).at(-1) ?? realFolder)
+        : "All papers";
+
+  const toggle = (id: string) =>
+    setChosen((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && selecting) setChosen(new Set());
+      if (e.key === "k" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selecting]);
+
+  const drop = {
+    onDragEnter: (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth.current += 1;
+      setDragging([...e.dataTransfer.items].filter((i) => i.kind === "file").length || 1);
+    },
+    onDragOver: (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth.current = Math.max(0, depth.current - 1);
+      if (!depth.current) setDragging(0);
+    },
+    onDrop: (e: DragEvent) => {
+      depth.current = 0;
+      setDragging(0);
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      void addFiles([...e.dataTransfer.files], realFolder);
+    },
+  };
+  const menu = (p: PaperRecord, item: string) =>
+    p.id.startsWith(PENDING) ? null : <PaperMenuItems paper={p} actions={actions} item={item} />;
 
   return (
-    <main
-      className="min-h-dvh"
-      onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes("Files")) return;
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-      }}
-      onDrop={onDrop}
-    >
-      <header className="flex h-14 items-center border-b border-line px-5">
-        <span className="flex-1 font-mono text-[15px] text-ink">paprish</span>
-        <Link href="/settings" className={iconButton} aria-label="Settings" title="Settings">
-          <Settings className="size-[18px]" strokeWidth={1.75} />
-        </Link>
-        <ThemeButton />
-      </header>
+    <div className="relative flex h-full min-h-0" {...drop}>
+      <TabActions>
+        <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
+        <IconButton icon={Settings} label="Settings" onClick={() => router.push("/settings")} />
+      </TabActions>
 
-      <div className="px-5 py-12 md:px-10">
-        <div className="max-w-4xl">
-          <h1 className="text-[26px] leading-tight">Add a paper</h1>
-          <form onSubmit={addLink} className="mt-5 flex flex-wrap gap-2">
-            <input
-              className={`${field} h-11 min-w-64 flex-1 text-[15px]`}
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder="Paste an arXiv link or id"
-              aria-label="arXiv link or id"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <button
-              type="submit"
-              className={`${primaryButton} h-11 px-5`}
-              disabled={adding || !link.trim()}
-            >
-              {adding ? "Adding" : "Read"}
-            </button>
-            <button
-              type="button"
-              className={`${button} h-11 px-5`}
-              disabled={adding}
-              onClick={() => files.current?.click()}
-            >
-              <FileUp className="size-4" strokeWidth={1.75} />
-              Add PDFs
-            </button>
-            <input
-              ref={files}
-              type="file"
-              accept="application/pdf,.pdf"
-              multiple
-              hidden
-              data-testid="file"
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-          </form>
-          <p className="mt-2.5 text-[14px] text-muted">
-            You can also drop PDFs anywhere on this page, or{" "}
-            <Link href="/settings#zotero" className="text-accent underline underline-offset-2">
-              import from Zotero
-            </Link>
-            . Start reading at once, and build a map when you want one.
-          </p>
-          {notice && (
-            <p
-              role="alert"
-              className="mt-4 border border-line-strong bg-surface px-4 py-3 text-[14px] text-ink"
-            >
-              {notice}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-12 grid gap-x-8 gap-y-4 md:grid-cols-[15rem_minmax(0,1fr)]">
+      <Pane label="folders" width={navWidth} onWidth={setNavWidth} min={180} max={360} edge="right">
+        <div className="flex h-full min-h-0 flex-col bg-page pr-2">
           <Folders
             folders={folders}
             papers={all}
@@ -257,140 +257,202 @@ export function LibraryPage() {
               papers.refresh();
             }}
             onDropPaper={(id, target) => void dropPaper(id, target)}
+            onDropFiles={(files, target) => {
+              depth.current = 0;
+              setDragging(0);
+              void addFiles(files, target);
+            }}
           />
-          <section aria-label="Your papers" className="min-w-0">
-            <div className="flex h-8 items-center justify-between gap-4">
-              <h2 className="eyebrow truncate">
-                {folder === UNFILED || !known
-                  ? folder === UNFILED
-                    ? "Library"
-                    : "Your papers"
-                  : realFolder
-                    ? realFolder.split(SEP).join("  /  ")
-                    : "Your papers"}
-              </h2>
-              <div className="flex items-center gap-2">
-                <fieldset className="flex border border-line" aria-label="Show papers as">
-                  {(
-                    [
-                      ["list", "List", List],
-                      ["table", "Table", Table2],
-                    ] as const
-                  ).map(([key, label, Icon]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={listing === key}
-                      title={label}
-                      className="flex h-9 items-center gap-1.5 px-2.5 text-[13px] text-muted hover:bg-hover hover:text-ink aria-pressed:bg-accent-pale aria-pressed:text-ink"
-                      onClick={() => setListing(key)}
-                    >
-                      <Icon className="size-4" strokeWidth={1.75} /> {label}
-                    </button>
-                  ))}
-                </fieldset>
-                {all.length > 1 && (
-                  <label className="flex h-9 w-64 items-center gap-2 border border-line bg-surface px-3 focus-within:border-accent">
-                    <Search className="size-4 text-icon" strokeWidth={1.75} />
-                    <input
-                      type="search"
-                      className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-muted"
-                      placeholder="Find a paper"
-                      aria-label="Find a paper"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  </label>
-                )}
-              </div>
-            </div>
-            {unmapped.length > 0 && (
+        </div>
+      </Pane>
+
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+        <div className="flex h-14 shrink-0 items-center gap-3 px-gutter">
+          <h1 className="truncate font-sans text-title font-medium text-ink">{title}</h1>
+          <span className="font-mono text-caption text-muted tabular-nums">{shown.length}</span>
+          <SearchField
+            ref={search}
+            label="Find a paper"
+            shortcut="Ctrl K"
+            className="ml-auto w-full max-w-xs"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <SegmentedControl
+            label="Show papers as"
+            size="sm"
+            value={listing}
+            onChange={setListing}
+            options={[
+              { value: "list", label: "List", icon: List },
+              { value: "table", label: "Table", icon: Table },
+            ]}
+          />
+        </div>
+
+        {notice && (
+          <p
+            role="alert"
+            className="border-y border-line bg-subtle px-gutter py-2 text-caption text-ink"
+          >
+            {notice}
+          </p>
+        )}
+
+        {(selecting || unmapped.length > 0) && (
+          <div className="relative h-control-lg shrink-0">
+            <Presence show={selecting} className="absolute inset-0">
+              <Toolbar label="Chosen papers" className="h-full gap-1 bg-selected px-gutter">
+                <span className="mr-2 text-ui text-ink">{picked.length} chosen</span>
+                <IconButton
+                  icon={Sparkles}
+                  label="Build maps"
+                  size="sm"
+                  disabled={!picked.some(needsMap)}
+                  onClick={() => void buildMaps(picked.filter(needsMap).map((p) => p.id))}
+                />
+                <IconButton
+                  icon={FolderInput}
+                  label="Move to a folder"
+                  size="sm"
+                  onClick={() => actions.move(picked)}
+                />
+                <IconButton
+                  icon={Trash2}
+                  label="Delete"
+                  size="sm"
+                  danger
+                  onClick={() => actions.remove(picked)}
+                />
+                <IconButton
+                  icon={X}
+                  label="Clear the choice"
+                  shortcut="Esc"
+                  size="sm"
+                  className="ml-auto"
+                  onClick={() => setChosen(new Set())}
+                />
+              </Toolbar>
+            </Presence>
+            <Presence show={!selecting && unmapped.length > 0} className="absolute inset-0">
               <div
-                className="mt-3 flex min-h-9 flex-wrap items-center gap-3 text-[14px] text-muted"
+                className="flex h-full items-center gap-2 bg-subtle px-gutter text-caption text-body"
                 data-testid="build-bar"
               >
-                {picked.length ? (
-                  <>
-                    <span className="text-ink">
-                      {picked.length} {picked.length === 1 ? "paper" : "papers"} chosen
-                    </span>
-                    <button
-                      type="button"
-                      className={`${primaryButton} h-8 px-3`}
-                      onClick={() => buildChosen(picked)}
-                    >
-                      <MapIcon className="size-4" strokeWidth={1.75} />
-                      Build {picked.length === 1 ? "its map" : `${picked.length} maps`}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${button} h-8 px-3`}
-                      onClick={() => setChosen(new Set())}
-                    >
-                      Clear
-                    </button>
-                    <span>Maps are built one after another.</span>
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      {unmapped.length} {unmapped.length === 1 ? "paper has" : "papers have"} no map
-                      yet.
-                    </span>
-                    <button
-                      type="button"
-                      className="text-accent underline underline-offset-2"
-                      onClick={() => setChosen(new Set(unmapped.map((p) => p.id)))}
-                    >
-                      Choose all of them
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-            {papers.data === null ? (
-              <p className="mt-5 text-[14px] text-muted">
-                {papers.error ? "" : "Opening your library"}
-              </p>
-            ) : shown.length && listing === "table" ? (
-              <div className="mt-3">
-                <PaperTable
-                  papers={shown}
-                  chosen={chosen}
-                  onChoose={toggle}
-                  menu={(p, item) => <PaperMenuItems paper={p} actions={actions} item={item} />}
+                {unmapped.length} {unmapped.length === 1 ? "paper has" : "papers have"} no map yet.
+                <IconButton
+                  icon={Sparkles}
+                  label={unmapped.length === 1 ? "Build its map" : "Build all their maps"}
+                  size="sm"
+                  onClick={() => void buildMaps(unmapped.map((p) => p.id))}
                 />
               </div>
-            ) : shown.length ? (
-              <ul className="mt-3 divide-y divide-line border-y border-line" data-testid="papers">
-                {shown.map((p) => (
-                  <PaperRow
-                    key={p.id}
-                    paper={p}
-                    actions={actions}
-                    chosen={chosen.has(p.id)}
-                    onChoose={needsMap(p) ? () => toggle(p.id) : undefined}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-5 text-[14px] text-muted">
-                {!all.length
-                  ? "Nothing here yet. Add your first paper above."
+            </Presence>
+          </div>
+        )}
+
+        <div className="min-h-0 flex-1 overflow-auto">
+          {papers.data === null ? (
+            !papers.error && (
+              <Loading label="Opening your library">
+                <div className="grid">
+                  {SKELETON_ROWS.map((w) => (
+                    <div
+                      key={w}
+                      className="flex h-row items-center gap-4 border-b border-line px-gutter"
+                    >
+                      <Skeleton className="size-4" />
+                      <Skeleton className="h-3" style={{ width: `${w}%` }} />
+                      <Skeleton className="ml-auto h-3 w-20" />
+                      <Skeleton className="h-3 w-16" />
+                    </div>
+                  ))}
+                </div>
+              </Loading>
+            )
+          ) : !shown.length ? (
+            <EmptyState
+              icon={FileDown}
+              title={
+                !all.length && !arriving.length
+                  ? "Nothing here yet"
                   : query.trim()
                     ? "No paper matches."
-                    : "No papers in this folder yet. Drag papers here, or add one while it is open."}
-              </p>
-            )}
-          </section>
+                    : "No papers in this folder yet."
+              }
+            >
+              {!all.length && !arriving.length && "Drop PDFs here, or use Add papers."}
+            </EmptyState>
+          ) : listing === "table" ? (
+            <PaperTable
+              papers={shown}
+              chosen={chosen}
+              onChoose={toggle}
+              onChooseAll={(on) =>
+                setChosen(
+                  on
+                    ? new Set(shown.filter((p) => !p.id.startsWith(PENDING)).map((p) => p.id))
+                    : new Set(),
+                )
+              }
+              selected={selected}
+              onSelect={setSelected}
+              onOpen={open}
+              menu={menu}
+            />
+          ) : (
+            <ul data-testid="papers">
+              {shown.map((p) => (
+                <PaperRow
+                  key={p.id}
+                  paper={p}
+                  actions={actions}
+                  chosen={chosen.has(p.id)}
+                  selecting={selecting}
+                  onChoose={() => toggle(p.id)}
+                  selected={selected === p.id}
+                  onSelect={() => setSelected(p.id)}
+                  onOpen={() => open(p)}
+                />
+              ))}
+            </ul>
+          )}
         </div>
-      </div>
-      {dragging && (
-        <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center border-2 border-dashed border-accent bg-accent-pale/90 text-[18px] text-accent">
-          Drop PDFs to add them
+      </main>
+
+      <Pane
+        label="paper details"
+        width={itemWidth}
+        onWidth={setItemWidth}
+        min={300}
+        max={560}
+        edge="left"
+      >
+        <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
+          {paper ? (
+            <ItemPane key={paper.id} paper={paper} actions={actions} onOpen={() => open(paper)} />
+          ) : (
+            <p className="grid h-full place-items-center text-ui text-muted">
+              {shown.length} {shown.length === 1 ? "paper" : "papers"}
+            </p>
+          )}
+        </aside>
+      </Pane>
+
+      <Presence show={dragging > 0} className="pointer-events-none absolute inset-2 z-20">
+        <div className="grid size-full place-items-center border-2 border-dashed border-accent bg-page/85">
+          <div className="grid justify-items-center gap-2 text-center">
+            <FileDown className="size-6 text-accent" strokeWidth={1.5} aria-hidden />
+            <p className="text-title text-ink">
+              Drop to add {dragging} {dragging === 1 ? "PDF" : "PDFs"}
+            </p>
+            <p className="text-ui text-muted">
+              {realFolder ? `Into ${title}` : "Into your library"}
+            </p>
+          </div>
         </div>
-      )}
+      </Presence>
       {actions.dialog}
-    </main>
+    </div>
   );
 }

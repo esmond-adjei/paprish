@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronRight, Files, Folder, FolderOpen, FolderPlus, Library } from "lucide-react";
-import { type DragEvent, useEffect, useState } from "react";
+import { ChevronRight, Folder, FolderOpen, FolderPlus, Inbox, Library } from "lucide-react";
+import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 import { Dialog, field } from "@/components/Dialog";
 import { Menu } from "@/components/Menu";
+import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
 import { ALL, inFolder, PAPER_DRAG, SEP, UNFILED, within } from "./folders";
@@ -18,7 +19,9 @@ type Ask =
 
 const OPEN_KEY = "paprish.folders.open";
 
-/** The folder tree beside the paper list; folders take dropped papers. */
+const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
+
+/** The folder tree beside the paper list; folders take dropped papers and PDFs. */
 export function Folders({
   folders,
   papers,
@@ -26,6 +29,7 @@ export function Folders({
   onSelect,
   onChanged,
   onDropPaper,
+  onDropFiles,
 }: {
   folders: string[];
   papers: PaperRecord[];
@@ -33,6 +37,7 @@ export function Folders({
   onSelect: (folder: string) => void;
   onChanged: (folders: string[]) => void;
   onDropPaper: (paperId: string, folder: string | null) => void;
+  onDropFiles: (files: File[], folder: string | null) => void;
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -98,149 +103,148 @@ export function Folders({
 
   const drop = (target: string | null, key: string) => ({
     onDragOver: (e: DragEvent) => {
-      if (!e.dataTransfer.types.includes(PAPER_DRAG)) return;
+      const paper = e.dataTransfer.types.includes(PAPER_DRAG);
+      if (!paper && !hasFiles(e)) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = paper ? "move" : "copy";
       setOver(key);
     },
     onDragLeave: () => setOver((o) => (o === key ? null : o)),
     onDrop: (e: DragEvent) => {
       const id = e.dataTransfer.getData(PAPER_DRAG);
-      if (!id) return;
+      if (!id && !hasFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
       setOver(null);
-      onDropPaper(id, target);
+      if (id) onDropPaper(id, target);
+      else onDropFiles([...e.dataTransfer.files], target);
     },
   });
 
-  const row = (key: string, active: boolean) =>
-    `group flex h-8 items-center gap-1.5 pr-1 text-[14px] ${
-      over === key
-        ? "bg-accent-pale outline outline-1 outline-accent"
-        : active
-          ? "bg-accent-pale text-ink"
-          : "text-body hover:bg-hover"
-    }`;
+  const row = (
+    key: string,
+    target: string | null,
+    icon: typeof Folder,
+    name: string,
+    count: number,
+    depth: number,
+    toggle?: ReactNode,
+    menu?: ReactNode,
+  ) => {
+    const Icon = icon;
+    return (
+      <div
+        className={`group flex items-center ${over === key ? "bg-selected outline-2 -outline-offset-2 outline-accent" : ""}`}
+        style={{ paddingLeft: depth * 16 }}
+        data-testid={key === ALL || key === UNFILED ? undefined : "folder"}
+        {...drop(target, key)}
+      >
+        <span className="flex w-6 shrink-0 justify-center">{toggle}</span>
+        <button
+          type="button"
+          aria-current={selected === key ? "page" : undefined}
+          onClick={() => onSelect(key)}
+          className="flex h-row min-w-0 flex-1 items-center gap-2 pl-1 text-left text-ui text-body group-hover:text-ink hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:text-accent"
+        >
+          <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          <span className="min-w-0 flex-1 truncate" title={name}>
+            {name}
+          </span>
+          <span aria-hidden className="pr-2 font-mono text-caption text-muted tabular-nums">
+            {count || ""}
+          </span>
+        </button>
+        <span className="flex w-7 shrink-0 justify-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+          {menu}
+        </span>
+      </div>
+    );
+  };
 
   const branch = (path: string, depth: number) => {
     const children = kids(path);
     const isOpen = open.has(path);
-    const active = selected === path;
-    const Icon = active ? FolderOpen : Folder;
     return (
       <li key={path}>
-        <div
-          className={row(path, active)}
-          style={{ paddingLeft: depth * 14 + 2 }}
-          data-testid="folder"
-          {...drop(path, path)}
-        >
-          <button
-            type="button"
-            aria-label={isOpen ? `Close ${nameOf(path)}` : `Open ${nameOf(path)}`}
-            aria-expanded={children.length ? isOpen : undefined}
-            className={`grid size-5 shrink-0 place-items-center text-icon ${children.length ? "" : "invisible"}`}
-            onClick={() => toggle(path)}
-          >
-            <ChevronRight
-              className={`size-3.5 transition-transform ${isOpen ? "rotate-90" : ""}`}
-              strokeWidth={2}
+        {row(
+          path,
+          path,
+          isOpen && children.length ? FolderOpen : Folder,
+          nameOf(path),
+          count(path),
+          depth,
+          children.length > 0 && (
+            <IconButton
+              icon={ChevronRight}
+              size="sm"
+              label={isOpen ? `Close ${nameOf(path)}` : `Open ${nameOf(path)}`}
+              aria-expanded={isOpen}
+              onClick={() => toggle(path)}
+              className={`[&>svg]:transition-transform [&>svg]:duration-150 ${isOpen ? "[&>svg]:rotate-90" : ""}`}
             />
-          </button>
-          <button
-            type="button"
-            aria-current={active ? "true" : undefined}
-            className="flex min-w-0 flex-1 items-center gap-2 text-left"
-            onClick={() => onSelect(path)}
+          ),
+          <Menu label={`Actions for folder ${nameOf(path)}`} size="sm">
+            {(item) => (
+              <>
+                <button
+                  type="button"
+                  className={item}
+                  onClick={() => start({ kind: "new", parent: path })}
+                >
+                  New folder inside
+                </button>
+                <button
+                  type="button"
+                  className={item}
+                  onClick={() => start({ kind: "rename", path })}
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  className={item}
+                  onClick={() => start({ kind: "delete", path })}
+                >
+                  Delete
+                </button>
+              </>
+            )}
+          </Menu>,
+        )}
+        {children.length > 0 && (
+          <ul
+            data-open={isOpen}
+            className="overflow-hidden transition-[height,visibility] transition-discrete duration-200 ease-(--ease) data-[open=false]:invisible data-[open=false]:h-0"
           >
-            <Icon className="size-4 shrink-0 text-icon" strokeWidth={1.75} />
-            <span className="truncate" title={nameOf(path)}>
-              {nameOf(path)}
-            </span>
-          </button>
-          <span className="font-mono text-[12px] text-muted">{count(path) || ""}</span>
-          <span className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
-            <Menu label={`Actions for folder ${nameOf(path)}`}>
-              {(item) => (
-                <>
-                  <button
-                    type="button"
-                    className={item}
-                    onClick={() => start({ kind: "new", parent: path })}
-                  >
-                    New folder inside
-                  </button>
-                  <button
-                    type="button"
-                    className={item}
-                    onClick={() => start({ kind: "rename", path })}
-                  >
-                    Rename
-                  </button>
-                  <button
-                    type="button"
-                    className={item}
-                    onClick={() => start({ kind: "delete", path })}
-                  >
-                    Delete
-                  </button>
-                </>
-              )}
-            </Menu>
-          </span>
-        </div>
-        {isOpen && children.length > 0 && <ul>{children.map((c) => branch(c, depth + 1))}</ul>}
+            {children.map((c) => branch(c, depth + 1))}
+          </ul>
+        )}
       </li>
     );
   };
 
-  const fixed = (key: string, label: string, Icon: typeof Library) => (
-    <li>
-      <button
-        type="button"
-        aria-current={selected === key ? "true" : undefined}
-        className={`${row(key, selected === key)} w-full pl-[29px] text-left`}
-        {...drop(null, key)}
-        onClick={() => onSelect(key)}
-      >
-        <Icon className="size-4 shrink-0 text-icon" strokeWidth={1.75} />
-        <span className="flex-1 truncate">{label}</span>
-        <span className="pr-8 font-mono text-[12px] text-muted">{count(key) || ""}</span>
-      </button>
-    </li>
-  );
-
   return (
-    <nav aria-label="Folders" className="text-[14px]">
-      <div className="mb-1 flex h-8 items-center justify-between">
-        <h3 className="eyebrow">Folders</h3>
-        <button
-          type="button"
-          className="flex h-7 items-center gap-1.5 px-1.5 text-[13px] text-muted hover:bg-hover hover:text-ink"
-          onClick={() => start({ kind: "new", parent: "" })}
-        >
-          <FolderPlus className="size-4" strokeWidth={1.75} /> New folder
-        </button>
-      </div>
-      <ul>
-        <li>
-          <button
-            type="button"
-            aria-current={selected === ALL ? "true" : undefined}
-            className={`${row(ALL, selected === ALL)} w-full pl-[29px] text-left`}
-            onClick={() => onSelect(ALL)}
-          >
-            <Files className="size-4 shrink-0 text-icon" strokeWidth={1.75} />
-            <span className="flex-1 truncate">All papers</span>
-            <span className="pr-8 font-mono text-[12px] text-muted">{papers.length || ""}</span>
-          </button>
-        </li>
-        {folders.length > 0 && fixed(UNFILED, "Library", Library)}
-        {kids("").map((f) => branch(f, 0))}
+    <nav
+      aria-label="Folders"
+      className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto py-2"
+    >
+      <ul className="grid gap-px">
+        <li>{row(ALL, null, Library, "All papers", papers.length, 0)}</li>
+        {folders.length > 0 && <li>{row(UNFILED, null, Inbox, "Library", count(UNFILED), 0)}</li>}
       </ul>
+      <div className="mt-4 flex h-control items-center justify-between pr-1 pl-gutter">
+        <h2 className="eyebrow">Folders</h2>
+        <IconButton
+          icon={FolderPlus}
+          size="sm"
+          label="New folder"
+          onClick={() => start({ kind: "new", parent: "" })}
+        />
+      </div>
+      <ul className="grid gap-px">{kids("").map((f) => branch(f, 0))}</ul>
       {problem && !ask && (
-        <p role="alert" className="mt-2 text-[13px] text-ink">
+        <p role="alert" className="mt-2 px-gutter text-caption text-ink">
           {problem}
         </p>
       )}
@@ -256,6 +260,7 @@ export function Folders({
                 : "Delete folder"
           }
           action={ask.kind === "new" ? "Create" : ask.kind === "rename" ? "Rename" : "Delete"}
+          danger={ask.kind === "delete"}
           onClose={() => setAsk(null)}
           onConfirm={() => void confirm()}
         >

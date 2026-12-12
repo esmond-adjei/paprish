@@ -2,18 +2,22 @@
 
 import { MoreHorizontal } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { iconButton } from "./iconButton";
+import { IconButton } from "./ui/IconButton";
 import { usePresence } from "./ui/Presence";
 
 const item =
-  "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[14px] text-ink no-underline hover:bg-hover focus-visible:bg-hover";
+  "flex min-h-control w-full items-center gap-2.5 px-3 text-left text-ui text-ink no-underline hover:bg-hover focus-visible:bg-hover";
 
 /** A button that opens a list of actions; closes on choice, outside click or Esc. */
 export function Menu({
   label,
+  size = "md",
+  className = "",
   children,
 }: {
   label: string;
+  size?: "sm" | "md";
+  className?: string;
   children: (item: string) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -42,17 +46,15 @@ export function Menu({
 
   return (
     <div ref={root} className="relative">
-      <button
+      <IconButton
         ref={trigger}
-        type="button"
-        className={iconButton}
-        aria-label={label}
-        title={label}
+        icon={MoreHorizontal}
+        label={label}
+        size={size}
+        className={className}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-      >
-        <MoreHorizontal className="size-[18px]" strokeWidth={1.75} />
-      </button>
+      />
       {mounted && (
         // biome-ignore lint/a11y/noStaticElementInteractions: closes after any action inside is used
         // biome-ignore lint/a11y/useKeyWithClickEvents: the actions inside are real buttons and links

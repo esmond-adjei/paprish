@@ -1,3 +1,4 @@
+import { Progress as Bar } from "@/components/ui/Loading";
 import type { PaperRecord } from "@/types/library";
 
 const STAGE: Partial<Record<PaperRecord["status"], string>> = {
@@ -8,25 +9,13 @@ const STAGE: Partial<Record<PaperRecord["status"], string>> = {
 };
 
 export function Progress({ paper }: { paper: PaperRecord }) {
-  const percent = Math.round(paper.progress?.percent ?? 0);
   const label = STAGE[paper.status] ?? "Working";
   const detail = paper.progress?.message;
   return (
-    <div>
-      <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="h-1 bg-hover"
-      >
-        <div className="h-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
-      </div>
-      <p className="mt-1.5 text-[13px] text-muted">
-        {label}
-        {detail && detail !== label ? `. ${detail}` : ""}
-      </p>
-    </div>
+    <Bar
+      label={label}
+      value={(paper.progress?.percent ?? 0) / 100}
+      stage={detail && detail !== label ? `${label}. ${detail}` : label}
+    />
   );
 }

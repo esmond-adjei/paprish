@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 const SRC = new URL(".", import.meta.url).pathname;
 const RAW_SIZE = /\btext-\[\d+(?:\.\d+)?px\]/g;
 const SYSTEM = ["components/ui/", "app/design/"];
-const BUDGET = 162;
+const BUDGET = 119;
 
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

@@ -1,24 +1,23 @@
 "use client";
 
 import { type FormEvent, type ReactNode, useEffect, useRef } from "react";
+import { Button } from "./ui/Button";
 
-export const button =
-  "inline-flex h-9 items-center justify-center gap-2 border border-line-strong bg-surface px-3.5 text-[14px] text-ink hover:bg-hover disabled:text-icon disabled:hover:bg-surface";
-export const primaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 border border-accent bg-accent px-3.5 text-[14px] text-on-accent hover:opacity-90 disabled:opacity-50";
 export const field =
-  "h-9 w-full border border-line-strong bg-surface px-3 text-[14px] text-ink placeholder:text-muted";
+  "h-control w-full min-w-0 border border-edge bg-surface px-3 text-ui text-ink placeholder:text-muted";
 
 export interface DialogProps {
   title: string;
   action: string;
   onConfirm: () => void;
   onClose: () => void;
+  /** For actions that delete. */
+  danger?: boolean;
   children: ReactNode;
 }
 
 /** A modal question with one action; Esc and Cancel both close it. */
-export function Dialog({ title, action, onConfirm, onClose, children }: DialogProps) {
+export function Dialog({ title, action, onConfirm, onClose, danger, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -36,15 +35,15 @@ export function Dialog({ title, action, onConfirm, onClose, children }: DialogPr
       className="overlay m-auto w-[26rem] max-w-[calc(100vw-2rem)] border border-line-strong bg-surface p-5 text-body"
     >
       <form onSubmit={submit}>
-        <h2 className="mb-3 font-sans text-[17px] font-medium">{title}</h2>
-        <div className="text-[14px]">{children}</div>
+        <h2 className="mb-3 font-sans text-title font-medium text-ink">{title}</h2>
+        <div className="text-ui">{children}</div>
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" className={button} onClick={() => ref.current?.close()}>
+          <Button variant="ghost" onClick={() => ref.current?.close()}>
             Cancel
-          </button>
-          <button type="submit" className={primaryButton}>
+          </Button>
+          <Button type="submit" variant={danger ? "danger" : "primary"}>
             {action}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

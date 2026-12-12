@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { type InputHTMLAttributes, useId } from "react";
+import { type ComponentProps, type InputHTMLAttributes, useId } from "react";
 import { Kbd } from "./Kbd";
 
 const INPUT =
@@ -34,7 +34,7 @@ export function TextField({ label, hideLabel, hint, className = "", ...rest }: T
   );
 }
 
-export interface SearchFieldProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface SearchFieldProps extends ComponentProps<"input"> {
   label: string;
   shortcut?: string;
 }

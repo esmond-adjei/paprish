@@ -13,6 +13,9 @@ class ProviderConfig(BaseModel):
     base_url: str | None = None
     api_key_env: str | None = Field(default=None, description="Name of the env var holding the key, never the key")
     reasoning_effort: bool = Field(default=False, description="Send effort as OpenAI reasoning_effort")
+    timeout: float | None = Field(
+        default=None, description="Seconds to wait for one request; the SDK's default if unset"
+    )
 
 
 class StageConfig(BaseModel):
@@ -30,7 +33,8 @@ class StageConfig(BaseModel):
 
 def _default_providers() -> dict[str, ProviderConfig]:
     return {
-        "local": ProviderConfig(kind="openai_compatible", base_url="http://ollama-server.home:11434/v1"),
+        # A local model reading a whole paper with thinking on can take far longer than a hosted one.
+        "local": ProviderConfig(kind="openai_compatible", base_url="http://ollama-server.home:11434/v1", timeout=1800),
         "anthropic": ProviderConfig(kind="anthropic", api_key_env="ANTHROPIC_API_KEY"),
         "openai": ProviderConfig(kind="openai_compatible", api_key_env="OPENAI_API_KEY", reasoning_effort=True),
         "openrouter": ProviderConfig(

@@ -2,7 +2,7 @@ import os
 from collections.abc import AsyncIterator
 from typing import Any, Literal, cast
 
-from openai import AsyncOpenAI, AsyncStream
+from openai import NOT_GIVEN, AsyncOpenAI, AsyncStream, LengthFinishReasonError, OpenAIError
 from openai.types.chat import ChatCompletionChunk
 from pydantic import BaseModel
 
@@ -57,17 +57,24 @@ class OpenAICompatibleProvider:
         self._reasoning = config.reasoning_effort
         key = os.environ.get(config.api_key_env) if config.api_key_env else None
         # Local servers ignore the key, but the SDK refuses to start without one.
-        self._client = client or AsyncOpenAI(api_key=key or "unused", base_url=config.base_url)
+        self._client = client or AsyncOpenAI(
+            api_key=key or "unused", base_url=config.base_url, timeout=config.timeout or NOT_GIVEN
+        )
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
         extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
-        completion = await self._client.chat.completions.parse(
-            model=spec.ref.model,
-            messages=build_messages(request),  # type: ignore[arg-type]
-            response_format=request.output,
-            max_completion_tokens=spec.max_tokens,
-            **extra,
-        )
+        try:
+            completion = await self._client.chat.completions.parse(
+                model=spec.ref.model,
+                messages=build_messages(request),  # type: ignore[arg-type]
+                response_format=request.output,
+                max_completion_tokens=spec.max_tokens,
+                **extra,
+            )
+        except LengthFinishReasonError as e:
+            raise LLMTruncatedError(f"{spec.ref.model} hit max_tokens={spec.max_tokens}") from e
+        except OpenAIError as e:
+            raise LLMError(f"{self.name}: {e}") from e
         choice = completion.choices[0]
         if choice.message.refusal:
             raise LLMRefusalError(completion.model)
@@ -90,32 +97,35 @@ class OpenAICompatibleProvider:
 
     async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
         extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
-        stream = cast(
-            AsyncStream[ChatCompletionChunk],
-            await self._client.chat.completions.create(
-                model=spec.ref.model,
-                messages=build_chat(request),  # type: ignore[arg-type]
-                max_completion_tokens=spec.max_tokens,
-                stream=True,
-                **extra,
-            ),
-        )
         finish = None
         model = spec.ref.model
-        async for chunk in stream:
-            model = chunk.model or model
-            if not chunk.choices:
-                continue
-            choice = chunk.choices[0]
-            if choice.delta.refusal:
-                raise LLMRefusalError(model)
-            # Not in the OpenAI types: Ollama and vLLM stream reasoning as an extra delta field.
-            extra = choice.delta.model_extra or {}
-            reasoning = extra.get("reasoning") or extra.get("reasoning_content")
-            if isinstance(reasoning, str) and reasoning:
-                yield Thought(reasoning)
-            if choice.delta.content:
-                yield choice.delta.content
-            finish = choice.finish_reason or finish
+        try:
+            stream = cast(
+                AsyncStream[ChatCompletionChunk],
+                await self._client.chat.completions.create(
+                    model=spec.ref.model,
+                    messages=build_chat(request),  # type: ignore[arg-type]
+                    max_completion_tokens=spec.max_tokens,
+                    stream=True,
+                    **extra,
+                ),
+            )
+            async for chunk in stream:
+                model = chunk.model or model
+                if not chunk.choices:
+                    continue
+                choice = chunk.choices[0]
+                if choice.delta.refusal:
+                    raise LLMRefusalError(model)
+                # Not in the OpenAI types: Ollama and vLLM stream reasoning as an extra delta field.
+                extra = choice.delta.model_extra or {}
+                reasoning = extra.get("reasoning") or extra.get("reasoning_content")
+                if isinstance(reasoning, str) and reasoning:
+                    yield Thought(reasoning)
+                if choice.delta.content:
+                    yield choice.delta.content
+                finish = choice.finish_reason or finish
+        except OpenAIError as e:
+            raise LLMError(f"{self.name}: {e}") from e
         if finish == "length":
             raise LLMTruncatedError(f"{model} hit max_tokens={spec.max_tokens}")

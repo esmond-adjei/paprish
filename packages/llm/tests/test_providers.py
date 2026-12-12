@@ -2,10 +2,13 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any
 
+import httpx2
+import openai as openai_sdk
 import pytest
 from pydantic import BaseModel
 
 from paprish_llm import (
+    LLMError,
     LLMRefusalError,
     LLMTruncatedError,
     ModelRef,
@@ -14,6 +17,7 @@ from paprish_llm import (
     StageSpec,
     StructuredRequest,
 )
+from paprish_llm.config import LLMSettings
 from paprish_llm.providers.anthropic import FALLBACK_BETA, AnthropicProvider
 from paprish_llm.providers.openai_compat import OpenAICompatibleProvider
 
@@ -108,6 +112,8 @@ class FakeOpenAI:
 
     async def _parse(self, **kwargs: Any) -> Any:
         self.calls.append(kwargs)
+        if isinstance(self._completion, Exception):
+            raise self._completion
         return self._completion
 
 
@@ -154,3 +160,18 @@ async def test_openai_failures(c: Any, error: type[Exception]) -> None:
     provider, _ = openai(c)
     with pytest.raises(error):
         await provider.structured(REQUEST, spec("local:qwen4:35b-a3b"))
+
+
+async def test_openai_client_errors_become_llm_errors() -> None:
+    provider, _ = openai(openai_sdk.APITimeoutError(request=httpx2.Request("POST", "http://x/v1")))
+    with pytest.raises(LLMError, match="local: Request timed out"):
+        await provider.structured(REQUEST, spec("local:qwen4:35b-a3b"))
+    provider, _ = openai(openai_sdk.LengthFinishReasonError(completion=completion("length")))
+    with pytest.raises(LLMTruncatedError):
+        await provider.structured(REQUEST, spec("local:qwen4:35b-a3b"))
+
+
+def test_only_the_local_server_waits_longer_than_the_sdk_default() -> None:
+    providers = LLMSettings().providers
+    assert providers["local"].timeout == 1800
+    assert providers["openai"].timeout is None

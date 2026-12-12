@@ -1,6 +1,14 @@
 "use client";
 
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 const STEP = 16;
 
@@ -86,4 +94,22 @@ export function Pane({
       )}
     </div>
   );
+}
+
+/** A pane width kept across visits. */
+export function useStoredWidth(key: string, initial: number) {
+  const [width, setWidth] = useState(initial);
+  const store = `paprish.pane.${key}`;
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(store));
+    if (saved > 0) setWidth(saved);
+  }, [store]);
+  const set = useCallback(
+    (w: number) => {
+      setWidth(w);
+      localStorage.setItem(store, String(w));
+    },
+    [store],
+  );
+  return [width, set] as const;
 }

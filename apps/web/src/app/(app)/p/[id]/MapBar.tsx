@@ -1,7 +1,7 @@
 "use client";
 
 import { Map as MapIcon } from "lucide-react";
-import { button, primaryButton } from "@/components/Dialog";
+import { buttonClass } from "@/components/ui/Button";
 import { Progress } from "@/features/library/Progress";
 import { isBusy, needsMap } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
@@ -72,7 +72,7 @@ export function Waiting({
           <p className="mt-2 text-muted">
             Reading, highlights, notes, citations and key terms work without it.
           </p>
-          <button type="button" className={`${primaryButton} mt-4`} onClick={onBuild}>
+          <button type="button" className={`${buttonClass("primary")} mt-4`} onClick={onBuild}>
             <MapIcon className="size-4" strokeWidth={1.75} />
             Build the map
           </button>
@@ -90,7 +90,7 @@ export function Waiting({
                 ? `The map could not be built. ${paper.error ?? ""}`
                 : `The paper could not be read. ${paper.error ?? ""}`}
           </p>
-          <button type="button" className={`${button} mt-4`} onClick={onRetry}>
+          <button type="button" className={`${buttonClass()} mt-4`} onClick={onRetry}>
             Try again
           </button>
         </div>

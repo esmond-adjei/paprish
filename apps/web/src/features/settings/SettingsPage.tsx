@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
 import { api, explain } from "@/lib/api";
+import { type Density, useDensity } from "@/stores/density";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
 import type { AppStatus } from "@/types/library";
 import { ZoteroImport } from "./ZoteroImport";
@@ -52,9 +52,15 @@ const Choice = ({
   </label>
 );
 
+const DENSITIES: [Density, string, string][] = [
+  ["comfortable", "Comfortable", "Larger rows and buttons"],
+  ["compact", "Compact", "More papers on screen"],
+];
+
 export function SettingsPage() {
   useTheme();
   const theme = useThemeChoice((s) => s.theme);
+  const density = useDensity((s) => s.density);
   const status = usePoll(api.status, () => 5000);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -86,12 +92,7 @@ export function SettingsPage() {
   };
 
   return (
-    <main className="min-h-dvh">
-      <header className="flex h-14 items-center border-b border-line px-5">
-        <Link href="/" className="font-mono text-[15px] text-ink no-underline hover:text-accent">
-          paprish
-        </Link>
-      </header>
+    <main className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-5 py-12">
         <h1 className="text-[26px] leading-tight">Settings</h1>
         {(status.error || problem) && (
@@ -139,6 +140,18 @@ export function SettingsPage() {
               label={label}
               checked={theme === value}
               onPick={() => useThemeChoice.getState().setTheme(value)}
+            />
+          ))}
+        </div>
+        <div className="mt-4 divide-y divide-line border-y border-line">
+          {DENSITIES.map(([value, label, note]) => (
+            <Choice
+              key={value}
+              group="density"
+              label={label}
+              note={note}
+              checked={density === value}
+              onPick={() => useDensity.getState().setDensity(value)}
             />
           ))}
         </div>

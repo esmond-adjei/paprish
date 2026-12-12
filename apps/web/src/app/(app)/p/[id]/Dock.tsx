@@ -8,9 +8,10 @@ import {
   type IDockviewPanelProps,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, PanelsTopLeft } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, PanelsTopLeft, RotateCcw } from "lucide-react";
 import { type FunctionComponent, useEffect, useRef, useState } from "react";
-import { iconButton } from "@/components/iconButton";
+import { IconButton } from "@/components/ui/IconButton";
+import { usePresence } from "@/components/ui/Presence";
 
 export type PanelId = "map" | "pdf" | "details" | "outline" | "chat";
 export type Preset = "map" | "split" | "read";
@@ -117,7 +118,11 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
       const old = localStorage.getItem(OLD_PRESET);
       applyPreset(api, old === "map" || old === "read" ? old : "split");
     }
-    const report = () => onPanels(new Set(api.panels.map((p) => p.id as PanelId)));
+    const report = () => {
+      // A lone panel needs no tab: each pane already has its own header.
+      for (const group of api.groups) group.header.hidden = group.panels.length < 2;
+      onPanels(new Set(api.panels.map((p) => p.id as PanelId)));
+    };
     api.onDidLayoutChange(() => {
       localStorage.setItem(SAVED, JSON.stringify(api.toJSON()));
       report();
@@ -149,6 +154,7 @@ export function PanelsMenu({
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const { mounted, state } = usePresence(open);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
@@ -183,27 +189,24 @@ export function PanelsMenu({
 
   return (
     <div ref={root} className="relative">
-      <button
-        type="button"
-        className={iconButton}
-        aria-label="Panels"
-        title="Panels"
+      <IconButton
+        icon={PanelsTopLeft}
+        label="Panels"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-      >
-        <PanelsTopLeft className="size-[18px]" strokeWidth={1.75} />
-      </button>
-      {open && (
+      />
+      {mounted && (
         <div
-          className="absolute top-full right-0 z-50 mt-1 w-80 border border-line-strong bg-surface py-1 text-[14px]"
+          data-presence={state}
+          className="absolute top-full right-0 z-50 mt-1 w-72 border border-line-strong bg-surface py-1 text-ui shadow-overlay"
           data-testid="panels-menu"
         >
           {ORDER.filter((id) => available.has(id)).map((id) => (
-            <div key={id} className="flex items-center gap-2 px-3 py-1.5">
+            <div key={id} className="flex h-control items-center gap-0.5 pr-1 pl-3">
               <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-ink">
                 <input
                   type="checkbox"
-                  className="size-4 accent-[var(--accent)]"
+                  className="size-4 accent-(--accent)"
                   checked={present.has(id)}
                   onChange={() => toggle(id)}
                 />
@@ -212,26 +215,19 @@ export function PanelsMenu({
               {present.has(id) &&
                 present.size > 1 &&
                 EDGES.map(({ edge, label, Icon }) => (
-                  <button
+                  <IconButton
                     key={edge}
-                    type="button"
-                    className="inline-flex size-7 items-center justify-center text-icon hover:bg-hover hover:text-ink"
-                    aria-label={`Move ${PANEL_TITLE[id]} to the ${label}`}
-                    title={`Move to the ${label}`}
+                    icon={Icon}
+                    size="sm"
+                    label={`Move ${PANEL_TITLE[id]} to the ${label}`}
                     onClick={() => move(id, edge)}
-                  >
-                    <Icon className="size-4" strokeWidth={1.75} />
-                  </button>
+                  />
                 ))}
             </div>
           ))}
-          <p className="border-t border-line px-3 pt-2 pb-1 text-[13px] text-muted">
-            Drag a panel's tab onto another panel's edge to place it there, or onto its tabs to join
-            them.
-          </p>
           <button
             type="button"
-            className="w-full px-3 py-2 text-left text-ink hover:bg-hover"
+            className="mt-1 flex h-control w-full items-center gap-2.5 border-t border-line px-3 text-left text-ink hover:bg-hover"
             onClick={() => {
               if (api) {
                 api.clear();
@@ -240,6 +236,7 @@ export function PanelsMenu({
               setOpen(false);
             }}
           >
+            <RotateCcw className="size-4 text-icon" strokeWidth={1.75} aria-hidden />
             Reset layout
           </button>
         </div>

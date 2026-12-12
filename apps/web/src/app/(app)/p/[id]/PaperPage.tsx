@@ -5,10 +5,11 @@ import { BookOpen, Columns2, Download, ExternalLink, MessagesSquare, Network } f
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { button } from "@/components/Dialog";
-import { iconButton } from "@/components/iconButton";
 import { Menu } from "@/components/Menu";
-import { TopBar } from "@/components/TopBar";
+import { TabActions } from "@/components/TabActions";
+import { buttonClass } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
 import { showGraph } from "@/features/map/MapPane";
@@ -20,6 +21,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { ApiError, api, explain, isBusy } from "@/lib/api";
 import { indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
+import { useTabs } from "@/stores/tabs";
 import type { DocModel } from "@/types/docmodel";
 import type { PaperGraph, SourceSpan } from "@/types/papergraph";
 import {
@@ -34,10 +36,10 @@ import {
 import { MapBar } from "./MapBar";
 import { COMPONENTS, PanelsContext } from "./panels";
 
-const LAYOUTS: { key: Preset; label: string; Icon: typeof Network }[] = [
-  { key: "map", label: "Map", Icon: Network },
-  { key: "split", label: "Both", Icon: Columns2 },
-  { key: "read", label: "PDF", Icon: BookOpen },
+const LAYOUTS: { value: Preset; label: string; icon: typeof Network }[] = [
+  { value: "map", label: "Map", icon: Network },
+  { value: "split", label: "Both", icon: Columns2 },
+  { value: "read", label: "PDF", icon: BookOpen },
 ];
 
 const ALL_PANELS: ReadonlySet<PanelId> = new Set(["map", "pdf", "details", "outline", "chat"]);
@@ -69,7 +71,9 @@ export function PaperPage({ id }: { id: string }) {
 
   useEffect(() => {
     document.title = paper ? `${paper.title}, Paprish` : "Paprish";
-  }, [paper]);
+    const known = useTabs.getState().papers.find((t) => t.id === id);
+    useTabs.getState().open({ id, title: paper?.title ?? known?.title ?? "Opening the paper" });
+  }, [paper, id]);
 
   useEffect(() => {
     if (!hasDocument) return;
@@ -137,7 +141,7 @@ export function PaperPage({ id }: { id: string }) {
   if (!paper) {
     const missing = poll.error instanceof ApiError && poll.error.status === 404;
     return (
-      <main className="grid min-h-dvh place-items-center px-6 text-center text-[15px] text-muted">
+      <main className="grid h-full place-items-center px-6 text-center text-reading text-muted">
         <div>
           <p>
             {missing
@@ -147,7 +151,7 @@ export function PaperPage({ id }: { id: string }) {
                 : "Opening the paper"}
           </p>
           {Boolean(poll.error) && (
-            <Link href="/" className={`${button} mt-5 no-underline`}>
+            <Link href="/" className={`${buttonClass()} mt-5`}>
               Back to your library
             </Link>
           )}
@@ -161,34 +165,22 @@ export function PaperPage({ id }: { id: string }) {
   const mapShown = showMap && index !== null;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-page">
-      <TopBar paper={paper} start={mapShown && <OutlineToggle />}>
+    <div className="flex h-full flex-col overflow-hidden bg-page">
+      <TabActions>
+        {mapShown && <OutlineToggle />}
         {mapShown && <MapTools />}
-        <fieldset className="flex border border-line">
-          <legend className="sr-only">Layout</legend>
-          {LAYOUTS.map(({ key, label, Icon }) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={preset === key}
-              className="flex h-8 items-center gap-1.5 px-2.5 text-[13px] text-muted hover:text-ink aria-pressed:bg-hover aria-pressed:text-ink"
-              onClick={() => dock && applyPreset(dock, key)}
-            >
-              <Icon className="size-4" strokeWidth={1.75} />
-              {label}
-            </button>
-          ))}
-        </fieldset>
-        <button
-          type="button"
-          className={iconButton}
-          aria-label="Ask about the paper"
-          title="Ask about the paper"
-          aria-pressed={present.has("chat")}
+        <SegmentedControl
+          label="Layout"
+          value={preset}
+          onChange={(key) => dock && applyPreset(dock, key)}
+          options={LAYOUTS}
+        />
+        <IconButton
+          icon={MessagesSquare}
+          label="Ask about the paper"
+          pressed={present.has("chat")}
           onClick={() => dock && revealPanel(dock, "chat")}
-        >
-          <MessagesSquare className="size-[18px]" strokeWidth={1.75} />
-        </button>
+        />
         <PanelsMenu api={dock} present={present} available={ALL_PANELS} />
         <Menu label="Paper actions">
           {(item) => (
@@ -212,10 +204,10 @@ export function PaperPage({ id }: { id: string }) {
             </>
           )}
         </Menu>
-      </TopBar>
+      </TabActions>
 
       {notice && (
-        <p role="alert" className="border-b border-line bg-surface px-4 py-2 text-[13px] text-ink">
+        <p role="alert" className="border-b border-line bg-surface px-4 py-2 text-caption text-ink">
           {notice}
         </p>
       )}

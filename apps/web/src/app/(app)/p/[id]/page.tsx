@@ -1,4 +1,4 @@
-import { PaperPage } from "@/app/p/[id]/PaperPage";
+import { PaperPage } from "./PaperPage";
 
 export default async function Paper({ params }: PageProps<"/p/[id]">) {
   const { id } = await params;

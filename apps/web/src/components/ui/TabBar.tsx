@@ -78,12 +78,12 @@ function Tab({
   );
 }
 
-/** Open things as tabs, like Zotero's reader: arrows move, Delete or Ctrl W closes, middle click closes. */
+/** Open things as tabs, like Zotero's reader: arrows move, Delete or a middle click closes. */
 export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) {
   const root = useRef<HTMLDivElement>(null);
   const keys = (e: KeyboardEvent, index: number) => {
     const tab = tabs[index];
-    if ((e.key === "Delete" || (e.key === "w" && e.ctrlKey)) && tab?.closable) {
+    if (e.key === "Delete" && tab?.closable) {
       e.preventDefault();
       onClose(tab.id);
       return;

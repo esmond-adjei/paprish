@@ -13,7 +13,8 @@ export interface Segment<T extends string> {
 export interface SegmentedControlProps<T extends string> {
   label: string;
   options: Segment<T>[];
-  value: T;
+  /** Null when none of the options describes the current state. */
+  value: T | null;
   onChange: (value: T) => void;
   /** Small segments show only their icon, with the label in a tooltip, like small buttons. */
   size?: "sm" | "md";

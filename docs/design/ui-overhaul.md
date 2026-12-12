@@ -1,6 +1,6 @@
 # UI overhaul: principles and plan
 
-Date: 12 December 2026. Status: step 1 built, see decision 018.
+Date: 12 December 2026. Status: steps 1 to 3 built in the app, see decision 018. Steps 4 to 6 are next.
 
 Esmond asked for a UI overhaul so Paprish stops feeling cluttered: accessible controls, pages that load well, features that are easy to use. Zotero was the suggested model. This page records what the current UI does, what the research says, the principles we will design by, and the order of work. The first step is a design system.
 
@@ -83,7 +83,7 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 
 ## Plan
 
-### 1. Design system (next)
+### 1. Design system (built)
 
 - **Tokens** in `globals.css`, in three tiers.
   - Colour roles mapped onto the grey scale, with the missing selected and interactive-border steps added.
@@ -102,19 +102,20 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
   - The layer test rejects raw pixel text sizes and hand-rolled buttons outside `components/ui`.
 - A decision record for the system.
 
-### 2. Library
+### 2. Library (built)
 
-- Three panes as in Zotero: folders, the table, and an item pane for the selected paper. The item pane holds sections for abstract, map status and progress, folders, highlights and actions.
-- "Add a paper" becomes a toolbar button and a drop zone. The full form shows only in the empty library.
+- Three panes as in Zotero: folders, the table, and an item pane for the selected paper. The item pane holds sections for map status and progress, highlights, folders and details. There is no abstract section yet, because the server does not keep a paper's abstract.
+- "Add a paper" becomes an "Add papers" button in the tab bar that opens an arXiv field, PDF upload and Zotero import. Adding never leaves the library: the new paper is selected and opens from the item pane.
 - Row actions appear on hover and focus. The paper icon turns into a checkbox under the pointer, and every row shows its checkbox once one is ticked. The map column shows only states that differ from normal.
-- PDFs dropped on the library, or on a folder, appear at once and fill in their title, authors and year from a quick lookup (arXiv id, DOI or the PDF's own header) before the full read, as Zotero does.
-- All three panes resize.
+- PDFs dropped on the library, or on a folder, appear at once and fill in their title and authors as the server reads them. A quicker lookup from the arXiv id, DOI or the PDF's own header, before the full read, is still to do.
+- All three panes resize, and their widths are kept.
+- Several chosen papers can be mapped, moved or deleted together.
 
-### 3. Paper page
+### 3. Paper page (built)
 
-- Papers open in tabs beside a pinned Library tab, as in Zotero. The tab bar also carries the open tab's own actions, such as the view switch.
-- The dock tab strip hides when a single panel is open.
-- Reader sidebar tabs become an icon rail beside sections, like Zotero's side navigation.
+- Papers open in tabs beside a pinned Library tab, as in Zotero. The tab bar also carries the open tab's own actions, such as the view switch. Open tabs are kept across reloads.
+- A dock group with a single panel shows no tab strip; the Panels menu moves and closes panels.
+- Reader sidebar tabs become an icon rail beside a resizable panel that slides open and shut.
 - A citation in the chat scrolls the PDF to its source and lights the passage for a moment. Built in the reader on 12 December 2026.
 
 ### 4. Map, details and chat

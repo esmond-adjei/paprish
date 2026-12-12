@@ -1,24 +1,23 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { BookA, Download, GalleryVertical, Highlighter, ListTree } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
-import { button } from "@/components/Dialog";
+import { buttonClass } from "@/components/ui/Button";
 import type { DocModel } from "@/types/docmodel";
 import type { Term } from "@/types/library";
 import { type Group, type Mark, OWN } from "./highlights";
 
 export type Tab = "highlights" | "terms" | "pages" | "outline";
-const TABS: [Tab, string][] = [
-  ["highlights", "Highlights"],
-  ["terms", "Terms"],
-  ["pages", "Pages"],
-  ["outline", "Outline"],
+export const TABS: [Tab, string, typeof Highlighter][] = [
+  ["highlights", "Highlights", Highlighter],
+  ["terms", "Terms", BookA],
+  ["pages", "Pages", GalleryVertical],
+  ["outline", "Outline", ListTree],
 ];
 
 export interface SidebarProps {
   tab: Tab;
-  onTab: (tab: Tab) => void;
   pdf: PDFDocumentProxy | null;
   doc: DocModel | null;
   page: number;
@@ -42,24 +41,13 @@ export interface SidebarProps {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { tab, onTab, pdf, doc, page, onGo } = props;
+  const { tab, pdf, doc, page, onGo } = props;
   return (
     <div className="flex h-full flex-col">
-      <div role="tablist" aria-label="Reader panels" className="flex border-b border-line">
-        {TABS.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            className={`flex-1 border-b-2 py-2 text-[13px] ${tab === key ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
-            onClick={() => onTab(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
+      <h2 className="flex h-control shrink-0 items-center px-3 text-caption font-medium text-muted">
+        {TABS.find(([key]) => key === tab)?.[1]}
+      </h2>
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "highlights" && <Highlights {...props} />}
         {tab === "terms" && <Terms {...props} />}
         {tab === "pages" && pdf && (
@@ -181,7 +169,7 @@ function Terms({
         </p>
         <button
           type="button"
-          className={`${button} mt-4`}
+          className={`${buttonClass()} mt-4`}
           disabled={findingTerms || !doc}
           onClick={onFindTerms}
         >

@@ -4,6 +4,8 @@ import { probe } from "./helpers";
 
 const drawer = (page: Page) => page.getByTestId("inspector").getByRole("heading", { level: 2 });
 const line = (page: Page, text: string) => page.locator(".textLayer span", { hasText: text });
+const layout = (page: Page, name: "Map" | "Both" | "PDF") =>
+  page.getByRole("group", { name: "Layout" }).getByText(name, { exact: true }).click();
 
 async function selectLine(page: Page, text: string) {
   const r = await line(page, text).boundingBox();
@@ -57,7 +59,7 @@ test.describe("reader", () => {
     expect(api.notes[0]?.bboxes).toHaveLength(1);
 
     await page.reload();
-    await page.getByRole("button", { name: "Show the reader panel" }).click();
+    await page.getByRole("button", { name: "Highlights", exact: true }).click();
     await expect(page.getByText("Remember this")).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Save my notes" }).click();
@@ -83,8 +85,7 @@ test.describe("reader", () => {
   test("key terms are underlined once a page, explain themselves and can be turned off", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Show the reader panel" }).click();
-    await page.getByRole("tab", { name: "Terms" }).click();
+    await page.getByRole("button", { name: "Terms" }).click();
     await expect(page.locator(".term-line")).toHaveCount(0);
     await page.getByRole("button", { name: "Find key terms" }).click();
     const underline = page.locator(".term-line");
@@ -102,10 +103,9 @@ test.describe("reader", () => {
   });
 
   test("a term's meaning gives way to an open card and comes back after it", async ({ page }) => {
-    await page.getByRole("button", { name: "Show the reader panel" }).click();
-    await page.getByRole("tab", { name: "Terms" }).click();
+    await page.getByRole("button", { name: "Terms" }).click();
     await page.getByRole("button", { name: "Find key terms" }).click();
-    await page.getByRole("button", { name: "PDF", exact: true }).click();
+    await layout(page, "PDF");
     const underline = page.locator(".term-line");
     await expect(page.getByTestId("canvas")).toHaveCount(0);
     const point = async () => {
@@ -138,16 +138,16 @@ test.describe("reader", () => {
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
     await page.getByRole("button", { name: "Close find" }).click();
 
-    await page.getByRole("button", { name: "Show the reader panel" }).click();
+    await page.getByRole("button", { name: "Highlights", exact: true }).click();
     await page.getByRole("button", { name: /^Question/ }).click();
     await expect(page.locator('[data-mark="q1"]')).toHaveCount(0);
-    await page.getByRole("tab", { name: "Outline" }).click();
+    await page.getByRole("button", { name: "Outline", exact: true }).click();
     await page.getByRole("button", { name: /Introduction/ }).click();
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
   });
 
   test("PDF alone explains a highlight, and leads back to the map", async ({ page }) => {
-    await page.getByRole("button", { name: "PDF", exact: true }).click();
+    await layout(page, "PDF");
     await expect(page.getByTestId("canvas")).toHaveCount(0);
     await expect(page.locator(".mark-map").first()).toBeVisible();
     await line(page, "faster sorting").click();
@@ -155,8 +155,8 @@ test.describe("reader", () => {
     await expect(page.getByTestId("canvas")).toBeVisible();
     await expect(drawer(page)).toBeVisible();
 
-    await page.getByRole("button", { name: "PDF", exact: true }).click();
-    await page.getByRole("button", { name: "Both" }).click();
+    await layout(page, "PDF");
+    await layout(page, "Both");
     await expect(drawer(page)).toBeVisible();
   });
 
@@ -187,15 +187,28 @@ test.describe("panels", () => {
     await expect(page.locator(".mark-map").first()).toBeVisible();
   });
 
-  const tabs = (page: Page) => page.getByRole("tab");
-  const left = async (page: Page, name: string) =>
-    (await page.getByRole("tab", { name, exact: true }).boundingBox())?.x ?? -1;
+  const panes = (page: Page) =>
+    page.getByTestId("panels-menu").getByRole("checkbox", { checked: true });
+  const shown = async (page: Page) => {
+    await page.getByRole("button", { name: "Panels" }).click();
+    const names = await panes(page).evaluateAll((boxes) =>
+      boxes.map((b) => b.closest("label")?.textContent?.trim()),
+    );
+    await page.keyboard.press("Escape");
+    return names;
+  };
+  const left = async (page: Page, name: "Map" | "PDF") =>
+    (await (name === "PDF" ? page.getByTestId("reader") : page.getByTestId("canvas")).boundingBox())
+      ?.x ?? -1;
+  const checked = (page: Page) =>
+    page.getByRole("group", { name: "Layout" }).getByRole("radio", { checked: true });
 
   test("topic details open as their own panel and the layout is remembered", async ({ page }) => {
-    await expect(tabs(page)).toHaveText(["Map", "PDF"]);
+    expect(await shown(page)).toEqual(["Map", "PDF"]);
+    await expect(page.locator(".dv-tab:visible")).toHaveCount(0);
     await page.getByRole("button", { name: "Panels" }).click();
     await page.getByTestId("panels-menu").getByLabel("Topic details").check();
-    await expect(tabs(page)).toHaveCount(3);
+    await page.keyboard.press("Escape");
     await expect(
       page.getByText("Select a topic on the map or a highlight in the PDF."),
     ).toBeVisible();
@@ -203,35 +216,33 @@ test.describe("panels", () => {
     await line(page, "faster sorting").click();
     await expect(page.getByRole("complementary", { name: "Details" })).toHaveCount(1);
     await expect(page.getByTestId("inspector")).toBeVisible();
-    await expect(
-      page.getByRole("group", { name: "Layout" }).getByRole("button", { pressed: true }),
-    ).toHaveCount(0);
+    await expect(checked(page)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Panels" }).click();
     await page.getByRole("button", { name: "Move Map to the right" }).click();
     await expect.poll(() => left(page, "Map")).toBeGreaterThan(await left(page, "PDF"));
 
     await page.reload();
-    await expect(tabs(page)).toHaveCount(3);
-    expect(await left(page, "Map")).toBeGreaterThan(await left(page, "PDF"));
+    expect(await shown(page)).toEqual(["Map", "PDF", "Topic details"]);
+    await expect.poll(() => left(page, "Map")).toBeGreaterThan(await left(page, "PDF"));
 
     await page.getByRole("button", { name: "Panels" }).click();
     await page.getByRole("button", { name: "Reset layout" }).click();
-    await expect(tabs(page)).toHaveText(["Map", "PDF"]);
-    await expect(
-      page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Both" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(await shown(page)).toEqual(["Map", "PDF"]);
+    await expect(checked(page)).toHaveAccessibleName("Both");
   });
 
-  test("presets keep one click, and a panel closes from its tab", async ({ page }) => {
-    await page.getByRole("button", { name: "PDF", exact: true }).click();
-    await expect(tabs(page)).toHaveText(["PDF"]);
-    await page.getByRole("button", { name: "Map", exact: true }).click();
-    await expect(tabs(page)).toHaveText(["Map"]);
-    await page.getByRole("button", { name: "Both", exact: true }).click();
-    await expect(tabs(page)).toHaveText(["Map", "PDF"]);
-    await page.getByRole("button", { name: "Close Map" }).click();
-    await expect(tabs(page)).toHaveText(["PDF"]);
+  test("presets keep one click, and a panel closes from the panels menu", async ({ page }) => {
+    await layout(page, "PDF");
+    expect(await shown(page)).toEqual(["PDF"]);
+    await layout(page, "Map");
+    expect(await shown(page)).toEqual(["Map"]);
+    await layout(page, "Both");
+    expect(await shown(page)).toEqual(["Map", "PDF"]);
+    await page.getByRole("button", { name: "Panels" }).click();
+    await page.getByTestId("panels-menu").getByLabel("Map", { exact: true }).uncheck();
+    await page.keyboard.press("Escape");
+    expect(await shown(page)).toEqual(["PDF"]);
   });
 });
 
@@ -250,7 +261,7 @@ test.describe("asking about the paper", () => {
     page,
   }) => {
     await page.getByRole("button", { name: "Ask about the paper" }).click();
-    await expect(page.getByRole("tab", { name: "Ask" })).toBeVisible();
+    await expect(chat(page)).toBeVisible();
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
 

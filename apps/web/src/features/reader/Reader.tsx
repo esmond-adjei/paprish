@@ -6,7 +6,6 @@ import {
   ChevronUp,
   Minus,
   MoveHorizontal,
-  PanelLeft,
   Plus,
   Search,
   SunMoon,
@@ -22,6 +21,9 @@ import {
   useState,
 } from "react";
 import type { Point } from "@/components/Floating";
+import { IconButton } from "@/components/ui/IconButton";
+import { Pane, useStoredWidth } from "@/components/ui/Pane";
+import { Toolbar } from "@/components/ui/Toolbar";
 import { api, explain } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
@@ -41,7 +43,7 @@ import {
   ownMarks,
 } from "./highlights";
 import { type FindState, PdfView, type Selected } from "./pdfView";
-import { Sidebar, type Tab } from "./Sidebar";
+import { Sidebar, TABS, type Tab } from "./Sidebar";
 
 type Hover = { at: Point } & ({ entry: BibEntry } | { term: Term });
 
@@ -72,9 +74,6 @@ export interface ReaderProps {
   hideFailed: boolean;
 }
 
-const tool =
-  "flex size-8 shrink-0 items-center justify-center text-body hover:bg-hover hover:text-ink aria-pressed:bg-hover aria-pressed:text-ink disabled:text-icon";
-
 const read = (key: string) => {
   try {
     return localStorage.getItem(key);
@@ -102,6 +101,7 @@ export function Reader({
   const [percent, setPercent] = useState(100);
   const [sidebar, setSidebar] = useState(() => read(SIDEBAR_KEY) === "1");
   const [tab, setTab] = useState<Tab>("highlights");
+  const [sideWidth, setSideWidth] = useStoredWidth("reader.side", 280);
   const [theme, setTheme] = useState<PageTheme>(() => {
     const saved = read(THEME_KEY) as PageTheme | null;
     return saved && PAGE_THEMES.includes(saved) ? saved : "original";
@@ -259,6 +259,11 @@ export function Reader({
     localStorage.setItem(SIDEBAR_KEY, open ? "1" : "0");
     setSidebar(open);
   }, []);
+  const pickTab = (key: Tab) => {
+    if (sidebar && tab === key) return toggleSidebar(false);
+    setTab(key);
+    toggleSidebar(true);
+  };
 
   const openFind = useCallback(() => {
     setFinding(true);
@@ -429,18 +434,8 @@ export function Reader({
       <div
         role="toolbar"
         aria-label="PDF tools"
-        className="flex h-11 shrink-0 items-center gap-1 border-b border-line px-2 text-[13px]"
+        className="flex h-control-lg shrink-0 items-center gap-1 border-b border-line px-2 text-caption"
       >
-        <button
-          type="button"
-          className={tool}
-          aria-pressed={sidebar}
-          aria-label={sidebar ? "Hide the reader panel" : "Show the reader panel"}
-          title="Highlights, terms, pages and outline"
-          onClick={() => toggleSidebar(!sidebar)}
-        >
-          <PanelLeft className="size-4" strokeWidth={1.75} />
-        </button>
         <form
           className="flex items-center gap-1.5 px-1 text-muted"
           onSubmit={(e) => {
@@ -450,7 +445,7 @@ export function Reader({
           }}
         >
           <input
-            className="h-7 w-10 border border-line bg-surface text-center font-mono text-ink"
+            className="h-control-sm w-10 border border-edge bg-surface text-center font-mono text-ink"
             aria-label="Page"
             inputMode="numeric"
             value={typed ?? page}
@@ -460,68 +455,44 @@ export function Reader({
           <span className="whitespace-nowrap">of {pages}</span>
         </form>
         <span className="flex-1" />
-        <button
-          type="button"
-          className={tool}
-          aria-label="Zoom out of the PDF"
-          title="Zoom out"
-          onClick={() => view?.zoom(-1)}
-        >
-          <Minus className="size-4" strokeWidth={1.75} />
-        </button>
+        <IconButton icon={Minus} label="Zoom out of the PDF" onClick={() => view?.zoom(-1)} />
         <span className="w-11 text-center font-mono text-muted" data-testid="pdf-zoom">
           {percent}%
         </span>
-        <button
-          type="button"
-          className={tool}
-          aria-label="Zoom into the PDF"
-          title="Zoom in"
-          onClick={() => view?.zoom(1)}
-        >
-          <Plus className="size-4" strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          className={tool}
-          aria-label="Fit the page width"
-          title="Fit width"
+        <IconButton icon={Plus} label="Zoom into the PDF" onClick={() => view?.zoom(1)} />
+        <IconButton
+          icon={MoveHorizontal}
+          label="Fit the page width"
           onClick={() => view?.fit("page-width")}
-        >
-          <MoveHorizontal className="size-4" strokeWidth={1.75} />
-        </button>
+        />
         <span className="flex-1" />
-        <button
-          type="button"
-          className={tool}
-          aria-label={`Page colours: ${theme}`}
-          title={`Page colours: ${theme}`}
+        <IconButton
+          icon={SunMoon}
+          label={`Page colours: ${theme}`}
           onClick={() => {
             const next = PAGE_THEMES[(PAGE_THEMES.indexOf(theme) + 1) % PAGE_THEMES.length];
             if (!next) return;
             localStorage.setItem(THEME_KEY, next);
             setTheme(next);
           }}
-        >
-          <SunMoon className="size-4" strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          className={tool}
-          aria-pressed={finding}
-          aria-label="Find in the PDF"
-          title="Find (Ctrl F)"
+        />
+        <IconButton
+          icon={Search}
+          label="Find in the PDF"
+          shortcut="Ctrl F"
+          pressed={finding}
           onClick={() => (finding ? closeFind() : openFind())}
-        >
-          <Search className="size-4" strokeWidth={1.75} />
-        </button>
+        />
       </div>
 
       {finding && (
-        <search className="flex h-11 shrink-0 items-center gap-1 border-b border-line px-3 text-[13px]">
+        <search
+          data-presence="open"
+          className="flex h-control-lg shrink-0 items-center gap-1 border-b border-line px-3 text-caption"
+        >
           <input
             ref={findBox}
-            className="h-8 min-w-0 flex-1 border border-line bg-surface px-2.5 text-[14px] text-ink"
+            className="h-control min-w-0 flex-1 border border-edge bg-surface px-2.5 text-ui text-ink"
             aria-label="Find in the PDF text"
             placeholder="Find in the PDF"
             value={query}
@@ -548,51 +519,61 @@ export function Reader({
                 : "Not found"
               : ""}
           </span>
-          <button
-            type="button"
-            className={tool}
-            aria-label="Previous match"
+          <IconButton
+            icon={ChevronUp}
+            label="Previous match"
+            shortcut="Shift Enter"
             onClick={() => view?.find(query, { again: true, back: true })}
-          >
-            <ChevronUp className="size-4" />
-          </button>
-          <button
-            type="button"
-            className={tool}
-            aria-label="Next match"
+          />
+          <IconButton
+            icon={ChevronDown}
+            label="Next match"
+            shortcut="Enter"
             onClick={() => view?.find(query, { again: true })}
-          >
-            <ChevronDown className="size-4" />
-          </button>
-          <button type="button" className={tool} aria-label="Close find" onClick={closeFind}>
-            <X className="size-4" />
-          </button>
+          />
+          <IconButton icon={X} label="Close find" shortcut="Esc" onClick={closeFind} />
         </search>
       )}
 
       {problem && (
         <p
           role="alert"
-          className="flex items-center border-b border-line bg-surface px-4 py-2 text-[13px] text-ink"
+          className="flex items-center border-b border-line bg-surface px-4 py-1 text-caption text-ink"
         >
           <span className="flex-1">{problem}</span>
-          <button
-            type="button"
-            className={tool}
-            aria-label="Dismiss"
-            onClick={() => setProblem(null)}
-          >
-            <X className="size-4" />
-          </button>
+          <IconButton icon={X} label="Dismiss" onClick={() => setProblem(null)} />
         </p>
       )}
 
       <div className="flex min-h-0 flex-1">
-        {sidebar && (
-          <aside className="w-64 shrink-0 border-r border-line" aria-label="Reader panel">
+        <Toolbar
+          label="Reader panels"
+          orientation="vertical"
+          className="w-11 shrink-0 items-center border-r border-line py-2"
+        >
+          {TABS.map(([key, label, icon]) => (
+            <IconButton
+              key={key}
+              icon={icon}
+              label={label}
+              tooltipSide="right"
+              pressed={sidebar && tab === key}
+              onClick={() => pickTab(key)}
+            />
+          ))}
+        </Toolbar>
+        <Pane
+          label="reader panel"
+          width={sideWidth}
+          onWidth={setSideWidth}
+          min={220}
+          max={440}
+          edge="right"
+          open={sidebar}
+        >
+          <aside className="h-full min-h-0" aria-label="Reader panel">
             <Sidebar
               tab={tab}
-              onTab={setTab}
               pdf={view?.doc ?? null}
               doc={doc}
               page={page}
@@ -630,7 +611,7 @@ export function Reader({
               onTerm={showTerm}
             />
           </aside>
-        )}
+        </Pane>
         <div className="relative min-w-0 flex-1">
           <div
             ref={container}

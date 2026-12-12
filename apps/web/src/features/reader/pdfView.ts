@@ -70,7 +70,11 @@ export class PdfView {
     const on = <T>(name: string, fn: (e: T) => void) =>
       bus.on(name, fn as (e: object) => void, { signal } as never);
     on<{ pageNumber: number }>("pagechanging", (e) => events.onPage(e.pageNumber));
-    on<{ scale: number }>("scalechanging", (e) => events.onScale(Math.round(e.scale * 100)));
+    on<{ scale: number }>("scalechanging", (e) => {
+      // Term boxes are measured from the text layer, so measure again once it is redrawn at the new scale.
+      this.termUses.clear();
+      events.onScale(Math.round(e.scale * 100));
+    });
     // pdf.js drops everything inside a page when it draws it again.
     on<{ pageNumber: number }>("pagerendered", (e) => this.draw(e.pageNumber));
     on<{ pageNumber: number }>("textlayerrendered", (e) => {

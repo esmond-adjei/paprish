@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from papergraph import PaperGraph
-from paprish_pipeline.anchor import DocIndex, anchor_graph, normalize
+from paprish_pipeline.extract.anchor import DocIndex, anchor_graph, normalize
 from paprish_pipeline.testing import small_doc
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sample-papergraph.v2.json"

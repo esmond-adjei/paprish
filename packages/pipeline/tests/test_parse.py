@@ -2,8 +2,8 @@ import httpx2
 import pytest
 
 from paprish_pipeline.parse import parse_pdf
-from paprish_pipeline.pdf import PdfError, page_info, pdf_meta
-from paprish_pipeline.tei import parse_coords
+from paprish_pipeline.parse.pdf import PdfError, page_info, pdf_meta
+from paprish_pipeline.parse.tei import parse_coords
 from paprish_pipeline.testing import TEI, make_pdf, small_doc
 
 

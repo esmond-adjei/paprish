@@ -4,8 +4,9 @@ import pytest
 
 from papergraph import EdgeType, NodeType, PaperGraph, PaperMeta, VerificationStatus
 from paprish_llm import LLMError
+from paprish_pipeline.extract.build import number_found, numbers_in
 from paprish_pipeline.extract.render import render_document, split_parts
-from paprish_pipeline.extract.run import _number_found, _numbers_in, extract_graph
+from paprish_pipeline.extract.run import extract_graph
 from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
 
 
@@ -92,4 +93,4 @@ async def test_nothing_extracted_is_an_error() -> None:
     ],
 )
 def test_numbers_written_differently(value: float, text: str, found: bool) -> None:
-    assert _number_found(value, _numbers_in(text)) is found
+    assert number_found(value, numbers_in(text)) is found

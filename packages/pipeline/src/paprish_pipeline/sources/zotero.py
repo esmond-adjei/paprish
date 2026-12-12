@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from paprish_pipeline.arxiv import ArxivError, parse_arxiv_id
+from paprish_pipeline.sources.arxiv import ArxivError, parse_arxiv_id
 
 # linkMode in itemAttachments: imported file, imported from a URL, linked file, linked URL.
 _IMPORTED = (0, 1)

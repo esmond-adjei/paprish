@@ -1,17 +1,13 @@
-"""Which services answer, and the model that builds maps."""
+"""Which services answer, and which models can build maps."""
 
 import asyncio
 import os
 
 import httpx2
-from fastapi import APIRouter, HTTPException, Request, status
 
-from papergraph import AppStatus, AutoMapUpdate, ModelChoice, ModelUpdate
-from paprish_api.library import Library
-from paprish_api.settings import get_settings
+from papergraph import AppStatus, ModelChoice
+from paprish_api.papers.library import Library
 from paprish_llm import ModelSelector, ProviderConfig, Stage
-
-router = APIRouter(tags=["settings"])
 
 CLAUDE = "claude-opus-5-5"
 
@@ -57,29 +53,3 @@ async def app_status(library: Library | None, grobid_url: str) -> AppStatus:
         choices=choices,
         auto_map=library.auto_map if library else False,
     )
-
-
-@router.get("/status")
-async def get_status(request: Request) -> AppStatus:
-    return await app_status(request.app.state.library, get_settings().grobid_url)
-
-
-@router.put("/settings/model")
-async def put_model(request: Request, body: ModelUpdate) -> AppStatus:
-    library: Library | None = request.app.state.library
-    if library is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The library database is not available")
-    try:
-        await library.use_model(body.model)
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return await app_status(library, get_settings().grobid_url)
-
-
-@router.put("/settings/auto-map")
-async def put_auto_map(request: Request, body: AutoMapUpdate) -> AppStatus:
-    library: Library | None = request.app.state.library
-    if library is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The library database is not available")
-    await library.set_auto_map(body.auto_map)
-    return await app_status(library, get_settings().grobid_url)

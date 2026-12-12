@@ -1,0 +1,183 @@
+"""Adding papers, reading them, and their jobs."""
+
+import asyncio
+import time
+from pathlib import Path
+from typing import Any
+
+import asyncpg
+import pytest
+from fastapi.testclient import TestClient
+
+from papergraph import DocModel, Glossary, PaperGraph, Term
+from paprish_api import db, main
+from paprish_api.config import Settings
+from paprish_api.papers import library as papers_library
+from paprish_api.testing import PDF, add, finish, upload
+from paprish_llm import LLMError
+from paprish_pipeline.sources.arxiv import ArxivError
+from paprish_pipeline.testing import small_doc
+
+
+def test_upload_is_read_now_and_mapped_on_request(client: TestClient) -> None:
+    created = upload(client)
+    assert created.status_code == 201
+    pid = created.json()["paper"]["id"]
+    assert created.json()["paper"]["job_id"] == created.json()["job_id"] is not None
+    stream = client.get(f"/papers/{pid}/events").text
+    assert '"stage":"parsing"' in stream
+    assert '"status":"done"' in stream
+    assert '"stage":"extracting"' not in stream
+
+    paper = client.get(f"/papers/{pid}").json()
+    assert (paper["status"], paper["title"], paper["graph_version"]) == ("ready", "Small Paper", None)
+    assert client.get(f"/papers/{pid}/pdf").content == PDF
+    assert DocModel.model_validate(client.get(f"/papers/{pid}/document").json()) == small_doc()
+    assert client.get(f"/papers/{pid}/graph").status_code == 404
+    assert client.get(f"/papers/{pid}/terms").json() is None
+
+    assert client.post(f"/papers/{pid}/extract").status_code == 200
+    assert '"stage":"extracting"' in client.get(f"/papers/{pid}/events").text
+    assert client.get(f"/papers/{pid}").json()["graph_version"] == 1
+    PaperGraph.model_validate(client.get(f"/papers/{pid}/graph").json())
+
+
+def test_same_file_is_added_once(client: TestClient) -> None:
+    pid = add(client)
+    again = upload(client).json()
+    assert (again["paper"]["id"], again["job_id"]) == (pid, None)
+
+
+def test_bad_input_is_rejected(client: TestClient) -> None:
+    assert upload(client, b"not a pdf").status_code == 422
+    assert client.post("/papers/arxiv", json={"url": "https://example.com"}).status_code == 422
+    for path in ("", "/pdf", "/document", "/graph", "/events", "/annotations"):
+        assert client.get(f"/papers/missing{path}").status_code == 404
+    assert client.get("/papers").json() == []
+
+
+def test_arxiv_link_ignores_version_when_matching(client: TestClient) -> None:
+    pid = client.post("/papers/arxiv", json={"url": "https://arxiv.org/abs/hep-th/9901001v2"}).json()["paper"]["id"]
+    assert finish(client, pid)["title"] == "From arXiv"
+    for url in ("hep-th/9901001", "https://arxiv.org/pdf/hep-th/9901001v3"):
+        assert client.post("/papers/arxiv", json={"url": url}).json()["paper"]["id"] == pid
+
+
+def test_arxiv_copy_of_an_uploaded_file(client: TestClient) -> None:
+    add(client)
+    pid = client.post("/papers/arxiv", json={"url": "1234.56789"}).json()["paper"]["id"]
+    assert finish(client, pid)["status"] == "ready"
+
+
+def test_arxiv_details_are_optional_but_the_pdf_is_not(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def down(arxiv_id: str) -> Any:
+        raise ArxivError("arXiv is down")
+
+    async def pdf(arxiv_id: str) -> bytes:
+        return PDF
+
+    monkeypatch.setattr(papers_library, "fetch_meta", down)
+    monkeypatch.setattr(papers_library, "fetch_pdf", down)
+    pid = client.post("/papers/arxiv", json={"url": "1234.56789"}).json()["paper"]["id"]
+    paper = finish(client, pid)
+    assert (paper["status"], paper["error"]) == ("failed", "arXiv is down")
+
+    monkeypatch.setattr(papers_library, "fetch_pdf", pdf)
+    assert client.post(f"/papers/{pid}/retry").json()["job_id"]
+    paper = finish(client, pid)
+    assert (paper["status"], paper["error"]) == ("ready", None)
+
+
+def test_search(client: TestClient) -> None:
+    add(client)
+    assert len(client.get("/papers", params={"q": "small"}).json()) == 1
+    assert client.get("/papers", params={"q": "penguin"}).json() == []
+
+
+def test_interrupted_paper_resumes_on_start(client: TestClient, settings: Settings) -> None:
+    pid = add(client)
+
+    async def interrupt() -> None:
+        conn = await asyncpg.connect(settings.database_url)
+        await conn.execute("delete from graphs")
+        await conn.execute("update papers set status = 'extracting'")
+        await conn.close()
+
+    asyncio.run(interrupt())
+    with TestClient(main.create_app()) as restarted:
+        assert finish(restarted, pid)["status"] == "ready"
+        assert restarted.get(f"/papers/{pid}/graph").status_code == 200
+
+
+def test_sample_is_seeded_with_highlight_boxes(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async def parse(data: bytes, grobid_url: str) -> DocModel:
+        return small_doc()
+
+    (tmp_path / "samples").mkdir()
+    (tmp_path / "samples" / "1706.03762v7.pdf").write_bytes(PDF)
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    monkeypatch.setattr(papers_library, "parse_pdf", parse)
+    with TestClient(main.create_app()) as c:
+        assert finish(c, "sample")["status"] == "ready"
+        assert c.get("/papers/sample/graph").json()["provenance"]["hand_built"] is True
+
+
+def test_stop_a_running_paper(client: TestClient, stuck: str) -> None:
+    paper = client.post(f"/papers/{stuck}/cancel").json()
+    assert (paper["status"], paper["error"], paper["job_id"]) == ("failed", "Stopped", None)
+
+
+def test_delete_a_running_paper(client: TestClient, stuck: str) -> None:
+    assert client.delete(f"/papers/{stuck}").status_code == 204
+    assert client.get("/papers").json() == []
+
+
+def test_library_opens_once_the_database_is_up(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    connect, calls = db.connect, 0
+
+    async def late(url: str) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            raise ConnectionRefusedError
+        return await connect(url)
+
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    monkeypatch.setattr(main, "RETRY_SECONDS", 0.02)
+    monkeypatch.setattr(db, "connect", late)
+    with TestClient(main.create_app()) as c:
+        assert c.get("/papers").status_code == 503
+        deadline = time.monotonic() + 5
+        while c.get("/papers").status_code != 200:
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+
+
+def test_terms_come_with_a_new_paper_and_can_be_found_again(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pid = add(client)
+    assert [t["term"] for t in client.get(f"/papers/{pid}/terms").json()["terms"]] == ["Sorting"]
+
+    async def other(*_: Any) -> Glossary:
+        return Glossary(terms=[Term(term="Memory", forms=["memory"], meaning="Space.")])
+
+    monkeypatch.setattr(papers_library, "extract_terms", other)
+    assert client.post(f"/papers/{pid}/terms").json()["terms"][0]["term"] == "Memory"
+    assert client.get(f"/papers/{pid}/terms").json()["terms"][0]["term"] == "Memory"
+
+
+def test_a_failed_terms_pass_does_not_fail_the_paper(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fail(*_: Any) -> Any:
+        raise LLMError("no")
+
+    monkeypatch.setattr(papers_library, "extract_terms", fail)
+    pid = add(client)
+    assert client.get(f"/papers/{pid}/terms").json() is None
+    assert client.post(f"/papers/{pid}/terms").status_code == 502
+
+
+def test_terms_need_a_parsed_paper(client: TestClient, stuck: str) -> None:
+    assert client.post(f"/papers/{stuck}/terms").status_code == 409

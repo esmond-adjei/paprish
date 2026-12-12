@@ -2,11 +2,11 @@
 
 import re
 from collections.abc import AsyncIterator
-from importlib.resources import files
 
 from papergraph import ChatCitation, DocModel
 from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage, Thought
 from paprish_pipeline.extract.render import render_document
+from paprish_pipeline.prompts import prompt
 
 CITE = re.compile(r"\[(s\d{4})\]")
 MARKER = re.compile(r"\s*\[(s\d{4})\]")
@@ -45,7 +45,7 @@ def ask(
 ) -> tuple[str, AsyncIterator[str | Thought]]:
     """The model that will answer, and its answer as it is written."""
     provider, spec = selector.for_stage(Stage.CHAT)
-    system = files("paprish_pipeline").joinpath("prompts", "chat.md").read_text(encoding="utf-8")
+    system = prompt("chat")
     turns = [*history[-HISTORY:], ChatTurn("user", question)]
     request = ChatRequest(turns=turns, document=render_document(doc), system=system)
     return str(spec.ref), provider.chat(request, spec)

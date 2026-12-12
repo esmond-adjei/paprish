@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from papergraph import DocModel, PageInfo
 from paprish_llm import ChatRequest, LLMResult, ModelSelector, Provider, Stage, StageSpec, StructuredRequest, Thought
-from paprish_pipeline.tei import tei_to_docmodel
+from paprish_pipeline.parse.tei import tei_to_docmodel
 
 TEI = b"""<?xml version="1.0" encoding="UTF-8"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">

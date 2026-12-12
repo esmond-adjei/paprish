@@ -1,7 +1,7 @@
 import httpx2
 import pytest
 
-from paprish_pipeline.arxiv import ArxivError, fetch_meta, fetch_pdf, parse_arxiv_id, parse_atom
+from paprish_pipeline.sources.arxiv import ArxivError, fetch_meta, fetch_pdf, parse_arxiv_id, parse_atom
 
 ATOM = b"""<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom"><entry>
 <id>http://arxiv.org/abs/1234.56789v1</id><title>A Small

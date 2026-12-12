@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
+from paprish_pipeline.sources.zotero import ZoteroError, read_library
 from paprish_pipeline.testing import make_pdf, make_zotero
-from paprish_pipeline.zotero import ZoteroError, read_library
 
 PDF = make_pdf(["Hello."])
 

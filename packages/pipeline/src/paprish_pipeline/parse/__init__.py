@@ -7,8 +7,8 @@ import structlog
 from lxml import etree
 
 from papergraph import DocModel
-from paprish_pipeline.pdf import page_info, pdfium_docmodel
-from paprish_pipeline.tei import tei_to_docmodel
+from paprish_pipeline.parse.pdf import page_info, pdfium_docmodel
+from paprish_pipeline.parse.tei import tei_to_docmodel
 
 log = structlog.get_logger()
 

@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from paprish_api import main
+from paprish_api import main, ops
+from paprish_api.config import Settings
 from paprish_api.main import app
-from paprish_api.settings import Settings
 from paprish_pipeline import JobRunner
 
 
@@ -27,7 +27,7 @@ def test_readyz(monkeypatch: pytest.MonkeyPatch, pg: bool, code: int) -> None:
     async def fake_pg(_: str) -> bool:
         return pg
 
-    monkeypatch.setattr(main, "_postgres_ok", fake_pg)
+    monkeypatch.setattr(ops, "postgres_ok", fake_pg)
     res = TestClient(app).get("/readyz")
     assert res.status_code == code
     assert res.json()["status"] == ("ok" if code == 200 else "down")

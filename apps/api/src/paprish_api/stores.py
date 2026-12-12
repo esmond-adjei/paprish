@@ -1,0 +1,33 @@
+from dataclasses import dataclass
+from pathlib import Path
+
+from paprish_api.annotations.store import AnnotationStore
+from paprish_api.chat.store import ChatStore
+from paprish_api.db import Pool
+from paprish_api.folders.store import FolderStore
+from paprish_api.maps.store import MapStore
+from paprish_api.papers.store import PaperStore
+from paprish_api.settings.store import SettingStore
+
+
+@dataclass(frozen=True)
+class Stores:
+    """Every table's access, over one pool."""
+
+    papers: PaperStore
+    maps: MapStore
+    folders: FolderStore
+    annotations: AnnotationStore
+    chat: ChatStore
+    settings: SettingStore
+
+    @classmethod
+    def open(cls, pool: Pool, data_dir: Path) -> Stores:
+        return cls(
+            PaperStore(pool, data_dir),
+            MapStore(pool),
+            FolderStore(pool),
+            AnnotationStore(pool),
+            ChatStore(pool),
+            SettingStore(pool),
+        )

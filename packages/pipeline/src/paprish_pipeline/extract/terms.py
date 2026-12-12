@@ -4,10 +4,10 @@ import re
 
 from papergraph import DocModel, Glossary, Term
 from paprish_llm import ModelSelector, Stage, StructuredRequest
-from paprish_pipeline.anchor import normalize
+from paprish_pipeline.extract.anchor import normalize
 from paprish_pipeline.extract.models import TermsOut
 from paprish_pipeline.extract.render import render_document
-from paprish_pipeline.extract.run import prompt
+from paprish_pipeline.prompts import prompt
 
 MAX_WORDS = 6
 

@@ -89,7 +89,7 @@ export function ZoteroImport() {
         and never changes Zotero. Importing again only adds what is new.
       </p>
       <div className="mt-3 divide-y divide-line border-y border-line">
-        <label className="flex cursor-pointer items-center gap-3 px-1 py-2.5 text-ink hover:bg-hover">
+        <label className="flex min-h-row cursor-pointer items-center gap-3 px-2 text-ui text-ink hover:bg-hover has-checked:bg-selected">
           <input
             type="radio"
             name="zotero-scope"
@@ -99,7 +99,7 @@ export function ZoteroImport() {
           />
           <span className="flex-1">The whole library</span>
         </label>
-        <label className="flex cursor-pointer items-center gap-3 px-1 py-2.5 text-ink hover:bg-hover">
+        <label className="flex min-h-row cursor-pointer items-center gap-3 px-2 text-ui text-ink hover:bg-hover has-checked:bg-selected">
           <input
             type="radio"
             name="zotero-scope"
@@ -114,7 +114,7 @@ export function ZoteroImport() {
           collections.map((c) => (
             <label
               key={c.key}
-              className="flex cursor-pointer items-center gap-3 py-2 pr-1 pl-8 text-ink hover:bg-hover"
+              className="flex min-h-row cursor-pointer items-center gap-3 pr-2 pl-9 text-ui text-ink hover:bg-hover"
             >
               <input
                 type="checkbox"
@@ -129,7 +129,7 @@ export function ZoteroImport() {
             </label>
           ))}
       </div>
-      <label className="mt-3 flex cursor-pointer items-center gap-3 px-1 py-1 text-ink">
+      <label className="mt-3 flex min-h-row cursor-pointer items-center gap-3 px-2 text-ui text-ink">
         <input
           type="checkbox"
           className="size-4 cursor-pointer accent-(--accent)"

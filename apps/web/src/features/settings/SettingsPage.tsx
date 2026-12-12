@@ -109,7 +109,7 @@ export function SettingsPage() {
           <Models status={status.data} model={picked ?? status.data.model} onPick={pick} />
         )}
         {status.data && (
-          <label className="mt-4 flex cursor-pointer items-start gap-3 px-1 py-2 text-ui text-ink">
+          <label className="mt-4 flex cursor-pointer items-start gap-3 px-2 py-2 text-ui text-ink">
             <input
               type="checkbox"
               className="mt-0.5 size-4 cursor-pointer accent-(--accent)"

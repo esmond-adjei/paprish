@@ -256,6 +256,8 @@ test.describe("asking about the paper", () => {
   });
 
   const chat = (page: Page) => page.getByRole("region", { name: "Ask about the paper" });
+  const said = (page: Page, text: string) =>
+    chat(page).getByRole("log").getByText(text, { exact: true });
 
   test("an answer cites the paper, opens the sentence and can be kept as a note", async ({
     page,
@@ -284,13 +286,72 @@ test.describe("asking about the paper", () => {
     await expect(page.locator(".mark-own")).toHaveCount(1);
 
     await page.reload();
-    await expect(chat(page).getByText("How fast is it?")).toBeVisible();
-    await chat(page).getByRole("button", { name: "Clear" }).click();
-    await chat(page).getByRole("button", { name: "Clear all" }).click();
+    await expect(said(page, "How fast is it?")).toBeVisible();
+    await chat(page).getByRole("button", { name: "Delete this conversation" }).click();
+    await chat(page).getByRole("button", { name: "Delete", exact: true }).click();
     await expect(
       chat(page).getByRole("button", { name: "What is the main finding?" }),
     ).toBeVisible();
     expect(api.chat).toEqual([]);
+    expect(api.chats).toEqual([]);
+  });
+
+  test("an answer's actions show only while it is pointed at or focused", async ({ page }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
+    await page.keyboard.press("Enter");
+    const answer = chat(page).getByTestId("answer");
+    const keep = answer.getByRole("button", { name: "Keep as note" });
+    await expect(answer).toContainText("It sorts quickly");
+    const actions = keep.locator("xpath=..");
+    await page.mouse.move(0, 0);
+    await expect(actions).toHaveCSS("opacity", "0");
+    await answer.hover();
+    await expect(actions).toHaveCSS("opacity", "1");
+  });
+
+  test("each conversation is kept, and a new one starts empty", async ({ page }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    const box = chat(page).getByRole("textbox", { name: "Your question" });
+    await box.fill("How fast is it?");
+    await page.keyboard.press("Enter");
+    await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
+
+    await chat(page).getByRole("button", { name: "New conversation" }).click();
+    await expect(chat(page).getByTestId("answer")).toHaveCount(0);
+    await box.fill("What does it cost?");
+    await page.keyboard.press("Enter");
+    await expect(chat(page).getByTestId("answer")).toHaveCount(1);
+    expect(api.asked.at(-1)).toMatchObject({ question: "What does it cost?", chat_id: null });
+
+    await chat(page).getByRole("button", { name: "What does it cost?" }).click();
+    const list = page.getByRole("dialog", { name: "Conversations" });
+    await expect(list.getByRole("button")).toHaveText(
+      ["What does it cost?", "How fast is it?"].map((t) => new RegExp(t)),
+    );
+    await list.getByRole("button", { name: /How fast is it/ }).click();
+    await expect(said(page, "How fast is it?")).toBeVisible();
+    await expect(said(page, "What does it cost?")).toHaveCount(0);
+    await box.fill("And memory?");
+    await page.keyboard.press("Enter");
+    await expect(chat(page).getByTestId("answer")).toHaveCount(2);
+    expect(api.asked.at(-1)).toMatchObject({ chat_id: "c1" });
+  });
+
+  test("an answer still being written when the page reloads arrives after it", async ({ page }) => {
+    const at = "2026-01-01T00:00:00Z";
+    api.chats = [{ id: "c9", paper_id: "p1", title: "How fast?", created_at: at, updated_at: at }];
+    const base = { paper_id: "p1", chat_id: "c9", citations: [], created_at: at };
+    api.chat = [
+      { ...base, id: "q", role: "user", content: "How fast?" },
+      { ...base, id: "a", role: "assistant", content: "", status: "writing" },
+    ];
+    api.writing = { chat: "c9", text: "It sorts", rest: " quickly [s0007]." };
+    await page.reload();
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    const answer = chat(page).getByTestId("answer");
+    await expect(answer).toContainText("It sorts quickly");
+    await expect(chat(page).getByRole("button", { name: "Ask", exact: true })).toBeVisible();
   });
 
   test("hovering or focusing a citation shows its sentence, and math is typeset", async ({
@@ -342,7 +403,7 @@ test.describe("asking about the paper", () => {
     await expect(answer.getByTestId("thinking")).toContainText("Page 2 says sorting is quick.");
 
     const log = await chat(page).getByTestId("answer").boundingBox();
-    const asked = await chat(page).getByText("How fast is it?").locator("..").boundingBox();
+    const asked = await said(page, "How fast is it?").locator("..").boundingBox();
     if (!log || !asked) throw new Error("chat not laid out");
     expect(asked.x + asked.width).toBeCloseTo(log.x + log.width, -1);
     expect(asked.width).toBeLessThan(log.width * 0.9);

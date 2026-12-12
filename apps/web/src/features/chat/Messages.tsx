@@ -88,7 +88,7 @@ export function Answer({
   };
 
   return (
-    <div className="mb-5 text-reading leading-relaxed text-body" data-testid="answer">
+    <div className="group/answer mb-5 text-reading leading-relaxed text-body" data-testid="answer">
       {thinking && <Thinking text={thinking} live={live && !text} />}
       {blocks.map((b, bi) => {
         const key = `${bi}-${b.items.length}`;
@@ -121,19 +121,22 @@ export function Answer({
         );
       })}
       {saved !== undefined && (
-        <div className="flex items-center gap-2 text-caption text-muted">
-          {first && !kept && (
-            <IconButton
-              icon={NotebookPen}
-              size="sm"
-              label="Keep as note"
-              className="-ml-1"
-              onClick={keep}
-            />
-          )}
+        <div className="flex min-h-control-sm items-center gap-2 text-caption text-muted">
           {kept && <span role="status">{kept}</span>}
           {saved.length === 0 && <span>No sentence of the paper cited.</span>}
-          {model && <span className="ml-auto truncate">{model}</span>}
+          {/* Actions stay out of the way until the answer is pointed at or focused. */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 opacity-0 transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100">
+            {first && !kept && (
+              <IconButton
+                icon={NotebookPen}
+                size="sm"
+                label="Keep as note"
+                className="-ml-1"
+                onClick={keep}
+              />
+            )}
+            {model && <span className="ml-auto truncate">{model}</span>}
+          </div>
         </div>
       )}
     </div>

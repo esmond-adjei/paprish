@@ -356,6 +356,10 @@ dialog.overlay[open]::backdrop {
   position-try-fallbacks: flip-block;
 }
 
+.anchored[data-align="start"] {
+  position-area: block-end span-inline-end;
+}
+
 @keyframes indeterminate {
   from {
     transform: translateX(-100%);

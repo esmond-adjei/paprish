@@ -5,6 +5,7 @@ import type {
   Annotation,
   AppStatus,
   ChatMessage,
+  ChatThread,
   Glossary,
   PaperRecord,
   ZoteroImport,
@@ -129,6 +130,9 @@ export interface FakeApi {
   imports: ZoteroImport[];
   folders: string[];
   chat: ChatMessage[];
+  chats: ChatThread[];
+  /** An answer still being written in a conversation, as the server would have it after a reload. */
+  writing: { chat: string; text: string; rest: string } | null;
   /** The next answer, cited as page 2's first line; an error message fails it instead. */
   reply: string | { error: string };
   /** Reasoning streamed before the next answer, if any. */
@@ -169,6 +173,8 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     imports: [],
     folders: [],
     chat: [],
+    chats: [],
+    writing: null,
     reply: "It sorts quickly [s0007].",
     thinking: "",
     asked: [],
@@ -290,18 +296,58 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
             : { job_id: null, progress: null, status: "failed", error: "Stopped" },
         );
         return json(p);
-      case "chat": {
+      case "chats": {
+        const cid = sub;
+        const action = pathname.split("/")[5];
+        if (!cid)
+          return json(api.chats.map((t) => ({ ...t, writing: api.writing?.chat === t.id })));
+        const thread = api.chats.find((t) => t.id === cid);
+        if (!thread) return json({ detail: "No such conversation" }, 404);
         if (method === "DELETE") {
-          api.chat = [];
+          api.chats = api.chats.filter((t) => t.id !== cid);
+          api.chat = api.chat.filter((m) => m.chat_id !== cid);
           return route.fulfill({ status: 204 });
         }
-        if (method !== "POST") return json(api.chat);
+        if (action === "stop") return route.fulfill({ status: 204 });
+        if (action === "answer") {
+          const w = api.writing;
+          if (!w || w.chat !== cid)
+            return route.fulfill({ contentType: "text/event-stream", body: "" });
+          const answer = api.chat.find((m) => m.chat_id === cid && m.status === "writing");
+          if (!answer) throw new Error("writing without an answer row");
+          const events: unknown[] = [
+            { kind: "writing", message: { ...answer, content: w.text } },
+            { kind: "text", text: w.rest },
+          ];
+          Object.assign(answer, { content: w.text + w.rest, status: "done", model: "local:small" });
+          events.push({ kind: "answer", message: answer });
+          api.writing = null;
+          return route.fulfill({
+            contentType: "text/event-stream",
+            body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+          });
+        }
+        return json(api.chat.filter((m) => m.chat_id === cid));
+      }
+      case "chat": {
         const body = req.postDataJSON();
         api.asked.push(body);
         const at = "2026-01-01T00:00:00Z";
+        let chatId: string = body.chat_id;
+        if (!chatId) {
+          chatId = `c${api.chats.length + 1}`;
+          api.chats.unshift({
+            id: chatId,
+            paper_id: p.id,
+            title: body.question,
+            created_at: at,
+            updated_at: at,
+          });
+        }
         const question: ChatMessage = {
           id: `m${api.chat.length}`,
           paper_id: p.id,
+          chat_id: chatId,
           role: "user",
           content: body.question,
           context: body.context,
@@ -311,6 +357,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
         const events: unknown[] = [{ kind: "question", message: question }];
         if (typeof api.reply !== "string") {
           events.push({ kind: "error", text: api.reply.error });
+          if (!body.chat_id) api.chats = api.chats.filter((t) => t.id !== chatId);
         } else {
           const text = api.reply;
           if (api.thinking) events.push({ kind: "thinking", text: api.thinking });
@@ -329,6 +376,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           const reply: ChatMessage = {
             id: `m${api.chat.length + 1}`,
             paper_id: p.id,
+            chat_id: chatId,
             role: "assistant",
             content: text,
             citations: cited,

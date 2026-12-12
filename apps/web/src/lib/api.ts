@@ -7,6 +7,7 @@ import type {
   ChatAsk,
   ChatEvent,
   ChatMessage,
+  ChatThread,
   Glossary,
   MapVersion,
   PaperCreated,
@@ -129,8 +130,18 @@ export const api = {
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),
-  chat: (id: string) => call<ChatMessage[]>(`${paper(id)}/chat`),
-  clearChat: (id: string) => call<void>(`${paper(id)}/chat`, { method: "DELETE" }),
+  chats: (id: string) => call<ChatThread[]>(`${paper(id)}/chats`),
+  chat: (id: string, chat: string) => call<ChatMessage[]>(`${paper(id)}/chats/${chat}`),
+  renameChat: (id: string, chat: string, title: string) =>
+    call<ChatThread>(`${paper(id)}/chats/${chat}`, json("PATCH", { title })),
+  deleteChat: (id: string, chat: string) =>
+    call<void>(`${paper(id)}/chats/${chat}`, { method: "DELETE" }),
+  stopAnswer: (id: string, chat: string) =>
+    call<void>(`${paper(id)}/chats/${chat}/stop`, { method: "POST" }),
+  /** Joins an answer still being written; ends at once when there is none. */
+  followAnswer: (id: string, chat: string, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
+    stream(`${paper(id)}/chats/${chat}/answer`, { signal }, onEvent),
+  /** Leaving the stream does not stop the answer; stopAnswer does. */
   ask: (id: string, body: ChatAsk, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
     stream(`${paper(id)}/chat`, { ...json("POST", body), signal }, onEvent),
   zotero: () => call<ZoteroStatus>("/zotero"),

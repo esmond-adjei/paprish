@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, Square, SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { PanelEmpty } from "@/components/PanelEmpty";
 import { Button } from "@/components/ui/Button";
@@ -8,8 +8,9 @@ import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
 import type { DocModel } from "@/types/docmodel";
-import type { ChatMessage } from "@/types/library";
+import type { ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
+import { ChatList } from "./ChatList";
 import { Answer, Question } from "./Messages";
 
 const SUGGESTIONS = [
@@ -17,6 +18,11 @@ const SUGGESTIONS = [
   "Explain the method in plain words.",
   "What are the limitations?",
 ];
+
+/** An answer being written in the open conversation. */
+type Live = { text: string; thinking: string };
+
+const done = (list: ChatMessage[]) => list.filter((m) => m.status !== "writing");
 
 export function ChatPanel({
   paperId,
@@ -27,28 +33,117 @@ export function ChatPanel({
   doc: DocModel | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
 }) {
+  const [threads, setThreads] = useState<ChatThread[] | null>(null);
+  const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
-  const [writing, setWriting] = useState<string | null>(null);
-  const [thinking, setThinking] = useState("");
+  const [live, setLive] = useState<Live | null>(null);
   const [draft, setDraft] = useState("");
   const [context, setContext] = useState<ChatContext | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [clearing, setClearing] = useState(false);
-  const stop = useRef<AbortController | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  // The stream being read; closing it leaves the answer running on the server.
+  const reading = useRef<AbortController | null>(null);
+  const openId = useRef<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const pendingTick = useAsk((s) => s.pending?.tick);
-  const busy = writing !== null;
+  const busy = live !== null;
 
+  const refreshThreads = useCallback(
+    () => api.chats(paperId).then(setThreads, () => {}),
+    [paperId],
+  );
+
+  /** Applies one streamed event; returns true once the answer is saved or has failed. */
+  const apply = useCallback(
+    (e: ChatEvent) => {
+      const m = e.message;
+      if (e.kind === "question" && m) {
+        openId.current = m.chat_id;
+        setChatId(m.chat_id);
+        setMessages((list) => [...(list ?? []), m]);
+        void refreshThreads();
+      } else if (e.kind === "writing" && m) {
+        setLive({ text: m.content, thinking: m.thinking ?? "" });
+      } else if (e.kind === "thinking") {
+        setLive((l) => ({ text: l?.text ?? "", thinking: (l?.thinking ?? "") + e.text }));
+      } else if (e.kind === "text") {
+        setLive((l) => ({ text: (l?.text ?? "") + e.text, thinking: l?.thinking ?? "" }));
+      } else if (e.kind === "answer" && m) {
+        setMessages((list) => [...(list ?? []).filter((x) => x.id !== m.id), m]);
+        setLive(null);
+        void refreshThreads();
+      } else if (e.kind === "error") {
+        setProblem(e.text || "The model could not answer.");
+        setLive(null);
+      }
+    },
+    [refreshThreads],
+  );
+
+  const join = useCallback(
+    async (id: string) => {
+      const controller = new AbortController();
+      reading.current = controller;
+      setLive({ text: "", thinking: "" });
+      try {
+        await api.followAnswer(paperId, id, apply, controller.signal);
+      } catch (e) {
+        if (!controller.signal.aborted) setProblem(explain(e));
+      }
+      if (reading.current !== controller) return;
+      reading.current = null;
+      setLive(null);
+      if (openId.current === id)
+        api.chat(paperId, id).then(
+          (l) => setMessages(done(l)),
+          () => {},
+        );
+    },
+    [paperId, apply],
+  );
+
+  const open = useCallback(
+    async (id: string | null) => {
+      reading.current?.abort();
+      reading.current = null;
+      setLive(null);
+      openId.current = id;
+      setChatId(id);
+      setProblem(null);
+      setDeleting(false);
+      if (id === null) {
+        setMessages([]);
+        return;
+      }
+      setMessages(null);
+      try {
+        const list = await api.chat(paperId, id);
+        if (openId.current !== id) return;
+        setMessages(done(list));
+        if (list.at(-1)?.status === "writing") void join(id);
+      } catch (e) {
+        if (openId.current === id) setProblem(explain(e));
+      }
+    },
+    [paperId, join],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loads once per paper
   useEffect(() => {
     let alive = true;
-    api
-      .chat(paperId)
-      .then((list) => alive && setMessages(list))
-      .catch((e) => alive && setProblem(explain(e)));
+    api.chats(paperId).then(
+      (list) => {
+        if (!alive) return;
+        setThreads(list);
+        void open(list[0]?.id ?? null);
+      },
+      (e) => alive && setProblem(explain(e)),
+    );
     return () => {
       alive = false;
-      stop.current?.abort();
+      reading.current?.abort();
+      reading.current = null;
     };
   }, [paperId]);
 
@@ -61,58 +156,48 @@ export function ChatPanel({
   const send = useCallback(
     async (question: string, about: ChatContext | null) => {
       const text = question.trim();
-      if (!text || stop.current) return;
+      if (!text || reading.current) return;
       const controller = new AbortController();
-      stop.current = controller;
+      reading.current = controller;
       setProblem(null);
-      setWriting("");
-      setThinking("");
+      setLive({ text: "", thinking: "" });
       setDraft("");
       setContext(null);
       let asked: string | null = null;
+      let failed = false;
       try {
         await api.ask(
           paperId,
-          { question: text, context_kind: about?.kind ?? null, context: about?.text ?? null },
+          {
+            question: text,
+            chat_id: openId.current,
+            context_kind: about?.kind ?? null,
+            context: about?.text ?? null,
+          },
           (e) => {
-            if (e.kind === "question" && e.message) {
-              const m = e.message;
-              asked = m.id;
-              setMessages((list) => [...(list ?? []), m]);
-            } else if (e.kind === "thinking") {
-              setThinking((t) => t + (e.text ?? ""));
-            } else if (e.kind === "text") {
-              setWriting((w) => (w ?? "") + (e.text ?? ""));
-            } else if (e.kind === "answer" && e.message) {
-              const m = e.message;
-              setMessages((list) => [...(list ?? []), m]);
-              setWriting(null);
-            } else if (e.kind === "error") {
-              setProblem(e.text || "The model could not answer.");
-              setMessages((list) => (list ?? []).filter((m) => m.id !== asked));
-              setDraft(text);
-              setContext(about);
-            }
+            if (e.kind === "question" && e.message) asked = e.message.id;
+            if (e.kind === "error") failed = true;
+            apply(e);
           },
           controller.signal,
         );
       } catch (e) {
-        if (controller.signal.aborted) {
-          // The server keeps what was written; fetch it once it is saved.
-          window.setTimeout(() => {
-            api.chat(paperId).then(setMessages, () => {});
-          }, 400);
-        } else {
+        if (!controller.signal.aborted) {
+          failed = true;
           setProblem(explain(e));
-          setDraft(text);
-          setContext(about);
         }
-      } finally {
-        stop.current = null;
-        setWriting(null);
+      }
+      if (failed) {
+        setMessages((list) => (list ?? []).filter((m) => m.id !== asked));
+        setDraft(text);
+        setContext(about);
+      }
+      if (reading.current === controller) {
+        reading.current = null;
+        setLive(null);
       }
     },
-    [paperId],
+    [paperId, apply],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new request from the PDF or the map
@@ -120,7 +205,7 @@ export function ChatPanel({
     if (pendingTick === undefined || !doc) return;
     const p = useAsk.getState().take();
     if (!p) return;
-    if (p.ask && !stop.current) {
+    if (p.ask && !reading.current) {
       void send(p.ask, p.context);
     } else {
       setContext(p.context);
@@ -137,37 +222,55 @@ export function ChatPanel({
 
   return (
     <section aria-label="Ask about the paper" className="flex size-full flex-col bg-page">
-      <div className="flex h-control-lg shrink-0 items-center gap-1 border-b border-line pr-1 pl-gutter">
-        <h2 className="min-w-0 flex-1 truncate text-caption font-medium text-muted">Ask</h2>
-        {Boolean(messages?.length) &&
-          (clearing ? (
-            <>
-              <Button
-                variant="danger"
-                onClick={async () => {
-                  setClearing(false);
-                  try {
-                    await api.clearChat(paperId);
-                    setMessages([]);
-                  } catch (e) {
-                    setProblem(explain(e));
-                  }
-                }}
-              >
-                Clear all
-              </Button>
-              <Button variant="ghost" onClick={() => setClearing(false)}>
-                Keep
-              </Button>
-            </>
-          ) : (
+      <div className="flex h-control-lg shrink-0 items-center gap-1 border-b border-line pr-1 pl-2">
+        <div className="flex min-w-0 flex-1">
+          <ChatList
+            threads={threads}
+            current={chatId}
+            onPick={(id) => void open(id)}
+            onOpen={() => void refreshThreads()}
+          />
+        </div>
+        {deleting && chatId ? (
+          <>
+            <Button
+              variant="danger"
+              onClick={async () => {
+                setDeleting(false);
+                try {
+                  await api.deleteChat(paperId, chatId);
+                  const left = (threads ?? []).filter((t) => t.id !== chatId);
+                  setThreads(left);
+                  void open(left[0]?.id ?? null);
+                } catch (e) {
+                  setProblem(explain(e));
+                }
+              }}
+            >
+              Delete
+            </Button>
+            <Button variant="ghost" onClick={() => setDeleting(false)}>
+              Keep
+            </Button>
+          </>
+        ) : (
+          <>
             <IconButton
-              icon={Trash2}
-              label="Clear the conversation"
-              disabled={busy}
-              onClick={() => setClearing(true)}
+              icon={SquarePen}
+              label="New conversation"
+              disabled={chatId === null}
+              onClick={() => void open(null)}
             />
-          ))}
+            {chatId && (
+              <IconButton
+                icon={Trash2}
+                label="Delete this conversation"
+                danger
+                onClick={() => setDeleting(true)}
+              />
+            )}
+          </>
+        )}
       </div>
 
       <div
@@ -205,12 +308,12 @@ export function ChatPanel({
             />
           ),
         )}
-        {writing !== null &&
-          (writing || thinking ? (
+        {live &&
+          (live.text || live.thinking ? (
             <Answer
               paperId={paperId}
-              text={writing}
-              thinking={thinking}
+              text={live.text}
+              thinking={live.thinking}
               live
               doc={doc}
               onOpenSource={onOpenSource}
@@ -262,7 +365,8 @@ export function ChatPanel({
               icon={Square}
               label="Stop the answer"
               className="m-1.5"
-              onClick={() => stop.current?.abort()}
+              disabled={chatId === null}
+              onClick={() => chatId && void api.stopAnswer(paperId, chatId).catch(() => {})}
             />
           ) : (
             <IconButton

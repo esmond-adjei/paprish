@@ -352,6 +352,10 @@ export interface ChatMessage {
   context?: string | null;
   citations?: ChatCitation[];
   model?: string | null;
+  /**
+   * The model's reasoning before it answered, when it shows it
+   */
+  thinking?: string | null;
   created_at: string;
 }
 /**
@@ -377,13 +381,13 @@ export interface ChatAsk {
   context?: string | null;
 }
 /**
- * One streamed piece of an answer: text as it is written, then the saved message, or an error.
+ * One streamed piece of an answer: reasoning and text as written, then the saved message, or an error.
  *
  * This interface was referenced by `LibraryContract`'s JSON-Schema
  * via the `definition` "ChatEvent".
  */
 export interface ChatEvent {
-  kind: "question" | "text" | "answer" | "error";
+  kind: "question" | "thinking" | "text" | "answer" | "error";
   text?: string;
   message?: ChatMessage | null;
 }

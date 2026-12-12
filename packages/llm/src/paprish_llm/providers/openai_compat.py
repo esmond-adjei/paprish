@@ -16,6 +16,7 @@ from paprish_llm.types import (
     LLMTruncatedError,
     StageSpec,
     StructuredRequest,
+    Thought,
     Usage,
 )
 
@@ -87,7 +88,7 @@ class OpenAICompatibleProvider:
             ),
         )
 
-    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str]:
+    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
         extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
         stream = cast(
             AsyncStream[ChatCompletionChunk],
@@ -108,6 +109,11 @@ class OpenAICompatibleProvider:
             choice = chunk.choices[0]
             if choice.delta.refusal:
                 raise LLMRefusalError(model)
+            # Not in the OpenAI types: Ollama and vLLM stream reasoning as an extra delta field.
+            extra = choice.delta.model_extra or {}
+            reasoning = extra.get("reasoning") or extra.get("reasoning_content")
+            if isinstance(reasoning, str) and reasoning:
+                yield Thought(reasoning)
             if choice.delta.content:
                 yield choice.delta.content
             finish = choice.finish_reason or finish

@@ -452,6 +452,21 @@ def test_chat_streams_an_answer_with_checked_citations_and_keeps_the_conversatio
     assert client.get(f"/papers/{pid}/chat").json() == []
 
 
+def test_chat_streams_the_models_reasoning_first_and_saves_it_with_the_answer(client: TestClient) -> None:
+    pid = _add(client, build=False)
+    answers = client.app.state.library.selector.answers  # type: ignore[attr-defined]
+    answers["chat"] = "It sorts quickly [s0005]."
+    answers["chat_thinking"] = "They ask about speed; s0005 covers it."
+
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "How fast?"}).text)
+    kinds = [e["kind"] for e in sent]
+    assert kinds.index("thinking") < kinds.index("text")
+    assert "".join(e["text"] for e in sent if e["kind"] == "thinking") == answers["chat_thinking"]
+    assert sent[-1]["message"]["thinking"] == answers["chat_thinking"]
+    assert sent[-1]["message"]["content"] == "It sorts quickly [s0005]."
+    assert client.get(f"/papers/{pid}/chat").json()[-1]["thinking"] == answers["chat_thinking"]
+
+
 def test_a_failed_answer_leaves_no_question_behind(client: TestClient) -> None:
     pid = _add(client, build=False)
     client.app.state.library.selector.answers["chat"] = LLMError("offline")  # type: ignore[attr-defined]

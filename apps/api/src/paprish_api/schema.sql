@@ -80,3 +80,4 @@ create table if not exists chat_messages (
   created_at timestamptz not null default clock_timestamp()
 );
 create index if not exists chat_messages_paper on chat_messages (paper_id, created_at);
+alter table chat_messages add column if not exists thinking text;

@@ -13,6 +13,7 @@ from paprish_llm.types import (
     Stage,
     StageSpec,
     StructuredRequest,
+    Thought,
     Usage,
 )
 
@@ -34,5 +35,6 @@ __all__ = [
     "StageConfig",
     "StageSpec",
     "StructuredRequest",
+    "Thought",
     "Usage",
 ]

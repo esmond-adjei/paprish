@@ -312,6 +312,34 @@ test.describe("asking about the paper", () => {
     await expect(chat(page)).toBeVisible();
   });
 
+  test("the model's reasoning folds above its answer, and questions sit on the right", async ({
+    page,
+  }) => {
+    api.thinking = "The reader asks about speed. Page 2 says sorting is quick.";
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
+    await page.keyboard.press("Enter");
+
+    const answer = chat(page).getByTestId("answer");
+    await expect(answer).toContainText("It sorts quickly");
+    const fold = answer.getByRole("button", { name: "Thought before answering" });
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(answer).not.toContainText("asks about speed");
+    await fold.click();
+    await expect(answer.getByTestId("thinking")).toContainText("Page 2 says sorting is quick.");
+
+    const log = await chat(page).getByTestId("answer").boundingBox();
+    const asked = await chat(page).getByText("How fast is it?").locator("..").boundingBox();
+    if (!log || !asked) throw new Error("chat not laid out");
+    expect(asked.x + asked.width).toBeCloseTo(log.x + log.width, -1);
+    expect(asked.width).toBeLessThan(log.width * 0.9);
+
+    await page.reload();
+    await expect(
+      chat(page).getByRole("button", { name: "Thought before answering" }),
+    ).toBeVisible();
+  });
+
   test("Explain on selected text asks about that passage", async ({ page }) => {
     await selectLine(page, "Plain words");
     await page.getByRole("button", { name: "Explain" }).click();

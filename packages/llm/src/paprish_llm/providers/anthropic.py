@@ -14,6 +14,7 @@ from paprish_llm.types import (
     LLMTruncatedError,
     StageSpec,
     StructuredRequest,
+    Thought,
     Usage,
 )
 
@@ -84,20 +85,25 @@ class AnthropicProvider:
             ),
         )
 
-    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str]:
+    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
         fallback = spec.ref.model in FALLBACK_MODELS
         async with self._client.beta.messages.stream(
             model=spec.ref.model,
             max_tokens=spec.max_tokens,
             system=request.system or "",
             messages=build_chat(request),  # type: ignore[arg-type]
-            thinking={"type": "adaptive"},
+            thinking={"type": "adaptive", "display": "summarized"},
             output_config={"effort": spec.effort},
             betas=[FALLBACK_BETA] if fallback else omit,
             fallbacks="default" if fallback else omit,
         ) as stream:
-            async for text in stream.text_stream:
-                yield text
+            async for event in stream:
+                if event.type != "content_block_delta":
+                    continue
+                if event.delta.type == "thinking_delta":
+                    yield Thought(event.delta.thinking)
+                elif event.delta.type == "text_delta":
+                    yield event.delta.text
             message = await stream.get_final_message()
         if message.stop_reason == "refusal":
             raise LLMRefusalError(message.model, getattr(message.stop_details, "category", None))

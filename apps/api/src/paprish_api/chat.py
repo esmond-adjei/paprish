@@ -9,7 +9,7 @@ from fastapi.sse import EventSourceResponse
 
 from papergraph import ChatAsk, ChatEvent, ChatMessage, DocModel
 from paprish_api.routes import Existing, Lib
-from paprish_llm import ChatTurn
+from paprish_llm import ChatTurn, Thought
 from paprish_pipeline import chat
 
 router = APIRouter(tags=["chat"])
@@ -50,12 +50,17 @@ async def ask(library: Lib, paper: Existing, doc: Parsed, body: ChatAsk) -> Asyn
     prompt = chat.question_with_context(body.question, body.context_kind, body.context)
     model, pieces = chat.ask(doc, history, prompt, library.selector)
     written: list[str] = []
+    thoughts: list[str] = []
     saved: ChatMessage | None = None
     failure: str | None = None
     try:
         async for piece in pieces:
-            written.append(piece)
-            yield ChatEvent(kind="text", text=piece)
+            if isinstance(piece, Thought):
+                thoughts.append(piece.text)
+                yield ChatEvent(kind="thinking", text=piece.text)
+            else:
+                written.append(piece)
+                yield ChatEvent(kind="text", text=piece)
     except Exception as exc:
         failure = f"The model could not answer: {exc}"
     finally:
@@ -64,7 +69,12 @@ async def ask(library: Lib, paper: Existing, doc: Parsed, body: ChatAsk) -> Asyn
             if written:
                 text = chat.clean("".join(written), doc)
                 saved = await store.add_chat(
-                    paper.id, "assistant", text, citations=chat.citations(text, doc), model=model
+                    paper.id,
+                    "assistant",
+                    text,
+                    citations=chat.citations(text, doc),
+                    model=model,
+                    thinking="".join(thoughts).strip() or None,
                 )
             else:
                 await store.delete_chat(paper.id, question.id)

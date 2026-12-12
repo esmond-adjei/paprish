@@ -323,10 +323,11 @@ class Store:
         context: str | None = None,
         citations: list[ChatCitation] | None = None,
         model: str | None = None,
+        thinking: str | None = None,
     ) -> ChatMessage:
         row = await self.pool.fetchrow(
-            """insert into chat_messages (id, paper_id, role, content, context, citations, model)
-               values ($1, $2, $3, $4, $5, $6, $7) returning *""",
+            """insert into chat_messages (id, paper_id, role, content, context, citations, model, thinking)
+               values ($1, $2, $3, $4, $5, $6, $7, $8) returning *""",
             new_id(),
             paper_id,
             role,
@@ -334,6 +335,7 @@ class Store:
             context,
             [c.model_dump() for c in citations or []],
             model,
+            thinking,
         )
         assert row is not None
         return ChatMessage.model_validate(dict(row))

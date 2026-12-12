@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from importlib.resources import files
 
 from papergraph import ChatCitation, DocModel
-from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage
+from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage, Thought
 from paprish_pipeline.extract.render import render_document
 
 CITE = re.compile(r"\[(s\d{4})\]")
@@ -42,7 +42,7 @@ def question_with_context(question: str, kind: str | None, text: str | None) -> 
 
 def ask(
     doc: DocModel, history: list[ChatTurn], question: str, selector: ModelSelector
-) -> tuple[str, AsyncIterator[str]]:
+) -> tuple[str, AsyncIterator[str | Thought]]:
     """The model that will answer, and its answer as it is written."""
     provider, spec = selector.for_stage(Stage.CHAT)
     system = files("paprish_pipeline").joinpath("prompts", "chat.md").read_text(encoding="utf-8")

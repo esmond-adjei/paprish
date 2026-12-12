@@ -438,11 +438,12 @@
     },
     "ChatEvent": {
       "additionalProperties": false,
-      "description": "One streamed piece of an answer: text as it is written, then the saved message, or an error.",
+      "description": "One streamed piece of an answer: reasoning and text as written, then the saved message, or an error.",
       "properties": {
         "kind": {
           "enum": [
             "question",
+            "thinking",
             "text",
             "answer",
             "error"
@@ -527,6 +528,19 @@
           ],
           "default": null,
           "title": "Model"
+        },
+        "thinking": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The model's reasoning before it answered, when it shows it",
+          "title": "Thinking"
         },
         "created_at": {
           "format": "date-time",

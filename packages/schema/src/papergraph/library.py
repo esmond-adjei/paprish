@@ -181,6 +181,7 @@ class ChatMessage(Strict):
     context: str | None = Field(default=None, description="The selected passage or topic a question was about")
     citations: list[ChatCitation] = Field(default_factory=list)
     model: str | None = None
+    thinking: str | None = Field(default=None, description="The model's reasoning before it answered, when it shows it")
     created_at: datetime
 
 
@@ -191,9 +192,9 @@ class ChatAsk(Strict):
 
 
 class ChatEvent(Strict):
-    """One streamed piece of an answer: text as it is written, then the saved message, or an error."""
+    """One streamed piece of an answer: reasoning and text as written, then the saved message, or an error."""
 
-    kind: Literal["question", "text", "answer", "error"]
+    kind: Literal["question", "thinking", "text", "answer", "error"]
     text: str = ""
     message: ChatMessage | None = None
 

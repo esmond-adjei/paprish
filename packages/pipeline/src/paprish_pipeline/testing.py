@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from papergraph import DocModel, PageInfo
-from paprish_llm import ChatRequest, LLMResult, ModelSelector, Provider, Stage, StageSpec, StructuredRequest
+from paprish_llm import ChatRequest, LLMResult, ModelSelector, Provider, Stage, StageSpec, StructuredRequest, Thought
 from paprish_pipeline.tei import tei_to_docmodel
 
 TEI = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -84,12 +84,15 @@ class FakeSelector(ModelSelector):
             raise answer
         return LLMResult(output=request.output.model_validate(answer), served_by="fake")
 
-    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str]:
-        """Streams answers["chat"] a few characters at a time, and records what it was asked."""
+    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
+        """Streams answers["chat_thinking"] then answers["chat"] in small pieces, and records what it was asked."""
         self.answers.setdefault("chat_requests", []).append(request)
         answer = self.answers["chat"]
         if isinstance(answer, Exception):
             raise answer
+        thinking = self.answers.get("chat_thinking", "")
+        for i in range(0, len(thinking), 7):
+            yield Thought(thinking[i : i + 7])
         for i in range(0, len(answer), 7):
             yield answer[i : i + 7]
 

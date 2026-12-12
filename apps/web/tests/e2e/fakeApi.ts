@@ -130,6 +130,8 @@ export interface FakeApi {
   chat: ChatMessage[];
   /** The next answer, cited as page 2's first line; an error message fails it instead. */
   reply: string | { error: string };
+  /** Reasoning streamed before the next answer, if any. */
+  thinking: string;
   asked: unknown[];
   /** Makes every call fail as if the server had stopped. */
   down: boolean;
@@ -165,6 +167,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     imports: [],
     chat: [],
     reply: "It sorts quickly [s0007].",
+    thinking: "",
     asked: [],
     down: false,
     calls: [],
@@ -281,6 +284,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           events.push({ kind: "error", text: api.reply.error });
         } else {
           const text = api.reply;
+          if (api.thinking) events.push({ kind: "thinking", text: api.thinking });
           for (let i = 0; i < text.length; i += 6)
             events.push({ kind: "text", text: text.slice(i, i + 6) });
           const cited = text.includes("[s0007]")
@@ -300,6 +304,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
             content: text,
             citations: cited,
             model: "local:small",
+            thinking: api.thinking || null,
             created_at: at,
           };
           api.chat.push(question, reply);

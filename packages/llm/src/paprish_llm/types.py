@@ -60,6 +60,13 @@ class ChatTurn:
 
 
 @dataclass(frozen=True)
+class Thought:
+    """A piece of the model's reasoning, streamed apart from its answer."""
+
+    text: str
+
+
+@dataclass(frozen=True)
 class ChatRequest:
     """A conversation answered as streamed text; the document leads the first turn so providers can cache it."""
 
@@ -102,6 +109,6 @@ class Provider(Protocol):
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]: ...
 
-    def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str]:
-        """Yields the answer as it is written; raises LLMRefusalError or LLMTruncatedError at the end."""
+    def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
+        """Yields reasoning and answer as written; raises LLMRefusalError or LLMTruncatedError at the end."""
         ...

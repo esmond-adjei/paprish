@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, NotebookPen, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, ChevronRight, NotebookPen, Square, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, explain } from "@/lib/api";
 import type { DocModel } from "@/types/docmodel";
@@ -32,6 +32,7 @@ export function ChatPanel({
 }) {
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
+  const [thinking, setThinking] = useState("");
   const [draft, setDraft] = useState("");
   const [context, setContext] = useState<ChatContext | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -68,6 +69,7 @@ export function ChatPanel({
       stop.current = controller;
       setProblem(null);
       setWriting("");
+      setThinking("");
       setDraft("");
       setContext(null);
       let asked: string | null = null;
@@ -80,6 +82,8 @@ export function ChatPanel({
               const m = e.message;
               asked = m.id;
               setMessages((list) => [...(list ?? []), m]);
+            } else if (e.kind === "thinking") {
+              setThinking((t) => t + (e.text ?? ""));
             } else if (e.kind === "text") {
               setWriting((w) => (w ?? "") + (e.text ?? ""));
             } else if (e.kind === "answer" && e.message) {
@@ -211,14 +215,22 @@ export function ChatPanel({
               text={m.content}
               saved={m.citations ?? []}
               model={m.model ?? null}
+              thinking={m.thinking ?? null}
               doc={doc}
               onOpenSource={onOpenSource}
             />
           ),
         )}
         {writing !== null &&
-          (writing ? (
-            <Answer paperId={paperId} text={writing} doc={doc} onOpenSource={onOpenSource} />
+          (writing || thinking ? (
+            <Answer
+              paperId={paperId}
+              text={writing}
+              thinking={thinking}
+              live
+              doc={doc}
+              onOpenSource={onOpenSource}
+            />
           ) : (
             <p className="mb-5 text-[14px] text-muted" aria-live="polite">
               Reading the paper
@@ -292,7 +304,7 @@ export function ChatPanel({
 
 function Question({ message }: { message: ChatMessage }) {
   return (
-    <div className="mb-4 border border-line bg-surface px-3 py-2">
+    <div className="mb-4 ml-auto w-fit max-w-[85%] border border-line bg-surface px-3 py-2">
       {message.context && (
         <p className="quote mb-1.5 line-clamp-3 border-l-2 border-line-strong pl-2 text-[13px] text-muted">
           {message.context}
@@ -308,6 +320,8 @@ function Answer({
   text,
   saved,
   model,
+  thinking,
+  live = false,
   doc,
   onOpenSource,
 }: {
@@ -315,6 +329,8 @@ function Answer({
   text: string;
   saved?: ChatCitation[];
   model?: string | null;
+  thinking?: string | null;
+  live?: boolean;
   doc: DocModel | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
 }) {
@@ -362,6 +378,7 @@ function Answer({
 
   return (
     <div className="mb-5 text-[15px] leading-relaxed text-body" data-testid="answer">
+      {thinking && <Thinking text={thinking} live={live && !text} />}
       {blocks.map((b, bi) => {
         const key = `${bi}-${b.items.length}`;
         const items = b.items.map((it, ii) => it.map((p, pi) => piece(p, ii * 1000 + pi)));
@@ -489,5 +506,44 @@ function Cite({
         />
       )}
     </>
+  );
+}
+
+/** The model's reasoning: open and following along while it thinks, folded away once it answers. */
+function Thinking({ text, live }: { text: string; live: boolean }) {
+  const [open, setOpen] = useState(live);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!live) setOpen(false);
+  }, [live]);
+  useEffect(() => {
+    const el = body.current;
+    if (live && el && text) el.scrollTop = el.scrollHeight;
+  }, [live, text]);
+  return (
+    <div className="mb-3" data-testid="thinking">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="-ml-1 flex items-center gap-1 px-1 text-[13px] text-muted hover:text-ink"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <ChevronRight
+          className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`}
+          strokeWidth={2}
+        />
+        <span className={live ? "animate-pulse" : undefined}>
+          {live ? "Thinking" : "Thought before answering"}
+        </span>
+      </button>
+      {open && (
+        <div
+          ref={body}
+          className="mt-1 max-h-60 overflow-y-auto border-l-2 border-line pl-3 text-[13px] leading-relaxed whitespace-pre-wrap text-muted"
+        >
+          <MathText text={text.trim()} />
+        </div>
+      )}
+    </div>
   );
 }

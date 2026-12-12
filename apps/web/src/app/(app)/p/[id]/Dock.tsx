@@ -74,6 +74,13 @@ export function reveal(api: DockviewApi, id: PanelId) {
   openAt(api, id, id === "map" || id === "outline" ? "left" : "right");
 }
 
+/** Closes a panel in view, brings forward one hidden behind another tab, opens one that is closed. */
+export function toggle(api: DockviewApi, id: PanelId) {
+  const panel = api.getPanel(id);
+  if (panel?.api.isVisible) api.removePanel(panel);
+  else reveal(api, id);
+}
+
 function openAt(api: DockviewApi, id: PanelId, edge: Edge) {
   add(api, id, { edge });
   const width = WIDTH[id];

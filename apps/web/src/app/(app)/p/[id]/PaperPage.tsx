@@ -36,6 +36,7 @@ import {
   type Preset,
   presetOf,
   reveal as revealPanel,
+  toggle as togglePanel,
 } from "./Dock";
 import { MapBar } from "./MapBar";
 import { COMPONENTS, PanelsContext } from "./panels";
@@ -223,7 +224,7 @@ export function PaperPage({ id }: { id: string }) {
             icon={MessagesSquare}
             label="Ask about the paper"
             pressed={present.has("chat")}
-            onClick={() => dock && revealPanel(dock, "chat")}
+            onClick={() => dock && togglePanel(dock, "chat")}
           />
           <PanelsMenu api={dock} present={present} available={ALL_PANELS} />
           <Menu label="Paper actions">

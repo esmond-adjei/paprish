@@ -378,6 +378,18 @@ test.describe("asking about the paper", () => {
     expect(api.notes).toHaveLength(1);
   });
 
+  test("the chat button opens the chat and closes it again", async ({ page }) => {
+    const button = page.getByRole("button", { name: "Ask about the paper" });
+    await button.click();
+    await expect(chat(page)).toBeVisible();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await button.click();
+    await expect(chat(page)).toHaveCount(0);
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await button.click();
+    await expect(chat(page).getByRole("textbox", { name: "Your question" })).toBeVisible();
+  });
+
   test("answers keep a readable line length in a wide chat panel", async ({ page }) => {
     await page.setViewportSize({ width: 2400, height: 900 });
     await page.getByRole("button", { name: "Ask about the paper" }).click();

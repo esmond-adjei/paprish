@@ -211,7 +211,7 @@ export function PaperTable({
                 />
               </th>
             ))}
-            <th scope="col">
+            <th scope="col" className="sticky right-0 bg-surface">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -283,7 +283,10 @@ export function PaperTable({
                   );
                 })}
                 {/* biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a menu click from selecting the row */}
-                <td onClick={(e) => e.stopPropagation()}>
+                <td
+                  className="sticky right-0 bg-surface group-hover:bg-hover group-data-on:bg-selected"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Menu
                     label={`Actions for ${p.title}`}
                     size="sm"

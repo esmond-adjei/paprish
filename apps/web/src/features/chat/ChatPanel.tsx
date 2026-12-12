@@ -62,6 +62,21 @@ export function ChatPanel({
         openId.current = m.chat_id;
         setChatId(m.chat_id);
         setMessages((list) => [...(list ?? []), m]);
+        setThreads((list) =>
+          list?.some((t) => t.id === m.chat_id)
+            ? list
+            : [
+                {
+                  id: m.chat_id,
+                  paper_id: m.paper_id,
+                  title: m.content,
+                  writing: true,
+                  created_at: m.created_at,
+                  updated_at: m.created_at,
+                },
+                ...(list ?? []),
+              ],
+        );
         void refreshThreads();
       } else if (e.kind === "writing" && m) {
         setLive({ text: m.content, thinking: m.thinking ?? "" });
@@ -265,7 +280,6 @@ export function ChatPanel({
               <IconButton
                 icon={Trash2}
                 label="Delete this conversation"
-                danger
                 onClick={() => setDeleting(true)}
               />
             )}

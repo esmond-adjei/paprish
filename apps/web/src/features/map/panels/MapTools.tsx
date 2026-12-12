@@ -26,13 +26,14 @@ export function MapTools() {
         type="button"
         onClick={() => useMap.getState().setPanel(panel === "search" ? null : "search")}
         className="flex h-control w-56 items-center gap-2 border border-edge bg-surface px-2.5 text-left text-ui text-muted hover:bg-hover"
-        aria-label="Search the paper"
         aria-keyshortcuts="Control+K Meta+K"
         data-testid="open-search"
       >
         <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
         <span className="flex-1 truncate">Search the map</span>
-        <Kbd>Ctrl K</Kbd>
+        <span aria-hidden>
+          <Kbd>Ctrl K</Kbd>
+        </span>
       </button>
       <IconButton
         icon={CircleHelp}

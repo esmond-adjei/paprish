@@ -46,6 +46,7 @@ function Tab({
         type="button"
         role="tab"
         aria-selected={on}
+        aria-keyshortcuts={tab.closable ? "Delete" : undefined}
         tabIndex={on ? 0 : -1}
         onClick={onSelect}
         onAuxClick={(e) => e.button === 1 && tab.closable && onClose()}
@@ -60,18 +61,18 @@ function Tab({
         <span className="truncate">{tab.label}</span>
       </button>
       {node}
+      {/* Pointer only: a tablist may hold only tabs, and Delete closes the tab from the keyboard. */}
       {tab.closable && (
-        <button
-          type="button"
-          aria-label={`Close ${tab.label}`}
-          tabIndex={-1}
-          onClick={onClose}
-          className={`mr-1 inline-flex size-control-sm shrink-0 items-center justify-center text-icon hover:bg-pressed hover:text-ink ${
+        <span
+          aria-hidden
+          data-close
+          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center text-icon hover:bg-pressed hover:text-ink ${
             on ? "" : "opacity-0 group-hover:opacity-100"
           }`}
+          onClick={onClose}
         >
-          <X className="size-3.5" strokeWidth={1.75} aria-hidden />
-        </button>
+          <X className="size-3.5" strokeWidth={1.75} />
+        </span>
       )}
       {on && <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-accent" />}
     </div>

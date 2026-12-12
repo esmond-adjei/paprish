@@ -59,6 +59,8 @@ export function AddPapers({
       <div
         ref={pop}
         id="add-papers"
+        role="dialog"
+        aria-label="Add papers"
         popover="auto"
         style={ANCHOR}
         className="anchored w-80 border border-line-strong bg-surface p-4 text-body"

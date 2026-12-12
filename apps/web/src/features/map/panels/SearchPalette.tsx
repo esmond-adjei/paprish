@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { OnTop } from "@/components/OnTop";
+import { Kbd } from "@/components/ui/Kbd";
 import { searchNodes } from "@/features/map/search";
 import { useMap } from "@/features/map/store";
 import { type GraphIndex, TYPE_LABEL } from "@/lib/graph";
@@ -56,10 +57,10 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
               ref={input}
               role="combobox"
               aria-expanded={hits.length > 0}
-              aria-controls="search-results"
+              aria-controls={hits.length > 0 ? "search-results" : undefined}
               aria-activedescendant={hits[active] ? `hit-${hits[active].id}` : undefined}
               aria-autocomplete="list"
-              className="h-14 flex-1 bg-transparent text-title text-ink outline-none placeholder:text-icon"
+              className="h-14 flex-1 bg-transparent text-title text-ink outline-none placeholder:text-muted"
               placeholder="Search topics, summaries and quotes"
               value={query}
               onChange={(e) => {
@@ -83,18 +84,20 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
                 }
               }}
             />
-            <kbd className="font-mono text-caption text-icon">Esc</kbd>
+            <Kbd>Esc</Kbd>
           </div>
-          {query.trim() && (
+          {query.trim() && hits.length === 0 && (
+            <p role="status" className="px-4 py-3 text-ui text-muted">
+              Nothing in this paper matches.
+            </p>
+          )}
+          {hits.length > 0 && (
             <div
               id="search-results"
               role="listbox"
               aria-label="Results"
               className="max-h-[50vh] overflow-y-auto py-1"
             >
-              {hits.length === 0 && (
-                <p className="px-4 py-3 text-ui text-muted">Nothing in this paper matches.</p>
-              )}
               {hits.map((h, i) => {
                 const n = index.byId.get(h.id);
                 if (!n) return null;

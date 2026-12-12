@@ -75,8 +75,14 @@ test("a paper opens in a tab and closing the tab returns to the library", async 
   const tab = page.getByRole("tab", { name: /Learning Robot Metareasoning/ });
   await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("region", { name: "PDF" })).toBeVisible();
-  await page.getByRole("button", { name: /^Close Learning Robot/ }).click();
+  await page.getByRole("tablist").locator("[data-close]").click();
   await expect(page.getByRole("tab", { name: "Library" })).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(tab).toHaveAttribute("aria-keyshortcuts", "Delete");
+  await tab.focus();
+  await page.keyboard.press("Delete");
+  await expect(tab).toHaveCount(0);
 });
 
 test("a citation in the answer lights up its source in the PDF", async ({ page }) => {

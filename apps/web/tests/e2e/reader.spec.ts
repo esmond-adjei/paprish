@@ -378,6 +378,19 @@ test.describe("asking about the paper", () => {
     expect(api.notes).toHaveLength(1);
   });
 
+  test("answers keep a readable line length in a wide chat panel", async ({ page }) => {
+    await page.setViewportSize({ width: 2400, height: 900 });
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
+    await page.keyboard.press("Enter");
+    const answer = chat(page).getByTestId("answer");
+    await expect(answer).toContainText("It sorts quickly");
+    const log = await chat(page).getByRole("log").boundingBox();
+    const text = await answer.boundingBox();
+    expect(text?.width).toBeLessThanOrEqual(736);
+    if (log && text && log.width > 800) expect(text.x).toBeGreaterThan(log.x + 20);
+  });
+
   test("a conversation can be renamed from the list", async ({ page }) => {
     await page.getByRole("button", { name: "Ask about the paper" }).click();
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");

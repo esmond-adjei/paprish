@@ -25,6 +25,8 @@ type Live = { text: string; thinking: string };
 
 const done = (list: ChatMessage[]) => list.filter((m) => m.status !== "writing");
 
+const READING = "mx-auto w-full max-w-[46rem]";
+
 export function ChatPanel({
   paperId,
   doc,
@@ -304,105 +306,112 @@ export function ChatPanel({
         aria-label="Conversation"
         className="flex-1 overflow-y-auto px-4 py-4"
       >
-        {messages?.length === 0 && !busy && (
-          <div className="flex flex-col items-start gap-2">
-            {SUGGESTIONS.map((s) => (
-              <Button
-                key={s}
-                className="h-auto min-h-control py-1.5 text-left whitespace-normal"
-                onClick={() => void send(s, null)}
-              >
-                {s}
-              </Button>
+        {/* A comfortable line length however wide the panel is dragged. */}
+        <div className={READING}>
+          {messages?.length === 0 && !busy && (
+            <div className="flex flex-col items-start gap-2">
+              {SUGGESTIONS.map((s) => (
+                <Button
+                  key={s}
+                  className="h-auto min-h-control py-1.5 text-left whitespace-normal"
+                  onClick={() => void send(s, null)}
+                >
+                  {s}
+                </Button>
+              ))}
+            </div>
+          )}
+          {messages?.map((m) =>
+            m.role === "user" ? (
+              <Question key={m.id} message={m} />
+            ) : (
+              <Answer
+                key={m.id}
+                paperId={paperId}
+                text={m.content}
+                saved={m.citations ?? []}
+                model={m.model ?? null}
+                thinking={m.thinking ?? null}
+                doc={doc}
+                onOpenSource={onOpenSource}
+              />
+            ),
+          )}
+          {live &&
+            (live.text || live.thinking ? (
+              <Answer
+                paperId={paperId}
+                text={live.text}
+                thinking={live.thinking}
+                live
+                doc={doc}
+                onOpenSource={onOpenSource}
+              />
+            ) : (
+              <p className="mb-5 text-ui text-muted" aria-live="polite">
+                Reading the paper
+              </p>
             ))}
-          </div>
-        )}
-        {messages?.map((m) =>
-          m.role === "user" ? (
-            <Question key={m.id} message={m} />
-          ) : (
-            <Answer
-              key={m.id}
-              paperId={paperId}
-              text={m.content}
-              saved={m.citations ?? []}
-              model={m.model ?? null}
-              thinking={m.thinking ?? null}
-              doc={doc}
-              onOpenSource={onOpenSource}
-            />
-          ),
-        )}
-        {live &&
-          (live.text || live.thinking ? (
-            <Answer
-              paperId={paperId}
-              text={live.text}
-              thinking={live.thinking}
-              live
-              doc={doc}
-              onOpenSource={onOpenSource}
-            />
-          ) : (
-            <p className="mb-5 text-ui text-muted" aria-live="polite">
-              Reading the paper
-            </p>
-          ))}
+        </div>
       </div>
 
       <form onSubmit={submit} className="border-t border-line p-3">
-        {problem && (
-          <p role="alert" className="mb-2 text-caption text-ink">
-            {problem}
-          </p>
-        )}
-        {context && (
-          <div className="mb-2 flex items-start gap-2 border-l-2 border-accent bg-surface py-1.5 pr-1 pl-2.5">
-            <p className="line-clamp-2 min-w-0 flex-1 text-caption text-body">
-              <span className="text-muted">
-                {context.kind === "topic" ? "About the topic: " : "About: "}
-              </span>
-              {context.label}
+        <div className={READING}>
+          {problem && (
+            <p role="alert" className="mb-2 text-caption text-ink">
+              {problem}
             </p>
-            <IconButton
-              icon={X}
-              size="sm"
-              label="Do not ask about this"
-              onClick={() => setContext(null)}
-            />
-          </div>
-        )}
-        <div className="flex items-end gap-2 border border-edge bg-surface focus-within:border-accent">
-          <textarea
-            ref={input}
-            value={draft}
-            rows={2}
-            aria-label="Your question"
-            placeholder={context ? "What would you like to know about it?" : "Ask about the paper"}
-            className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-reading text-ink outline-none placeholder:text-muted"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
-            }}
-          />
-          {busy ? (
-            <IconButton
-              icon={Square}
-              label="Stop the answer"
-              className="m-1.5"
-              disabled={chatId === null}
-              onClick={() => chatId && void api.stopAnswer(paperId, chatId).catch(() => {})}
-            />
-          ) : (
-            <IconButton
-              icon={ArrowUp}
-              type="submit"
-              label="Ask"
-              shortcut="Enter"
-              disabled={!draft.trim()}
-              className="m-1.5 bg-accent! text-on-accent! hover:bg-accent-hover!"
-            />
           )}
+          {context && (
+            <div className="mb-2 flex items-start gap-2 border-l-2 border-accent bg-surface py-1.5 pr-1 pl-2.5">
+              <p className="line-clamp-2 min-w-0 flex-1 text-caption text-body">
+                <span className="text-muted">
+                  {context.kind === "topic" ? "About the topic: " : "About: "}
+                </span>
+                {context.label}
+              </p>
+              <IconButton
+                icon={X}
+                size="sm"
+                label="Do not ask about this"
+                onClick={() => setContext(null)}
+              />
+            </div>
+          )}
+          <div className="flex items-end gap-2 border border-edge bg-surface focus-within:border-accent">
+            <textarea
+              ref={input}
+              value={draft}
+              rows={2}
+              aria-label="Your question"
+              placeholder={
+                context ? "What would you like to know about it?" : "Ask about the paper"
+              }
+              className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-reading text-ink outline-none placeholder:text-muted"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
+              }}
+            />
+            {busy ? (
+              <IconButton
+                icon={Square}
+                label="Stop the answer"
+                className="m-1.5"
+                disabled={chatId === null}
+                onClick={() => chatId && void api.stopAnswer(paperId, chatId).catch(() => {})}
+              />
+            ) : (
+              <IconButton
+                icon={ArrowUp}
+                type="submit"
+                label="Ask"
+                shortcut="Enter"
+                disabled={!draft.trim()}
+                className="m-1.5 bg-accent! text-on-accent! hover:bg-accent-hover!"
+              />
+            )}
+          </div>
         </div>
       </form>
     </section>

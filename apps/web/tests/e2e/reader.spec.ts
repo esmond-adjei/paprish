@@ -500,3 +500,17 @@ test("switching between paper tabs keeps each paper as it was, with its own sele
   await expect(pageBox(page)).toHaveValue("2");
   await expect(page).toHaveTitle(/A small paper/);
 });
+
+test("a finished map still loading says it is opening, not that the paper is being prepared", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.route("**/papers/p1/graph*", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.fallback();
+  });
+  await page.goto("/p/p1");
+  await expect(page.getByText("Opening the map")).toBeVisible();
+  await expect(page.getByText("Getting the paper ready")).toHaveCount(0);
+  await expect(page.locator(".mark-map").first()).toBeVisible();
+});

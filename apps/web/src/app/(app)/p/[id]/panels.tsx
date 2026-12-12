@@ -4,12 +4,14 @@ import type { IDockviewPanelProps } from "dockview-react";
 import dynamic from "next/dynamic";
 import { createContext, use } from "react";
 import { PanelEmpty } from "@/components/PanelEmpty";
+import { Delayed, Spinner } from "@/components/ui/Loading";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { MapPane } from "@/features/map/MapPane";
 import { Inspector } from "@/features/map/panels/Inspector";
 import { Outline } from "@/features/map/panels/Outline";
 import { useMap } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
+import { isBusy } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
 import type { DocModel } from "@/types/docmodel";
@@ -42,8 +44,18 @@ export const usePanels = () => {
 
 export function MapPanel(_: IDockviewPanelProps) {
   const p = usePanels();
-  if (!p.index || !p.graphKey)
+  if (!p.index || !p.graphKey) {
+    // A finished map still on its way from the server: nothing is being built, so say only that it is opening.
+    if (p.paper.graph_version !== null && !isBusy(p.paper) && p.paper.status !== "failed")
+      return (
+        <Delayed>
+          <div className="grid size-full place-items-center bg-page">
+            <Spinner label="Opening the map" />
+          </div>
+        </Delayed>
+      );
     return <Waiting paper={p.paper} onRetry={p.retry} onBuild={p.build} />;
+  }
   return (
     <MapPane
       index={p.index}

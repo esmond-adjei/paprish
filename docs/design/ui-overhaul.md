@@ -1,0 +1,146 @@
+# UI overhaul: principles and plan
+
+Date: 12 December 2026. Status: proposed.
+
+Esmond asked for a UI overhaul so Paprish stops feeling cluttered: accessible controls, pages that load well, features that are easy to use. Zotero was the suggested model. This page records what the current UI does, what the research says, the principles we will design by, and the order of work. The first step is a design system.
+
+## Where we are
+
+Measured on the dev server and in `apps/web/src` on 12 December 2026.
+
+Keep:
+
+- One grey scale with a job per step, one accent, dark mode designed rather than inverted (decision 003).
+- Branch colours used only for the map's meaning (decision 007).
+- Every icon button has an accessible name (0 unnamed on the library and paper pages), a visible focus ring, and reduced motion respected.
+- The map is fully keyboard driven.
+
+Fix:
+
+- **No type scale.** Text sizes are written as raw pixels in components: ten different sizes, 13 px used 71 times, 14 px 54 times, 15 px 17 times. Ten uses are 11 or 12 px, below the 13 px floor decision 003 set.
+- **No shared controls.** There are nine shared components, but no Button, Checkbox, Tabs, Input or Tooltip. Each feature styles its own buttons. Icon buttons come in 36, 32, 28, 20 and 16 px.
+- **Small targets.** On the library page 26 of 66 controls are under 24 by 24 px, the WCAG 2.2 AA minimum. Examples: the 14 px row checkboxes, the 20 px folder toggles, and 21 px tall text links. On a paper page it is 12 of 49.
+- **Stacked chrome.** A paper open in the reader shows four bars before any content: the top bar, a dock tab strip with one tab, the reader toolbar, and the sidebar tabs. That is about 130 px.
+- **The rare action leads.** The library opens with the "Add a paper" form above the papers on every visit, although finding and opening a paper is the frequent job.
+- **Boxes everywhere.** `border-line` appears 59 times. Most groups are separated by a hairline, where spacing or a background step would be quieter.
+- **Loading is text.** Pages show "Opening your library" or "Opening the paper" with no shape of what is coming. Map progress is not shown in the table view.
+
+## What we learned
+
+**Zotero 7.** Three panes: collections, items, and an item pane. The item pane is a stack of collapsible sections with a side rail for jumping between them, and a header that stays when the sections are closed. Plugins add sections instead of new screens. There are two densities, Comfortable (the default, for new users) and Compact. Dark mode was designed for every part. Attachments preview in the pane without opening the reader. The reader opens papers in tabs, with a tab menu you can filter.
+
+**Clutter.** Progressive disclosure (NN/g): show the primary options, put secondary ones one step away. The risk is hiding something experts use often, so frequent actions stay visible. Controls that act on a row or a selection appear on that row or selection, not in a global toolbar.
+
+**Accessibility, WCAG 2.2 AA.**
+
+- Targets are at least 24 by 24 CSS px (2.5.8).
+- A focused control is never fully hidden behind sticky content (2.4.11).
+- Text contrast is 4.5:1.
+- Control boundaries and focus rings are 3:1 (1.4.11).
+
+**Waiting.** Nielsen's limits are 0.1 s (feels instant), 1 s (flow kept), and 10 s (attention lost).
+
+- Under about 1 s, show nothing. Delay any indicator a few hundred milliseconds so it never flashes.
+- From 1 to 10 s, use a skeleton for content with a known layout and an inline spinner for an action.
+- Past 10 s, show determinate progress. A map build qualifies, so name its stage.
+- The perceived speed benefit of skeletons over spinners is contested. Pick by layout, not by belief.
+
+**Tokens.** Design systems layer tokens in three tiers:
+
+- Primitive: the raw scale.
+- Semantic: the role, such as `surface` or `border-interactive`.
+- Component: the button's height.
+
+A theme then changes primitives without touching components. The W3C community group's token format reached a stable 2025.10 release. We do not need its tooling, because CSS variables in Tailwind's `@theme` hold the same tiers with no build step.
+
+**Colour roles.** Radix gives each of its 12 steps one job:
+
+- 1 and 2: app and subtle backgrounds.
+- 3 to 5: element backgrounds at rest, on hover and when pressed or selected.
+- 6 to 8: non-interactive borders, interactive borders, and strong borders and focus.
+- 9 and 10: solid fills and their hover.
+- 11 and 12: low and high contrast text.
+
+Our 11 steps are close, but they lack a pressed or selected background and an interactive border distinct from a divider.
+
+## Principles
+
+1. **The paper is the content.** Chrome recedes. At most one bar per pane, and no bar for a choice that has one option.
+2. **Frequent in view, rare one step away.** Opening, reading and asking stay visible. Adding papers, settings and exports move to a button, a menu or an empty state.
+3. **One way to do a thing, one look for a control.** A button looks and behaves the same in the library, the reader, the map and the chat.
+4. **Every target 24 px or more.** 32 px in toolbars. Every icon button shows a tooltip with its name and shortcut.
+5. **Never leave the user guessing.** Nothing under 1 s, a skeleton or spinner after, and named progress for anything long. Local actions apply at once, and destructive ones offer undo instead of a confirm dialog.
+6. **Space before lines.** Separate with spacing and a background step first, and use a hairline only when those are not enough.
+7. **Calm colour.** Grey chrome. Cobalt for focus, selection and the one primary action in view. Branch hues only for map meaning. Red only for failure and deletion.
+8. **Density is a setting.** Comfortable by default, Compact for large libraries, as in Zotero.
+9. **The keyboard is first class.** Every action is reachable without a mouse, and shortcuts are discoverable in tooltips and menus.
+
+## Plan
+
+### 1. Design system (next)
+
+- **Tokens** in `globals.css`, in three tiers.
+  - Colour roles mapped onto the grey scale, with the missing selected and interactive-border steps added.
+  - A type scale of five or six named steps with 13 px as the floor.
+  - A 4 px spacing scale.
+  - Control heights of 24, 32 and 36 px.
+  - Motion durations, layers (z-index), and a density switch that scales control height and row spacing.
+- **Components** in `src/components/ui/`:
+  - Button (primary, secondary, ghost, danger; three sizes) and IconButton with a built-in Tooltip and Kbd hint.
+  - Input and SearchField, Checkbox with a full-cell hit area, and Tabs or SegmentedControl.
+  - Menu and Dialog, the two that already exist, restyled to the tokens.
+  - Toolbar, collapsible Section (Zotero's item pane), Skeleton, Progress, EmptyState, and Badge for status.
+- **A `/design` page** in the app showing every token and component in both themes and both densities. It is the reference we review against, with no Storybook to maintain.
+- **Guard rails in tests.**
+  - The highlight contrast test grows to cover every text and border token pair.
+  - The layer test rejects raw pixel text sizes and hand-rolled buttons outside `components/ui`.
+- A decision record for the system.
+
+### 2. Library
+
+- Three panes as in Zotero: folders, the table, and an item pane for the selected paper. The item pane holds sections for abstract, map status and progress, folders, highlights and actions.
+- "Add a paper" becomes a toolbar button and a drop zone. The full form shows only in the empty library.
+- Row actions appear on hover and focus. Checkboxes get full-cell hit areas, and a status column shows map progress.
+
+### 3. Paper page
+
+- One top bar carrying the title, the view switch and the active pane's tools.
+- The dock tab strip hides when a single panel is open.
+- Reader sidebar tabs become an icon rail beside sections, like Zotero's side navigation.
+
+### 4. Map, details and chat
+
+- Inspector, Outline and Key move onto the Section and Toolbar components.
+- The chat composer and empty states move onto the shared components.
+
+### 5. Loading and feedback
+
+- Skeletons for the library table and the paper page, with delayed indicators.
+- A quiet notice for background jobs.
+- Undo for deletion.
+
+### 6. Verify
+
+- An automated accessibility scan of every page in the Playwright suite.
+- A keyboard-only walk through each flow.
+- A screenshot review in both themes and both densities.
+
+## Decisions for Esmond before step 1
+
+- **Keep the OpenCode-derived identity, or soften it?** That identity is mono headings, square corners and no shadows. The recommendation is to keep it and fix the system underneath, since the clutter comes from inconsistency rather than the style.
+- **An item pane on the library page?** Recommended. It is the Zotero pattern, and it gives map status and paper actions a home.
+- **Density.** Recommended: Comfortable by default, with Compact in settings.
+
+## Sources
+
+- [Zotero 7: Zotero, redesigned](https://www.zotero.org/blog/zotero-7/)
+- [Zotero forums: redesign beta feedback](https://forums.zotero.org/discussion/111074/)
+- [W3C: What's new in WCAG 2.2](https://w3.org/WAI/standards-guidelines/wcag/new-in-22/)
+- [WebAIM: WCAG 2.2 overview](https://webaim.org/standards/wcag/wcag22)
+- [NN/g: Progressive disclosure](https://nngroup.com/articles/progressive-disclosure/)
+- [NN/g: Skeleton screens](https://nngroup.com/articles/skeleton-screens/)
+- [NN/g: Skeleton screens vs progress bars vs spinners](https://www.nngroup.com/videos/skeleton-screens-vs-progress-bars-vs-spinners/)
+- [Response time thresholds, after Nielsen 1993](https://skill-wiki.github.io/atom/frontend-design/fact-duration-perception-thresholds)
+- [Loading feedback by length of wait](https://builder.aws.com/content/3M2CqltW6KlyigfOOolCKaohj0D/stop-treating-a-spinner-as-a-default-design-loading-feedback-by-how-long-the-wait-is)
+- [Design Tokens Format Module 2025.10](https://www.w3.org/community/reports/design-tokens/CG-FINAL-format-20251028/)
+- [Radix Colors: understanding the scale](https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale)

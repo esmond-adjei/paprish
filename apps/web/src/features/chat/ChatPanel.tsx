@@ -3,12 +3,14 @@
 import { ArrowUp, Square, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { PanelEmpty } from "@/components/PanelEmpty";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatMessage } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { Answer, Question, small } from "./Messages";
+import { Answer, Question } from "./Messages";
 
 const SUGGESTIONS = [
   "What is the main finding?",
@@ -135,16 +137,13 @@ export function ChatPanel({
 
   return (
     <section aria-label="Ask about the paper" className="flex size-full flex-col bg-page">
-      <div className="flex items-center gap-2 border-b border-line py-1 pr-1 pl-4">
-        <p className="min-w-0 flex-1 truncate text-[13px] text-muted">
-          Answers cite the paper. Click a number to see the sentence.
-        </p>
+      <div className="flex h-control-lg shrink-0 items-center gap-1 border-b border-line pr-1 pl-gutter">
+        <h2 className="min-w-0 flex-1 truncate text-caption font-medium text-muted">Ask</h2>
         {Boolean(messages?.length) &&
           (clearing ? (
             <>
-              <button
-                type="button"
-                className={small}
+              <Button
+                variant="danger"
                 onClick={async () => {
                   setClearing(false);
                   try {
@@ -156,20 +155,18 @@ export function ChatPanel({
                 }}
               >
                 Clear all
-              </button>
-              <button type="button" className={small} onClick={() => setClearing(false)}>
+              </Button>
+              <Button variant="ghost" onClick={() => setClearing(false)}>
                 Keep
-              </button>
+              </Button>
             </>
           ) : (
-            <button
-              type="button"
-              className={small}
+            <IconButton
+              icon={Trash2}
+              label="Clear the conversation"
               disabled={busy}
               onClick={() => setClearing(true)}
-            >
-              <Trash2 className="size-4" strokeWidth={1.75} /> Clear
-            </button>
+            />
           ))}
       </div>
 
@@ -180,24 +177,16 @@ export function ChatPanel({
         className="flex-1 overflow-y-auto px-4 py-4"
       >
         {messages?.length === 0 && !busy && (
-          <div className="text-[14px] text-muted">
-            <p>
-              Ask anything about this paper: what a term means, how a result was measured, or what a
-              passage says in plain words. Select text in the PDF and choose Explain to ask about
-              it.
-            </p>
-            <div className="mt-4 flex flex-col items-start gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="border border-line px-3 py-1.5 text-left text-[14px] text-body hover:bg-hover hover:text-ink"
-                  onClick={() => void send(s, null)}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-col items-start gap-2">
+            {SUGGESTIONS.map((s) => (
+              <Button
+                key={s}
+                className="h-auto min-h-control py-1.5 text-left whitespace-normal"
+                onClick={() => void send(s, null)}
+              >
+                {s}
+              </Button>
+            ))}
           </div>
         )}
         {messages?.map((m) =>
@@ -227,7 +216,7 @@ export function ChatPanel({
               onOpenSource={onOpenSource}
             />
           ) : (
-            <p className="mb-5 text-[14px] text-muted" aria-live="polite">
+            <p className="mb-5 text-ui text-muted" aria-live="polite">
               Reading the paper
             </p>
           ))}
@@ -235,61 +224,55 @@ export function ChatPanel({
 
       <form onSubmit={submit} className="border-t border-line p-3">
         {problem && (
-          <p role="alert" className="mb-2 text-[13px] text-ink">
+          <p role="alert" className="mb-2 text-caption text-ink">
             {problem}
           </p>
         )}
         {context && (
           <div className="mb-2 flex items-start gap-2 border-l-2 border-accent bg-surface py-1.5 pr-1 pl-2.5">
-            <p className="line-clamp-2 min-w-0 flex-1 text-[13px] text-body">
+            <p className="line-clamp-2 min-w-0 flex-1 text-caption text-body">
               <span className="text-muted">
                 {context.kind === "topic" ? "About the topic: " : "About: "}
               </span>
               {context.label}
             </p>
-            <button
-              type="button"
-              aria-label="Do not ask about this"
-              className="flex size-6 shrink-0 items-center justify-center text-icon hover:bg-hover hover:text-ink"
+            <IconButton
+              icon={X}
+              size="sm"
+              label="Do not ask about this"
               onClick={() => setContext(null)}
-            >
-              <X className="size-4" strokeWidth={1.75} />
-            </button>
+            />
           </div>
         )}
-        <div className="flex items-end gap-2 border border-line-strong bg-surface focus-within:border-accent">
+        <div className="flex items-end gap-2 border border-edge bg-surface focus-within:border-accent">
           <textarea
             ref={input}
             value={draft}
             rows={2}
             aria-label="Your question"
             placeholder={context ? "What would you like to know about it?" : "Ask about the paper"}
-            className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] text-ink outline-none placeholder:text-muted"
+            className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-reading text-ink outline-none placeholder:text-muted"
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
             }}
           />
           {busy ? (
-            <button
-              type="button"
-              aria-label="Stop the answer"
-              title="Stop"
-              className="m-1.5 flex size-8 items-center justify-center bg-ink text-page"
+            <IconButton
+              icon={Square}
+              label="Stop the answer"
+              className="m-1.5"
               onClick={() => stop.current?.abort()}
-            >
-              <Square className="size-3.5" fill="currentColor" />
-            </button>
+            />
           ) : (
-            <button
+            <IconButton
+              icon={ArrowUp}
               type="submit"
-              aria-label="Ask"
-              title="Ask (Enter)"
+              label="Ask"
+              shortcut="Enter"
               disabled={!draft.trim()}
-              className="m-1.5 flex size-8 items-center justify-center bg-accent text-white disabled:bg-hover disabled:text-muted"
-            >
-              <ArrowUp className="size-4" strokeWidth={2} />
-            </button>
+              className="m-1.5 bg-accent! text-on-accent! hover:bg-accent-hover!"
+            />
           )}
         </div>
       </form>

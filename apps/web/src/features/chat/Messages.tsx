@@ -4,6 +4,7 @@ import { ChevronRight, NotebookPen } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
+import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
 import { useAsk } from "@/stores/ask";
 import type { DocModel } from "@/types/docmodel";
@@ -12,18 +13,15 @@ import type { SourceSpan } from "@/types/papergraph";
 import { BEYOND, blocksOf, noteText, type Piece, sourcesOf } from "./answer";
 import { SourceCard } from "./SourceCard";
 
-export const small =
-  "flex h-7 items-center gap-1.5 px-2 text-[13px] text-muted hover:bg-hover hover:text-ink";
-
 export function Question({ message }: { message: ChatMessage }) {
   return (
     <div className="mb-4 ml-auto w-fit max-w-[85%] border border-line bg-surface px-3 py-2">
       {message.context && (
-        <p className="quote mb-1.5 line-clamp-3 border-l-2 border-line-strong pl-2 text-[13px] text-muted">
+        <p className="quote mb-1.5 line-clamp-3 border-l-2 border-line-strong pl-2 text-caption text-muted">
           {message.context}
         </p>
       )}
-      <p className="text-[15px] whitespace-pre-wrap text-ink">{message.content}</p>
+      <p className="text-reading whitespace-pre-wrap text-ink">{message.content}</p>
     </div>
   );
 }
@@ -90,7 +88,7 @@ export function Answer({
   };
 
   return (
-    <div className="mb-5 text-[15px] leading-relaxed text-body" data-testid="answer">
+    <div className="mb-5 text-reading leading-relaxed text-body" data-testid="answer">
       {thinking && <Thinking text={thinking} live={live && !text} />}
       {blocks.map((b, bi) => {
         const key = `${bi}-${b.items.length}`;
@@ -108,7 +106,7 @@ export function Answer({
           return (
             <p
               key={key}
-              className="mb-3 border-l-2 border-dashed border-line-strong pl-3 text-[14px] text-muted"
+              className="mb-3 border-l-2 border-dashed border-line-strong pl-3 text-ui text-muted"
             >
               <span className="text-ink">{BEYOND}</span>
               {(b.items[0] ?? []).map((p, pi) =>
@@ -123,11 +121,15 @@ export function Answer({
         );
       })}
       {saved !== undefined && (
-        <div className="flex items-center gap-2 text-[13px] text-muted">
+        <div className="flex items-center gap-2 text-caption text-muted">
           {first && !kept && (
-            <button type="button" className={`${small} -ml-2`} onClick={keep}>
-              <NotebookPen className="size-4" strokeWidth={1.75} /> Keep as note
-            </button>
+            <IconButton
+              icon={NotebookPen}
+              size="sm"
+              label="Keep as note"
+              className="-ml-1"
+              onClick={keep}
+            />
           )}
           {kept && <span role="status">{kept}</span>}
           {saved.length === 0 && <span>No sentence of the paper cited.</span>}
@@ -213,7 +215,6 @@ export function Cite({
           page={source.page}
           section={section}
           at={at}
-          canOpen={Boolean(onOpen)}
           onEnter={() => timer.current && clearTimeout(timer.current)}
           onLeave={() => later(hide, HIDE_MS)}
         />
@@ -238,7 +239,7 @@ export function Thinking({ text, live }: { text: string; live: boolean }) {
       <button
         type="button"
         aria-expanded={open}
-        className="-ml-1 flex items-center gap-1 px-1 text-[13px] text-muted hover:text-ink"
+        className="-ml-1 flex h-control-sm items-center gap-1 px-1 text-caption text-muted hover:text-ink"
         onClick={() => setOpen((o) => !o)}
       >
         <ChevronRight
@@ -252,7 +253,8 @@ export function Thinking({ text, live }: { text: string; live: boolean }) {
       {open && (
         <div
           ref={body}
-          className="mt-1 max-h-60 overflow-y-auto border-l-2 border-line pl-3 text-[13px] leading-relaxed whitespace-pre-wrap text-muted"
+          data-presence="open"
+          className="mt-1 max-h-60 overflow-y-auto border-l-2 border-line pl-3 text-caption leading-relaxed whitespace-pre-wrap text-muted"
         >
           <MathText text={text.trim()} />
         </div>

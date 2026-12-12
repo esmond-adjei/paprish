@@ -10,7 +10,6 @@ export function SourceCard({
   page,
   section,
   at,
-  canOpen,
   onEnter,
   onLeave,
 }: {
@@ -20,7 +19,6 @@ export function SourceCard({
   page: number;
   section?: string | null;
   at: Point;
-  canOpen: boolean;
   onEnter: () => void;
   onLeave: () => void;
 }) {
@@ -35,16 +33,13 @@ export function SourceCard({
       onPointerLeave={onLeave}
     >
       <div className="px-4 py-3">
-        <p className="text-[12px] text-muted">
+        <p className="text-caption text-muted">
           Source {cite}, page {page}
           {section ? `, ${section}` : ""}
         </p>
-        <blockquote className="mt-2 line-clamp-[10] font-serif text-[15px] leading-relaxed text-ink">
+        <blockquote className="mt-2 line-clamp-[10] font-serif text-reading leading-relaxed text-ink">
           “{quote}”
         </blockquote>
-        {canOpen && (
-          <p className="mt-2 text-[12px] text-muted">Click the number to see it in the PDF.</p>
-        )}
       </div>
     </Floating>
   );

@@ -1,6 +1,15 @@
+import re
 from dataclasses import dataclass, field
 
 from papergraph import DocModel, Sentence, SourceSpan
+
+SENTENCE_ID = re.compile(r"\[?\s*s0*(\d+)\s*\]?", re.IGNORECASE)
+
+
+def sentence_id(raw: str) -> str:
+    """Writes a model's sentence id as the document does: "[s42]" and "S0042" become "s0042"."""
+    m = SENTENCE_ID.fullmatch(raw.strip())
+    return f"s{int(m.group(1)):04d}" if m else raw.strip()
 
 
 @dataclass
@@ -18,7 +27,7 @@ class Spans:
     def valid(self, ids: list[str]) -> list[str]:
         seen: list[str] = []
         for sid in ids:
-            sid = sid.strip().strip("[]")
+            sid = sentence_id(sid)
             if sid in self.by_id and sid not in seen:
                 seen.append(sid)
         return sorted(seen, key=self.order.__getitem__)

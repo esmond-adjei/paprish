@@ -280,7 +280,8 @@ function Bridge({ index, layout, scene, palette, insets, fly, framing }: StagePr
       const p = toLayout(clientX, clientY);
       for (const b of live.current.scene.badges) {
         const c = engine.badgeAt(b.id);
-        if (c && Math.hypot(c[0] - p.x, c[1] - p.y) <= b.r + 3 / cam.zoom)
+        const slack = 3 / cam.zoom;
+        if (c && Math.abs(c[0] - p.x) <= b.hw + slack && Math.abs(c[1] - p.y) <= b.r + slack)
           return { id: b.id, badge: true };
       }
       const near = tierOf(cam.zoom) === "far" ? PICK_PX / cam.zoom : 0;

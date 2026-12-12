@@ -76,8 +76,8 @@ void main() {
   vec4 col = vec4(0.0);
 
   if (kind > 1.5) {
-    float r = vInner.x * 0.5;
-    float dc = length(c) - r;
+    float r = vInner.y * 0.5;
+    float dc = sdRound(c, vInner * 0.5, r);
     float bw = max(1.6 * uZoom, 1.2);
     col = vec4(dc > -bw ? vStroke : vFill.rgb, 1.0 - smoothstep(-0.7, 0.7, dc));
   } else if (kind > 0.5) {

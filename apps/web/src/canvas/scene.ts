@@ -3,6 +3,7 @@ import { isUnverified } from "@/lib/graph";
 import type { Edge } from "@/types/papergraph";
 import { ROLES } from "@/views/mind/style";
 import type { Note, Placed, ViewLayout } from "@/views/types";
+import { textWidth } from "./engine/text";
 import { branchKey, type Palette } from "./palette";
 
 export type NodeKind = "box" | "underline";
@@ -35,6 +36,9 @@ export interface Badge {
   x: number;
   y: number;
   r: number;
+  /** Half the width: the radius for one or two digits, wider as a pill for more. */
+  hw: number;
+  size: number;
   label: string;
   colour: string;
   alpha: number;
@@ -122,10 +126,16 @@ export function inAnchor(p: Placed): [number, number] {
   return p.role === "sub" ? [x, p.y + p.h] : [x, p.y + p.h / 2];
 }
 
-export function badgeCentre(p: Placed): [number, number] {
+export function badgeCentre(p: Placed, hw = BADGE_R): [number, number] {
   const side = p.side === 0 ? 1 : p.side;
   const [x, y] = outAnchor(p, side);
-  return [x + side * (BADGE_R + 3), y];
+  return [x + side * (hw + 3), y];
+}
+
+/** Badge label size and half width; counts past two digits widen into a pill. */
+export function badgeShape(label: string): { size: number; hw: number } {
+  const size = label.length > 2 ? 10 : 11.5;
+  return { size, hw: Math.max(BADGE_R, (textWidth("mono", size, label) + 12) / 2) };
 }
 
 function pathToPivot(layout: ViewLayout, id: string): string[] {
@@ -187,13 +197,17 @@ export function buildScene(input: SceneInput): Scene {
     const showCollapse =
       rect.kids > 0 && expanded.has(rect.id) && (isSel || rect.id === hovered) && !central;
     if (rect.hiddenChildren > 0 || showCollapse) {
-      const [x, y] = badgeCentre(rect);
+      const label = rect.hiddenChildren > 0 ? String(rect.hiddenChildren) : "−";
+      const { size, hw } = badgeShape(label);
+      const [x, y] = badgeCentre(rect, hw);
       badges.push({
         id: rect.id,
         x,
         y,
         r: BADGE_R,
-        label: rect.hiddenChildren > 0 ? String(rect.hiddenChildren) : "−",
+        hw,
+        size,
+        label,
         colour: central ? p.ink : colour.line,
         alpha: dim(rect.id),
       });

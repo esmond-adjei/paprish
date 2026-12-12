@@ -36,6 +36,7 @@ export class Engine {
   private rects = new Float32Array(0);
   private lastView = "";
   private textDirty = true;
+  private badgeWidth = new Map<string, number>();
 
   constructor(onTextSynced: () => void) {
     this.group.add(this.rules.lines, this.ribbons.mesh, this.nodeMesh.mesh, this.relations.lines);
@@ -66,6 +67,7 @@ export class Engine {
       this.tweenStart = animate ? now : -1;
     }
     this.scene = scene;
+    this.badgeWidth = new Map(scene.badges.map((b) => [b.id, b.hw]));
     this.nodeMesh.setStyles(scene.nodes, scene.badges);
     this.rules.set(scene.rules);
     this.relations.lines.renderOrder = scene.relationsBehind ? 1.5 : 3;
@@ -82,7 +84,7 @@ export class Engine {
   /** Badge centre for a node in layout space, following any running tween. */
   badgeAt(id: string): [number, number] | null {
     const r = this.current.get(id);
-    return r ? badgeCentre(r) : null;
+    return r ? badgeCentre(r, this.badgeWidth.get(id)) : null;
   }
 
   /** Advances transitions and refreshes view-dependent state. Returns true while still animating. */
@@ -178,7 +180,7 @@ export class Engine {
       key: `badge:${b.id}`,
       font: "mono",
       text: b.label,
-      size: b.label.length > 2 ? 9 : 11.5,
+      size: b.size,
       lineHeight: 1,
       align: "center",
       color: b.colour,
@@ -203,7 +205,7 @@ export class Engine {
     });
     badges.forEach((b, j) => {
       const [x, y] = this.badgeAt(b.id) ?? [b.x, b.y];
-      this.rects.set([x - b.r, y - b.r, b.r * 2, b.r * 2], (nodes.length + j) * 4);
+      this.rects.set([x - b.hw, y - b.r, b.hw * 2, b.r * 2], (nodes.length + j) * 4);
     });
     this.nodeMesh.setRects(this.rects, n);
     this.ribbons.set(this.scene.ribbons, this.rectOf);

@@ -12,6 +12,7 @@ from papergraph import (
     BBox,
     PaperStatus,
     ZoteroCollection,
+    ZoteroFolder,
     ZoteroImport,
     ZoteroImportResult,
     ZoteroStatus,
@@ -24,6 +25,8 @@ from paprish_pipeline.pdf import PdfError, page_info
 log = structlog.get_logger()
 
 router = APIRouter(tags=["zotero"])
+
+FOLDER_SETTING = "zotero_dir"
 
 # Zotero's eight annotation colours, mapped to the reader's highlighter set.
 _COLOURS = {
@@ -94,16 +97,38 @@ def _get_library(request: Request) -> Library:
     return library
 
 
+async def folder(library: Library) -> Path:
+    """The folder chosen in settings, else the configured default."""
+    chosen = await library.store.setting(FOLDER_SETTING)
+    return Path(chosen) if chosen else get_settings().zotero_dir
+
+
+def as_folder(raw: str) -> Path:
+    """Takes the data folder or its zotero.sqlite, with ~ for home, and refuses one without a library."""
+    path = Path(raw.strip()).expanduser()
+    if path.name == "zotero.sqlite":
+        path = path.parent
+    path = path.resolve()
+    if not (path / "zotero.sqlite").is_file():
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"No Zotero library at {path}. Choose the folder that holds zotero.sqlite.",
+        )
+    return path
+
+
 async def zotero_status(library: Library, zotero_dir: Path) -> ZoteroStatus:
+    default = str(get_settings().zotero_dir)
     try:
         collections, items = await asyncio.to_thread(z.read_library, zotero_dir)
     except z.ZoteroError as exc:
-        return ZoteroStatus(found=False, path=str(zotero_dir), error=str(exc))
+        return ZoteroStatus(found=False, path=str(zotero_dir), default_path=default, error=str(exc))
     known = await library.store.zotero_keys()
     with_pdf = [i for i in items if i.pdf]
     return ZoteroStatus(
         found=True,
         path=str(zotero_dir),
+        default_path=default,
         collections=[ZoteroCollection(key=c.key, name=c.name, items=c.items, with_pdf=c.with_pdf) for c in collections],
         with_pdf=len(with_pdf),
         without_pdf=len(items) - len(with_pdf),
@@ -171,9 +196,27 @@ async def import_items(library: Library, zotero_dir: Path, request: ZoteroImport
 
 @router.get("/zotero")
 async def get_zotero(request: Request) -> ZoteroStatus:
-    return await zotero_status(_get_library(request), get_settings().zotero_dir)
+    library = _get_library(request)
+    return await zotero_status(library, await folder(library))
+
+
+@router.put("/zotero/folder")
+async def put_zotero_folder(request: Request, body: ZoteroFolder) -> ZoteroStatus:
+    library = _get_library(request)
+    path = await asyncio.to_thread(as_folder, body.path)
+    await library.store.put_setting(FOLDER_SETTING, str(path))
+    return await zotero_status(library, path)
+
+
+@router.delete("/zotero/folder")
+async def reset_zotero_folder(request: Request) -> ZoteroStatus:
+    """Goes back to the configured default folder."""
+    library = _get_library(request)
+    await library.store.delete_setting(FOLDER_SETTING)
+    return await zotero_status(library, get_settings().zotero_dir)
 
 
 @router.post("/zotero/import")
 async def post_zotero_import(request: Request, body: ZoteroImport) -> ZoteroImportResult:
-    return await import_items(_get_library(request), get_settings().zotero_dir, body)
+    library = _get_library(request)
+    return await import_items(library, await folder(library), body)

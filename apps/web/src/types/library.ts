@@ -24,6 +24,7 @@ export interface LibraryContract {
   model_update: ModelUpdate;
   auto_map_update: AutoMapUpdate;
   zotero_status: ZoteroStatus;
+  zotero_folder: ZoteroFolder;
   zotero_import: ZoteroImport;
   zotero_result: ZoteroImportResult;
   build: BuildRequest;
@@ -268,6 +269,10 @@ export interface AutoMapUpdate {
 export interface ZoteroStatus {
   found: boolean;
   path: string;
+  /**
+   * Where Paprish looks when no folder is chosen
+   */
+  default_path?: string;
   error?: string | null;
   collections?: ZoteroCollection[];
   /**
@@ -292,6 +297,16 @@ export interface ZoteroCollection {
   name: string;
   items: number;
   with_pdf: number;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ZoteroFolder".
+ */
+export interface ZoteroFolder {
+  /**
+   * Zotero's data folder, the one holding zotero.sqlite
+   */
+  path: string;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

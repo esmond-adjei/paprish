@@ -156,6 +156,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     zotero: {
       found: true,
       path: "/home/me/Zotero",
+      default_path: "/home/me/Zotero",
       collections: [
         { key: "C1", name: "Networks", items: 65, with_pdf: 8 },
         { key: "C2", name: "CSPs", items: 5, with_pdf: 4 },
@@ -197,6 +198,23 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       return json(api.status);
     }
     if (pathname === "/zotero") return json(api.zotero);
+    if (pathname === "/zotero/folder") {
+      if (req.method() === "DELETE") {
+        api.zotero = { ...api.zotero, path: api.zotero.default_path ?? "", found: true };
+        return json(api.zotero);
+      }
+      const path: string = req.postDataJSON().path;
+      if (!path.includes("Zotero"))
+        return route.fulfill({
+          status: 422,
+          contentType: "application/json",
+          body: JSON.stringify({
+            detail: `No Zotero library at ${path}. Choose the folder that holds zotero.sqlite.`,
+          }),
+        });
+      api.zotero = { ...api.zotero, path, found: true, with_pdf: 3 };
+      return json(api.zotero);
+    }
     if (pathname === "/zotero/import") {
       const body: ZoteroImport = req.postDataJSON();
       api.imports.push(body);

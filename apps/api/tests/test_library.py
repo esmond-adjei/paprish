@@ -417,6 +417,36 @@ def test_zotero_missing_is_reported(
     assert client.post("/zotero/import", json={}).status_code == 422
 
 
+def test_the_zotero_folder_can_be_chosen_changed_and_reset(
+    client: TestClient, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        zotero_routes, "get_settings", lambda: settings.model_copy(update={"zotero_dir": tmp_path / "none"})
+    )
+    first = make_zotero(tmp_path / "First", [{"title": "One", "pdf": make_pdf(["One."])}])
+    second = make_zotero(
+        tmp_path / "Second",
+        [{"title": "Two", "pdf": make_pdf(["Two."])}, {"title": "Three", "pdf": make_pdf(["Three."])}],
+    )
+    assert client.get("/zotero").json()["found"] is False
+
+    chosen = client.put("/zotero/folder", json={"path": str(first / "zotero.sqlite")}).json()
+    assert (chosen["found"], chosen["path"], chosen["with_pdf"]) == (True, str(first.resolve()), 1)
+    assert chosen["default_path"] == str(tmp_path / "none")
+
+    assert client.put("/zotero/folder", json={"path": str(second)}).json()["with_pdf"] == 2
+    assert client.get("/zotero").json()["path"] == str(second.resolve())
+    assert client.post("/zotero/import", json={}).json()["added"] == 2
+
+    refused = client.put("/zotero/folder", json={"path": str(tmp_path / "typo")})
+    assert refused.status_code == 422
+    assert "zotero.sqlite" in refused.json()["detail"]
+    assert client.get("/zotero").json()["path"] == str(second.resolve())
+
+    assert client.delete("/zotero/folder").json()["path"] == str(tmp_path / "none")
+    assert client.get("/zotero").json()["found"] is False
+
+
 def _events(text: str) -> list[dict[str, Any]]:
     return [json.loads(line[5:]) for line in text.splitlines() if line.startswith("data:")]
 

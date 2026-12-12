@@ -131,6 +131,30 @@ test("settings choose the model and say what is not running", async ({ page }) =
   await expect(auto).toBeChecked();
 });
 
+test("the Zotero folder can be changed, is checked, and can go back to the default", async ({
+  page,
+}) => {
+  await fakeApi(page, []);
+  await page.goto("/settings#zotero");
+  const zotero = page.getByTestId("zotero");
+  await expect(zotero).toContainText("/home/me/Zotero");
+  await expect(zotero.getByRole("button", { name: "Use the default" })).toHaveCount(0);
+
+  await zotero.getByRole("button", { name: "Change" }).click();
+  await zotero.getByLabel("Library folder").fill("/mnt/typo");
+  await zotero.getByRole("button", { name: "Use this folder" }).click();
+  await expect(zotero.getByRole("alert")).toContainText("zotero.sqlite");
+
+  await zotero.getByLabel("Library folder").fill("/mnt/work/Zotero");
+  await zotero.getByRole("button", { name: "Use this folder" }).click();
+  await expect(zotero).toContainText("/mnt/work/Zotero");
+  await expect(zotero).toContainText("3 papers with a PDF");
+
+  await zotero.getByRole("button", { name: "Use the default" }).click();
+  await expect(zotero).toContainText("/home/me/Zotero");
+  await expect(zotero.getByRole("button", { name: "Use the default" })).toHaveCount(0);
+});
+
 test("a Zotero collection imports from settings and can be filtered in the library", async ({
   page,
 }) => {

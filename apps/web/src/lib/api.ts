@@ -125,6 +125,8 @@ export const api = {
   ask: (id: string, body: ChatAsk, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
     stream(`${paper(id)}/chat`, { ...json("POST", body), signal }, onEvent),
   zotero: () => call<ZoteroStatus>("/zotero"),
+  setZoteroFolder: (path: string) => call<ZoteroStatus>("/zotero/folder", json("PUT", { path })),
+  resetZoteroFolder: () => call<ZoteroStatus>("/zotero/folder", { method: "DELETE" }),
   importZotero: (body: ZoteroImport) =>
     call<ZoteroImportResult>("/zotero/import", json("POST", body)),
 };

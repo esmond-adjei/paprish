@@ -259,6 +259,9 @@ class Store:
             value,
         )
 
+    async def delete_setting(self, key: str) -> None:
+        await self.pool.execute("delete from settings where key = $1", key)
+
     def _annotation(self, row: asyncpg.Record) -> Annotation:
         return Annotation.model_validate(dict(row))
 

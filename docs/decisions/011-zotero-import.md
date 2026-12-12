@@ -6,7 +6,7 @@ Esmond asked to connect to the Zotero database and load that library into Papris
 
 ## How we connect
 
-We read a copy of `zotero.sqlite` and the `storage` folder in Zotero's data folder (`~/Zotero`, or `PAPRISH_ZOTERO_DIR`).
+We read a copy of `zotero.sqlite` and the `storage` folder in Zotero's data folder: the one chosen in Settings, else `PAPRISH_ZOTERO_DIR`, else `~/Zotero`. A chosen folder is checked for `zotero.sqlite` before it is saved, and can be changed or reset at any time.
 
 - It works whether Zotero is open or closed, and needs no setting in Zotero. The local API of Zotero 7 is off by default (it answered "Local API is not enabled" on this machine), and turning it on is a change in the user's own app.
 - Zotero locks its database while it runs, so we copy the file (and its `-wal` file, if any) to a temporary folder and read the copy.

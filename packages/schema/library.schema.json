@@ -1003,6 +1003,23 @@
       "title": "ZoteroCollection",
       "type": "object"
     },
+    "ZoteroFolder": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Zotero's data folder, the one holding zotero.sqlite",
+          "maxLength": 4096,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "ZoteroFolder",
+      "type": "object"
+    },
     "ZoteroImport": {
       "additionalProperties": false,
       "properties": {
@@ -1071,6 +1088,12 @@
         },
         "path": {
           "title": "Path",
+          "type": "string"
+        },
+        "default_path": {
+          "default": "",
+          "description": "Where Paprish looks when no folder is chosen",
+          "title": "Default Path",
           "type": "string"
         },
         "error": {
@@ -1163,6 +1186,9 @@
     "zotero_status": {
       "$ref": "#/$defs/ZoteroStatus"
     },
+    "zotero_folder": {
+      "$ref": "#/$defs/ZoteroFolder"
+    },
     "zotero_import": {
       "$ref": "#/$defs/ZoteroImport"
     },
@@ -1197,6 +1223,7 @@
     "model_update",
     "auto_map_update",
     "zotero_status",
+    "zotero_folder",
     "zotero_import",
     "zotero_result",
     "build",

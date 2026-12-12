@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { api, explain } from "@/lib/api";
 import type { ZoteroImportResult, ZoteroStatus } from "@/types/library";
-import { primaryButton } from "@/ui/Dialog";
+import { button, field, primaryButton } from "@/ui/Dialog";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,14 +39,21 @@ export function ZoteroImport() {
 
   if (problem && !status) return <p className="text-[14px] text-muted">{problem}</p>;
   if (!status) return <p className="text-[14px] text-muted">Looking for your Zotero library</p>;
+  const folder = (
+    <Folder
+      status={status}
+      onChange={(next) => {
+        setStatus(next);
+        setResult(null);
+        setChosen(new Set());
+      }}
+    />
+  );
   if (!status.found)
     return (
-      <p className="text-[14px] text-body" data-testid="zotero">
-        No Zotero library found at <code className="font-mono text-[13px]">{status.path}</code>. If
-        yours is elsewhere, set <code className="font-mono text-[13px]">PAPRISH_ZOTERO_DIR</code> in
-        the <code className="font-mono text-[13px]">.env</code> file to its data folder and restart
-        Paprish.
-      </p>
+      <div className="text-[14px] text-body" data-testid="zotero">
+        {folder}
+      </div>
     );
 
   const collections = status.collections ?? [];
@@ -74,9 +81,9 @@ export function ZoteroImport() {
 
   return (
     <div className="text-[14px] text-body" data-testid="zotero">
-      <p>
-        Your library at <code className="font-mono text-[13px]">{status.path}</code> has{" "}
-        {plural(status.with_pdf ?? 0, "paper")} with a PDF
+      {folder}
+      <p className="mt-3">
+        Your library has {plural(status.with_pdf ?? 0, "paper")} with a PDF
         {status.imported ? `, ${status.imported} of them already here` : ""}. Paprish reads a copy
         and never changes Zotero. Importing again only adds what is new.
       </p>
@@ -156,5 +163,124 @@ export function ZoteroImport() {
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/** Where Paprish reads Zotero from; any folder holding zotero.sqlite can be chosen, changed or reset. */
+function Folder({
+  status,
+  onChange,
+}: {
+  status: ZoteroStatus;
+  onChange: (next: ZoteroStatus) => void;
+}) {
+  const [editing, setEditing] = useState(!status.found);
+  const [draft, setDraft] = useState(status.path);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const custom = Boolean(status.default_path) && status.path !== status.default_path;
+
+  const apply = async (next: Promise<ZoteroStatus>) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const s = await next;
+      onChange(s);
+      setDraft(s.path);
+      setEditing(!s.found);
+    } catch (e) {
+      setProblem(explain(e));
+    }
+    setBusy(false);
+  };
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (draft.trim()) void apply(api.setZoteroFolder(draft));
+  };
+
+  if (!editing)
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-muted">Library folder</span>
+        <code className="min-w-0 font-mono text-[13px] break-all text-ink">{status.path}</code>
+        <span className="ml-auto flex gap-2">
+          {custom && (
+            <button
+              type="button"
+              className={button}
+              disabled={busy}
+              onClick={() => void apply(api.resetZoteroFolder())}
+            >
+              Use the default
+            </button>
+          )}
+          <button type="button" className={button} onClick={() => setEditing(true)}>
+            Change
+          </button>
+        </span>
+        {problem && (
+          <p role="alert" className="w-full text-ink">
+            {problem}
+          </p>
+        )}
+      </div>
+    );
+
+  return (
+    <form onSubmit={save}>
+      {!status.found && (
+        <p className="mb-2">
+          No Zotero library found at{" "}
+          <code className="font-mono text-[13px] break-all">{status.path}</code>. Choose the folder
+          that holds <code className="font-mono text-[13px]">zotero.sqlite</code>; in Zotero it is
+          shown under Settings, Advanced, Files and Folders, Data Directory Location.
+        </p>
+      )}
+      <label htmlFor="zotero-folder" className="mb-1 block text-muted">
+        Library folder
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id="zotero-folder"
+          className={`${field} min-w-64 flex-1 font-mono text-[13px]`}
+          value={draft}
+          spellCheck={false}
+          autoComplete="off"
+          placeholder={status.default_path || "~/Zotero"}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button type="submit" className={primaryButton} disabled={busy || !draft.trim()}>
+          {busy ? "Checking" : "Use this folder"}
+        </button>
+        {status.found && (
+          <button
+            type="button"
+            className={button}
+            onClick={() => {
+              setEditing(false);
+              setDraft(status.path);
+              setProblem(null);
+            }}
+          >
+            Cancel
+          </button>
+        )}
+        {!status.found && custom && (
+          <button
+            type="button"
+            className={button}
+            disabled={busy}
+            onClick={() => void apply(api.resetZoteroFolder())}
+          >
+            Use the default
+          </button>
+        )}
+      </div>
+      {problem && (
+        <p role="alert" className="mt-2 text-ink">
+          {problem}
+        </p>
+      )}
+    </form>
   );
 }

@@ -138,11 +138,16 @@ class ZoteroCollection(Strict):
 class ZoteroStatus(Strict):
     found: bool
     path: str
+    default_path: str = Field(default="", description="Where Paprish looks when no folder is chosen")
     error: str | None = None
     collections: list[ZoteroCollection] = Field(default_factory=list)
     with_pdf: int = Field(default=0, description="Items with a PDF that can be imported")
     without_pdf: int = 0
     imported: int = Field(default=0, description="Items already in the library")
+
+
+class ZoteroFolder(Strict):
+    path: str = Field(min_length=1, max_length=4096, description="Zotero's data folder, the one holding zotero.sqlite")
 
 
 class ZoteroImport(Strict):
@@ -216,6 +221,7 @@ class LibraryContract(Strict):
     model_update: ModelUpdate
     auto_map_update: AutoMapUpdate
     zotero_status: ZoteroStatus
+    zotero_folder: ZoteroFolder
     zotero_import: ZoteroImport
     zotero_result: ZoteroImportResult
     build: BuildRequest

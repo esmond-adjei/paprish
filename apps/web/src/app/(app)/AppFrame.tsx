@@ -6,7 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { TabActionsSlot } from "@/components/TabActions";
 import { ThemeButton } from "@/components/ThemeButton";
+import { Notices } from "@/components/ui/Notices";
 import { TabBar, type TabItem } from "@/components/ui/TabBar";
+import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
 import { savedDensity, useDensity } from "@/stores/density";
 import { useTabs } from "@/stores/tabs";
@@ -17,6 +19,7 @@ const SETTINGS = "/settings";
 /** The window: a bar with the library tab, open papers and the open tab's actions, above the page. */
 export function AppFrame({ children }: { children: ReactNode }) {
   useTheme();
+  useJobNotices();
   const path = usePathname();
   const router = useRouter();
   const papers = useTabs((s) => s.papers);
@@ -70,6 +73,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <TabActionsSlot value={slot}>
         <div className="min-h-0 flex-1">{children}</div>
       </TabActionsSlot>
+      <Notices />
     </div>
   );
 }

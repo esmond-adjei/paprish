@@ -44,7 +44,7 @@ test("added PDFs show at once and stay in the library", async ({ page }) => {
 });
 
 test("papers can be found, renamed, stopped, retried and deleted", async ({ page }) => {
-  await fakeApi(page, [
+  const api = await fakeApi(page, [
     paper(),
     paper({ id: "p2", title: "Other", authors: ["Grace Hopper"] }),
     paper({ id: "p3", title: "Broken", has_document: false, status: "failed", error: "Stopped" }),
@@ -72,12 +72,28 @@ test("papers can be found, renamed, stopped, retried and deleted", async ({ page
   await details.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("progressbar")).toBeVisible();
 
+  const notices = page.getByRole("region", { name: "Notices" });
   await act(page, "Better name", "Delete");
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(rows(page)).toHaveCount(2);
+  await notices.getByRole("button", { name: "Undo" }).click();
   await expect(rows(page)).toHaveCount(3);
   await act(page, "Better name", "Delete");
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(notices).toContainText("Deleted Better name");
+  await notices.getByRole("button", { name: "Dismiss" }).click();
+  await expect.poll(() => api.calls.filter((c) => c.startsWith("DELETE"))).toHaveLength(1);
   await expect(rows(page)).toHaveCount(2);
+});
+
+test("a map that finishes elsewhere says so and opens from the notice", async ({ page }) => {
+  const api = await fakeApi(page, [paper({ id: "m", title: "Slow map", status: "extracting" })]);
+  await page.goto("/settings");
+  await page.waitForTimeout(500);
+  const p = api.papers[0];
+  if (p) Object.assign(p, { status: "ready" });
+  const notices = page.getByRole("region", { name: "Notices" });
+  await expect(notices).toContainText("Map ready: Slow map");
+  await notices.getByRole("button", { name: "Open" }).click();
+  await expect(page).toHaveURL(/\/p\/m$/);
 });
 
 test("maps are built on request, one paper or several", async ({ page }) => {

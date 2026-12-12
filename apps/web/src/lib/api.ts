@@ -107,7 +107,8 @@ export const api = {
     call<string[]>("/folders", json("PATCH", { path, to })),
   deleteFolder: (path: string) =>
     call<string[]>(`/folders?${new URLSearchParams({ path })}`, { method: "DELETE" }),
-  remove: (id: string) => call<void>(paper(id), { method: "DELETE" }),
+  /** keepalive lets a delete still go out while the page is closing. */
+  remove: (id: string, keepalive = false) => call<void>(paper(id), { method: "DELETE", keepalive }),
   retry: (id: string) => call<PaperCreated>(`${paper(id)}/retry`, { method: "POST" }),
   buildMap: (id: string) => call<PaperCreated>(`${paper(id)}/extract`, { method: "POST" }),
   buildMaps: (ids: string[]) => call<PaperRecord[]>("/papers/build", json("POST", { ids })),

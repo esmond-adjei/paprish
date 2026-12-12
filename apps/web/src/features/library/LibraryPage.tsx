@@ -2,18 +2,19 @@
 
 import { FileDown, FolderInput, List, Settings, Sparkles, Table, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TabActions } from "@/components/TabActions";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
-import { Loading, Skeleton } from "@/components/ui/Loading";
+import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { Presence } from "@/components/ui/Presence";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { usePoll } from "@/hooks/usePoll";
 import { api, explain, isBusy, needsMap } from "@/lib/api";
+import { useTrash } from "@/stores/trash";
 import type { PaperRecord } from "@/types/library";
 import { AddPapers } from "./AddPapers";
 import { Folders } from "./Folders";
@@ -106,15 +107,20 @@ export function LibraryPage() {
     localStorage.setItem(LISTING_KEY, l);
   };
 
-  const all = papers.data ?? [];
+  const hidden = useTrash((s) => s.hidden);
+  const all = useMemo(
+    () => (papers.data ?? []).filter((p) => !hidden.has(p.id)),
+    [papers.data, hidden],
+  );
   useEffect(() => {
     if (!papers.data) return;
     const ids = new Set(papers.data.map((p) => p.id));
+    const kept = new Set(all.map((p) => p.id));
     setChosen((was) =>
-      [...was].every((id) => ids.has(id)) ? was : new Set([...was].filter((id) => ids.has(id))),
+      [...was].every((id) => kept.has(id)) ? was : new Set([...was].filter((id) => kept.has(id))),
     );
     setPending((was) => (was.some((p) => ids.has(p.id)) ? was.filter((p) => !ids.has(p.id)) : was));
-  }, [papers.data]);
+  }, [papers.data, all]);
 
   const realFolder = folder !== ALL && folder !== UNFILED ? folder : null;
   const open = (p: PaperRecord) => {
@@ -354,21 +360,23 @@ export function LibraryPage() {
         <div className="min-h-0 flex-1 overflow-auto">
           {papers.data === null ? (
             !papers.error && (
-              <Loading label="Opening your library">
-                <div className="grid">
-                  {SKELETON_ROWS.map((w) => (
-                    <div
-                      key={w}
-                      className="flex h-row items-center gap-4 border-b border-line px-gutter"
-                    >
-                      <Skeleton className="size-4" />
-                      <Skeleton className="h-3" style={{ width: `${w}%` }} />
-                      <Skeleton className="ml-auto h-3 w-20" />
-                      <Skeleton className="h-3 w-16" />
-                    </div>
-                  ))}
-                </div>
-              </Loading>
+              <Delayed>
+                <Loading label="Opening your library">
+                  <div className="grid">
+                    {SKELETON_ROWS.map((w) => (
+                      <div
+                        key={w}
+                        className="flex h-row items-center gap-4 border-b border-line px-gutter"
+                      >
+                        <Skeleton className="size-4" />
+                        <Skeleton className="h-3" style={{ width: `${w}%` }} />
+                        <Skeleton className="ml-auto h-3 w-20" />
+                        <Skeleton className="h-3 w-16" />
+                      </div>
+                    ))}
+                  </div>
+                </Loading>
+              </Delayed>
             )
           ) : !shown.length ? (
             <EmptyState

@@ -3,9 +3,10 @@
 import { type ReactNode, useState } from "react";
 import { Dialog, field } from "@/components/Dialog";
 import { api, explain } from "@/lib/api";
+import { useTrash } from "@/stores/trash";
 import type { PaperRecord } from "@/types/library";
 
-type Ask = { kind: "rename" | "rebuild" | "delete" | "move"; papers: PaperRecord[] };
+type Ask = { kind: "rename" | "rebuild" | "move"; papers: PaperRecord[] };
 const NONE = "";
 
 export interface PaperActions {
@@ -14,6 +15,7 @@ export interface PaperActions {
   move: (p: PaperRecord | PaperRecord[]) => void;
   /** Builds the first map at once; asks before replacing an existing one. */
   build: (p: PaperRecord) => void;
+  /** Deletes at once, with a notice that can undo it. */
   remove: (p: PaperRecord | PaperRecord[]) => void;
   stop: (p: PaperRecord) => void;
   retry: (p: PaperRecord) => void;
@@ -108,26 +110,6 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
         the current map is kept as an earlier version.
       </Dialog>
     );
-  if (ask?.kind === "delete" && only)
-    dialog = (
-      <Dialog
-        title={many ? `Delete ${ask.papers.length} papers` : "Delete paper"}
-        action="Delete"
-        danger
-        onClose={() => setAsk(null)}
-        onConfirm={() =>
-          run(
-            each((p) => api.remove(p.id)),
-            onDeleted,
-          )
-        }
-      >
-        This removes{" "}
-        <b className="font-medium text-ink">{many ? `${ask.papers.length} papers` : only.title}</b>{" "}
-        with {many ? "their" : "its"} PDF, maps, highlights and notes. It cannot be undone.
-      </Dialog>
-    );
-
   return {
     rename: open("rename"),
     move: (p) => {
@@ -137,7 +119,10 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
       api.folders().then(setFolders, () => setFolders([]));
     },
     build: (p) => (p.graph_version ? open("rebuild")(p) : run(api.buildMap(p.id))),
-    remove: open("delete"),
+    remove: (p) => {
+      useTrash.getState().trash(Array.isArray(p) ? p : [p]);
+      onDeleted();
+    },
     stop: (p) => run(api.cancel(p.id)),
     retry: (p) => run(api.retry(p.id)),
     error,

@@ -308,6 +308,10 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           api.chat = api.chat.filter((m) => m.chat_id !== cid);
           return route.fulfill({ status: 204 });
         }
+        if (method === "PATCH") {
+          thread.title = req.postDataJSON().title;
+          return json({ ...thread, writing: false });
+        }
         if (action === "stop") return route.fulfill({ status: 204 });
         if (action === "answer") {
           const w = api.writing;

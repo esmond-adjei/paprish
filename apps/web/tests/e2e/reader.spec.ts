@@ -339,16 +339,33 @@ test.describe("asking about the paper", () => {
 
     await chat(page).getByRole("button", { name: "What does it cost?" }).click();
     const list = page.getByRole("dialog", { name: "Conversations" });
-    await expect(list.getByRole("button")).toHaveText(
+    await expect(list.getByRole("listitem")).toHaveText(
       ["What does it cost?", "How fast is it?"].map((t) => new RegExp(t)),
     );
-    await list.getByRole("button", { name: /How fast is it/ }).click();
+    await list.getByRole("button", { name: /^How fast is it/ }).click();
     await expect(said(page, "How fast is it?")).toBeVisible();
     await expect(said(page, "What does it cost?")).toHaveCount(0);
     await box.fill("And memory?");
     await page.keyboard.press("Enter");
     await expect(chat(page).getByTestId("answer")).toHaveCount(2);
     expect(api.asked.at(-1)).toMatchObject({ chat_id: "c1" });
+  });
+
+  test("a conversation can be renamed from the list", async ({ page }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
+    await page.keyboard.press("Enter");
+    await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
+    await chat(page).getByRole("button", { name: "How fast is it?" }).click();
+    const list = page.getByRole("dialog", { name: "Conversations" });
+    await list.getByRole("button", { name: "Rename How fast is it?" }).click();
+    await list.getByRole("textbox", { name: "Conversation name" }).fill("Speed");
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("button", { name: /^Speed/ })).toBeVisible();
+    expect(api.chats[0]?.title).toBe("Speed");
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(chat(page).getByRole("button", { name: "Speed", exact: true })).toBeVisible();
   });
 
   test("an answer still being written when the page reloads arrives after it", async ({ page }) => {

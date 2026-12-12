@@ -246,6 +246,15 @@ export function ChatPanel({
             current={chatId}
             onPick={(id) => void open(id)}
             onOpen={() => void refreshThreads()}
+            onRename={async (id, title) => {
+              setThreads((list) => list?.map((t) => (t.id === id ? { ...t, title } : t)) ?? null);
+              try {
+                await api.renameChat(paperId, id, title);
+              } catch (e) {
+                setProblem(explain(e));
+              }
+              void refreshThreads();
+            }}
           />
         </div>
         {deleting && chatId ? (

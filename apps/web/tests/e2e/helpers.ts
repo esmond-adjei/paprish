@@ -85,3 +85,14 @@ export async function renderer(page: Page): Promise<string> {
     );
   });
 }
+
+/** The details drawer opens only on request, so tests that read a topic's details open it first. */
+export async function openDetails(page: Page) {
+  await page.getByRole("button", { name: "Show details" }).click();
+}
+
+/** Fits the map to the room the open drawers leave, so no topic sits under one. */
+export async function fitMap(page: Page) {
+  await page.evaluate(() => ((window as HookWindow).__paprish as PaprishHook).api.current?.fit());
+  await settle(page);
+}

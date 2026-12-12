@@ -1,8 +1,10 @@
 "use client";
 
+import { X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTabActive } from "@/components/TabActions";
+import { IconButton } from "@/components/ui/IconButton";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { type MapApi, MapApiContext } from "@/features/map/canvas/api";
 import { loadMeasureFonts } from "@/features/map/canvas/engine/fonts";
@@ -64,6 +66,9 @@ const OUTLINE_MAX = 640;
 const measured = new WeakMap<GraphIndex, ReturnType<typeof measureMind>>();
 const DRAWER_W = 400;
 const DOCK_BELOW = 960;
+const SHEET_MIN = 140;
+// Room kept above a docked sheet for the view bar and a strip of map.
+const SHEET_GAP = 140;
 
 const typing = (t: EventTarget | null) =>
   (t instanceof HTMLInputElement && !["checkbox", "radio", "button"].includes(t.type)) ||
@@ -133,12 +138,16 @@ export function MapPane({
   const lines = view === "mind" ? sizes : (other?.lines ?? null);
   const api = useRef<MapApi | null>(null);
   const [message, setMessage] = useState("");
-  const drawerOpen = selected.length > 0 && !detachedDetails;
+  const detailsOpen = useMap((s) => s.detailsOpen);
+  const drawerOpen = detailsOpen && !detachedDetails;
   const pane = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   // Beside the PDF a side drawer would cover most of the map, so details dock at the bottom.
   const docked = box.w > 0 && box.w < DOCK_BELOW;
-  const sheet = Math.round(box.h * 0.45);
+  const [sheetHeight, setSheetHeight] = useStoredWidth("map.sheet", 0);
+  const sheetMax = Math.max(SHEET_MIN, box.h - SHEET_GAP);
+  const clampSheet = (h: number) => Math.round(Math.min(sheetMax, Math.max(SHEET_MIN, h)));
+  const sheet = clampSheet(sheetHeight || box.h * 0.45);
   const viewBar = useRef<HTMLDivElement>(null);
   const [barHeight, setBarHeight] = useState(56);
   // The view bar wraps on a narrow map, so the key opens below wherever it ends.
@@ -261,13 +270,14 @@ export function MapPane({
         store.setPanel("search");
       } else if (e.key === "Escape") {
         if (store.panel) store.setPanel(null);
+        else if (store.detailsOpen && !detachedDetails) store.setDetails(false);
         else if (store.selected.length) store.select(null);
         else if (store.outlineOpen) store.setOutline(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, map]);
+  }, [active, map, detachedDetails]);
 
   const onCanvasKey = (e: KeyboardEvent<HTMLElement>) => {
     if (!layout || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -382,7 +392,38 @@ export function MapPane({
             style={docked ? { height: sheet } : { width: DRAWER_W }}
             aria-label="Details"
           >
-            <Inspector index={index} layout={layout} onOpenSource={onOpenSource} />
+            {docked && (
+              <SheetHandle
+                height={sheet}
+                min={SHEET_MIN}
+                max={sheetMax}
+                onHeight={(h) => setSheetHeight(clampSheet(h))}
+                onReset={() => setSheetHeight(0)}
+              />
+            )}
+            {selected.length ? (
+              <Inspector
+                index={index}
+                layout={layout}
+                onOpenSource={onOpenSource}
+                onClose={() => map.getState().setDetails(false)}
+              />
+            ) : (
+              <div className="flex h-full flex-col">
+                <div className="flex h-control-lg shrink-0 items-center border-b border-line pr-1 pl-gutter">
+                  <p className="flex-1 text-caption text-muted">Details</p>
+                  <IconButton
+                    icon={X}
+                    label="Close details"
+                    shortcut="Esc"
+                    onClick={() => map.getState().setDetails(false)}
+                  />
+                </div>
+                <p className="grid flex-1 place-items-center px-gutter text-center text-ui text-muted">
+                  Select a topic on the map to see its details here.
+                </p>
+              </div>
+            )}
           </aside>
         )}
 
@@ -391,7 +432,12 @@ export function MapPane({
           className="@container pointer-events-none absolute top-0 z-10 p-3"
           style={{ left: insets.left, right: insets.right }}
         >
-          <ViewBar index={index} layout={layout} outlineToggle={!detachedOutline && !outlineOpen} />
+          <ViewBar
+            index={index}
+            layout={layout}
+            outlineToggle={!detachedOutline && !outlineOpen}
+            detailsToggle={detachedDetails ? null : docked ? "below" : "side"}
+          />
         </div>
 
         <div
@@ -415,5 +461,56 @@ export function MapPane({
         </p>
       </div>
     </MapApiContext>
+  );
+}
+
+/** The top edge of the docked details sheet: drag or arrow keys change its height, a double click resets it. */
+function SheetHandle({
+  height,
+  min,
+  max,
+  onHeight,
+  onReset,
+}: {
+  height: number;
+  min: number;
+  max: number;
+  onHeight: (h: number) => void;
+  onReset: () => void;
+}) {
+  const start = useRef<{ y: number; h: number } | null>(null);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: an hr cannot take focus or be dragged
+    <div
+      role="separator"
+      aria-label="Resize details"
+      aria-orientation="horizontal"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={height}
+      tabIndex={0}
+      className="group absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize touch-none"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { y: e.clientY, h: height };
+      }}
+      onPointerMove={(e) => {
+        if (start.current) onHeight(start.current.h - (e.clientY - start.current.y));
+      }}
+      onPointerUp={() => {
+        start.current = null;
+      }}
+      onDoubleClick={onReset}
+      onKeyDown={(e) => {
+        const step = { ArrowUp: 16, ArrowDown: -16 }[e.key];
+        if (step) {
+          e.preventDefault();
+          onHeight(height + step);
+        } else if (e.key === "Home") onHeight(min);
+        else if (e.key === "End") onHeight(max);
+      }}
+    >
+      <span className="absolute inset-x-0 top-1 h-px transition-colors duration-150 group-hover:h-0.5 group-hover:bg-accent group-focus-visible:bg-accent" />
+    </div>
   );
 }

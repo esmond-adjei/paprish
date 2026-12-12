@@ -7,7 +7,9 @@ import {
   ListTree,
   type LucideIcon,
   Network,
+  PanelBottom,
   PanelLeftOpen,
+  PanelRight,
   Quote,
   Scale,
   SquareStack,
@@ -41,11 +43,14 @@ export function ViewBar({
   index,
   layout,
   outlineToggle = false,
+  detailsToggle = null,
 }: {
   index: GraphIndex;
   layout: ViewLayout | null;
   /** Offers to open the outline, which then closes from its own header. */
   outlineToggle?: boolean;
+  /** Where the details drawer opens, or null when details live in their own panel. */
+  detailsToggle?: "side" | "below" | null;
 }) {
   const map = useMapStore();
   const view = useMap((s) => s.view);
@@ -53,6 +58,7 @@ export function ViewBar({
   const threeD = useMap((s) => s.threeD);
   const collapsed = useMap((s) => s.collapsed);
   const primary = useMap((s) => s.selected.at(-1) ?? null);
+  const detailsOpen = useMap((s) => s.detailsOpen);
   const missing = primary && layout?.view === view && !layout.placed.has(primary);
   const allOpen = collapsed.size === 0;
   const depth =
@@ -119,6 +125,16 @@ export function ViewBar({
             </ToggleButton>
           ))}
         </fieldset>
+      )}
+      {detailsToggle && (
+        <div className={`${group} ml-auto`}>
+          <IconButton
+            icon={detailsToggle === "below" ? PanelBottom : PanelRight}
+            label={detailsOpen ? "Hide details" : "Show details"}
+            pressed={detailsOpen}
+            onClick={() => map.getState().setDetails(!detailsOpen)}
+          />
+        </div>
       )}
       {missing && (
         <p

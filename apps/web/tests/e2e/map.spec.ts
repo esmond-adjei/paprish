@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { HookWindow, PaprishHook } from "@/features/map/testHook";
-import { badgeOf, centreOf, openMap, probe, settle } from "./helpers";
+import { badgeOf, centreOf, fitMap, openDetails, openMap, probe, settle } from "./helpers";
 
 const canvas = (page: Page) => page.getByTestId("canvas");
 const drawerHeading = (page: Page) =>
@@ -32,6 +32,8 @@ test.describe("mind map", () => {
   test("clicking a closed branch opens it, selects it and frames it beside the details", async ({
     page,
   }) => {
+    await openDetails(page);
+    await fitMap(page);
     const r1 = await centreOf(page, "r1");
     await page.mouse.click(r1.x, r1.y);
     await expect.poll(async () => (await probe(page)).placed).toBe(7 + 7);
@@ -57,9 +59,11 @@ test.describe("mind map", () => {
     expect((await probe(page)).selected).toEqual([]);
   });
 
-  test("shift-click adds to the selection, Esc clears it and closes the details", async ({
+  test("shift-click adds to the selection; Esc closes the details, then clears the selection", async ({
     page,
   }) => {
+    await openDetails(page);
+    await fitMap(page);
     const q1 = await centreOf(page, "q1");
     await page.mouse.click(q1.x, q1.y);
     await settle(page);
@@ -72,8 +76,10 @@ test.describe("mind map", () => {
     await expect(page.getByTestId("live")).toContainText("Definition");
 
     await page.keyboard.press("Escape");
-    expect((await probe(page)).selected).toEqual([]);
     await expect(page.getByTestId("inspector")).toHaveCount(0);
+    expect((await probe(page)).selected).toEqual(["q1", "k1"]);
+    await page.keyboard.press("Escape");
+    expect((await probe(page)).selected).toEqual([]);
   });
 
   test("drag pans the camera", async ({ page }) => {
@@ -147,6 +153,7 @@ test.describe("mind map", () => {
   });
 
   test("search finds a topic hidden inside a closed branch and flies to it", async ({ page }) => {
+    await openDetails(page);
     await page.keyboard.press("Control+k");
     const box = page.getByRole("combobox");
     await expect(box).toBeFocused();
@@ -188,6 +195,53 @@ test.describe("mind map", () => {
 
     await page.getByRole("button", { name: "Hide outline" }).first().click();
     await expect(page.getByRole("tree")).toHaveCount(1);
+  });
+
+  test("selecting a topic leaves the details shut; the toggle opens them for whatever is chosen", async ({
+    page,
+  }) => {
+    const q1 = await centreOf(page, "q1");
+    await page.mouse.click(q1.x, q1.y);
+    expect((await probe(page)).selected).toEqual(["q1"]);
+    await expect(page.getByTestId("inspector")).toHaveCount(0);
+
+    await openDetails(page);
+    await expect(drawerHeading(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hide details" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(page.getByTestId("inspector")).toHaveCount(0);
+    expect((await probe(page)).selected).toEqual(["q1"]);
+
+    await page.reload();
+    await page.waitForFunction(() => Boolean((window as HookWindow).__paprish?.layout));
+    await openDetails(page);
+    await expect(page.getByRole("complementary", { name: "Details" })).toContainText(
+      "Select a topic",
+    );
+    await page.reload();
+    await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+  });
+
+  test("details docked below a narrow map resize by their top edge", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 700 });
+    await openDetails(page);
+    const sheet = page.getByRole("complementary", { name: "Details" });
+    const before = (await sheet.boundingBox())?.height ?? 0;
+    expect((await sheet.boundingBox())?.width).toBe(800);
+    const edge = page.getByRole("separator", { name: "Resize details" });
+    const box = await edge.boundingBox();
+    if (!box) throw new Error("no handle");
+    await page.mouse.move(box.x + 200, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + box.height / 2 - 100, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBe(before + 100);
+    await edge.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBe(before + 84);
   });
 
   test("the outline opens from the map, resizes, and closes from its header", async ({ page }) => {
@@ -284,7 +338,7 @@ test.describe("other views", () => {
       "true",
     );
     const top = (await probe(page)).placed;
-    await page.getByRole("button", { name: "Details" }).click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
     await expect.poll(async () => (await probe(page)).placed).toBeGreaterThan(top);
     expect((await probe(page)).notes).toBe(0);
     await page.getByRole("button", { name: "Sources" }).click();
@@ -338,6 +392,7 @@ test.describe("3D", () => {
     const r1 = await centreOf(page, "r1");
     await page.mouse.click(r1.x, r1.y);
     await expect.poll(async () => (await probe(page)).selected).toEqual(["r1"]);
+    await openDetails(page);
     await expect(drawerHeading(page)).toContainText("Results");
     await page.keyboard.press("Escape");
 

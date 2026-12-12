@@ -20,12 +20,14 @@ export function Inspector({
   index,
   layout,
   onOpenSource,
+  onClose,
 }: {
   index: GraphIndex;
   layout: ViewLayout | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
+  /** Offered in the map's drawer; a dock panel closes from its own tab. */
+  onClose?: () => void;
 }) {
-  const map = useMapStore();
   const id = useMap(primarySelection);
   const count = useMap((s) => s.selected.length);
   const focusTick = useMap((s) => s.inspectorFocusTick);
@@ -67,12 +69,7 @@ export function Inspector({
           {TYPE_LABEL[n.type]}
           {branch && branch !== n.id && branchName ? ` in ${branchName}` : ""}
         </p>
-        <IconButton
-          icon={X}
-          label="Close details"
-          shortcut="Esc"
-          onClick={() => map.getState().select(null)}
-        />
+        {onClose && <IconButton icon={X} label="Close details" shortcut="Esc" onClick={onClose} />}
       </div>
       <div className="flex-1 overflow-y-auto pb-8">
         <div className="px-gutter pt-4 pb-2">

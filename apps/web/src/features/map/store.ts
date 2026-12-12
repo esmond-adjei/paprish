@@ -5,6 +5,8 @@ import type { ViewId, ViewLayout } from "@/features/map/views/types";
 
 export type Panel = "search" | "key" | null;
 
+const DETAILS_KEY = "paprish.map.details";
+
 export interface MapState {
   graphKey: string | null;
   selected: string[];
@@ -14,6 +16,8 @@ export interface MapState {
   /** Draw every relation, not only the selection's; used by the benchmark. */
   allEdges: boolean;
   outlineOpen: boolean;
+  /** The details drawer opens and closes only when asked, not on every selection. */
+  detailsOpen: boolean;
   panel: Panel;
   /** Bumped to ask the camera to fly to the primary selection. */
   flyTick: number;
@@ -37,6 +41,7 @@ export interface MapState {
   resetCollapsed: (ids: Set<string>) => void;
   focusInspector: () => void;
   setOutline: (open: boolean) => void;
+  setDetails: (open: boolean) => void;
   setPanel: (panel: Panel) => void;
   setHideFailed: (hide: boolean) => void;
   setZoom: (zoom: number) => void;
@@ -61,6 +66,7 @@ export const createMapStore = (): MapStore =>
     hideFailed: true,
     allEdges: false,
     outlineOpen: false,
+    detailsOpen: typeof localStorage !== "undefined" && localStorage.getItem(DETAILS_KEY) === "1",
     panel: null,
     flyTick: 0,
     framing: null,
@@ -103,7 +109,14 @@ export const createMapStore = (): MapStore =>
       }),
     frameBranch: (framing) => set({ framing }),
     resetCollapsed: (collapsed) => set({ collapsed }),
-    focusInspector: () => set((s) => ({ inspectorFocusTick: s.inspectorFocusTick + 1 })),
+    focusInspector: () => {
+      localStorage.setItem(DETAILS_KEY, "1");
+      set((s) => ({ detailsOpen: true, inspectorFocusTick: s.inspectorFocusTick + 1 }));
+    },
+    setDetails: (detailsOpen) => {
+      localStorage.setItem(DETAILS_KEY, detailsOpen ? "1" : "0");
+      set({ detailsOpen });
+    },
     setOutline: (outlineOpen) => set({ outlineOpen }),
     setPanel: (panel) => set({ panel }),
     setHideFailed: (hideFailed) => set({ hideFailed }),

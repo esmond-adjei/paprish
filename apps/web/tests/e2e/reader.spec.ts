@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { type FakeApi, fakeApi, paper } from "./fakeApi";
-import { probe } from "./helpers";
+import { openDetails, probe } from "./helpers";
 
 const drawer = (page: Page) => page.getByTestId("inspector").getByRole("heading", { level: 2 });
 const line = (page: Page, text: string) => page.locator(".textLayer span", { hasText: text });
@@ -33,6 +33,7 @@ test.describe("reader", () => {
     expect(Math.abs(mark.y + mark.height / 2 - (text.y + text.height / 2))).toBeLessThan(5);
     expect(Math.abs(mark.x - text.x)).toBeLessThan(3);
 
+    await openDetails(page);
     await line(page, "faster sorting").click();
     await expect(page.getByTestId("inspector")).toBeVisible();
     expect((await probe(page)).selected).toEqual(["q1"]);
@@ -49,6 +50,7 @@ test.describe("reader", () => {
   });
 
   test("choosing a topic on the map brings its quote into view", async ({ page }) => {
+    await openDetails(page);
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
     await page.getByTestId("open-search").click();
     await page.getByPlaceholder("Search topics, summaries and quotes").fill("28.4 BLEU English");
@@ -157,6 +159,7 @@ test.describe("reader", () => {
   });
 
   test("PDF alone explains a highlight, and leads back to the map", async ({ page }) => {
+    await openDetails(page);
     await layout(page, "PDF");
     await expect(page.getByTestId("canvas")).toHaveCount(0);
     await expect(page.locator(".mark-map").first()).toBeVisible();

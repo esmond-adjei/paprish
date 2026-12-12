@@ -35,6 +35,7 @@ for (const theme of ["light", "dark"])
     test("the paper page has no accessibility problems", async ({ page }) => {
       await page.goto("/p/p1");
       await expect(page.locator(".mark-map").first()).toBeVisible();
+      await page.getByRole("button", { name: "Show details" }).click();
       await page.locator(".textLayer span", { hasText: "faster sorting" }).click();
       await expect(page.getByTestId("inspector")).toBeVisible();
       expect(await scan(page)).toEqual([]);

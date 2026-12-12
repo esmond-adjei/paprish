@@ -1,12 +1,16 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronRight, PanelLeftClose } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { primarySelection, useMap } from "@/features/map/store";
 import { ancestors, type GraphIndex, isFailed, isUnverified, TYPE_LABEL } from "@/lib/graph";
 import { plainMath } from "@/lib/math";
 import { nodeColour } from "./colour";
+
+const PAD = 6;
+const INDENT = 16;
+const CHEVRON = 16;
 
 interface Row {
   id: string;
@@ -120,12 +124,21 @@ export function Outline({
     }
   };
 
-  const render = (id: string, depth: number) => {
+  const onPath = new Set(
+    primary && index.byId.has(primary) ? [...ancestors(index, primary), primary] : [],
+  );
+
+  // Thread lines: each item hangs from its parent's chevron, and the path to the selected topic is drawn in the accent.
+  const render = (id: string, depth: number, last = true, lit = { elbow: false, trunk: false }) => {
     const n = index.byId.get(id);
     if (!n) return null;
     const children = kids(id);
     const open = expanded.has(id);
     const isSel = selected.includes(id);
+    const pad = PAD + (depth - 1) * INDENT;
+    const joint = pad - INDENT + CHEVRON / 2;
+    const shown = open && children.length > 0;
+    const litAt = children.findIndex((c) => onPath.has(c));
     return (
       // biome-ignore lint/a11y/useKeyWithClickEvents: the tree element handles keys for every item (roving tabindex)
       <div
@@ -136,7 +149,7 @@ export function Outline({
         aria-expanded={children.length ? open : undefined}
         tabIndex={visible && id === active ? 0 : -1}
         data-id={id}
-        className="outline-none focus-visible:[&>div]:outline-2 focus-visible:[&>div]:-outline-offset-2 focus-visible:[&>div]:outline-accent"
+        className="relative outline-none focus-visible:[&>[data-row]]:outline-2 focus-visible:[&>[data-row]]:-outline-offset-2 focus-visible:[&>[data-row]]:outline-accent"
         onClick={(e) => {
           e.stopPropagation();
           setActive(id);
@@ -144,21 +157,29 @@ export function Outline({
         }}
       >
         <div
-          className={`flex min-h-8 items-start gap-1 pr-3 text-ui leading-5 ${isSel ? "bg-accent text-on-accent" : "text-body hover:bg-hover"}`}
-          style={{ paddingLeft: 4 + (depth - 1) * 14 }}
+          data-row
+          className={`relative flex min-h-8 items-start gap-1 pr-3 text-ui leading-5 ${isSel ? "bg-accent text-on-accent" : "text-body hover:bg-hover"}`}
+          style={{ paddingLeft: pad }}
         >
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden
-            className={`mt-1.5 size-4 shrink-0 font-mono leading-4 ${children.length ? "" : "invisible"} ${isSel ? "text-on-accent" : "text-icon"}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen(id, !open);
-            }}
-          >
-            {open ? "-" : "+"}
-          </button>
+          {children.length > 0 ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden
+              className={`mt-2 grid size-4 shrink-0 place-items-center ${isSel ? "text-on-accent" : "text-icon hover:bg-pressed hover:text-ink"}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen(id, !open);
+              }}
+            >
+              <ChevronRight
+                className={`size-3.5 transition-transform duration-150 ${open ? "rotate-90" : ""}`}
+                strokeWidth={2}
+              />
+            </button>
+          ) : (
+            <span className="size-4 shrink-0" aria-hidden />
+          )}
           <span className="flex min-w-0 items-start gap-2 py-1.5">
             <span
               className="mt-[6px] size-2 shrink-0 rounded-full"
@@ -176,10 +197,43 @@ export function Outline({
               {plainMath(n.label)}
             </span>
           </span>
+          {shown && (
+            <span
+              aria-hidden
+              className={`absolute top-6 bottom-0 w-px ${litAt >= 0 ? "bg-accent" : "bg-line-strong"}`}
+              style={{ left: pad + CHEVRON / 2 }}
+            />
+          )}
         </div>
-        {open && children.length > 0 && (
+        {depth > 1 && (
+          <>
+            {!last && (
+              <span
+                aria-hidden
+                className={`pointer-events-none absolute top-0 bottom-0 border-l ${lit.trunk ? "border-accent" : "border-line-strong"}`}
+                style={{ left: joint }}
+              />
+            )}
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute top-0 h-4 rounded-bl-[6px] border-b border-l ${lit.elbow ? "border-accent" : "border-line-strong"}`}
+              style={{
+                left: joint,
+                width: INDENT - CHEVRON / 2 + (children.length ? 2 : CHEVRON + 2),
+              }}
+            />
+          </>
+        )}
+        {shown && (
           // biome-ignore lint/a11y/useSemanticElements: the ARIA tree pattern nests items in role="group"
-          <div role="group">{children.map((c) => render(c, depth + 1))}</div>
+          <div role="group">
+            {children.map((c, i) =>
+              render(c, depth + 1, i === children.length - 1, {
+                elbow: i === litAt,
+                trunk: i < litAt,
+              }),
+            )}
+          </div>
         )}
       </div>
     );
@@ -198,7 +252,7 @@ export function Outline({
           Outline
         </h2>
         <IconButton
-          icon={X}
+          icon={PanelLeftClose}
           hidden={panel}
           label="Hide outline"
           tabIndex={visible ? 0 : -1}

@@ -1,21 +1,9 @@
 "use client";
 
-import { CircleHelp, PanelLeft, Search } from "lucide-react";
+import { CircleHelp, Search } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { Kbd } from "@/components/ui/Kbd";
 import { useMap } from "../store";
-
-export function OutlineToggle() {
-  const outlineOpen = useMap((s) => s.outlineOpen);
-  return (
-    <IconButton
-      icon={PanelLeft}
-      label={outlineOpen ? "Hide outline" : "Show outline"}
-      pressed={outlineOpen}
-      onClick={() => useMap.getState().setOutline(!outlineOpen)}
-    />
-  );
-}
 
 /** Search and the key, for the tab bar while a map is on screen. */
 export function MapTools() {

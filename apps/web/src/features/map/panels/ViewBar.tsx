@@ -7,11 +7,13 @@ import {
   ListTree,
   type LucideIcon,
   Network,
+  PanelLeftOpen,
   Quote,
   Scale,
   SquareStack,
   TextQuote,
 } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
 import { ToggleButton } from "@/components/ui/ToggleButton";
 import { useMap } from "@/features/map/store";
 import { closedAtDepth } from "@/features/map/views/layers";
@@ -35,7 +37,16 @@ const DEPTHS = [
 ];
 
 /** Switches between the ways of drawing the paper and into 3D; the layers view adds how deep to open. */
-export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayout | null }) {
+export function ViewBar({
+  index,
+  layout,
+  outlineToggle = false,
+}: {
+  index: GraphIndex;
+  layout: ViewLayout | null;
+  /** Offers to open the outline, which then closes from its own header. */
+  outlineToggle?: boolean;
+}) {
   const view = useMap((s) => s.view);
   const quotes = useMap((s) => s.quotes);
   const threeD = useMap((s) => s.threeD);
@@ -48,6 +59,15 @@ export function ViewBar({ index, layout }: { index: GraphIndex; layout: ViewLayo
 
   return (
     <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+      {outlineToggle && (
+        <div className={group}>
+          <IconButton
+            icon={PanelLeftOpen}
+            label="Show outline"
+            onClick={() => useMap.getState().setOutline(true)}
+          />
+        </div>
+      )}
       <fieldset className={group} data-testid="views">
         <legend className="sr-only">View</legend>
         {VIEWS.map((v) => (

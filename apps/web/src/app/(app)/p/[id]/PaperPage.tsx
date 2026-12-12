@@ -14,7 +14,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
 import { showGraph } from "@/features/map/MapPane";
-import { MapTools, OutlineToggle } from "@/features/map/panels/MapTools";
+import { MapTools } from "@/features/map/panels/MapTools";
 import { useMap } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
 import { usePoll } from "@/hooks/usePoll";
@@ -177,7 +177,6 @@ export function PaperPage({ id }: { id: string }) {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-page">
       <TabActions>
-        {mapShown && <OutlineToggle />}
         {mapShown && <MapTools />}
         <SegmentedControl
           label="Layout"

@@ -343,7 +343,8 @@ export function MapPane({
                 ? "absolute inset-y-0 left-0 z-20 border-r border-line bg-page"
                 : "sr-only"
             }
-            style={outlineOpen ? { width: OUTLINE_W } : undefined}
+            // Ends above a docked details sheet, which would otherwise hide the end of the list.
+            style={outlineOpen ? { width: OUTLINE_W, bottom: insets.bottom } : undefined}
           >
             <Outline index={index} open={outlineOpen} />
           </aside>
@@ -364,7 +365,7 @@ export function MapPane({
           className="@container pointer-events-none absolute top-0 z-10 p-3"
           style={{ left: insets.left, right: insets.right }}
         >
-          <ViewBar index={index} layout={layout} />
+          <ViewBar index={index} layout={layout} outlineToggle={!detachedOutline && !outlineOpen} />
         </div>
 
         <div

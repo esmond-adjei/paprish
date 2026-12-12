@@ -99,9 +99,22 @@ export function ItemPane({
   });
   const [notes, setNotes] = useState<Annotation[] | null>(null);
   const [more, setMore] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const abstract = useRef<HTMLParagraphElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const reading = isReading(paper);
   const meta = paperMeta(paper);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measure again when the text changes
+  useEffect(() => {
+    const el = abstract.current;
+    if (!el || more) return;
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [paper.abstract, more]);
 
   useEffect(() => {
     let alive = true;
@@ -161,12 +174,17 @@ export function ItemPane({
           {paper.abstract && (
             <div data-section="abstract">
               <Section title="Abstract" {...section("abstract")}>
-                <p className={`text-reading text-body ${more ? "" : "line-clamp-5"}`}>
+                <p
+                  ref={abstract}
+                  className={`text-reading text-body ${more ? "" : "line-clamp-5"}`}
+                >
                   {paper.abstract}
                 </p>
-                <Button variant="ghost" className="-ml-3 mt-1" onClick={() => setMore(!more)}>
-                  {more ? "Show less" : "Show more"}
-                </Button>
+                {(clipped || more) && (
+                  <Button variant="ghost" className="-ml-3 mt-1" onClick={() => setMore(!more)}>
+                    {more ? "Show less" : "Show more"}
+                  </Button>
+                )}
               </Section>
             </div>
           )}

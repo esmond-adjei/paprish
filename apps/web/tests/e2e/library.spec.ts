@@ -301,6 +301,7 @@ test("the details pane shows the abstract and links the DOI", async ({ page }) =
   await rows(page).filter({ hasText: "A small paper" }).click();
   const details = page.getByRole("complementary", { name: "Paper details" });
   await expect(details.getByRole("region", { name: "Abstract" })).toContainText("We sort fast");
+  await expect(details.getByRole("button", { name: "Show more" })).toHaveCount(0);
   await expect(details.getByRole("link", { name: "10.1/sorted" })).toHaveAttribute(
     "href",
     "https://doi.org/10.1/sorted",

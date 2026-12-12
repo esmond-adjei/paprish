@@ -4,7 +4,7 @@ unexport PYTHONPATH
 PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src apps/api/src
 PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests apps/api/tests
 
-.PHONY: install up down dev gen check-gen lint typecheck test check e2e bench
+.PHONY: install up down dev gen check-gen lint typecheck test check e2e bench eval eval-review
 
 install:
 	uv sync
@@ -49,6 +49,13 @@ check: lint typecheck test check-gen
 # Browser tests in the installed Chrome against the dev server (started if not running).
 e2e:
 	pnpm --filter @paprish/web e2e
+
+# Coverage, faithfulness and glance budget for every map, with the configured eval model; writes eval/reports.
+eval:
+	uv run python -m paprish_api.evaluate $(ARGS)
+
+eval-review:
+	uv run python -m paprish_api.evaluate --review $(ARGS)
 
 # 2,000-node frame-rate benchmark on a production build; writes apps/web/.cache/bench.json.
 bench:

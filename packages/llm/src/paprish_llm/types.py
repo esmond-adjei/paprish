@@ -15,6 +15,7 @@ class Stage(StrEnum):
     REFERENCES = "references"
     VERIFY = "verify"
     CHAT = "chat"
+    EVAL = "eval"
 
 
 @dataclass(frozen=True)

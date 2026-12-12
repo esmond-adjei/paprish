@@ -48,6 +48,7 @@ def _default_stages() -> dict[Stage, StageConfig]:
         Stage.VERIFY: StageConfig(effort="medium"),
         # A reader waits on every answer, so chat thinks less and writes less.
         Stage.CHAT: StageConfig(effort="low", max_tokens=8000),
+        Stage.EVAL: StageConfig(effort="medium", max_tokens=16000),
     }
 
 

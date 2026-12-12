@@ -69,7 +69,7 @@ def make_pdf(lines: list[str], title: str = "Tiny") -> bytes:
 
 
 class FakeSelector(ModelSelector):
-    """Answers each stage from a dict keyed by output model name; an exception is raised instead."""
+    """Answers each stage from a dict keyed by output model name, or a function of the request; raises exceptions."""
 
     def __init__(self, answers: dict[str, Any]) -> None:
         super().__init__()
@@ -81,6 +81,8 @@ class FakeSelector(ModelSelector):
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
         answer = self.answers[request.output.__name__]
+        if callable(answer):
+            answer = answer(request)
         if isinstance(answer, Exception):
             raise answer
         return LLMResult(output=request.output.model_validate(answer), served_by="fake")

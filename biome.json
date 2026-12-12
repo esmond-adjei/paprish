@@ -10,7 +10,8 @@
       "!fixtures",
       "!docs/reference",
       "!packages/pipeline/src/paprish_pipeline/prompts",
-      "!**/.cache"
+      "!**/.cache",
+      "!eval"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

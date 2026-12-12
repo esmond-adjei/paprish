@@ -1,12 +1,14 @@
 "use client";
 
 import { ArrowUp, NotebookPen, Square, Trash2, X } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, explain } from "@/lib/api";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatMessage } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
+import { MathText } from "@/ui/MathText";
 import { BEYOND, blocksOf, noteText, type Piece, sourcesOf } from "./answer";
+import { type Point, SourceCard } from "./Cards";
 import { type ChatContext, useChat } from "./chatStore";
 import { PanelEmpty } from "./Dock";
 
@@ -326,21 +328,18 @@ function Answer({
       { quote: c.quote, page: c.page, sentence_ids: [c.sentence_id], bboxes: c.bboxes },
     ]);
 
+  const sectionOf = (id: string) => doc?.sentences.find((s) => s.id === id)?.section ?? null;
   const piece = (p: Piece, i: number) =>
     typeof p === "string" ? (
-      p
+      <MathText key={i} text={p} />
     ) : (
-      <button
+      <Cite
         key={i}
-        type="button"
-        aria-label={`Source ${p.cite}, page ${p.source.page}`}
-        title={p.source.quote}
-        disabled={!onOpenSource}
-        className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center border border-accent px-1 align-[2px] font-sans text-[11px] leading-none text-accent hover:bg-accent-pale"
-        onClick={() => open(p.source)}
-      >
-        {p.cite}
-      </button>
+        cite={p.cite}
+        source={p.source}
+        section={sectionOf(p.source.sentence_id)}
+        onOpen={onOpenSource ? () => open(p.source) : undefined}
+      />
     );
 
   const keep = async () => {
@@ -382,7 +381,9 @@ function Answer({
               className="mb-3 border-l-2 border-dashed border-line-strong pl-3 text-[14px] text-muted"
             >
               <span className="text-ink">{BEYOND}</span>
-              {(items[0] ?? []).map((p) => (typeof p === "string" ? p.replace(BEYOND, "") : p))}
+              {(b.items[0] ?? []).map((p, pi) =>
+                piece(typeof p === "string" ? p.replace(BEYOND, "") : p, pi),
+              )}
             </p>
           );
         return (
@@ -404,5 +405,89 @@ function Answer({
         </div>
       )}
     </div>
+  );
+}
+
+const SHOW_MS = 120;
+const HIDE_MS = 160;
+
+/** A citation number; hovering or focusing it shows the sentence, clicking opens it in the PDF. */
+function Cite({
+  cite,
+  source,
+  section,
+  onOpen,
+}: {
+  cite: number;
+  source: ChatCitation;
+  section: string | null;
+  onOpen?: () => void;
+}) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [at, setAt] = useState<Point | null>(null);
+
+  const later = (fn: () => void, ms: number) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(fn, ms);
+  };
+  const show = () => {
+    const r = button.current?.getBoundingClientRect();
+    if (r) setAt({ x: r.left + r.width / 2, y: r.bottom - 6 });
+  };
+  const hide = () => setAt(null);
+
+  useEffect(() => {
+    if (!at) return;
+    // The card is fixed to the window, so it would drift from its number as the chat scrolls.
+    const away = () => setAt(null);
+    window.addEventListener("scroll", away, true);
+    return () => window.removeEventListener("scroll", away, true);
+  }, [at]);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label={`Source ${cite}, page ${source.page}`}
+        aria-describedby={at ? id : undefined}
+        aria-disabled={!onOpen}
+        className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center border border-accent px-1 align-[2px] font-sans text-[11px] leading-none text-accent hover:bg-accent-pale aria-disabled:cursor-default"
+        onClick={() => onOpen?.()}
+        onPointerEnter={() => later(show, SHOW_MS)}
+        onPointerLeave={() => later(hide, HIDE_MS)}
+        onFocus={show}
+        onBlur={() => later(hide, HIDE_MS)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && at) {
+            e.stopPropagation();
+            hide();
+          }
+        }}
+      >
+        {cite}
+      </button>
+      {at && (
+        <SourceCard
+          id={id}
+          cite={cite}
+          quote={source.quote}
+          page={source.page}
+          section={section}
+          at={at}
+          canOpen={Boolean(onOpen)}
+          onEnter={() => timer.current && clearTimeout(timer.current)}
+          onLeave={() => later(hide, HIDE_MS)}
+        />
+      )}
+    </>
   );
 }

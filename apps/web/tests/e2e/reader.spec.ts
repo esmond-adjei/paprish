@@ -280,6 +280,38 @@ test.describe("asking about the paper", () => {
     expect(api.chat).toEqual([]);
   });
 
+  test("hovering or focusing a citation shows its sentence, and math is typeset", async ({
+    page,
+  }) => {
+    api.reply = "Scores scale by $\\frac{1}{\\sqrt{d_k}}$ [s0007]. It cost $5 and $10.";
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("Why scale?");
+    await page.keyboard.press("Enter");
+
+    const answer = chat(page).getByTestId("answer");
+    await expect(answer.locator(".katex")).toHaveCount(1);
+    await expect(answer).toContainText("It cost $5 and $10.");
+    await expect(answer.locator(".katex-html")).toBeVisible();
+    await expect(answer.locator(".katex math")).toHaveCount(1);
+
+    const cite = answer.getByRole("button", { name: "Source 1, page 2" });
+    await expect(cite).not.toHaveAttribute("title");
+    const card = page.getByTestId("source-card");
+    await cite.hover();
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Source 1, page 2");
+    await expect(card.locator("blockquote")).not.toBeEmpty();
+    await expect(cite).toHaveAttribute("aria-describedby", (await card.getAttribute("id")) ?? "");
+    await page.mouse.move(0, 0);
+    await expect(card).toHaveCount(0);
+
+    await cite.focus();
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(chat(page)).toBeVisible();
+  });
+
   test("Explain on selected text asks about that passage", async ({ page }) => {
     await selectLine(page, "Plain words");
     await page.getByRole("button", { name: "Explain" }).click();

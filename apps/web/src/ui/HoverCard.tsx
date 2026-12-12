@@ -5,6 +5,7 @@ import { useMapApi } from "@/canvas/api";
 import { statusText } from "@/lib/describe";
 import { type GraphIndex, TYPE_LABEL } from "@/lib/graph";
 import { useMap } from "@/state/store";
+import { MathText } from "@/ui/MathText";
 import { nodeColour } from "./colour";
 import { OnTop } from "./OnTop";
 
@@ -62,8 +63,14 @@ export function HoverCard({ index }: { index: GraphIndex }) {
           {TYPE_LABEL[n.type]}
           {status ? ` · ${status}` : ""}
         </p>
-        <p className="mt-1 text-[15px] leading-snug font-medium text-ink">{n.label}</p>
-        {n.summary && <p className="mt-1.5 line-clamp-4 text-[14px] text-body">{n.summary}</p>}
+        <p className="mt-1 text-[15px] leading-snug font-medium text-ink">
+          <MathText text={n.label} />
+        </p>
+        {n.summary && (
+          <p className="mt-1.5 line-clamp-4 text-[14px] text-body">
+            <MathText text={n.summary} />
+          </p>
+        )}
         {span && <p className="quote mt-2 line-clamp-3 text-[14px]">{span.quote}</p>}
       </div>
     </OnTop>

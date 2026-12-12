@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ancestors, type GraphIndex, isFailed, isUnverified, TYPE_LABEL } from "@/lib/graph";
+import { plainMath } from "@/lib/math";
 import { primarySelection, useMap } from "@/state/store";
 import { nodeColour } from "./colour";
 
@@ -171,7 +172,7 @@ export function Outline({
               }
             >
               <span className="sr-only">{TYPE_LABEL[n.type]}: </span>
-              {n.label}
+              {plainMath(n.label)}
             </span>
           </span>
         </div>

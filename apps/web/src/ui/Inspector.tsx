@@ -7,6 +7,7 @@ import { branchOf, EDGE_LABEL, type GraphIndex, isUnverified, TYPE_LABEL } from 
 import { useChat } from "@/reader/chatStore";
 import { primarySelection, useMap } from "@/state/store";
 import type { Edge, Node, SourceSpan } from "@/types/papergraph";
+import { MathText } from "@/ui/MathText";
 import type { ViewLayout } from "@/views/types";
 import { nodeColour } from "./colour";
 
@@ -86,7 +87,7 @@ export function Inspector({
           tabIndex={-1}
           className="font-sans text-[20px] leading-snug font-medium outline-none"
         >
-          {n.label}
+          <MathText text={n.label} />
         </h2>
         {ref && (
           <p className="mt-1.5 text-[13px] text-muted">
@@ -112,7 +113,11 @@ export function Inspector({
             importance {n.importance.toFixed(2)}
           </span>
         </div>
-        {n.summary && <p className="mt-4 text-[15px] leading-relaxed text-body">{n.summary}</p>}
+        {n.summary && (
+          <p className="mt-4 text-[15px] leading-relaxed text-body">
+            <MathText text={n.summary} />
+          </p>
+        )}
         <button
           type="button"
           className="mt-3 inline-flex h-8 items-center gap-2 border border-line px-3 text-[13px] text-body hover:bg-hover hover:text-ink"
@@ -253,7 +258,9 @@ function TopicList({ index, ids }: { index: GraphIndex; ids: string[] }) {
                 className="mt-[7px] size-2 shrink-0 rounded-full"
                 style={{ background: nodeColour(index, id) }}
               />
-              <span className="text-[14px] text-ink">{o.label}</span>
+              <span className="text-[14px] text-ink">
+                <MathText text={o.label} />
+              </span>
             </button>
           </li>
         );

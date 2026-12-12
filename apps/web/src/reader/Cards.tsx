@@ -4,6 +4,7 @@ import { MessageSquareText, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
+import { MathText } from "@/ui/MathText";
 import { OnTop } from "@/ui/OnTop";
 import { COLOURS, type Colour, ink } from "./highlights";
 import type { Selected } from "./pdfView";
@@ -314,8 +315,14 @@ export function TopicCard({
       <div className="flex gap-2 py-3 pr-2 pl-4">
         <span className="mt-[7px] size-2 shrink-0 rounded-full" style={{ background: colour }} />
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] leading-snug font-medium text-ink">{label}</p>
-          {summary && <p className="mt-1 text-[13px] text-body">{summary}</p>}
+          <p className="text-[14px] leading-snug font-medium text-ink">
+            <MathText text={label} />
+          </p>
+          {summary && (
+            <p className="mt-1 text-[13px] text-body">
+              <MathText text={summary} />
+            </p>
+          )}
           <button
             type="button"
             className="mt-2 text-[13px] text-accent underline-offset-2 hover:underline"
@@ -327,6 +334,54 @@ export function TopicCard({
         <button type="button" className={iconBtn} aria-label="Close" onClick={onClose}>
           <X className="size-4" strokeWidth={1.75} />
         </button>
+      </div>
+    </Floating>
+  );
+}
+
+/** The sentence a chat answer cites, shown beside its number. */
+export function SourceCard({
+  id,
+  cite,
+  quote,
+  page,
+  section,
+  at,
+  canOpen,
+  onEnter,
+  onLeave,
+}: {
+  id: string;
+  cite: number;
+  quote: string;
+  page: number;
+  section?: string | null;
+  at: Point;
+  canOpen: boolean;
+  onEnter: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <Floating
+      at={at}
+      width={360}
+      id={id}
+      role="tooltip"
+      data-testid="source-card"
+      onPointerEnter={onEnter}
+      onPointerLeave={onLeave}
+    >
+      <div className="px-4 py-3">
+        <p className="text-[12px] text-muted">
+          Source {cite}, page {page}
+          {section ? `, ${section}` : ""}
+        </p>
+        <blockquote className="mt-2 line-clamp-[10] font-serif text-[15px] leading-relaxed text-ink">
+          “{quote}”
+        </blockquote>
+        {canOpen && (
+          <p className="mt-2 text-[12px] text-muted">Click the number to see it in the PDF.</p>
+        )}
       </div>
     </Floating>
   );

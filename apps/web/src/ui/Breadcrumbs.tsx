@@ -2,6 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import { ancestors, type GraphIndex } from "@/lib/graph";
+import { plainMath } from "@/lib/math";
 import { primarySelection, useMap } from "@/state/store";
 import { nodeColour } from "./colour";
 
@@ -29,14 +30,14 @@ export function Breadcrumbs({ index }: { index: GraphIndex }) {
                 aria-current={last ? "location" : undefined}
                 className={`flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 hover:bg-hover ${last ? "text-ink" : "text-muted"}`}
                 onClick={() => useMap.getState().select(t, { fly: true })}
-                title={n.label}
+                title={plainMath(n.label)}
               >
                 <span
                   className="size-2 shrink-0 rounded-full"
                   style={{ background: nodeColour(index, t) }}
                 />
                 <span className={`truncate ${last ? "max-w-[22rem]" : "max-w-[10rem]"}`}>
-                  {n.label}
+                  {plainMath(n.label)}
                 </span>
               </button>
             </li>

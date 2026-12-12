@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type GraphIndex, TYPE_LABEL } from "@/lib/graph";
+import { plainMath } from "@/lib/math";
 import { searchNodes } from "@/lib/search";
 import { useMap } from "@/state/store";
 import { nodeColour } from "./colour";
@@ -116,7 +117,9 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
                       style={{ background: nodeColour(index, h.id) }}
                     />
                     <span className="min-w-0">
-                      <span className="block truncate text-[15px] text-ink">{n.label}</span>
+                      <span className="block truncate text-[15px] text-ink">
+                        {plainMath(n.label)}
+                      </span>
                       <span className="block truncate text-[13px] text-muted">
                         {TYPE_LABEL[n.type]}
                         {h.field !== "label" && (

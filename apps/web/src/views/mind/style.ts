@@ -1,5 +1,6 @@
 import { type FontId, textWidth, wrapLines } from "@/canvas/engine/text";
 import type { GraphIndex } from "@/lib/graph";
+import { plainMath } from "@/lib/math";
 
 export type Role = "central" | "main" | "sub";
 
@@ -63,7 +64,7 @@ export interface NodeBox {
 
 export function measureNode(label: string, role: Role, contribution = false): NodeBox {
   const st = ROLES[role];
-  const lines = wrapLines(label, st.font, st.size, st.maxWidth, st.maxLines);
+  const lines = wrapLines(plainMath(label), st.font, st.size, st.maxWidth, st.maxLines);
   const textW = Math.max(...lines.map((l) => textWidth(st.font, st.size, l)), st.size * 2);
   const w = Math.ceil(textW + st.padX * 2 + (contribution ? DOT_ROOM : 0));
   const h = Math.ceil(

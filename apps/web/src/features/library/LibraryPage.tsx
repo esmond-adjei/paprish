@@ -435,14 +435,11 @@ export function LibraryPage() {
         min={300}
         max={560}
         edge="left"
+        open={Boolean(paper)}
       >
         <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
-          {paper ? (
+          {paper && (
             <ItemPane key={paper.id} paper={paper} actions={actions} onOpen={() => open(paper)} />
-          ) : (
-            <p className="grid h-full place-items-center text-ui text-muted">
-              {shown.length} {shown.length === 1 ? "paper" : "papers"}
-            </p>
           )}
         </aside>
       </Pane>

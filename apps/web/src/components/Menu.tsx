@@ -1,7 +1,15 @@
 "use client";
 
 import { MoreHorizontal } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { IconButton } from "./ui/IconButton";
 import { usePresence } from "./ui/Presence";
 
@@ -23,7 +31,14 @@ export function Menu({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const { mounted, state } = usePresence(open);
+  const anchor = { "--anchor": `--menu-${useId().replace(/[^\w-]/g, "")}` } as CSSProperties;
+
+  // In the top layer, so a scrolling pane cannot clip it.
+  useLayoutEffect(() => {
+    if (mounted) list.current?.showPopover();
+  }, [mounted]);
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +60,7 @@ export function Menu({
   }, [open]);
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="tooltip-anchor relative" style={anchor}>
       <IconButton
         ref={trigger}
         icon={MoreHorizontal}
@@ -59,8 +74,11 @@ export function Menu({
         // biome-ignore lint/a11y/noStaticElementInteractions: closes after any action inside is used
         // biome-ignore lint/a11y/useKeyWithClickEvents: the actions inside are real buttons and links
         <div
+          ref={list}
+          popover="manual"
           data-presence={state}
-          className="absolute top-full right-0 z-50 mt-1 w-60 border border-line-strong bg-surface py-1 shadow-overlay"
+          style={anchor}
+          className="anchored w-60 border border-line-strong bg-surface py-1"
           onClick={() => setOpen(false)}
         >
           {children(item)}

@@ -312,3 +312,30 @@ test("the details pane shows the abstract and links the DOI", async ({ page }) =
   await expect(details.getByRole("region", { name: "Abstract" })).toHaveCount(0);
   await expect(details.getByRole("button", { name: "Abstract" })).toHaveCount(0);
 });
+
+test("the details pane stays shut until a paper is chosen, and its menu is never clipped", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/");
+  const details = page.locator('aside[aria-label="Paper details"]');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(details).toBeEmpty();
+  await expect(details.locator("xpath=ancestor::div[@inert]")).toHaveCount(1);
+
+  await rows(page).first().click();
+  await expect(details.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+  await details.getByRole("button", { name: "More actions" }).click();
+  const item = page.getByRole("button", { name: "Delete", exact: true });
+  await expect(item).toBeVisible();
+  const box = await item.boundingBox();
+  if (!box) throw new Error("menu item has no box");
+  const view = page.viewportSize() ?? { width: 0, height: 0 };
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  const top = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent ?? "",
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  expect(top).toContain("Delete");
+});

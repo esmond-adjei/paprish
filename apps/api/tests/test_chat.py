@@ -1,4 +1,5 @@
 import json
+import time
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -11,14 +12,38 @@ def _events(text: str) -> list[dict[str, Any]]:
     return [json.loads(line[5:]) for line in text.splitlines() if line.startswith("data:")]
 
 
+def _answers(client: TestClient) -> dict[str, Any]:
+    return client.app.state.library.selector.answers  # type: ignore[attr-defined,no-any-return]
+
+
+def _ask_and_leave(client: TestClient, pid: str, question: str, chat_id: str | None = None) -> str:
+    """Asks, reads only the saved question, and hangs up, as a reader who reloads does."""
+    body: dict[str, Any] = {"question": question} | ({"chat_id": chat_id} if chat_id else {})
+    with client.stream("POST", f"/papers/{pid}/chat", json=body) as response:
+        for line in response.iter_lines():
+            if line.startswith("data:"):
+                return str(json.loads(line[5:])["message"]["chat_id"])
+    raise AssertionError("no question came back")
+
+
+def _wait_until_answered(client: TestClient, pid: str, cid: str) -> list[dict[str, Any]]:
+    for _ in range(100):
+        saved: list[dict[str, Any]] = client.get(f"/papers/{pid}/chats/{cid}").json()
+        if saved and all(m["status"] == "done" for m in saved):
+            return saved
+        time.sleep(0.05)
+    raise AssertionError("the answer never finished")
+
+
 def test_chat_streams_an_answer_with_checked_citations_and_keeps_the_conversation(client: TestClient) -> None:
     pid = add(client, build=False)
-    answers = client.app.state.library.selector.answers  # type: ignore[attr-defined]
+    answers = _answers(client)
     answers["chat"] = "It sorts quickly [s0005], but not [s9999].\n\nBeyond the paper: heaps are old [s0006]."
 
     sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "How fast is it?"}).text)
     assert sent[0]["kind"] == "question"
     assert sent[0]["message"]["content"] == "How fast is it?"
+    cid = sent[0]["message"]["chat_id"]
     assert "".join(e["text"] for e in sent if e["kind"] == "text") == answers["chat"]
     answer = sent[-1]["message"]
     assert sent[-1]["kind"] == "answer"
@@ -28,23 +53,43 @@ def test_chat_streams_an_answer_with_checked_citations_and_keeps_the_conversatio
     assert answer["model"]
 
     answers["chat"] = "Twice the memory [s0006]."
-    body = {"question": "Any cost?", "context_kind": "selection", "context": "Uses twice the memory."}
+    body = {"question": "Any cost?", "chat_id": cid, "context_kind": "selection", "context": "Uses twice the memory."}
     assert _events(client.post(f"/papers/{pid}/chat", json=body).text)[-1]["kind"] == "answer"
     asked = answers["chat_requests"][-1]
     assert [t.role for t in asked.turns] == ["user", "assistant", "user"]
     assert "Uses twice the memory." in asked.turns[-1].content
     assert asked.document.startswith("TITLE:")
 
-    saved = client.get(f"/papers/{pid}/chat").json()
+    threads = client.get(f"/papers/{pid}/chats").json()
+    assert [(t["id"], t["title"], t["writing"]) for t in threads] == [(cid, "How fast is it?", False)]
+    saved = client.get(f"/papers/{pid}/chats/{cid}").json()
     assert [m["role"] for m in saved] == ["user", "assistant", "user", "assistant"]
     assert saved[2]["context"] == "Uses twice the memory."
-    assert client.delete(f"/papers/{pid}/chat").status_code == 204
-    assert client.get(f"/papers/{pid}/chat").json() == []
+    assert client.delete(f"/papers/{pid}/chats/{cid}").status_code == 204
+    assert client.get(f"/papers/{pid}/chats").json() == []
+
+
+def test_each_conversation_keeps_its_own_history_and_can_be_renamed(client: TestClient) -> None:
+    pid = add(client, build=False)
+    answers = _answers(client)
+    answers["chat"] = "Fast [s0005]."
+    first = _events(client.post(f"/papers/{pid}/chat", json={"question": "How fast?"}).text)[0]
+    second = _events(client.post(f"/papers/{pid}/chat", json={"question": "What does it cost?"}).text)[0]
+    assert first["message"]["chat_id"] != second["message"]["chat_id"]
+    assert [t.role for t in answers["chat_requests"][-1].turns] == ["user"]
+
+    threads = client.get(f"/papers/{pid}/chats").json()
+    assert [t["title"] for t in threads] == ["What does it cost?", "How fast?"]
+    renamed = client.patch(f"/papers/{pid}/chats/{threads[1]['id']}", json={"title": "Speed"}).json()
+    assert renamed["title"] == "Speed"
+    assert client.get(f"/papers/{pid}/chats/nope").status_code == 404
+    unknown = client.post(f"/papers/{pid}/chat", json={"question": "Hi", "chat_id": "nope"})
+    assert unknown.status_code == 404
 
 
 def test_chat_streams_the_models_reasoning_first_and_saves_it_with_the_answer(client: TestClient) -> None:
     pid = add(client, build=False)
-    answers = client.app.state.library.selector.answers  # type: ignore[attr-defined]
+    answers = _answers(client)
     answers["chat"] = "It sorts quickly [s0005]."
     answers["chat_thinking"] = "They ask about speed; s0005 covers it."
 
@@ -54,16 +99,70 @@ def test_chat_streams_the_models_reasoning_first_and_saves_it_with_the_answer(cl
     assert "".join(e["text"] for e in sent if e["kind"] == "thinking") == answers["chat_thinking"]
     assert sent[-1]["message"]["thinking"] == answers["chat_thinking"]
     assert sent[-1]["message"]["content"] == "It sorts quickly [s0005]."
-    assert client.get(f"/papers/{pid}/chat").json()[-1]["thinking"] == answers["chat_thinking"]
+    cid = sent[0]["message"]["chat_id"]
+    assert client.get(f"/papers/{pid}/chats/{cid}").json()[-1]["thinking"] == answers["chat_thinking"]
+
+
+def test_an_answer_goes_on_when_the_reader_leaves_and_can_be_joined_again(client: TestClient) -> None:
+    pid = add(client, build=False)
+    answers = _answers(client)
+    answers["chat"] = "It sorts quickly, in a fraction of the usual time [s0005]."
+    answers["chat_delay"] = 0.05
+
+    cid = _ask_and_leave(client, pid, "How fast?")
+    assert client.get(f"/papers/{pid}/chats").json()[0]["writing"] is True
+    assert client.post(f"/papers/{pid}/chat", json={"question": "Again?", "chat_id": cid}).status_code == 409
+    joined = _events(client.get(f"/papers/{pid}/chats/{cid}/answer").text)
+    assert joined[0]["kind"] == "writing"
+    assert joined[0]["message"]["status"] == "writing"
+    written = joined[0]["message"]["content"] + "".join(e["text"] for e in joined if e["kind"] == "text")
+    assert written == answers["chat"]
+    assert joined[-1]["kind"] == "answer"
+
+    saved = _wait_until_answered(client, pid, cid)
+    assert saved[-1]["content"] == "It sorts quickly, in a fraction of the usual time [s0005]."
+    assert client.get(f"/papers/{pid}/chats/{cid}/answer").text.strip() == ""
+
+
+def test_stopping_before_any_text_takes_the_question_away(client: TestClient) -> None:
+    pid = add(client, build=False)
+    answers = _answers(client)
+    answers["chat"] = "Too slow to begin."
+    answers["chat_delay"] = 0.5
+
+    cid = _ask_and_leave(client, pid, "Hello?")
+    assert client.post(f"/papers/{pid}/chats/{cid}/stop").status_code == 204
+    assert client.get(f"/papers/{pid}/chats").json() == []
+
+
+def test_an_answer_cut_off_by_a_restart_keeps_what_was_written(client: TestClient) -> None:
+    pid = add(client, build=False)
+    turns = client.app.state.turns  # type: ignore[attr-defined]
+    store = turns.stores.chat
+    portal = client.portal
+    assert portal is not None
+    thread = portal.call(store.start, pid, "Half done?")
+    portal.call(store.add, pid, thread.id, "user", "Half done?")
+    answer = portal.call(lambda: store.add(pid, thread.id, "assistant", "", status="writing", model="m"))
+    portal.call(store.write, answer.id, "It sorts [s0005] and", None)
+    other = portal.call(store.start, pid, "Not begun?")
+    portal.call(store.add, pid, other.id, "user", "Not begun?")
+    portal.call(lambda: store.add(pid, other.id, "assistant", "", status="writing"))
+
+    portal.call(turns.recover)
+    saved = client.get(f"/papers/{pid}/chats/{thread.id}").json()
+    assert [(m["status"], m["content"]) for m in saved][-1] == ("done", "It sorts [s0005] and")
+    assert [c["sentence_id"] for c in saved[-1]["citations"]] == ["s0005"]
+    assert [t["id"] for t in client.get(f"/papers/{pid}/chats").json()] == [thread.id]
 
 
 def test_a_failed_answer_leaves_no_question_behind(client: TestClient) -> None:
     pid = add(client, build=False)
-    client.app.state.library.selector.answers["chat"] = LLMError("offline")  # type: ignore[attr-defined]
+    _answers(client)["chat"] = LLMError("offline")
     sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "Hello?"}).text)
     assert [e["kind"] for e in sent] == ["question", "error"]
     assert "offline" in sent[-1]["text"]
-    assert client.get(f"/papers/{pid}/chat").json() == []
+    assert client.get(f"/papers/{pid}/chats").json() == []
 
 
 def test_chat_needs_a_parsed_paper(client: TestClient, stuck: str) -> None:

@@ -33,6 +33,8 @@ export interface LibraryContract {
   chat_message: ChatMessage;
   chat_ask: ChatAsk;
   chat_event: ChatEvent;
+  chat_thread: ChatThread;
+  chat_rename: ChatRename;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -388,6 +390,7 @@ export interface BuildRequest {
 export interface ChatMessage {
   id: string;
   paper_id: string;
+  chat_id: string;
   role: "user" | "assistant";
   content: string;
   /**
@@ -400,6 +403,10 @@ export interface ChatMessage {
    * The model's reasoning before it answered, when it shows it
    */
   thinking?: string | null;
+  /**
+   * An answer is saved as it is written, so a reader who comes back sees it
+   */
+  status?: "writing" | "done";
   created_at: string;
 }
 /**
@@ -421,17 +428,45 @@ export interface ChatCitation {
  */
 export interface ChatAsk {
   question: string;
+  /**
+   * Leave out to start a new conversation
+   */
+  chat_id?: string | null;
   context_kind?: ("selection" | "topic") | null;
   context?: string | null;
 }
 /**
- * One streamed piece of an answer: reasoning and text as written, then the saved message, or an error.
+ * A piece of an answer: the text so far, then reasoning and text as written, then the saved message or an error.
  *
  * This interface was referenced by `LibraryContract`'s JSON-Schema
  * via the `definition` "ChatEvent".
  */
 export interface ChatEvent {
-  kind: "question" | "thinking" | "text" | "answer" | "error";
+  kind: "question" | "writing" | "thinking" | "text" | "answer" | "error";
   text?: string;
   message?: ChatMessage | null;
+}
+/**
+ * One conversation about a paper; a paper can have several.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatThread".
+ */
+export interface ChatThread {
+  id: string;
+  paper_id: string;
+  title: string;
+  /**
+   * An answer is being written in it now
+   */
+  writing?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatRename".
+ */
+export interface ChatRename {
+  title: string;
 }

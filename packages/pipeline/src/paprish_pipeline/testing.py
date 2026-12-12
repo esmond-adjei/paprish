@@ -1,5 +1,6 @@
 """Hand-written inputs and a fake model for tests; no text from a real paper."""
 
+import asyncio
 import json
 import sqlite3
 from collections.abc import AsyncIterator
@@ -85,15 +86,19 @@ class FakeSelector(ModelSelector):
         return LLMResult(output=request.output.model_validate(answer), served_by="fake")
 
     async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
-        """Streams answers["chat_thinking"] then answers["chat"] in small pieces, and records what it was asked."""
+        """Streams answers["chat_thinking"] then answers["chat"] in small pieces, waiting answers["chat_delay"] seconds
+        before each, and records what it was asked."""
         self.answers.setdefault("chat_requests", []).append(request)
         answer = self.answers["chat"]
         if isinstance(answer, Exception):
             raise answer
+        delay = self.answers.get("chat_delay", 0)
         thinking = self.answers.get("chat_thinking", "")
         for i in range(0, len(thinking), 7):
+            await asyncio.sleep(delay)
             yield Thought(thinking[i : i + 7])
         for i in range(0, len(answer), 7):
+            await asyncio.sleep(delay)
             yield answer[i : i + 7]
 
 

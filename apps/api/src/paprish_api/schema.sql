@@ -84,5 +84,28 @@ create table if not exists chat_messages (
 create index if not exists chat_messages_paper on chat_messages (paper_id, created_at);
 alter table chat_messages add column if not exists thinking text;
 
+create table if not exists chats (
+  id text primary key,
+  paper_id text not null references papers on delete cascade,
+  title text not null,
+  created_at timestamptz not null default clock_timestamp(),
+  updated_at timestamptz not null default clock_timestamp()
+);
+create index if not exists chats_paper on chats (paper_id, updated_at);
+alter table chat_messages add column if not exists chat_id text references chats on delete cascade;
+alter table chat_messages add column if not exists status text not null default 'done';
+-- Messages from before conversations existed become one conversation per paper, named by its first question.
+insert into chats (id, paper_id, title, created_at, updated_at)
+  select 'c' || m.paper_id, m.paper_id,
+         coalesce(
+           (select left(f.content, 80) from chat_messages f
+             where f.paper_id = m.paper_id and f.role = 'user' order by f.created_at limit 1),
+           'Conversation'),
+         min(m.created_at), max(m.created_at)
+  from chat_messages m where m.chat_id is null group by m.paper_id
+  on conflict do nothing;
+update chat_messages set chat_id = 'c' || paper_id where chat_id is null;
+create index if not exists chat_messages_chat on chat_messages (chat_id, created_at);
+
 -- Folders also come from papers.collections; this keeps empty ones.
 create table if not exists folders (path text primary key);

@@ -367,6 +367,19 @@
           "title": "Question",
           "type": "string"
         },
+        "chat_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Leave out to start a new conversation",
+          "title": "Chat Id"
+        },
         "context_kind": {
           "anyOf": [
             {
@@ -438,11 +451,12 @@
     },
     "ChatEvent": {
       "additionalProperties": false,
-      "description": "One streamed piece of an answer: reasoning and text as written, then the saved message, or an error.",
+      "description": "A piece of an answer: the text so far, then reasoning and text as written, then the saved message or an error.",
       "properties": {
         "kind": {
           "enum": [
             "question",
+            "writing",
             "thinking",
             "text",
             "answer",
@@ -483,6 +497,10 @@
         },
         "paper_id": {
           "title": "Paper Id",
+          "type": "string"
+        },
+        "chat_id": {
+          "title": "Chat Id",
           "type": "string"
         },
         "role": {
@@ -542,6 +560,16 @@
           "description": "The model's reasoning before it answered, when it shows it",
           "title": "Thinking"
         },
+        "status": {
+          "default": "done",
+          "description": "An answer is saved as it is written, so a reader who comes back sees it",
+          "enum": [
+            "writing",
+            "done"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
         "created_at": {
           "format": "date-time",
           "title": "Created At",
@@ -551,11 +579,71 @@
       "required": [
         "id",
         "paper_id",
+        "chat_id",
         "role",
         "content",
         "created_at"
       ],
       "title": "ChatMessage",
+      "type": "object"
+    },
+    "ChatRename": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "ChatRename",
+      "type": "object"
+    },
+    "ChatThread": {
+      "additionalProperties": false,
+      "description": "One conversation about a paper; a paper can have several.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "paper_id": {
+          "title": "Paper Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "writing": {
+          "default": false,
+          "description": "An answer is being written in it now",
+          "title": "Writing",
+          "type": "boolean"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "paper_id",
+        "title",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "ChatThread",
       "type": "object"
     },
     "FolderIn": {
@@ -1299,6 +1387,12 @@
     },
     "chat_event": {
       "$ref": "#/$defs/ChatEvent"
+    },
+    "chat_thread": {
+      "$ref": "#/$defs/ChatThread"
+    },
+    "chat_rename": {
+      "$ref": "#/$defs/ChatRename"
     }
   },
   "required": [
@@ -1324,7 +1418,9 @@
     "build",
     "chat_message",
     "chat_ask",
-    "chat_event"
+    "chat_event",
+    "chat_thread",
+    "chat_rename"
   ],
   "title": "LibraryContract",
   "type": "object"

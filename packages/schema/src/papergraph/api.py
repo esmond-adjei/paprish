@@ -192,28 +192,48 @@ class ChatCitation(Strict):
     bboxes: list[BBox] = Field(default_factory=list)
 
 
+class ChatThread(Strict):
+    """One conversation about a paper; a paper can have several."""
+
+    id: str
+    paper_id: str
+    title: str
+    writing: bool = Field(default=False, description="An answer is being written in it now")
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChatRename(Strict):
+    title: str = Field(min_length=1, max_length=200)
+
+
 class ChatMessage(Strict):
     id: str
     paper_id: str
+    chat_id: str
     role: Literal["user", "assistant"]
     content: str
     context: str | None = Field(default=None, description="The selected passage or topic a question was about")
     citations: list[ChatCitation] = Field(default_factory=list)
     model: str | None = None
     thinking: str | None = Field(default=None, description="The model's reasoning before it answered, when it shows it")
+    status: Literal["writing", "done"] = Field(
+        default="done", description="An answer is saved as it is written, so a reader who comes back sees it"
+    )
     created_at: datetime
 
 
 class ChatAsk(Strict):
     question: str = Field(min_length=1, max_length=4000)
+    chat_id: str | None = Field(default=None, description="Leave out to start a new conversation")
     context_kind: Literal["selection", "topic"] | None = None
     context: str | None = Field(default=None, max_length=8000)
 
 
 class ChatEvent(Strict):
-    """One streamed piece of an answer: reasoning and text as written, then the saved message, or an error."""
+    """A piece of an answer: the text so far, then reasoning and text as written, then the saved message or an error."""
 
-    kind: Literal["question", "thinking", "text", "answer", "error"]
+    kind: Literal["question", "writing", "thinking", "text", "answer", "error"]
     text: str = ""
     message: ChatMessage | None = None
 
@@ -244,3 +264,5 @@ class LibraryContract(Strict):
     chat_message: ChatMessage
     chat_ask: ChatAsk
     chat_event: ChatEvent
+    chat_thread: ChatThread
+    chat_rename: ChatRename

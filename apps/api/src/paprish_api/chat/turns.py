@@ -1,0 +1,181 @@
+"""Answers run apart from the request that asked, so a reader who reloads or leaves comes back to them."""
+
+import asyncio
+import time
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+
+import structlog
+
+from papergraph import ChatAsk, ChatEvent, ChatMessage, DocModel
+from paprish_api.stores import Stores
+from paprish_llm import ChatTurn, ModelSelector, Thought
+from paprish_pipeline import chat
+
+log = structlog.get_logger()
+
+SAVE_EVERY = 1.0
+
+
+class UnknownChatError(LookupError):
+    pass
+
+
+class StillAnsweringError(RuntimeError):
+    pass
+
+
+@dataclass
+class Turn:
+    question: ChatMessage
+    answer: ChatMessage
+    written: list[str] = field(default_factory=list)
+    thoughts: list[str] = field(default_factory=list)
+    log: list[ChatEvent] = field(default_factory=list)
+    finished: bool = False
+    listeners: set[asyncio.Queue[ChatEvent | None]] = field(default_factory=set)
+    task: asyncio.Task[None] | None = None
+
+    def so_far(self) -> tuple[str, str | None]:
+        return "".join(self.written), "".join(self.thoughts).strip() or None
+
+    def publish(self, event: ChatEvent | None) -> None:
+        if event is None:
+            self.finished = True
+        else:
+            self.log.append(event)
+        for queue in self.listeners:
+            queue.put_nowait(event)
+
+
+class ChatTurns:
+    def __init__(self, stores: Stores, selector: Callable[[], ModelSelector]) -> None:
+        self.stores = stores
+        self.selector = selector
+        self.running: dict[str, Turn] = {}
+
+    async def ask(self, paper_id: str, doc: DocModel, body: ChatAsk) -> Turn:
+        """Saves the question and starts the answer; it goes on whether or not anyone follows it."""
+        store = self.stores.chat
+        if body.chat_id is None:
+            chat_id, history = (await store.start(paper_id, body.question)).id, []
+        else:
+            if await store.thread(paper_id, body.chat_id) is None:
+                raise UnknownChatError(body.chat_id)
+            if body.chat_id in self.running:
+                raise StillAnsweringError(body.chat_id)
+            chat_id = body.chat_id
+            history = [
+                ChatTurn(
+                    m.role, chat.question_with_context(m.content, None, m.context) if m.role == "user" else m.content
+                )
+                for m in await store.messages(chat_id)
+                if m.status == "done"
+            ]
+        question = await store.add(paper_id, chat_id, "user", body.question, context=body.context)
+        prompt = chat.question_with_context(body.question, body.context_kind, body.context)
+        model, pieces = chat.ask(doc, history, prompt, self.selector())
+        answer = await store.add(paper_id, chat_id, "assistant", "", status="writing", model=model)
+        turn = Turn(question, answer)
+        self.running[chat_id] = turn
+        turn.task = asyncio.create_task(self._run(turn, doc, model, pieces))
+        return turn
+
+    def running_in(self, chat_id: str) -> Turn | None:
+        return self.running.get(chat_id)
+
+    async def follow(self, turn: Turn, *, from_start: bool = False) -> AsyncIterator[ChatEvent]:
+        """Every piece from the start, or the answer so far in one event, then each piece as it comes until saved."""
+        queue: asyncio.Queue[ChatEvent | None] = asyncio.Queue()
+        if from_start:
+            backlog = list(turn.log)
+        else:
+            content, thinking = turn.so_far()
+            backlog = [
+                ChatEvent(
+                    kind="writing", message=turn.answer.model_copy(update={"content": content, "thinking": thinking})
+                )
+            ]
+            backlog += [e for e in turn.log if e.kind in ("answer", "error")]
+        if not turn.finished:
+            turn.listeners.add(queue)
+        try:
+            for event in backlog:
+                yield event
+            while not turn.finished or not queue.empty():
+                if (piece := await queue.get()) is None:
+                    break
+                yield piece
+        finally:
+            turn.listeners.discard(queue)
+
+    async def stop(self, chat_id: str) -> None:
+        turn = self.running.get(chat_id)
+        if turn and turn.task:
+            turn.task.cancel()
+            await asyncio.gather(turn.task, return_exceptions=True)
+
+    async def shutdown(self) -> None:
+        for chat_id in list(self.running):
+            await self.stop(chat_id)
+
+    async def recover(self) -> None:
+        """Answers cut off by a restart keep what was written; ones that had not begun take their question away."""
+        store = self.stores.chat
+        for answer in await store.interrupted():
+            if answer.content:
+                doc = await self.stores.papers.document(answer.paper_id)
+                text = chat.clean(answer.content, doc) if doc else answer.content
+                await store.finish(
+                    answer.id,
+                    text,
+                    citations=chat.citations(text, doc) if doc else [],
+                    model=answer.model or "",
+                    thinking=answer.thinking,
+                )
+            else:
+                question = await store.question_before(answer)
+                await store.delete(answer.id, *([question.id] if question else []))
+                await store.remove_if_empty(answer.chat_id)
+
+    async def _run(self, turn: Turn, doc: DocModel, model: str, pieces: AsyncIterator[str | Thought]) -> None:
+        store = self.stores.chat
+        failure: str | None = None
+        stopped = False
+        saved_at = time.monotonic()
+        try:
+            async for piece in pieces:
+                if isinstance(piece, Thought):
+                    turn.thoughts.append(piece.text)
+                    turn.publish(ChatEvent(kind="thinking", text=piece.text))
+                else:
+                    turn.written.append(piece)
+                    turn.publish(ChatEvent(kind="text", text=piece))
+                if time.monotonic() - saved_at >= SAVE_EVERY:
+                    saved_at = time.monotonic()
+                    await store.write(turn.answer.id, *turn.so_far())
+        except asyncio.CancelledError:
+            stopped = True
+        except Exception as exc:
+            failure = f"The model could not answer: {exc}"
+        try:
+            content, thinking = turn.so_far()
+            if content:
+                text = chat.clean(content, doc)
+                saved = await store.finish(
+                    turn.answer.id, text, citations=chat.citations(text, doc), model=model, thinking=thinking
+                )
+                if saved:
+                    turn.publish(ChatEvent(kind="answer", message=saved))
+            else:
+                await store.delete(turn.question.id, turn.answer.id)
+                await store.remove_if_empty(turn.answer.chat_id)
+                failure = failure or ("Stopped before the answer began." if stopped else None)
+                failure = failure or "The model gave no answer. Try asking again."
+            if failure:
+                turn.publish(ChatEvent(kind="error", text=failure))
+        except Exception:
+            log.exception("could not save an answer", chat_id=turn.answer.chat_id)
+        finally:
+            self.running.pop(turn.answer.chat_id, None)
+            turn.publish(None)

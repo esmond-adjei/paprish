@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from paprish_api import db, ops
 from paprish_api.annotations.router import router as annotations
 from paprish_api.chat.router import router as chat
+from paprish_api.chat.turns import ChatTurns
 from paprish_api.config import get_settings
 from paprish_api.folders.router import router as folders
 from paprish_api.maps.router import router as maps
@@ -32,6 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     app.state.jobs = JobRunner()
     app.state.library = None
+    app.state.turns = None
     pools: list[db.Pool] = []
 
     async def open_library() -> None:
@@ -40,6 +42,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         library = Library(Stores.open(pool, settings.data_dir), app.state.jobs, settings.grobid_url)
         await library.restore_settings()
         await library.resume_interrupted()
+        turns = ChatTurns(library.stores, lambda: library.selector)
+        await turns.recover()
+        app.state.turns = turns
         await seed_sample(library, settings.data_dir)
         app.state.library = library
 
@@ -59,6 +64,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if waiting:
         waiting.cancel()
         await asyncio.gather(waiting, return_exceptions=True)
+    if app.state.turns:
+        await app.state.turns.shutdown()
     if app.state.library:
         await app.state.library.shutdown()
     await app.state.jobs.shutdown()

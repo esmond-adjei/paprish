@@ -49,6 +49,11 @@ export function ChatPanel({
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [draft, setDraft] = useState("");
+  // A hands-free question is sent just after its last words land, before a render could pass them on.
+  const draftNow = useRef(draft);
+  useEffect(() => {
+    draftNow.current = draft;
+  }, [draft]);
   const [context, setContext] = useState<ChatContext | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -216,8 +221,11 @@ export function ChatPanel({
             if (e.kind === "error") failed = true;
             apply(e);
             const voice = useVoice.getState();
-            if (e.kind === "answer" && e.message && said && voice.speakSpoken && voiceNow.current)
+            if (e.kind !== "answer" || !e.message) return;
+            const talking = voice.talking !== null;
+            if (said && (voice.speakSpoken || talking) && voiceNow.current)
               voice.read(e.message.id, e.message.content);
+            else if (talking) voice.listenAgain();
           },
           controller.signal,
         );
@@ -228,6 +236,7 @@ export function ChatPanel({
         }
       }
       if (failed) {
+        useVoice.getState().setTalking(null);
         setMessages((list) => (list ?? []).filter((m) => m.id !== asked));
         setDraft(text);
         setContext(about);
@@ -411,7 +420,8 @@ export function ChatPanel({
               if (!text.trim()) spoken.current = false;
               setDraft(text);
             }}
-            onSend={() => void send(draft, context, spoken.current)}
+            onSend={() => void send(draftNow.current, context, spoken.current)}
+            talk
             onDictate={() => {
               spoken.current = true;
             }}

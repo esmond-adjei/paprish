@@ -9,6 +9,8 @@ test.use({
   },
 });
 
+type Heard = { type: string; text?: string; [key: string]: unknown };
+
 const cues = (page: Page) => page.evaluate(() => (window as unknown as { tones: number[] }).tones);
 
 async function chat(page: Page, ready = true, voice = false) {
@@ -23,24 +25,36 @@ async function chat(page: Page, ready = true, voice = false) {
   });
   await fakeApi(page, [paper({ graph_version: 2 })]);
   const { read } = await fakeSpeech(page, ready, voice);
-  let opened: (ws: WebSocketRoute) => void = () => {};
-  const recording = new Promise<WebSocketRoute>((resolve) => {
+  // Each recording is its own socket; the latest one is the one being spoken into.
+  const sockets: WebSocketRoute[] = [];
+  let heard: string[] = [];
+  let opened: () => void = () => {};
+  let recording = new Promise<void>((resolve) => {
     opened = resolve;
   });
   await page.routeWebSocket(/:8100\/ws\/transcribe/, (ws) => {
     ws.onMessage((m) => {
       if (typeof m !== "string") return;
       const { type } = JSON.parse(m);
-      if (type === "stop") ws.send(JSON.stringify({ type: "done", text: "" }));
+      if (type === "stop") ws.send(JSON.stringify({ type: "done", text: heard.join(" ") }));
       if (type !== "start") return;
+      heard = [];
       ws.send(JSON.stringify({ type: "ready" }));
-      opened(ws);
+      sockets.push(ws);
+      opened();
+      recording = new Promise<void>((resolve) => {
+        opened = resolve;
+      });
     });
   });
   await page.goto("/p/p1");
   await page.getByRole("button", { name: "Ask about the paper" }).click();
-  const hear = async (message: object) => (await recording).send(JSON.stringify(message));
-  return Object.assign(hear, { read });
+  const hear = async (message: Heard) => {
+    if (!sockets.length) await recording;
+    if (message.type === "final" && message.text) heard.push(message.text);
+    sockets.at(-1)?.send(JSON.stringify(message));
+  };
+  return Object.assign(hear, { read, opens: () => sockets.length });
 }
 
 test("spoken words fill the question box, and sending ends the dictation", async ({ page }) => {
@@ -81,7 +95,7 @@ test.describe("reading answers aloud", () => {
   const box = (page: Page) => page.getByRole("textbox", { name: "Your question" });
   const answer = (page: Page) => page.getByTestId("answer");
 
-  async function askAloud(page: Page, hear: (m: object) => Promise<void>) {
+  async function askAloud(page: Page, hear: (m: Heard) => Promise<void>) {
     await page.getByRole("button", { name: "Dictate" }).click();
     const text = "How fast is it?";
     await hear({ type: "final", text, segment: { text, start: 0, end: 1 } });
@@ -138,5 +152,22 @@ test.describe("reading answers aloud", () => {
     await expect(answer(page).getByRole("button", { name: "Copy answer" })).toBeVisible();
     await expect(answer(page).getByRole("button", { name: "Listen" })).toHaveCount(0);
     expect(hear.read).toEqual([]);
+  });
+
+  test("hands-free: a pause sends the question, the answer is read, and the microphone opens again", async ({
+    page,
+  }) => {
+    const hear = await chat(page, true, true);
+    await page.getByRole("button", { name: "Talk hands-free" }).click();
+    await expect(page.getByRole("button", { name: "Stop dictating" })).toBeEnabled();
+    const text = "How fast is it?";
+    await hear({ type: "final", text, segment: { text, start: 0, end: 1 } });
+    await expect(answer(page)).toContainText("It sorts quickly");
+    await expect.poll(() => hear.read).toEqual(["It sorts quickly."]);
+    // The fake voice reads for three seconds, then the next turn begins.
+    await expect.poll(() => hear.opens(), { timeout: 10_000 }).toBe(2);
+    await expect(page.getByRole("button", { name: "Stop dictating" })).toBeEnabled();
+    await page.getByRole("button", { name: "Talk hands-free" }).click();
+    await expect(page.getByRole("button", { name: "Dictate" })).toBeVisible();
   });
 });

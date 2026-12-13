@@ -19,6 +19,7 @@ export function Composer({
   onSend,
   onStop,
   onDictate,
+  talk = false,
 }: {
   value: string;
   placeholder: string;
@@ -30,6 +31,8 @@ export function Composer({
   onStop: () => void;
   /** Called when the person starts speaking the question instead of typing it. */
   onDictate?: () => void;
+  /** Offer a hands-free conversation that sends each spoken question by itself. */
+  talk?: boolean;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   // The least height the reader dragged to; the box still grows with the text past it.
@@ -106,6 +109,7 @@ export function Composer({
         onChange={onChange}
         onToggle={() => box.current?.focus()}
         onStart={onDictate}
+        onSend={talk ? onSend : undefined}
       />
       {busy ? (
         <IconButton

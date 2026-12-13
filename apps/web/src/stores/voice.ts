@@ -19,6 +19,12 @@ interface VoiceState {
   speed: number;
   /** Read the answer aloud when the question was dictated. */
   speakSpoken: boolean;
+  /** The composer holding a hands-free conversation, if any. */
+  talking: string | null;
+  /** Bumped to open the microphone again for the next turn. */
+  listenTick: number;
+  setTalking: (owner: string | null) => void;
+  listenAgain: () => void;
   setSpeakSpoken: (on: boolean) => void;
   setSpeed: (speed: number) => void;
   read: (id: string, text: string | string[]) => void;
@@ -45,6 +51,10 @@ export const useVoice = create<VoiceState>()((set, get) => {
     piece: -1,
     speed: 1,
     speakSpoken: true,
+    talking: null,
+    listenTick: 0,
+    setTalking: (talking) => set({ talking }),
+    listenAgain: () => set((s) => ({ listenTick: s.listenTick + 1 })),
     setSpeakSpoken: (on) => {
       localStorage.setItem(SPOKEN_KEY, on ? "on" : "off");
       set({ speakSpoken: on });

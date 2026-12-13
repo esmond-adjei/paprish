@@ -15,4 +15,4 @@ A figure, a table or an equation is often the part of a paper a reader most need
 
 ## Why no separate vision model setting
 
-The default local model, qwen4:35b-a3b, can see: Ollama lists `vision` among its capabilities. Measured on a cut of an epsilon-greedy policy equation from a library paper, it named every symbol correctly in 16 seconds. A second setting would add a choice most readers never need. If the chosen model cannot see, its own error is shown.
+The default local model, qwen4:35b-a3b, can see: Ollama lists `vision` among its capabilities. Measured on a cut of an epsilon-greedy policy equation from a library paper, it named every symbol correctly in 16 seconds. Claude Code's ACP agent, the chat model in use, also accepts images (`promptCapabilities.image`). A second setting would add a choice most readers never need. If the chosen model cannot see, its own error is shown.

@@ -12,11 +12,13 @@ import {
 import { Menu } from "@/components/Menu";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Skeleton } from "@/components/ui/Loading";
+import { readTo, useReadTo } from "@/lib/readTo";
 import type { PaperRecord } from "@/types/library";
 import { PAPER_DRAG } from "./folders";
+import { ReadBar } from "./PaperRow";
 import { isReading, MapBadge, mapBadge, Pick } from "./parts";
 
-type Key = "title" | "authors" | "year" | "venue" | "map" | "pages" | "added";
+type Key = "title" | "authors" | "year" | "venue" | "map" | "pages" | "read" | "added";
 interface Column {
   key: Key;
   label: string;
@@ -41,6 +43,15 @@ export const COLUMNS: Column[] = [
   { key: "venue", label: "Venue", width: 160, value: (p) => p.venue ?? "" },
   { key: "map", label: "Map", width: 128, value: (p) => mapBadge(p)?.[1] ?? "" },
   { key: "pages", label: "Pages", width: 64, value: (p) => p.page_count ?? "", align: "right" },
+  {
+    key: "read",
+    label: "Read",
+    width: 96,
+    value: (p) => {
+      const r = readTo(p.id, p.page_count);
+      return r ? r.page / r.of : "";
+    },
+  },
   { key: "added", label: "Added", width: 150, value: (p) => p.created_at },
 ];
 
@@ -256,6 +267,12 @@ export function PaperTable({
                         <MapBadge paper={p} />
                       </td>
                     );
+                  if (c.key === "read")
+                    return (
+                      <td key={c.key} className="px-2 text-caption text-muted">
+                        <ReadCell paper={p} />
+                      </td>
+                    );
                   if (c.key === "authors" && reading && !text)
                     return (
                       <td key={c.key} className="px-2">
@@ -302,4 +319,9 @@ export function PaperTable({
       </table>
     </div>
   );
+}
+
+function ReadCell({ paper }: { paper: PaperRecord }) {
+  const read = useReadTo(paper.id, paper.page_count);
+  return read && <ReadBar read={read} />;
 }

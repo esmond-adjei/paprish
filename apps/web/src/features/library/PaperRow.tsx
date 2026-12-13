@@ -5,6 +5,7 @@ import { Menu } from "@/components/Menu";
 import { Skeleton } from "@/components/ui/Loading";
 import { isBusy } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
+import { type ReadTo, useReadTo } from "@/lib/readTo";
 import type { PaperRecord } from "@/types/library";
 import { PAPER_DRAG } from "./folders";
 import { Progress } from "./Progress";
@@ -31,6 +32,7 @@ export function PaperRow({
   onOpen: () => void;
 }) {
   const reading = isReading(paper);
+  const read = useReadTo(paper.id, paper.page_count);
   const meta = [
     paperMeta(paper),
     paper.page_count ? `${paper.page_count} ${paper.page_count === 1 ? "page" : "pages"}` : null,
@@ -67,7 +69,12 @@ export function PaperRow({
         {reading && !meta ? (
           <Skeleton className="mt-1.5 h-3 w-40" />
         ) : (
-          meta && <p className="truncate text-caption text-muted">{meta}</p>
+          meta && (
+            <p className="flex items-center gap-2 text-caption text-muted">
+              <span className="truncate">{meta}</span>
+              {read && <ReadBar read={read} />}
+            </p>
+          )
         )}
         {isBusy(paper) && !reading && (
           <div className="mt-2.5 max-w-md">
@@ -136,5 +143,28 @@ export function PaperMenuItems({
         <Trash2 className={icon} /> Delete
       </button>
     </>
+  );
+}
+
+export function ReadBar({ read }: { read: ReadTo }) {
+  const done = read.page >= read.of;
+  const label = done ? "Read to the end" : `Read to page ${read.page} of ${read.of}`;
+  return (
+    <span className="flex shrink-0 items-center gap-1.5" title={label}>
+      <span
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={1}
+        aria-valuemax={read.of}
+        aria-valuenow={read.page}
+        className="block h-1 w-12 overflow-hidden rounded-full bg-line"
+      >
+        <span
+          className="block h-full rounded-full bg-accent"
+          style={{ width: `${Math.round((read.page / read.of) * 100)}%` }}
+        />
+      </span>
+      <span className="font-mono tabular-nums">{done ? "read" : `p. ${read.page}`}</span>
+    </span>
   );
 }

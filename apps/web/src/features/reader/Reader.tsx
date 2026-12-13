@@ -35,6 +35,7 @@ import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { api, explain } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
+import { noteRead } from "@/lib/readTo";
 import { useAsk } from "@/stores/ask";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
@@ -189,6 +190,10 @@ export function Reader({
       setView(null);
     };
   }, [id]);
+
+  useEffect(() => {
+    if (view) noteRead(id, page, view.doc.numPages);
+  }, [view, id, page]);
 
   const kept = useAsk((s) => s.kept);
   useEffect(() => {

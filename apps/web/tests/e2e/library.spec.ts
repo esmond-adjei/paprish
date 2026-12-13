@@ -531,3 +531,23 @@ test("an agent connects after a check and answers questions, but never builds ma
   await expect(answers.getByLabel("Same as mapping model")).toBeChecked();
   expect(api.status.chat_model).toBeNull();
 });
+
+test("a paper opens where it was left, and the library shows how far it was read", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/p/p1");
+  await page.getByRole("group", { name: "Layout" }).getByText("PDF", { exact: true }).click();
+  const at = page.getByLabel("Page", { exact: true });
+  await expect(page.locator(".textLayer").first()).toBeVisible();
+  await at.fill("2");
+  await at.press("Enter");
+  await expect(at).toHaveValue("2");
+  await page.waitForTimeout(500);
+
+  await page.reload();
+  await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
+
+  await page.goto("/");
+  await expect(page.getByRole("progressbar", { name: "Read to the end" })).toBeVisible();
+});

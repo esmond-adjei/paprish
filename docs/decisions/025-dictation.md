@@ -10,4 +10,5 @@ Esmond asked to be able to speak questions in the chat.
 - **One button in `Composer`** covers asking about a paper and asking the library.
 - **Spoken words go into the question box, never straight to the model**, so a misheard term can be corrected before sending. Typing or sending ends the dictation.
 - **Without the service the button is absent** and everything else works.
+- **Two soft notes mark the microphone turning on and off**, rising and falling, made in the browser with Web Audio so there is no sound file. The microphone's echo cancellation keeps them out of the transcript.
 - English only for now. Start whisper-live with `PARAKEET_MODEL=v3` for 25 European languages.

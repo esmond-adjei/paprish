@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowUp, Square, SquarePen, Trash2, X } from "lucide-react";
+import { SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
 import { PanelEmpty } from "@/components/PanelEmpty";
 import { useTabActive } from "@/components/TabActions";
@@ -378,40 +379,16 @@ export function ChatPanel({
               />
             </div>
           )}
-          <div className="flex items-end gap-2 border border-edge bg-surface focus-within:border-accent">
-            <textarea
-              ref={input}
-              value={draft}
-              rows={2}
-              aria-label="Your question"
-              placeholder={
-                context ? "What would you like to know about it?" : "Ask about the paper"
-              }
-              className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-reading text-ink outline-none placeholder:text-muted"
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
-              }}
-            />
-            {busy ? (
-              <IconButton
-                icon={Square}
-                label="Stop the answer"
-                className="m-1.5"
-                disabled={chatId === null}
-                onClick={() => chatId && void api.stopAnswer(paperId, chatId).catch(() => {})}
-              />
-            ) : (
-              <IconButton
-                icon={ArrowUp}
-                type="submit"
-                label="Ask"
-                shortcut="Enter"
-                disabled={!draft.trim()}
-                className="m-1.5 bg-accent! text-on-accent! hover:bg-accent-hover!"
-              />
-            )}
-          </div>
+          <Composer
+            inputRef={input}
+            value={draft}
+            placeholder={context ? "What would you like to know about it?" : "Ask about the paper"}
+            busy={busy}
+            canStop={chatId !== null}
+            onChange={setDraft}
+            onSend={() => void send(draft, context)}
+            onStop={() => chatId && void api.stopAnswer(paperId, chatId).catch(() => {})}
+          />
           <div className="mt-1 flex">
             <ModelPicker />
           </div>

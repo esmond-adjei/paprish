@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUp, Square, X } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
+import { Composer } from "@/components/Composer";
 import { CopyButton } from "@/components/CopyButton";
 import { MathText } from "@/components/MathText";
 import { ModelPicker } from "@/components/ModelPicker";
@@ -70,8 +71,7 @@ export function AskLibrary({
     return () => stop.current?.abort();
   }, []);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const ask = async () => {
     const question = draft.trim();
     if (!question || busy) return;
     stop.current = new AbortController();
@@ -176,38 +176,22 @@ export function AskLibrary({
           </div>
         )}
       </div>
-      <form onSubmit={submit} className="shrink-0 p-gutter pt-0">
-        <div className="flex items-end gap-2 border border-edge bg-surface focus-within:border-accent">
-          <textarea
-            ref={input}
-            value={draft}
-            rows={2}
-            aria-label="Your question"
-            placeholder="Ask across your papers"
-            className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-reading text-ink outline-none placeholder:text-muted"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void submit(e);
-            }}
-          />
-          {busy ? (
-            <IconButton
-              icon={Square}
-              label="Stop the answer"
-              className="m-1.5"
-              onClick={() => stop.current?.abort()}
-            />
-          ) : (
-            <IconButton
-              icon={ArrowUp}
-              type="submit"
-              label="Ask"
-              shortcut="Enter"
-              disabled={!draft.trim()}
-              className="m-1.5 bg-accent! text-on-accent! hover:bg-accent-hover!"
-            />
-          )}
-        </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask();
+        }}
+        className="shrink-0 p-gutter pt-0"
+      >
+        <Composer
+          inputRef={input}
+          value={draft}
+          placeholder="Ask across your papers"
+          busy={busy}
+          onChange={setDraft}
+          onSend={() => void ask()}
+          onStop={() => stop.current?.abort()}
+        />
         <div className="mt-1 flex">
           <ModelPicker />
         </div>

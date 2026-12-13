@@ -41,7 +41,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async def open_library() -> None:
         pool = await db.connect(settings.database_url)
         pools.append(pool)
-        library = Library(Stores.open(pool, settings.data_dir), app.state.jobs, settings.grobid_url)
+        library = Library(
+            Stores.open(pool, settings.data_dir),
+            app.state.jobs,
+            settings.grobid_url,
+            models_dir=settings.data_dir / "models",
+        )
         await library.restore_settings()
         await library.resume_interrupted()
         turns = ChatTurns(library.stores, lambda: library.selector)

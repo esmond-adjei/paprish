@@ -45,10 +45,12 @@ async def test_merges_relations_and_prior_work() -> None:
     assert [(n.label, n.reference and n.reference.ref_label) for n in prior] == [("Fast sorts", "[1]")]
 
 
-async def test_verification_combines_judge_and_numbers() -> None:
-    nodes = {n.label: n for n in (await _extract()).nodes}
+async def test_verification_combines_rules_judge_and_numbers() -> None:
+    answers = small_paper_answers()
+    answers["SectionOut"]["candidates"][1]["label"] = "Uses less memory than the baseline"
+    nodes = {n.label: n for n in (await _extract(**answers)).nodes}
     assert nodes["Sorts 40,000 items in 2.5 s"].verification.status == VerificationStatus.VERIFIED
-    assert nodes["Uses twice the memory"].verification.status == VerificationStatus.FAILED
+    assert nodes["Uses less memory than the baseline"].verification.status == VerificationStatus.FAILED
 
     answers = small_paper_answers()
     answers["SectionOut"]["candidates"][0]["metrics"][0]["value"] = 99
@@ -75,6 +77,29 @@ async def test_survives_a_bad_plan_and_failed_passes() -> None:
         for n in graph.nodes
         if not n.synthetic and n.type != NodeType.PRIOR_WORK
     )
+
+
+async def test_entailment_settles_points_so_the_judge_sees_only_the_rest() -> None:
+    answers = small_paper_answers()
+    answers["SectionOut"]["candidates"][1]["label"] = "Takes more space than the baseline"
+    judged: list[str] = []
+
+    def judge(request: Any) -> dict[str, Any]:
+        judged.append(request.instructions)
+        return {"items": []}
+
+    def entail(pairs: list[tuple[str, str]]) -> list[tuple[float, float]]:
+        sure = {"Takes more space than the baseline", "Sorts 40,000 items in 2.5 s"}
+        return [(0.9, 0.0) if hypothesis in sure else (0.1, 0.0) for _, hypothesis in pairs]
+
+    selector = FakeSelector(answers | {"VerifyOut": judge})
+    graph = await extract_graph(small_doc(), PaperMeta(id="p", title="Small Paper"), selector, _quiet, entail)
+    nodes = {n.label: n for n in graph.nodes}
+    assert nodes["Takes more space than the baseline"].verification.support == 0.9
+    assert nodes["Sorts 40,000 items in 2.5 s"].verification.status == VerificationStatus.VERIFIED
+    assert all("Takes more space" not in text and "Sorts 40,000" not in text for text in judged)
+    gist = next(n for n in graph.nodes if n.type == NodeType.GIST)
+    assert gist.verification.note == "Not clearly stated in the cited text"
 
 
 async def test_cited_works_are_judged_by_rules_when_the_model_fails() -> None:

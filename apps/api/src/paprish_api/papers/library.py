@@ -25,6 +25,8 @@ from paprish_pipeline.parse import parse_pdf
 from paprish_pipeline.parse.pdf import pdf_meta
 from paprish_pipeline.rules.glossary import MODEL as RULES
 from paprish_pipeline.rules.glossary import find_terms as rule_terms
+from paprish_pipeline.rules.nli import MODEL_FOLDER as NLI_FOLDER
+from paprish_pipeline.rules.nli import load as load_entailment
 from paprish_pipeline.sources.arxiv import ArxivError, fetch_meta, fetch_pdf, parse_arxiv_id
 from paprish_pipeline.sources.lookup import DetailsLookupError, lookup
 
@@ -42,8 +44,16 @@ _STAGE_STATUS = {
 
 
 class Library:
-    def __init__(self, stores: Stores, jobs: JobRunner, grobid_url: str, selector: ModelSelector | None = None) -> None:
+    def __init__(
+        self,
+        stores: Stores,
+        jobs: JobRunner,
+        grobid_url: str,
+        selector: ModelSelector | None = None,
+        models_dir: Path | None = None,
+    ) -> None:
         self.stores = stores
+        self.models_dir = models_dir
         self.jobs = jobs
         self.grobid_url = grobid_url
         self.selector = selector or ModelSelector()
@@ -345,6 +355,7 @@ class Library:
                 arxiv_id=paper.arxiv_id,
                 page_count=len(doc.pages),
             )
-            graph = await extract_graph(doc, paper_meta, self.selector, report)
+            entail = await asyncio.to_thread(load_entailment, self.models_dir / NLI_FOLDER) if self.models_dir else None
+            graph = await extract_graph(doc, paper_meta, self.selector, report, entail)
         await self.stores.maps.save(paper_id, graph, graph.provenance.model)
         return True

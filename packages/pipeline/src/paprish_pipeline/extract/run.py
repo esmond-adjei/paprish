@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 import structlog
 from pydantic import BaseModel
 
-from papergraph import BibEntry, DocModel, NodeType, PaperGraph, PaperMeta, Provenance
+from papergraph import BibEntry, DocModel, Node, NodeType, PaperGraph, PaperMeta, Provenance
 from paprish_llm import LLMError, ModelSelector, Stage, StructuredRequest
 from paprish_pipeline.extract.build import GraphBuilder
 from paprish_pipeline.extract.models import Candidate, ReferencesOut, SectionOut, SynthesisOut, VerifyOut
@@ -16,6 +16,8 @@ from paprish_pipeline.extract.spans import Spans
 from paprish_pipeline.jobs import Report
 from paprish_pipeline.prompts import prompt
 from paprish_pipeline.rules.references import judge_references
+from paprish_pipeline.rules.text import Idf
+from paprish_pipeline.rules.verify import CONTRADICTED, ENTAILED, Entail, check
 
 log = structlog.get_logger()
 
@@ -34,6 +36,7 @@ class Extraction:
     selector: ModelSelector
     report: Report
     concurrency: int = 3
+    entail: Entail | None = None
     document: str = field(init=False)
     spans: Spans = field(init=False)
     served_by: str = ""
@@ -172,20 +175,56 @@ class Extraction:
             )
 
     async def verify(self, builder: GraphBuilder) -> None:
+        """Rules settle numbers and plain matches, the entailment model what clearly follows, the judge the rest."""
         nodes = [n for n in builder.nodes.values() if not n.synthetic and n.type != NodeType.PRIOR_WORK]
+        idf = Idf(s.text for s in self.doc.sentences)
+        quote = {n.id: " ".join(s.quote for s in n.spans) for n in nodes}
         support: dict[str, tuple[float, str]] = {}
-        for i in range(0, len(nodes), VERIFY_CHUNK):
-            chunk = nodes[i : i + VERIFY_CHUNK]
+        open_: list[Node] = []
+        flagged: set[str] = set()
+        for n in nodes:
+            c = check(n.label, n.summary or "", quote[n.id], idf)
+            if c.score is not None:
+                support[n.id] = (c.score, c.note)
+            else:
+                open_.append(n)
+                if c.flagged:
+                    flagged.add(n.id)
+        entailed: dict[str, float] = {}
+        if self.entail and open_:
+            entailed = await asyncio.to_thread(self._entailment, open_, quote)
+            for n in open_:
+                if n.id not in flagged and entailed[n.id] >= ENTAILED:
+                    support[n.id] = (round(entailed[n.id], 2), "")
+            open_ = [n for n in open_ if n.id not in support]
+        log.info("verify", settled=len(nodes) - len(open_), judged=len(open_))
+        for i in range(0, len(open_), VERIFY_CHUNK):
+            chunk = open_[i : i + VERIFY_CHUNK]
             items = "\n".join(
-                f"{n.id} | {n.label} | {n.summary or ''} | cited text: {' '.join(s.quote for s in n.spans)[:900]}"
-                for n in chunk
+                f"{n.id} | {n.label} | {n.summary or ''} | cited text: {quote[n.id][:900]}" for n in chunk
             )
             try:
                 out = await self._ask(Stage.VERIFY, prompt("verify").format(items=items), VerifyOut)
-                support.update({s.id: (s.support, s.note) for s in out.items})
+                support.update({s.id: (s.support, s.note) for s in out.items if s.id in quote})
             except LLMError as exc:
                 log.warning("verify judge failed", error=str(exc))
+        for n in open_:
+            if n.id not in support and n.id in entailed:
+                support[n.id] = (min(max(entailed[n.id], 0.45), 0.7), "Not clearly stated in the cited text")
         builder.apply_verification(support)
+
+    def _entailment(self, nodes: list[Node], quote: dict[str, str]) -> dict[str, float]:
+        """How surely the quote says the label, or else the summary; a contradiction counts as not at all."""
+        assert self.entail is not None
+        asks_label = [n for n in nodes if n.type not in (NodeType.QUESTION, NodeType.GIST)]
+        scores = {n.id: 0.0 for n in nodes}
+        for n, (yes, no) in zip(asks_label, self.entail([(quote[n.id], n.label) for n in asks_label]), strict=True):
+            scores[n.id] = yes if no < CONTRADICTED else 0.0
+        rest = [n for n in nodes if scores[n.id] < ENTAILED and n.summary]
+        for n, (yes, no) in zip(rest, self.entail([(quote[n.id], n.summary or "") for n in rest]), strict=True):
+            if no < CONTRADICTED:
+                scores[n.id] = max(scores[n.id], yes)
+        return scores
 
 
 def _bib_line(bib: BibEntry) -> str:
@@ -193,5 +232,7 @@ def _bib_line(bib: BibEntry) -> str:
     return f"{who} {bib.year or ''}. {bib.title or bib.raw or ''}".strip()
 
 
-async def extract_graph(doc: DocModel, paper: PaperMeta, selector: ModelSelector, report: Report) -> PaperGraph:
-    return await Extraction(doc, paper, selector, report).run()
+async def extract_graph(
+    doc: DocModel, paper: PaperMeta, selector: ModelSelector, report: Report, entail: Entail | None = None
+) -> PaperGraph:
+    return await Extraction(doc, paper, selector, report, entail=entail).run()

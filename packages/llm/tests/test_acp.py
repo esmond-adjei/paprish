@@ -7,7 +7,18 @@ from typing import cast
 
 import pytest
 
-from paprish_llm import ChatRequest, ChatTurn, LLMError, LLMRefusalError, ProviderConfig, Stage, StageSpec, check_agent
+from paprish_llm import (
+    AgentModel,
+    ChatRequest,
+    ChatTurn,
+    LLMError,
+    LLMRefusalError,
+    ProviderConfig,
+    Stage,
+    StageSpec,
+    agent_models,
+    check_agent,
+)
 from paprish_llm.providers.acp import AcpError, AcpProvider, render
 from paprish_llm.types import ModelRef, Thought
 
@@ -25,8 +36,9 @@ def agent(mode: str, journal: Path) -> AcpProvider:
     return AcpProvider("fake", ProviderConfig(kind="acp", command=command, label="Fake Agent"))
 
 
-async def collect(provider: AcpProvider, request: ChatRequest = ASK) -> list[str | Thought]:
-    return [piece async for piece in provider.chat(request, SPEC)]
+async def collect(provider: AcpProvider, request: ChatRequest = ASK, model: str = "agent") -> list[str | Thought]:
+    spec = StageSpec(stage=Stage.CHAT, ref=ModelRef("fake", model), effort="low", max_tokens=8000)
+    return [piece async for piece in provider.chat(request, spec)]
 
 
 async def test_an_agent_answers_in_one_prompt_and_every_tool_permission_is_declined(tmp_path: Path) -> None:
@@ -108,3 +120,32 @@ async def test_an_agent_cannot_build_maps(tmp_path: Path) -> None:
 
     with pytest.raises(LLMError, match="a model builds maps"):
         await agent("ok", tmp_path / "j").structured(StructuredRequest(instructions="", output=Out), SPEC)
+
+
+@pytest.mark.parametrize("mode", ["ok", "old-models"])
+async def test_an_agent_lists_its_models_without_running_one(mode: str, tmp_path: Path) -> None:
+    journal = tmp_path / "journal"
+    found = await agent_models([sys.executable, FAKE, mode, str(journal)], "Fake Agent")
+    assert found.current == "small"
+    assert found.options == [AgentModel("small", "Small"), AgentModel("large", "Large")]
+    assert not journal.exists() or "prompt:" not in journal.read_text()
+
+
+@pytest.mark.parametrize(("mode", "method"), [("ok", "session/set_config_option"), ("old-models", "session/set_model")])
+async def test_a_chosen_model_is_set_before_the_question(mode: str, method: str, tmp_path: Path) -> None:
+    journal = tmp_path / "journal"
+    await collect(agent(mode, journal), model="large")
+    lines = journal.read_text().splitlines()
+    assert lines[0] == f"{method}:large"
+    assert lines[1].startswith("prompt:")
+
+
+async def test_the_agent_default_or_its_current_model_sets_nothing(tmp_path: Path) -> None:
+    journal = tmp_path / "journal"
+    await collect(agent("ok", journal), model="small")
+    assert journal.read_text().splitlines()[0].startswith("prompt:")
+
+
+async def test_a_model_the_agent_no_longer_offers_is_named(tmp_path: Path) -> None:
+    with pytest.raises(LLMError, match="no longer offers huge"):
+        await collect(agent("ok", tmp_path / "j"), model="huge")

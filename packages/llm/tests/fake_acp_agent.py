@@ -1,4 +1,4 @@
-"""A stand-in ACP agent for tests: argument one picks ok, auth, late-auth, refuse, crash or hang; two is a log file."""
+"""A stand-in ACP agent for tests: argument one picks its behaviour, as the modes below; two is a log file."""
 
 import json
 import sys
@@ -13,6 +13,7 @@ def note(text: str) -> None:
 
 
 waiting: dict[int, str] = {}
+MODELS = [{"value": "small", "name": "Small"}, {"value": "large", "name": "Large"}]
 
 
 def send(message: dict[str, object]) -> None:
@@ -53,8 +54,22 @@ for line in sys.stdin:
     elif method == "session/new":
         if mode == "auth":
             send({"id": msg["id"], "error": {"code": -32000, "message": "Authentication required"}})
+        elif mode == "old-models":
+            models = [{"modelId": m["value"], "name": m["name"]} for m in MODELS]
+            send(
+                {
+                    "id": msg["id"],
+                    "result": {"sessionId": "s1", "models": {"currentModelId": "small", "availableModels": models}},
+                }
+            )
         else:
-            send({"id": msg["id"], "result": {"sessionId": "s1"}})
+            option = {"id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": "small"}
+            grouped = [{"group": "g", "name": "Group", "options": MODELS}]
+            send({"id": msg["id"], "result": {"sessionId": "s1", "configOptions": [{**option, "options": grouped}]}})
+    elif method in ("session/set_config_option", "session/set_model"):
+        params = msg["params"]
+        note(f"{method}:" + (params.get("value") or params.get("modelId")))
+        send({"id": msg["id"], "result": {}})
     elif method == "session/prompt":
         text = msg["params"]["prompt"][0]["text"]
         note("prompt:" + json.dumps(text))

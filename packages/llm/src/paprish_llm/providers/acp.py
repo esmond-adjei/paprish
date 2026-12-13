@@ -36,6 +36,7 @@ START_SECONDS = 60
 QUIET_SECONDS = 600
 CLIENT = {"name": "paprish", "title": "Paprish", "version": "0.1.0"}
 DONE = object()
+OWN_MODEL = "agent"
 
 
 class AcpError(LLMError):
@@ -49,6 +50,49 @@ class AgentInfo:
     name: str
     version: str | None
     protocol: int
+
+
+@dataclass(frozen=True)
+class AgentModel:
+    value: str
+    name: str
+
+
+@dataclass(frozen=True)
+class AgentModels:
+    current: str | None
+    options: list[AgentModel]
+    config_id: str | None = None
+
+
+def _flatten(options: list[dict[str, Any]]) -> list[AgentModel]:
+    out: list[AgentModel] = []
+    for o in options:
+        if "options" in o:
+            out += _flatten(o["options"])
+        elif "value" in o:
+            out.append(AgentModel(value=str(o["value"]), name=str(o.get("name") or o["value"])))
+    return out
+
+
+def session_models(session: dict[str, Any]) -> AgentModels:
+    """The models a new session offers: a config option of category model, or the older models field."""
+    for option in session.get("configOptions") or []:
+        if option.get("category") == "model" or option.get("id") == "model":
+            return AgentModels(
+                current=option.get("currentValue"),
+                options=_flatten(option.get("options") or []),
+                config_id=str(option["id"]),
+            )
+    if models := session.get("models"):
+        return AgentModels(
+            current=models.get("currentModelId"),
+            options=[
+                AgentModel(value=str(m["modelId"]), name=str(m.get("name") or m["modelId"]))
+                for m in models.get("availableModels") or []
+            ],
+        )
+    return AgentModels(current=None, options=[])
 
 
 class _Connection:
@@ -184,6 +228,37 @@ async def check_agent(argv: list[str], label: str) -> AgentInfo:
     )
 
 
+def _signin(label: str, e: AcpError) -> LLMError:
+    if e.code == AUTH_REQUIRED or str(e).lower().startswith("authentication required"):
+        return LLMError(f"{label} needs you to sign in. Run it once in a terminal, log in, then ask again.")
+    return e
+
+
+async def _new_session(conn: _Connection, label: str, cwd: str) -> dict[str, Any]:
+    try:
+        session = await asyncio.wait_for(conn.request("session/new", {"cwd": cwd, "mcpServers": []}), START_SECONDS)
+    except AcpError as e:
+        raise _signin(label, e) from e
+    except TimeoutError as e:
+        raise LLMError(f"{label} did not open a session within {START_SECONDS} seconds") from e
+    if not isinstance(session, dict) or "sessionId" not in session:
+        raise LLMError(f"{label} opened no session")
+    return session
+
+
+async def agent_models(argv: list[str], label: str) -> AgentModels:
+    """Opens a session to read the agent's model list and closes it unused, so no model runs."""
+    cwd = tempfile.mkdtemp(prefix="paprish-agent-")
+    conn: _Connection | None = None
+    try:
+        conn, _ = await _open(argv, label, cwd)
+        return session_models(await _new_session(conn, label, cwd))
+    finally:
+        if conn:
+            await conn.close()
+        shutil.rmtree(cwd, ignore_errors=True)
+
+
 def render(request: ChatRequest) -> str:
     """One prompt: the agent keeps no history between Paprish's calls."""
     parts = [request.system or ""]
@@ -214,10 +289,19 @@ class AcpProvider:
         self.argv = list(config.command)
         self.label = config.label or name
 
-    def _signin(self, e: AcpError) -> LLMError:
-        if e.code == AUTH_REQUIRED or str(e).lower().startswith("authentication required"):
-            return LLMError(f"{self.label} needs you to sign in. Run it once in a terminal, log in, then ask again.")
-        return e
+    async def _use_model(self, conn: _Connection, sid: str, session: dict[str, Any], model: str) -> None:
+        offered = session_models(session)
+        if not offered.options:
+            raise LLMError(f"{self.label} does not let Paprish choose its model; choose its own default")
+        if model not in {m.value for m in offered.options}:
+            raise LLMError(f"{self.label} no longer offers {model}; choose another model")
+        if model == offered.current:
+            return
+        if offered.config_id:
+            params = {"sessionId": sid, "configId": offered.config_id, "value": model}
+            await conn.request("session/set_config_option", params)
+        else:
+            await conn.request("session/set_model", {"sessionId": sid, "modelId": model})
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
         raise LLMError(f"{self.label} is an agent: it answers questions, but a model builds maps")
@@ -229,13 +313,10 @@ class AcpProvider:
         finished = False
         try:
             conn, _ = await _open(self.argv, self.label, cwd)
-            try:
-                session = await asyncio.wait_for(
-                    conn.request("session/new", {"cwd": cwd, "mcpServers": []}), START_SECONDS
-                )
-            except AcpError as e:
-                raise self._signin(e) from e
+            session = await _new_session(conn, self.label, cwd)
             sid = str(session["sessionId"])
+            if spec.ref.model != OWN_MODEL:
+                await self._use_model(conn, sid, session, spec.ref.model)
             prompt = [{"type": "text", "text": render(request)}]
             turn = asyncio.create_task(conn.request("session/prompt", {"sessionId": sid, "prompt": prompt}))
             while not (turn.done() and conn.updates.empty()):
@@ -262,7 +343,7 @@ class AcpProvider:
                 result = await turn
             except AcpError as e:
                 # Some agents open a session and only ask for a login when their model is first called.
-                raise self._signin(e) from e
+                raise _signin(self.label, e) from e
             finished = True
             stop = (result or {}).get("stopReason")
             if stop == "refusal":

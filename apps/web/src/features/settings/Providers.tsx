@@ -2,6 +2,7 @@
 
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { ProviderLogo } from "@/components/ProviderLogo";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { SearchField, TextField } from "@/components/ui/Field";
@@ -54,6 +55,7 @@ export function Providers({ onChange }: { onChange: () => void }) {
         <ul className="divide-y divide-line border-y border-line" aria-label="Connected providers">
           {data.connections.map((c) => (
             <li key={c.id} className="flex min-h-row items-center gap-3 px-2 py-2 text-ui">
+              <ProviderLogo id={c.preset} name={c.label} />
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="text-ink">{c.label}</span>
                 <span className="truncate text-caption text-muted">

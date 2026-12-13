@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
 import { CopyButton } from "@/components/CopyButton";
 import { MathText } from "@/components/MathText";
+import { ProviderLogo } from "@/components/ProviderLogo";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
@@ -181,7 +182,12 @@ export function Answer({
                 onClick={highlight}
               />
             )}
-            {model && <span className="ml-auto truncate">{model}</span>}
+            {model && (
+              <span className="ml-auto flex min-w-0 items-center gap-1.5">
+                <ProviderLogo id={model} name={model} />
+                <span className="truncate">{model}</span>
+              </span>
+            )}
           </div>
         </div>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ProviderLogo } from "@/components/ProviderLogo";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
 import { api, explain } from "@/lib/api";
@@ -31,12 +32,14 @@ const Service = ({ name, up, down }: { name: string; up: boolean; down: string }
 
 const Choice = ({
   group,
+  logo,
   label,
   note,
   checked,
   onPick,
 }: {
   group: string;
+  logo?: string;
   label: string;
   note?: string;
   checked: boolean;
@@ -50,6 +53,7 @@ const Choice = ({
       checked={checked}
       onChange={onPick}
     />
+    {logo && <ProviderLogo id={logo} name={label} />}
     <span className="flex-1">{label}</span>
     {note && <span className="text-caption text-muted">{note}</span>}
   </label>
@@ -256,6 +260,7 @@ function Models({
           <Choice
             key={c.ref}
             group="model"
+            logo={c.ref}
             label={c.name}
             note={[
               c.local ? "Your own server, free" : `${c.provider}, costs money per paper`,
@@ -308,6 +313,7 @@ function Answerers({
       >
         <Choice
           group="chat-model"
+          logo={status.model}
           label="The model that builds maps"
           checked={model === null}
           onPick={() => onPick(null)}
@@ -319,6 +325,7 @@ function Answerers({
           <Choice
             key={c.ref}
             group="chat-model"
+            logo={c.ref}
             label={c.name}
             note={agentModel(c) && model ? model.slice(model.indexOf(":") + 1) : noteFor(c)}
             checked={c.ref === model || agentModel(c)}

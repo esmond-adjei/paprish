@@ -2,6 +2,7 @@
 
 import { Check, ChevronDown, RotateCw } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
+import { ProviderLogo } from "@/components/ProviderLogo";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
@@ -82,6 +83,20 @@ export function ModelPicker() {
     return agent ? `${agent.name} · ${agentModelName(aid, modelOf(ref))}` : modelOf(ref);
   };
 
+  const isAgent = (ref: string) =>
+    Boolean(status?.choices.some((c) => c.agent && provider(c.ref) === provider(ref)));
+  /** An agent's own model shows its maker's logo, as its name does; "agent" means the agent itself. */
+  const logoOf = (ref: string | null): string => {
+    if (ref === null) return status?.model ?? "";
+    if (!isAgent(ref)) return ref;
+    const model = modelOf(ref);
+    if (model !== "agent") return model;
+    const own = agents[provider(ref)];
+    return own && typeof own === "object" && "current" in own && own.current
+      ? own.current
+      : provider(ref);
+  };
+
   const q = query.trim().toLowerCase();
   const hit = (...texts: (string | null | undefined)[]) =>
     !q || texts.some((t) => t?.toLowerCase().includes(q));
@@ -103,6 +118,7 @@ export function ModelPicker() {
         className="tooltip-anchor flex h-control-sm max-w-full min-w-0 items-center gap-1 px-1.5 text-caption text-muted hover:bg-hover hover:text-ink"
         style={anchor}
       >
+        {status && <ProviderLogo id={logoOf(current)} name={nameOf(current)} />}
         <span className="truncate">{nameOf(current)}</span>
         <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
       </button>
@@ -146,6 +162,7 @@ export function ModelPicker() {
               <>
                 {hit("The model that builds maps", nameOf(null)) && (
                   <Row
+                    logo={logoOf(null)}
                     label="The model that builds maps"
                     note={nameOf(null)}
                     on={current === null}
@@ -157,6 +174,7 @@ export function ModelPicker() {
                     {list.map((c) => (
                       <Row
                         key={c.ref}
+                        logo={c.ref}
                         label={c.name}
                         on={c.ref === current}
                         onPick={() => void pick(c.ref)}
@@ -176,6 +194,7 @@ export function ModelPicker() {
                     <Group
                       key={c.ref}
                       title={agentLabel(aid)}
+                      logo={aid}
                       action={
                         <IconButton
                           icon={RotateCw}
@@ -187,6 +206,7 @@ export function ModelPicker() {
                       }
                     >
                       <Row
+                        logo={logoOf(c.ref)}
                         label="Its own default"
                         note={ownNote}
                         on={current === c.ref}
@@ -205,6 +225,7 @@ export function ModelPicker() {
                         return (
                           <Row
                             key={ref}
+                            logo={o.value}
                             label={o.name}
                             on={current === ref}
                             onPick={() => void pick(ref)}
@@ -229,16 +250,19 @@ export function ModelPicker() {
 
 function Group({
   title,
+  logo,
   action,
   children,
 }: {
   title: string;
+  logo?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section aria-label={title} className="mt-1 border-t border-line pt-1 first:mt-0">
-      <div className="flex min-h-control-sm items-center pr-1 pl-3">
+      <div className="flex min-h-control-sm items-center gap-2 pr-1 pl-3">
+        {logo && <ProviderLogo id={logo} name={title} />}
         <span className="eyebrow flex-1 truncate">{title}</span>
         {action}
       </div>
@@ -248,11 +272,13 @@ function Group({
 }
 
 function Row({
+  logo,
   label,
   note,
   on,
   onPick,
 }: {
+  logo: string;
   label: string;
   note?: string | null;
   on: boolean;
@@ -265,6 +291,7 @@ function Row({
       className="flex min-h-control w-full items-center gap-2 px-3 py-1 text-left text-ui text-ink hover:bg-hover"
       onClick={onPick}
     >
+      <ProviderLogo id={logo} name={label} />
       <span className="grid min-w-0 flex-1">
         <span className="truncate">{label}</span>
         {note && <span className="truncate text-caption text-muted">{note}</span>}

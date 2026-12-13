@@ -2,6 +2,7 @@
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { ProviderLogo } from "@/components/ProviderLogo";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
@@ -46,6 +47,7 @@ export function Agents({ onChange }: { onChange: () => void }) {
         <ul className="divide-y divide-line border-y border-line" aria-label="Connected agents">
           {data.agents.map((a) => (
             <li key={a.id} className="flex min-h-row items-center gap-3 px-2 py-2 text-ui">
+              <ProviderLogo id={a.preset} name={a.label} />
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="text-ink">{a.label}</span>
                 <span className="truncate font-mono text-caption text-muted">{a.command}</span>

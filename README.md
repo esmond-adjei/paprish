@@ -62,18 +62,18 @@ Everything is done in the browser at http://localhost:3000.
 
 - **Library** (`/`): paste an arXiv link, or add or drop PDFs. The paper opens at once, ready to read. Build its map from the paper or its menu, or choose several papers marked "No map yet" and build them in turn. Find, rename, stop, retry and delete papers here.
 - **Paper** (`/p/<id>`): the map and the PDF side by side, or either one alone. The map draws the paper five ways, switched with the bar on the map or keys 1 to 5: the mind map, layers (an outline down to the source sentences), the argument (evidence, methods, claims and thesis, with arrows), citations (prior work by theme and year), and the depth stack, each level of the paper on its own floor. The 3D button or D tilts any view into 3D; drag to turn, scroll to zoom, or in the depth stack scroll to dive down the floors. Drag a panel's tab to rearrange the map, PDF, topic details and outline, or use the Panels menu; the arrangement is remembered. Source quotes are highlighted in their branch colour. Click a highlight to open its topic, or a topic to see its quote. Select text to highlight it or write a note. Hover a citation to see the work, or a dotted underline to see what a term means. Ask about the paper in the Ask panel, or choose Explain on selected text: answers cite the sentences they rest on, and a citation opens its place in the PDF. A paper without a map offers to build one; the menu builds a new version, and earlier versions stay available.
-- **Settings** (`/settings`): the model that builds maps, whether maps build as soon as a paper is added (off by default), importing from Zotero, the theme, and which services are running.
+- **Settings** (`/settings`): the model that builds maps, your own providers (connect one with an API key and pick which of its models to offer), whether maps build as soon as a paper is added (off by default), importing from Zotero, the theme, and which services are running.
 - **Zotero**: Settings imports the whole library or chosen collections, with titles, authors, collections, tags, PDFs and your Zotero highlights and notes. Paprish reads a copy of `zotero.sqlite` and never writes to Zotero; importing again adds only what is new. The library can then be filtered by collection.
 
 ## Models
 
-Every LLM stage goes through `packages/llm`. The default is `qwen4:35b-a3b` on the local Ollama server; change it in Settings, or switch a single stage in `.env`:
+Every LLM stage goes through `packages/llm`. The default is `qwen4:35b-a3b` on the local Ollama server; change it in Settings, or switch a single stage in `.env`. To use a hosted model, connect its provider under **Your own providers** in Settings: pick Anthropic, OpenAI, OpenRouter, Google Gemini, Groq, Mistral, DeepSeek, Together, xAI or any OpenAI-compatible server, paste a key, find its models and choose the ones to offer. Keys are kept in `data/providers.json`, readable only by your account.
 
 ```sh
 PAPRISH_LLM_STAGES__SYNTHESIS__MODEL=anthropic:claude-opus-5-5
 ```
 
-See [docs/decisions/004-model-selection.md](docs/decisions/004-model-selection.md).
+See [docs/decisions/004-model-selection.md](docs/decisions/004-model-selection.md) and [docs/decisions/022-your-own-providers.md](docs/decisions/022-your-own-providers.md).
 
 ## Layout
 

@@ -8,6 +8,8 @@ import type {
   ChatThread,
   Glossary,
   PaperRecord,
+  ProviderConnection,
+  ProviderModel,
   ZoteroImport,
   ZoteroStatus,
 } from "@/types/library";
@@ -138,6 +140,9 @@ export interface FakeApi {
   /** Reasoning streamed before the next answer, if any. */
   thinking: string;
   asked: unknown[];
+  connections: ProviderConnection[];
+  /** Keys sent to find models or connect, in order. */
+  keys: (string | null)[];
   /** Makes every call fail as if the server had stopped. */
   down: boolean;
   calls: string[];
@@ -178,6 +183,8 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     reply: "It sorts quickly [s0007].",
     thinking: "",
     asked: [],
+    connections: [],
+    keys: [],
     down: false,
     calls: [],
   };
@@ -204,6 +211,67 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     if (pathname === "/settings/auto-map") {
       api.status.auto_map = req.postDataJSON().auto_map;
       return json(api.status);
+    }
+    if (pathname.startsWith("/settings/providers")) {
+      const presets = [
+        { id: "anthropic", label: "Anthropic", needs_key: true, keys_url: "https://keys.test/" },
+        { id: "openai", label: "OpenAI", base_url: "https://api.openai.test/v1", needs_key: true },
+        { id: "custom", label: "Other OpenAI-compatible server", needs_key: false },
+      ];
+      const listed = (): void => {
+        api.status.choices = [
+          ...api.status.choices.filter((c) => c.local),
+          ...api.connections.flatMap((c) =>
+            c.models.map((m) => ({
+              ref: `${c.id}:${m.id}`,
+              name: m.name,
+              provider: c.label,
+              local: false,
+              context_window: m.context_window,
+            })),
+          ),
+        ];
+      };
+      const out = () => json({ presets, connections: api.connections });
+      const id = pathname.split("/")[3];
+      if (id === "models") {
+        const body = req.postDataJSON();
+        api.keys.push(body.api_key);
+        if (!body.api_key && !body.connection) return json({ detail: "Add an API key first" }, 502);
+        if (body.api_key === "sk-wrong")
+          return json({ detail: "The provider turned the key down." }, 502);
+        const models: ProviderModel[] = [
+          {
+            id: "claude-opus-5-5",
+            name: "Claude Opus 5.5",
+            context_window: 1000000,
+            max_output: 128000,
+          },
+          { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", context_window: 200000 },
+        ];
+        return json({ models });
+      }
+      if (method === "DELETE") {
+        api.connections = api.connections.filter((c) => c.id !== id);
+        listed();
+        return route.fulfill({ status: 204 });
+      }
+      if (method === "POST" || method === "PUT") {
+        const body = req.postDataJSON();
+        api.keys.push(body.api_key);
+        const was = api.connections.find((c) => c.id === (id ?? body.preset));
+        const conn: ProviderConnection = {
+          id: id ?? body.preset,
+          preset: body.preset,
+          label: presets.find((p) => p.id === body.preset)?.label ?? body.preset,
+          key_hint: body.api_key ? body.api_key.slice(-4) : (was?.key_hint ?? null),
+          models: body.models,
+        };
+        api.connections = [...api.connections.filter((c) => c.id !== conn.id), conn];
+        listed();
+        return out();
+      }
+      return out();
     }
     if (pathname === "/zotero") return json(api.zotero);
     if (pathname === "/zotero/folder") {

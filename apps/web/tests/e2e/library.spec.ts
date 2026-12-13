@@ -393,3 +393,63 @@ test("the details pane closes from its own button and opens again from the list"
   await rows(page).first().click();
   await expect(details.getByRole("button", { name: "Open", exact: true })).toBeVisible();
 });
+
+test("a provider connects with a key, offers its models with their context, and joins the model list", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, []);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Connect a provider" }).click();
+  const form = page.getByRole("form", { name: "Connect a provider" });
+  await expect(form.getByLabel("Anthropic")).toBeChecked();
+  await expect(form.getByRole("link", { name: "Get a key from Anthropic" })).toHaveAttribute(
+    "href",
+    "https://keys.test/",
+  );
+
+  await form.getByRole("button", { name: "Find models" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Add an API key first");
+  await form.getByLabel("API key").fill("sk-wrong");
+  await form.getByRole("button", { name: "Find models" }).click();
+  await expect(form.getByRole("alert")).toHaveText("The provider turned the key down.");
+
+  await form.getByLabel("API key").fill("sk-ant-1234");
+  await form.getByRole("button", { name: "Find models" }).click();
+  const models = form.getByRole("list", { name: "Models" });
+  await expect(models.getByRole("listitem")).toHaveCount(2);
+  await expect(models).toContainText("1M context");
+  await expect(form.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  await models.getByLabel(/Claude Opus 5.5/).check();
+  await expect(form).toContainText("1 of 2 chosen");
+  await form.getByRole("button", { name: "Connect", exact: true }).click();
+
+  const connected = page.getByRole("list", { name: "Connected providers" });
+  await expect(connected).toContainText("key ending 1234");
+  await expect(connected).toContainText("1 model");
+  await expect(page.getByText("sk-ant-1234")).toHaveCount(0);
+  const opus = page.getByLabel(/^Claude Opus 5.5/);
+  await expect(opus).toBeVisible();
+  await expect(page.getByText("Anthropic, costs money per paper · 1M context")).toBeVisible();
+  await opus.check();
+  expect(api.status.model).toBe("anthropic:claude-opus-5-5");
+
+  await connected.getByRole("button", { name: "Change Anthropic" }).click();
+  const change = page.getByRole("form", { name: "Change Anthropic" });
+  await expect(change.getByLabel("API key")).toHaveAttribute(
+    "placeholder",
+    "Stored key ending 1234",
+  );
+  await change.getByRole("button", { name: "Find models" }).click();
+  await change
+    .getByRole("list", { name: "Models" })
+    .getByLabel(/Claude Haiku 5.5/)
+    .check();
+  await change.getByRole("button", { name: "Save" }).click();
+  await expect(connected).toContainText("2 models");
+  expect(api.keys.at(-1)).toBeNull();
+
+  await connected.getByRole("button", { name: "Remove Anthropic" }).click();
+  await connected.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(connected).toHaveCount(0);
+  await expect(page.getByLabel(/^Claude Opus 5.5/)).toHaveCount(0);
+});

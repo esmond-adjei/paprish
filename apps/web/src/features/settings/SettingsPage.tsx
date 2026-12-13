@@ -7,6 +7,8 @@ import { api, explain } from "@/lib/api";
 import { type Density, useDensity } from "@/stores/density";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
 import type { AppStatus } from "@/types/library";
+import { tokens } from "./format";
+import { Providers } from "./Providers";
 import { ZoteroImport } from "./ZoteroImport";
 
 const THEMES: [ThemeChoice, string][] = [
@@ -126,6 +128,15 @@ export function SettingsPage() {
           </label>
         )}
 
+        <h2 id="providers" className="eyebrow mt-10 mb-2 scroll-mt-6">
+          Your own providers
+        </h2>
+        <p className="mb-3 text-ui text-muted">
+          Connect a provider with your own API key, then choose which of its models join the list
+          above.
+        </p>
+        <Providers onChange={status.refresh} />
+
         <h2 id="zotero" className="eyebrow mt-10 mb-2 scroll-mt-6">
           Zotero
         </h2>
@@ -202,7 +213,12 @@ function Models({
             key={c.ref}
             group="model"
             label={c.name}
-            note={c.local ? "Your own server, free" : `${c.provider}, costs money per paper`}
+            note={[
+              c.local ? "Your own server, free" : `${c.provider}, costs money per paper`,
+              c.context_window ? `${tokens(c.context_window)} context` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             checked={c.ref === model}
             onPick={() => onPick(c.ref)}
           />

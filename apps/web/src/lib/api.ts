@@ -8,11 +8,15 @@ import type {
   ChatEvent,
   ChatMessage,
   ChatThread,
+  ConnectionIn,
   Glossary,
   LibraryEvent,
   MapVersion,
   PaperCreated,
   PaperRecord,
+  ProviderModels,
+  ProviderProbe,
+  ProvidersOut,
   ZoteroImport,
   ZoteroImportResult,
   ZoteroStatus,
@@ -131,6 +135,16 @@ export const api = {
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),
+  providers: () => call<ProvidersOut>("/settings/providers"),
+  findModels: (probe: ProviderProbe) =>
+    call<ProviderModels>("/settings/providers/models", json("POST", probe)),
+  connect: (id: string | null, body: ConnectionIn) =>
+    call<ProvidersOut>(
+      id ? `/settings/providers/${encodeURIComponent(id)}` : "/settings/providers",
+      json(id ? "PUT" : "POST", body),
+    ),
+  disconnect: (id: string) =>
+    call<void>(`/settings/providers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   chats: (id: string) => call<ChatThread[]>(`${paper(id)}/chats`),
   chat: (id: string, chat: string) => call<ChatMessage[]>(`${paper(id)}/chats/${chat}`),
   renameChat: (id: string, chat: string, title: string) =>

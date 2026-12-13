@@ -136,7 +136,7 @@ const COLOURS: [string, [string, string, string][]][] = [
     [
       ["line", "dividers between groups", "bg-line"],
       ["line-strong", "pane and popover outlines", "bg-line-strong"],
-      ["edge", "field and checkbox borders (3:1)", "bg-edge"],
+      ["edge", "field borders, as soft as the tab outline", "bg-edge"],
     ],
   ],
   [
@@ -196,7 +196,7 @@ export function Catalogue() {
 
         <Part
           title="Colour"
-          intro="Grey for chrome, cobalt for focus and selection, branch hues only for the map's meaning, red only for failure. Every text pair meets 4.5:1 and every control edge 3:1, checked by a unit test."
+          intro="Grey for chrome, cobalt for focus and selection, branch hues only for the map's meaning, red only for failure. Every text pair meets 4.5:1 and every icon 3:1, checked by a unit test. Field borders stay soft on purpose; a focused field is outlined in cobalt."
         >
           <div className="grid gap-8 md:grid-cols-2">
             {COLOURS.map(([group, rows]) => (

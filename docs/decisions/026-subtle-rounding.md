@@ -10,3 +10,4 @@ Esmond asked for a little roundedness in the brand, subtle enough to stay profes
 - **No other part of 003 changes**: hairline dividers, no gradients, the type and the colours stay.
 - Raised one step the same day (from 2, 4, 6 and 8 px), as the first pass read as almost square.
 - Classes are `rounded-xs`, `rounded-sm`, `rounded-md` and `rounded-lg`; Tailwind's other radii stay off, so no fifth size creeps in.
+- **Field borders are as soft as the tab outline** (the `line` grey), as the darker 3:1 grey looked too bright around every input. The field's own fill, its placeholder and the cobalt focus outline mark it instead.

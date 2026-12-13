@@ -5,7 +5,6 @@ import {
   FolderInput,
   List,
   MessageSquareText,
-  Settings,
   Sparkles,
   Table,
   Trash2,
@@ -273,7 +272,6 @@ export function LibraryPage() {
     <div className="relative flex h-full min-h-0" {...drop}>
       <TabActions>
         <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
-        <IconButton icon={Settings} label="Settings" onClick={() => router.push("/settings")} />
       </TabActions>
 
       <Pane label="folders" width={navWidth} onWidth={setNavWidth} min={180} max={360} edge="right">

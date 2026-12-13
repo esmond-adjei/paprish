@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { TabActionsSlot, TabActive } from "@/components/TabActions";
 import { ThemeButton } from "@/components/ThemeButton";
+import { IconButton } from "@/components/ui/IconButton";
 import { Notices } from "@/components/ui/Notices";
 import { TabBar, type TabItem } from "@/components/ui/TabBar";
 import { LibraryPage } from "@/features/library/LibraryPage";
@@ -87,7 +88,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
           onClose={close}
         />
         <div ref={setSlot} className="ml-auto flex shrink-0 items-center gap-1 pl-4" />
-        <div className="flex shrink-0 items-center pr-2 pl-1">
+        <div className="flex shrink-0 items-center gap-1 pr-2 pl-1">
+          <IconButton
+            icon={Settings}
+            label="Settings"
+            aria-current={path === SETTINGS ? "page" : undefined}
+            onClick={() => router.push(SETTINGS as "/")}
+          />
           <ThemeButton />
         </div>
       </header>

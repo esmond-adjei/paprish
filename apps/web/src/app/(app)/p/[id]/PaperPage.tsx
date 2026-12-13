@@ -266,6 +266,7 @@ export function PaperPage({ id }: { id: string }) {
                   : useVoice.getState().read(
                       briefKey,
                       brief.map((b) => b.text),
+                      id,
                     )
               }
             />

@@ -1,6 +1,6 @@
 import { Speech, type SpeechStatus } from "whisper-live-client";
 import { create } from "zustand";
-import { speakable } from "@/lib/speakable";
+import { abbreviations, speakable } from "@/lib/speakable";
 import { notify } from "@/stores/notices";
 
 export const SPEECH_URL = process.env.NEXT_PUBLIC_SPEECH_URL ?? "http://localhost:8100";
@@ -47,7 +47,10 @@ interface VoiceState {
   setCues: (on: boolean) => void;
   /** Reads a line in a voice, to hear it before choosing it. */
   sample: (voice: string) => void;
-  read: (id: string, text: string | string[]) => void;
+  /** `paper` lets its glossary's short forms be spelled out. */
+  read: (id: string, text: string | string[], paper?: string) => void;
+  /** Takes up a paper's glossary for reading it aloud. */
+  learn: (paper: string, terms: { term: string; forms: string[] }[]) => void;
   stop: () => void;
   pause: () => void;
   resume: () => void;
@@ -58,6 +61,7 @@ interface VoiceState {
 }
 
 const speech = new Speech({ url: SPEECH_URL });
+const lexicons = new Map<string, Set<string>>();
 
 export const useVoice = create<VoiceState>()((set, get) => {
   speech.subscribe(() => {
@@ -114,8 +118,11 @@ export const useVoice = create<VoiceState>()((set, get) => {
       set({ reading: `sample:${voice}` });
       void speech.speak("This is how papers and answers will sound.");
     },
-    read: (id, text) => {
-      const said = typeof text === "string" ? speakable(text) : text.map(speakable);
+    learn: (paper, terms) => lexicons.set(paper, abbreviations(terms)),
+    read: (id, text, paper) => {
+      const own = paper ? lexicons.get(paper) : undefined;
+      const say = (t: string) => speakable(t, own);
+      const said = typeof text === "string" ? say(text) : text.map(say);
       if (typeof said === "string" ? !said : !said.some(Boolean)) return;
       // Stopped first, so the old reading's end does not clear the new one.
       speech.stop();

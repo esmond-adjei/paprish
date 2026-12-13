@@ -225,7 +225,7 @@ export function ChatPanel({
             if (e.kind !== "answer" || !e.message) return;
             const talking = voice.talking !== null;
             if (said && (voice.speakSpoken || talking) && voiceNow.current)
-              voice.read(e.message.id, e.message.content);
+              voice.read(e.message.id, e.message.content, paperId);
             else if (talking) voice.listenAgain();
           },
           controller.signal,

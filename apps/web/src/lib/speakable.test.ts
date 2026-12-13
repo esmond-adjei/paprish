@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { speakable, words } from "@/lib/speakable";
+import { abbreviations, speakable, words } from "@/lib/speakable";
 
 describe("words", () => {
   it.each([
@@ -58,6 +58,24 @@ describe("speakable", () => {
   it("says big-O costs and superscripts", () => {
     expect(speakable("Self-attention costs O(n² · d) per layer.")).toBe(
       "Self-attention costs order n squared times d per layer.",
+    );
+  });
+
+  it("spells out short forms Kokoro would say as words", () => {
+    expect(speakable("Data from IoT devices, with QoS and QoE.")).toBe(
+      "Data from I-O-T devices, with Q-O-S and Q-O-E.",
+    );
+    const own = abbreviations([
+      { term: "Mobile edge computing", forms: ["mobile edge computing", "mec"] },
+      { term: "Generative adversarial network", forms: ["gan"] },
+      { term: "Service level agreement", forms: ["sla"] },
+    ]);
+    expect(speakable("MEC servers and two MECs run a GAN under the SLA.", own)).toBe(
+      "M-E-C servers and two M-E-Cs run a GAN under the S-L-A.",
+    );
+    expect(speakable("AND THE MEC", own)).toBe("AND THE M-E-C.");
+    expect(speakable("MEC stays a word without the glossary.")).toBe(
+      "MEC stays a word without the glossary.",
     );
   });
 });

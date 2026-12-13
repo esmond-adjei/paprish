@@ -192,6 +192,10 @@ export function Reader({
   }, [id]);
 
   useEffect(() => {
+    if (terms) useVoice.getState().learn(id, terms);
+  }, [terms, id]);
+
+  useEffect(() => {
     if (view) noteRead(id, page, view.doc.numPages);
   }, [view, id, page]);
 
@@ -301,6 +305,7 @@ export function Reader({
     useVoice.getState().read(
       aloud,
       heard.current.map((s) => s.text),
+      id,
     );
   };
 

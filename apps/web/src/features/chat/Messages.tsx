@@ -195,7 +195,7 @@ export function Answer({
                 label={reading ? "Stop reading aloud" : "Listen"}
                 pressed={reading}
                 onClick={() =>
-                  reading ? useVoice.getState().stop() : useVoice.getState().read(id, text)
+                  reading ? useVoice.getState().stop() : useVoice.getState().read(id, text, paperId)
                 }
               />
             )}

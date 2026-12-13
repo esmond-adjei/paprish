@@ -228,7 +228,59 @@ export function words(tex: string): string {
 const ends = (line: string) => (/[.!?:;,]$/.test(line) ? line : `${line}.`);
 
 /** An answer as a voice should read it: no citation marks, markup or links, math in words. */
-export function speakable(text: string): string {
+// Written in capitals but said as words, so never spelled out.
+const SAID_AS_WORDS = new Set([
+  "adam",
+  "bert",
+  "bleu",
+  "coco",
+  "covid",
+  "cuda",
+  "gan",
+  "glue",
+  "laser",
+  "lidar",
+  "lora",
+  "nasa",
+  "radar",
+  "relu",
+  "rouge",
+  "sift",
+  "squad",
+  "unet",
+  "yolo",
+]);
+
+const letters = (word: string) => word.toUpperCase().split("").join("-");
+
+/** A paper's own short forms, from its glossary: "mec" for Mobile Edge Computing. */
+export function abbreviations(terms: { term: string; forms: string[] }[]): Set<string> {
+  const out = new Set<string>();
+  for (const t of terms)
+    for (const f of [t.term, ...t.forms])
+      if (/^[A-Za-z]{2,6}$/.test(f) && f === f.toUpperCase()) out.add(f.toLowerCase());
+      else if (/^[a-z]{2,6}$/.test(f) && t.term.length > f.length + 3) out.add(f);
+  return out;
+}
+
+/** Kokoro reads "MEC" as a word and "IoT" as "eot"; spelled with hyphens it says each letter. */
+function spellOut(s: string, own?: ReadonlySet<string>): string {
+  let out = s.replace(
+    /\b([A-Z])([aeiou])([A-Z])(s?)\b/g,
+    (_, a, b, c, plural) => `${letters(a + b + c)}${plural}`,
+  );
+  if (!own?.size) return out;
+  out = out.replace(/\b([A-Z]{2,6}?)(s?)\b/g, (whole, word: string, plural: string) => {
+    const key = word.toLowerCase();
+    const known = own.has(key) || own.has(whole.toLowerCase());
+    return known && /[AEIOU]/.test(word) && !SAID_AS_WORDS.has(key)
+      ? `${letters(word)}${plural}`
+      : whole;
+  });
+  return out;
+}
+
+export function speakable(text: string, own?: ReadonlySet<string>): string {
   const prose = splitMath(text)
     .map((p) => {
       if (!p.math) return p.text;
@@ -245,6 +297,7 @@ export function speakable(text: string): string {
     .replace(/(\*\*|__|\*)(\S(?:.*?\S)?)\1/g, "$2")
     .replace(/^\s*#{1,6}\s+/gm, "")
     .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, "");
+  s = spellOut(s, own);
   for (const [pattern, said] of [...SYMBOLS, ...ABBREVIATIONS]) s = s.replace(pattern, said);
   // Each line or list item is its own sentence, so the voice pauses between them.
   return s

@@ -25,6 +25,11 @@ export interface LibraryContract {
   app_status: AppStatus;
   model_update: ModelUpdate;
   providers: ProvidersOut;
+  chat_model_update: ChatModelUpdate;
+  agents: AgentsOut;
+  agent_in: AgentIn;
+  agent_check: AgentCheck;
+  agent_found: AgentFound;
   provider_probe: ProviderProbe;
   provider_models: ProviderModels;
   connection_in: ConnectionIn;
@@ -268,6 +273,10 @@ export interface AppStatus {
    * Build the map as soon as a paper is added
    */
   auto_map?: boolean;
+  /**
+   * Answers questions; the map model when unset
+   */
+  chat_model?: string | null;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -288,6 +297,10 @@ export interface ModelChoice {
    * Tokens the model reads at once, when the provider says
    */
   context_window?: number | null;
+  /**
+   * An agent harness: it answers questions but cannot build maps
+   */
+  agent?: boolean;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -352,6 +365,77 @@ export interface ProviderModel {
   name: string;
   context_window?: number | null;
   max_output?: number | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatModelUpdate".
+ */
+export interface ChatModelUpdate {
+  /**
+   * Leave empty to answer with the map model
+   */
+  model: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AgentsOut".
+ */
+export interface AgentsOut {
+  presets: AgentPreset[];
+  agents: AgentConnection[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AgentPreset".
+ */
+export interface AgentPreset {
+  id: string;
+  label: string;
+  /**
+   * The program and its arguments, as typed in a terminal
+   */
+  command: string;
+  /**
+   * How to install it, when it is a separate package
+   */
+  install?: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AgentConnection".
+ */
+export interface AgentConnection {
+  /**
+   * The provider part of the chat model name, as in id:agent
+   */
+  id: string;
+  preset: string;
+  label: string;
+  command: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AgentIn".
+ */
+export interface AgentIn {
+  preset: string;
+  label?: string | null;
+  command: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AgentCheck".
+ */
+export interface AgentCheck {
+  command: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AgentFound".
+ */
+export interface AgentFound {
+  name: string;
+  version?: string | null;
 }
 /**
  * Asks a provider for its models, with a new key or the one stored for a connection.

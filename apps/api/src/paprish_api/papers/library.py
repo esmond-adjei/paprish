@@ -29,6 +29,7 @@ from paprish_pipeline.sources.lookup import DetailsLookupError, lookup
 log = structlog.get_logger()
 
 MODEL_SETTING = "model"
+CHAT_MODEL_SETTING = "chat_model"
 AUTO_MAP_SETTING = "auto_map"
 _STAGE_STATUS = {
     "fetching": PaperStatus.FETCHING,
@@ -167,22 +168,50 @@ class Library:
             task.cancel()
         await self.stores.papers.delete(paper_id)
 
+    async def _selector(self, model: str | None = None, chat_model: str | None = None) -> ModelSelector:
+        model = model or await self.stores.settings.get(MODEL_SETTING)
+        chat_model = chat_model or await self.stores.settings.get(CHAT_MODEL_SETTING)
+        return ModelSelector(self.stores.connections.settings(model, chat_model))
+
     async def use_model(self, ref: str) -> None:
-        """Raises ValueError for an unknown provider or a malformed name."""
-        selector = ModelSelector(self.stores.connections.settings(ref))
-        selector.spec(Stage.SECTION)
+        """Raises ValueError for an unknown provider, a malformed name, or an agent, which cannot build maps."""
+        selector = await self._selector(model=ref)
+        spec = selector.spec(Stage.SECTION)
+        if selector.settings.providers[spec.ref.provider].kind == "acp":
+            raise ValueError("An agent answers questions but cannot build maps; choose a model")
         await self.stores.settings.put(MODEL_SETTING, ref)
         self.selector = selector
+
+    async def use_chat_model(self, ref: str | None) -> None:
+        """None answers with the map model. Raises ValueError for an unknown provider or a malformed name."""
+        if ref:
+            selector = await self._selector(chat_model=ref)
+            selector.spec(Stage.CHAT)
+            await self.stores.settings.put(CHAT_MODEL_SETTING, ref)
+        else:
+            await self.stores.settings.delete(CHAT_MODEL_SETTING)
+            selector = await self._selector()
+        self.selector = selector
+
+    async def chat_model(self) -> str | None:
+        return await self.stores.settings.get(CHAT_MODEL_SETTING)
 
     async def restore_settings(self) -> None:
         await self.reload_providers()
         self.auto_map = await self.stores.settings.get(AUTO_MAP_SETTING) == "1"
 
     async def reload_providers(self) -> None:
-        """Picks up providers connected or removed in Settings."""
-        ref = await self.stores.settings.get(MODEL_SETTING)
-        if ref or self.stores.connections.all():
-            self.selector = ModelSelector(self.stores.connections.settings(ref))
+        """Picks up providers and agents connected or removed in Settings."""
+        store = self.stores.connections
+        saved = await self.stores.settings.get(MODEL_SETTING) or await self.stores.settings.get(CHAT_MODEL_SETTING)
+        if not (saved or store.all() or store.agents()):
+            return
+        chat = await self.stores.settings.get(CHAT_MODEL_SETTING)
+        selector = await self._selector()
+        if chat and chat.partition(":")[0] not in selector.settings.providers:
+            await self.stores.settings.delete(CHAT_MODEL_SETTING)
+            selector = await self._selector()
+        self.selector = selector
 
     async def resume_interrupted(self) -> None:
         for paper in await self.stores.papers.search():

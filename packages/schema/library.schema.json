@@ -1,5 +1,174 @@
 {
   "$defs": {
+    "AgentCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Command",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "title": "AgentCheck",
+      "type": "object"
+    },
+    "AgentConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "The provider part of the chat model name, as in id:agent",
+          "title": "Id",
+          "type": "string"
+        },
+        "preset": {
+          "title": "Preset",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "command": {
+          "title": "Command",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "preset",
+        "label",
+        "command"
+      ],
+      "title": "AgentConnection",
+      "type": "object"
+    },
+    "AgentFound": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "AgentFound",
+      "type": "object"
+    },
+    "AgentIn": {
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "title": "Preset",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "command": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Command",
+          "type": "string"
+        }
+      },
+      "required": [
+        "preset",
+        "command"
+      ],
+      "title": "AgentIn",
+      "type": "object"
+    },
+    "AgentPreset": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "command": {
+          "description": "The program and its arguments, as typed in a terminal",
+          "title": "Command",
+          "type": "string"
+        },
+        "install": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How to install it, when it is a separate package",
+          "title": "Install"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "command"
+      ],
+      "title": "AgentPreset",
+      "type": "object"
+    },
+    "AgentsOut": {
+      "additionalProperties": false,
+      "properties": {
+        "presets": {
+          "items": {
+            "$ref": "#/$defs/AgentPreset"
+          },
+          "title": "Presets",
+          "type": "array"
+        },
+        "agents": {
+          "items": {
+            "$ref": "#/$defs/AgentConnection"
+          },
+          "title": "Agents",
+          "type": "array"
+        }
+      },
+      "required": [
+        "presets",
+        "agents"
+      ],
+      "title": "AgentsOut",
+      "type": "object"
+    },
     "Annotation": {
       "additionalProperties": false,
       "properties": {
@@ -260,6 +429,19 @@
           "description": "Build the map as soon as a paper is added",
           "title": "Auto Map",
           "type": "boolean"
+        },
+        "chat_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Answers questions; the map model when unset",
+          "title": "Chat Model"
         }
       },
       "required": [
@@ -585,6 +767,28 @@
         "created_at"
       ],
       "title": "ChatMessage",
+      "type": "object"
+    },
+    "ChatModelUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Leave empty to answer with the map model",
+          "title": "Model"
+        }
+      },
+      "required": [
+        "model"
+      ],
+      "title": "ChatModelUpdate",
       "type": "object"
     },
     "ChatRename": {
@@ -1010,6 +1214,12 @@
           "default": null,
           "description": "Tokens the model reads at once, when the provider says",
           "title": "Context Window"
+        },
+        "agent": {
+          "default": false,
+          "description": "An agent harness: it answers questions but cannot build maps",
+          "title": "Agent",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1819,6 +2029,21 @@
     "providers": {
       "$ref": "#/$defs/ProvidersOut"
     },
+    "chat_model_update": {
+      "$ref": "#/$defs/ChatModelUpdate"
+    },
+    "agents": {
+      "$ref": "#/$defs/AgentsOut"
+    },
+    "agent_in": {
+      "$ref": "#/$defs/AgentIn"
+    },
+    "agent_check": {
+      "$ref": "#/$defs/AgentCheck"
+    },
+    "agent_found": {
+      "$ref": "#/$defs/AgentFound"
+    },
     "provider_probe": {
       "$ref": "#/$defs/ProviderProbe"
     },
@@ -1884,6 +2109,11 @@
     "app_status",
     "model_update",
     "providers",
+    "chat_model_update",
+    "agents",
+    "agent_in",
+    "agent_check",
+    "agent_found",
     "provider_probe",
     "provider_models",
     "connection_in",

@@ -128,6 +128,7 @@ class ModelChoice(Strict):
     context_window: int | None = Field(
         default=None, description="Tokens the model reads at once, when the provider says"
     )
+    agent: bool = Field(default=False, description="An agent harness: it answers questions but cannot build maps")
 
 
 class AppStatus(Strict):
@@ -139,10 +140,49 @@ class AppStatus(Strict):
     model: str
     choices: list[ModelChoice]
     auto_map: bool = Field(default=False, description="Build the map as soon as a paper is added")
+    chat_model: str | None = Field(default=None, description="Answers questions; the map model when unset")
 
 
 class ModelUpdate(Strict):
     model: str
+
+
+class ChatModelUpdate(Strict):
+    model: str | None = Field(description="Leave empty to answer with the map model")
+
+
+class AgentPreset(Strict):
+    id: str
+    label: str
+    command: str = Field(description="The program and its arguments, as typed in a terminal")
+    install: str | None = Field(default=None, description="How to install it, when it is a separate package")
+
+
+class AgentConnection(Strict):
+    id: str = Field(description="The provider part of the chat model name, as in id:agent")
+    preset: str
+    label: str
+    command: str
+
+
+class AgentsOut(Strict):
+    presets: list[AgentPreset]
+    agents: list[AgentConnection]
+
+
+class AgentIn(Strict):
+    preset: str
+    label: str | None = Field(default=None, max_length=100)
+    command: str = Field(min_length=1, max_length=1000)
+
+
+class AgentCheck(Strict):
+    command: str = Field(min_length=1, max_length=1000)
+
+
+class AgentFound(Strict):
+    name: str
+    version: str | None = None
 
 
 class ProviderPreset(Strict):
@@ -341,6 +381,11 @@ class LibraryContract(Strict):
     app_status: AppStatus
     model_update: ModelUpdate
     providers: ProvidersOut
+    chat_model_update: ChatModelUpdate
+    agents: AgentsOut
+    agent_in: AgentIn
+    agent_check: AgentCheck
+    agent_found: AgentFound
     provider_probe: ProviderProbe
     provider_models: ProviderModels
     connection_in: ConnectionIn

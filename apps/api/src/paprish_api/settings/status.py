@@ -60,7 +60,11 @@ async def app_status(library: Library | None, grobid_url: str) -> AppStatus:
             _answers(client, f"{grobid_url.rstrip('/')}/api/isalive"),
             asyncio.gather(*(_choices(client, name, cfg) for name, cfg in asked)),
         )
+    agents = library.stores.connections.agents() if library else []
     choices = [c for found in lists for c in found] + [c for conn in connections for c in _connected(conn)]
+    choices += [
+        ModelChoice(ref=f"{a.id}:agent", name=a.label, provider="Agent", local=True, agent=True) for a in agents
+    ]
     model = str(selector.spec(Stage.SECTION).ref)
     return AppStatus(
         database=library is not None,
@@ -69,4 +73,5 @@ async def app_status(library: Library | None, grobid_url: str) -> AppStatus:
         model_ready=any(c.ref == model for c in choices),
         choices=choices,
         auto_map=library.auto_map if library else False,
+        chat_model=await library.chat_model() if library else None,
     )

@@ -1,8 +1,8 @@
-"""The app's status, and the choices made in Settings: the map model and building maps on add."""
+"""The app's status, and the choices made in Settings: the models for maps and questions, and building maps on add."""
 
 from fastapi import APIRouter, HTTPException, Request, status
 
-from papergraph import AppStatus, AutoMapUpdate, ModelUpdate
+from papergraph import AppStatus, AutoMapUpdate, ChatModelUpdate, ModelUpdate
 from paprish_api.config import get_settings
 from paprish_api.deps import Lib
 from paprish_api.settings.status import app_status
@@ -28,4 +28,13 @@ async def put_model(library: Lib, body: ModelUpdate) -> AppStatus:
 @router.put("/settings/auto-map")
 async def put_auto_map(library: Lib, body: AutoMapUpdate) -> AppStatus:
     await library.set_auto_map(body.auto_map)
+    return await app_status(library, get_settings().grobid_url)
+
+
+@router.put("/settings/chat-model")
+async def put_chat_model(library: Lib, body: ChatModelUpdate) -> AppStatus:
+    try:
+        await library.use_chat_model(body.model or None)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return await app_status(library, get_settings().grobid_url)

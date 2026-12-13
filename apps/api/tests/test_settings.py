@@ -1,4 +1,6 @@
 import asyncio
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -97,6 +99,7 @@ def test_a_provider_connects_with_its_key_kept_private_and_its_models_join_the_l
         "provider": "Anthropic",
         "local": False,
         "context_window": 1000000,
+        "agent": False,
     } in choice
     assert client.put("/settings/model", json={"model": "anthropic:claude-opus-5-5"}).json()["model_ready"] is True
 
@@ -130,3 +133,54 @@ def test_a_server_of_ones_own_needs_an_address_and_gets_a_name_of_its_own(
 def test_asking_a_paid_provider_without_a_key_says_what_is_missing(client: TestClient) -> None:
     r = client.post("/settings/providers/models", json={"preset": "openai"})
     assert (r.status_code, r.json()["detail"]) == (502, "Add an API key first")
+
+
+def test_an_agent_connects_answers_questions_and_never_builds_maps(
+    settings: Settings, client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import shlex
+    import sys
+
+    from paprish_api.testing import add
+
+    async def none(*_: Any) -> list[Any]:
+        return []
+
+    monkeypatch.setattr(papers_library, "ModelSelector", ModelSelector)
+    monkeypatch.setattr(status, "_choices", none)
+    monkeypatch.setattr(status, "_answers", lambda *_: asyncio.sleep(0, False))
+    fake = Path(__file__).parents[3] / "packages/llm/tests/fake_acp_agent.py"
+    command = shlex.join([sys.executable, str(fake), "ok", str(tmp_path / "journal")])
+
+    presets = {p["id"]: p for p in client.get("/settings/agents").json()["presets"]}
+    assert presets["opencode"]["command"] == "opencode acp"
+    assert presets["claude-code"]["install"]
+    assert client.post("/settings/agents/check", json={"command": command}).json() == {
+        "name": "Fake Agent",
+        "version": "1.2.3",
+    }
+    missing = client.post("/settings/agents/check", json={"command": "no-such-agent-xyz --acp"})
+    assert missing.status_code == 502
+    assert "Could not start no-such-agent-xyz" in missing.json()["detail"]
+
+    agents = client.post("/settings/agents", json={"preset": "custom", "label": "Fake", "command": command}).json()
+    assert agents["agents"] == [{"id": "fake", "preset": "custom", "label": "Fake", "command": command}]
+    choice = next(c for c in client.get("/status").json()["choices"] if c["ref"] == "fake:agent")
+    assert (choice["agent"], choice["name"]) == (True, "Fake")
+    assert client.put("/settings/model", json={"model": "fake:agent"}).status_code == 422
+    assert client.put("/settings/chat-model", json={"model": "fake:agent"}).json()["chat_model"] == "fake:agent"
+
+    pid = add(client, build=False)
+    sent = [
+        json.loads(line[5:])
+        for line in client.post(f"/papers/{pid}/chat", json={"question": "How fast?"}).text.splitlines()
+        if line.startswith("data:")
+    ]
+    answer = sent[-1]["message"]
+    assert (sent[-1]["kind"], answer["model"]) == ("answer", "fake:agent")
+    assert answer["content"].startswith("Sorted fast")
+    assert "Paprish declined: Read paper.md" in answer["thinking"]
+    assert "How fast?" in (tmp_path / "journal").read_text()
+
+    assert client.delete("/settings/agents/fake").status_code == 204
+    assert client.get("/status").json()["chat_model"] is None

@@ -120,6 +120,8 @@ export function Reader({
   const [topic, setTopic] = useState<{ id: string; at: Point } | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const [terms, setTerms] = useState<Term[] | null>(null);
+  // The paper's own terms come at once; the model's arrive while the map builds.
+  const [termsFinal, setTermsFinal] = useState(false);
   const [findingTerms, setFindingTerms] = useState(false);
   const [underline, setUnderline] = useState(() => read(UNDERLINE_KEY) !== "0");
   const [problem, setProblem] = useState<string | null>(null);
@@ -190,16 +192,20 @@ export function Reader({
   const step = paper.progress?.message ?? paper.status;
   // biome-ignore lint/correctness/useExhaustiveDependencies: step is the reason to ask again
   useEffect(() => {
-    if (terms) return;
+    if (termsFinal) return;
     let alive = true;
     api
       .terms(id)
-      .then((found) => alive && found && setTerms(found.terms))
+      .then((found) => {
+        if (!alive || !found) return;
+        setTerms(found.terms);
+        setTermsFinal(found.model !== "rules");
+      })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [id, step, terms]);
+  }, [id, step, termsFinal]);
 
   useEffect(() => {
     const references = doc?.bibliography?.flatMap((b) => b.bboxes ?? []) ?? [];
@@ -211,6 +217,7 @@ export function Reader({
     setProblem(null);
     try {
       setTerms((await api.findTerms(id)).terms);
+      setTermsFinal(true);
     } catch (e) {
       setProblem(explain(e));
     }

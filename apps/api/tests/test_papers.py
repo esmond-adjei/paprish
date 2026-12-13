@@ -223,6 +223,21 @@ def test_terms_come_with_a_new_paper_and_can_be_found_again(
     assert client.get(f"/papers/{pid}/terms").json()["terms"][0]["term"] == "Memory"
 
 
+def test_the_paper_own_terms_come_first_and_the_model_adds_the_rest(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own = Glossary(terms=[Term(term="Memory", forms=["memory"], meaning="Space.")], model="rules")
+    monkeypatch.setattr(papers_library, "rule_terms", lambda _: own)
+    pid = add(client, build=False)
+    assert client.get(f"/papers/{pid}/terms").json() == own.model_dump(mode="json")
+
+    assert client.post(f"/papers/{pid}/extract").status_code == 200
+    finish(client, pid)
+    glossary = client.get(f"/papers/{pid}/terms").json()
+    assert [t["term"] for t in glossary["terms"]] == ["Memory", "Sorting"]
+    assert glossary["model"] == "rules + fake"
+
+
 def test_a_failed_terms_pass_does_not_fail_the_paper(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     async def fail(*_: Any) -> Any:
         raise LLMError("no")

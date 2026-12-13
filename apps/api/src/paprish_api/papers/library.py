@@ -23,6 +23,8 @@ from paprish_pipeline.extract.terms import extract_terms
 from paprish_pipeline.jobs import Report
 from paprish_pipeline.parse import parse_pdf
 from paprish_pipeline.parse.pdf import pdf_meta
+from paprish_pipeline.rules.glossary import MODEL as RULES
+from paprish_pipeline.rules.glossary import find_terms as rule_terms
 from paprish_pipeline.sources.arxiv import ArxivError, fetch_meta, fetch_pdf, parse_arxiv_id
 from paprish_pipeline.sources.lookup import DetailsLookupError, lookup
 
@@ -153,8 +155,11 @@ class Library:
         doc = await self.stores.papers.document(paper_id)
         if doc is None:
             raise KeyError(paper_id)
+        known = rule_terms(doc)
+        if known.terms:
+            await self.stores.papers.save_glossary(paper_id, known)
         async with self._extract_gate:
-            glossary = await extract_terms(doc, self.selector)
+            glossary = await extract_terms(doc, self.selector, known)
         await self.stores.papers.save_glossary(paper_id, glossary)
         return glossary
 
@@ -318,14 +323,17 @@ class Library:
             if paper.graph_version is None:
                 await seed_graph(self.stores, paper, doc)
             return True
+        if await self.stores.papers.glossary(paper_id) is None and (own := rule_terms(doc)).terms:
+            await self.stores.papers.save_glossary(paper_id, own)
         if not build_map:
             return False
         await report("extracting", 32, "Waiting for the model" if self._extract_gate.locked() else "Starting the map")
         async with self._extract_gate:
-            if await self.stores.papers.glossary(paper_id) is None:
+            known = await self.stores.papers.glossary(paper_id)
+            if known is None or known.model == RULES:
                 await report("extracting", 33, "Finding the key terms")
                 try:
-                    await self.stores.papers.save_glossary(paper_id, await extract_terms(doc, self.selector))
+                    await self.stores.papers.save_glossary(paper_id, await extract_terms(doc, self.selector, known))
                 except LLMError as exc:
                     log.warning("terms pass failed", paper_id=paper_id, error=str(exc))
             paper_meta = PaperMeta(

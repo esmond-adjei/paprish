@@ -1,3 +1,5 @@
+from papergraph import Glossary, Term
+from paprish_llm import StructuredRequest
 from paprish_pipeline.extract.models import TermOut, TermsOut
 from paprish_pipeline.extract.terms import clean_terms, extract_terms
 from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
@@ -27,3 +29,17 @@ def test_drops_repeats_sentences_and_empty_meanings() -> None:
 async def test_extract_records_the_model() -> None:
     found = await extract_terms(small_doc(), FakeSelector(small_paper_answers()))
     assert ([t.term for t in found.terms], found.model) == (["Sorting"], "fake")
+
+
+async def test_the_model_skips_known_terms_and_adds_the_rest() -> None:
+    asked: list[str] = []
+
+    def answer(request: StructuredRequest[TermsOut]) -> dict[str, object]:
+        asked.append(request.instructions)
+        return {"terms": [{"term": "Memory", "meaning": "again"}, {"term": "Sorting", "meaning": "Ordering."}]}
+
+    known = Glossary(terms=[Term(term="Memory", forms=["memory"], meaning="Space.")], model="rules")
+    found = await extract_terms(small_doc(), FakeSelector({"TermsOut": answer}), known)
+    assert asked[0].endswith("so leave them out: Memory.")
+    assert [(t.term, t.meaning) for t in found.terms] == [("Memory", "Space."), ("Sorting", "Ordering.")]
+    assert found.model == "rules + fake"

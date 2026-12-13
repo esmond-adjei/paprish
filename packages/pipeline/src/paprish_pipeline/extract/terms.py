@@ -42,12 +42,22 @@ def clean_terms(found: TermsOut, doc: DocModel) -> list[Term]:
     return out
 
 
-async def extract_terms(doc: DocModel, selector: ModelSelector) -> Glossary:
+async def extract_terms(doc: DocModel, selector: ModelSelector, known: Glossary | None = None) -> Glossary:
+    """The model's terms, after the ones `known` already has, which it is told to skip."""
+    instructions = prompt("terms")
+    if known and known.terms:
+        listed = "; ".join(t.term for t in known.terms)
+        instructions += f"\n\nThe paper's own definitions already cover these, so leave them out: {listed}."
     provider, spec = selector.for_stage(Stage.TERMS)
     result = await provider.structured(
         StructuredRequest(
-            instructions=prompt("terms"), output=TermsOut, document=render_document(doc), system=prompt("system")
+            instructions=instructions, output=TermsOut, document=render_document(doc), system=prompt("system")
         ),
         spec,
     )
-    return Glossary(terms=clean_terms(result.output, doc), model=result.served_by)
+    found = clean_terms(result.output, doc)
+    if not known or not known.terms:
+        return Glossary(terms=found, model=result.served_by)
+    taken = {normalize(f) for t in known.terms for f in t.forms}
+    extra = [t for t in found if not any(normalize(f) in taken for f in t.forms)]
+    return Glossary(terms=[*known.terms, *extra], model=f"{known.model} + {result.served_by}")

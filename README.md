@@ -75,7 +75,9 @@ PAPRISH_LLM_STAGES__SYNTHESIS__MODEL=anthropic:claude-opus-5-5
 
 Coding agents can answer questions too. Under **Agents** in Settings, connect Claude Code, Codex, OpenCode, Gemini CLI, GitHub Copilot CLI or any other agent that speaks the Agent Client Protocol, then choose it as the model that answers questions. Install the agent and sign in to it once in a terminal first; Paprish starts it for each question and turns down every request to edit files or run commands.
 
-See [docs/decisions/004-model-selection.md](docs/decisions/004-model-selection.md), [docs/decisions/022-your-own-providers.md](docs/decisions/022-your-own-providers.md) and [docs/decisions/023-agents-over-acp.md](docs/decisions/023-agents-over-acp.md).
+Some work needs no language model. Key terms the paper defines are found by rules as soon as it is read, and the model adds the rest when a map is built. Map points are checked by rules and a small entailment model on the CPU first, so the judge model sees only what they cannot settle. Fetch that model once with `make models` (250 MB into `data/models`); without it, maps are checked by rules and the judge model.
+
+See [docs/decisions/004-model-selection.md](docs/decisions/004-model-selection.md), [docs/decisions/022-your-own-providers.md](docs/decisions/022-your-own-providers.md), [docs/decisions/023-agents-over-acp.md](docs/decisions/023-agents-over-acp.md) and [docs/decisions/024-less-model-more-rules.md](docs/decisions/024-less-model-more-rules.md).
 
 ## Layout
 

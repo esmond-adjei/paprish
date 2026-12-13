@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { fakeApi, paper } from "./fakeApi";
+import { fakeSpeech } from "./helpers";
 
 const rows = (page: Page) => page.getByTestId("paper-table").locator("tbody tr");
 const act = async (page: Page, title: string, name: string) => {
@@ -148,7 +149,6 @@ test("settings choose the model and say what is not running", async ({ page }) =
   await expect(maps.getByLabel(/small/)).toBeChecked();
   await maps.getByLabel(/large/).check();
   expect(api.status.model).toBe("local:large");
-  await expect(page.getByText("without sections or references")).toBeVisible();
 
   const auto = page.getByLabel("Map new papers automatically");
   await expect(auto).not.toBeChecked();
@@ -156,11 +156,44 @@ test("settings choose the model and say what is not running", async ({ page }) =
   await expect.poll(() => api.status.auto_map).toBe(true);
   await expect(auto).toBeChecked();
 
+  await page.getByRole("tab", { name: "Status" }).click();
+  await expect(page).toHaveURL(/#status$/);
+  await expect(page.getByText("without sections or references")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Appearance" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-density", "comfortable");
-  await page.getByLabel(/^Compact/).check();
+  await page.getByRole("group", { name: "Density" }).getByText("Compact").click();
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
+  await expect(page.getByRole("tab", { name: "Appearance" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
+test("voice settings choose a voice, play a sample of it, and keep the choice", async ({
+  page,
+}) => {
+  await fakeApi(page, []);
+  const { voices } = await fakeSpeech(page, true, true);
+  await page.goto("/settings#voice");
+  const voice = page.getByRole("combobox", { name: "Voice" });
+  await expect(voice).toBeEnabled();
+  await voice.selectOption("bm_george");
+  await page.getByRole("button", { name: "Hear this voice" }).click();
+  await expect.poll(() => voices).toEqual(["bm_george"]);
+  await expect(voice.locator("option")).toHaveText(["Heart, female", "George, male"]);
+  await page
+    .getByRole("group", { name: /^Pause/ })
+    .getByText("2 s")
+    .click();
+  await page.getByRole("tab", { name: "Status" }).click();
+  await expect(page.getByText("Speech")).toBeVisible();
+  await page.reload();
+  await page.getByRole("tab", { name: "Voice" }).click();
+  await expect(voice).toHaveValue("bm_george");
+  await expect(page.getByRole("radio", { name: "2 s" })).toBeChecked();
 });
 
 test("the Zotero folder can be changed, is checked, and can go back to the default", async ({
@@ -399,7 +432,7 @@ test("a provider connects with a key, offers its models with their context, and 
   page,
 }) => {
   const api = await fakeApi(page, []);
-  await page.goto("/settings");
+  await page.goto("/settings#providers");
   await page.getByRole("button", { name: "Connect a provider" }).click();
   const form = page.getByRole("form", { name: "Connect a provider" });
   await expect(form.getByLabel("Anthropic")).toBeChecked();
@@ -428,6 +461,7 @@ test("a provider connects with a key, offers its models with their context, and 
   await expect(connected).toContainText("key ending 1234");
   await expect(connected).toContainText("1 model");
   await expect(page.getByText("sk-ant-1234")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Models" }).click();
   const maps = page.getByRole("radiogroup", { name: "Mapping model" });
   const opus = maps.getByLabel(/^Claude Opus 5.5/);
   await expect(opus).toBeVisible();
@@ -435,6 +469,7 @@ test("a provider connects with a key, offers its models with their context, and 
   await opus.check();
   expect(api.status.model).toBe("anthropic:claude-opus-5-5");
 
+  await page.getByRole("tab", { name: "Connections" }).click();
   await connected.getByRole("button", { name: "Change Anthropic" }).click();
   const change = page.getByRole("form", { name: "Change Anthropic" });
   await expect(change.getByLabel("API key")).toHaveAttribute(
@@ -453,6 +488,7 @@ test("a provider connects with a key, offers its models with their context, and 
   await connected.getByRole("button", { name: "Remove Anthropic" }).click();
   await connected.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(connected).toHaveCount(0);
+  await page.getByRole("tab", { name: "Models" }).click();
   await expect(maps.getByLabel(/^Claude Opus 5.5/)).toHaveCount(0);
 });
 
@@ -460,7 +496,7 @@ test("an agent connects after a check and answers questions, but never builds ma
   page,
 }) => {
   const api = await fakeApi(page, []);
-  await page.goto("/settings");
+  await page.goto("/settings#agents");
   await page.getByRole("button", { name: "Connect an agent" }).click();
   const form = page.getByRole("form", { name: "Connect an agent" });
   await expect(form.getByLabel("Claude Code")).toBeChecked();
@@ -479,6 +515,7 @@ test("an agent connects after a check and answers questions, but never builds ma
 
   const connected = page.getByRole("list", { name: "Connected agents" });
   await expect(connected).toContainText("opencode acp");
+  await page.getByRole("tab", { name: "Models" }).click();
   const answers = page.getByRole("radiogroup", { name: "Chat model" });
   const maps = page.getByRole("radiogroup", { name: "Mapping model" });
   await expect(answers.getByLabel("Same as mapping model")).toBeChecked();
@@ -487,8 +524,10 @@ test("an agent connects after a check and answers questions, but never builds ma
   await expect.poll(() => api.status.chat_model).toBe("opencode:agent");
   await expect(answers.getByText("Agent, uses its own account")).toBeVisible();
 
+  await page.getByRole("tab", { name: "Connections" }).click();
   await connected.getByRole("button", { name: "Remove OpenCode" }).click();
   await connected.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("tab", { name: "Models" }).click();
   await expect(answers.getByLabel("Same as mapping model")).toBeChecked();
   expect(api.status.chat_model).toBeNull();
 });

@@ -6,9 +6,17 @@ import { notify } from "@/stores/notices";
 export const SPEECH_URL = process.env.NEXT_PUBLIC_SPEECH_URL ?? "http://localhost:8100";
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+/** How long a pause ends a hands-free question. */
+export const PAUSES = [1000, 1500, 2000, 3000];
+/** How long a hands-free conversation waits for the next question. */
+export const QUIETS = [10_000, 20_000, 30_000, 60_000];
 
 const SPOKEN_KEY = "paprish.speak-spoken";
 const SPEED_KEY = "paprish.voice-speed";
+const VOICE_KEY = "paprish.voice";
+const PAUSE_KEY = "paprish.voice-pause";
+const QUIET_KEY = "paprish.voice-quiet";
+const CUES_KEY = "paprish.voice-cues";
 
 interface VoiceState {
   /** What is being read: an answer's message id, or a paper's key. */
@@ -19,6 +27,12 @@ interface VoiceState {
   speed: number;
   /** Read the answer aloud when the question was dictated. */
   speakSpoken: boolean;
+  /** A voice the speech service lists; null for its own default. */
+  voice: string | null;
+  pauseMs: number;
+  quietMs: number;
+  /** Notes when the microphone opens and closes. */
+  cues: boolean;
   /** The composer holding a hands-free conversation, if any. */
   talking: string | null;
   /** Bumped to open the microphone again for the next turn. */
@@ -27,6 +41,12 @@ interface VoiceState {
   listenAgain: () => void;
   setSpeakSpoken: (on: boolean) => void;
   setSpeed: (speed: number) => void;
+  setVoice: (voice: string | null) => void;
+  setPause: (ms: number) => void;
+  setQuiet: (ms: number) => void;
+  setCues: (on: boolean) => void;
+  /** Reads a line in a voice, to hear it before choosing it. */
+  sample: (voice: string) => void;
   read: (id: string, text: string | string[]) => void;
   stop: () => void;
   pause: () => void;
@@ -43,6 +63,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
   speech.subscribe(() => {
     const { status, piece, error } = speech.getState();
     set({ status, piece, reading: status === "idle" ? null : get().reading });
+    if (status === "idle") speech.options = { ...speech.options, voice: get().voice ?? undefined };
     if (error) notify({ text: `Could not read aloud. ${error}` });
   });
   return {
@@ -51,6 +72,10 @@ export const useVoice = create<VoiceState>()((set, get) => {
     piece: -1,
     speed: 1,
     speakSpoken: true,
+    voice: null,
+    pauseMs: 1500,
+    quietMs: 10_000,
+    cues: true,
     talking: null,
     listenTick: 0,
     setTalking: (talking) => set({ talking }),
@@ -64,11 +89,37 @@ export const useVoice = create<VoiceState>()((set, get) => {
       set({ speed });
       speech.setSpeed(speed);
     },
+    setVoice: (voice) => {
+      if (voice) localStorage.setItem(VOICE_KEY, voice);
+      else localStorage.removeItem(VOICE_KEY);
+      set({ voice });
+      speech.options = { ...speech.options, voice: voice ?? undefined };
+    },
+    setPause: (pauseMs) => {
+      localStorage.setItem(PAUSE_KEY, String(pauseMs));
+      set({ pauseMs });
+    },
+    setQuiet: (quietMs) => {
+      localStorage.setItem(QUIET_KEY, String(quietMs));
+      set({ quietMs });
+    },
+    setCues: (on) => {
+      localStorage.setItem(CUES_KEY, on ? "on" : "off");
+      set({ cues: on });
+    },
+    sample: (voice) => {
+      speech.stop();
+      // The chosen voice comes back when the sample ends, in the subscriber.
+      speech.options = { ...speech.options, voice };
+      set({ reading: `sample:${voice}` });
+      void speech.speak("This is how papers and answers will sound.");
+    },
     read: (id, text) => {
       const said = typeof text === "string" ? speakable(text) : text.map(speakable);
       if (typeof said === "string" ? !said : !said.some(Boolean)) return;
       // Stopped first, so the old reading's end does not clear the new one.
       speech.stop();
+      speech.options = { ...speech.options, voice: get().voice ?? undefined };
       set({ reading: id });
       void speech.speak(said);
     },
@@ -78,7 +129,17 @@ export const useVoice = create<VoiceState>()((set, get) => {
     step: (by) => speech.seek(Math.max(0, get().piece + by)),
     restore: () => {
       const speed = Number(localStorage.getItem(SPEED_KEY));
-      set({ speakSpoken: localStorage.getItem(SPOKEN_KEY) !== "off" });
+      const voice = localStorage.getItem(VOICE_KEY);
+      const pauseMs = Number(localStorage.getItem(PAUSE_KEY));
+      const quietMs = Number(localStorage.getItem(QUIET_KEY));
+      set({
+        speakSpoken: localStorage.getItem(SPOKEN_KEY) !== "off",
+        cues: localStorage.getItem(CUES_KEY) !== "off",
+        voice,
+        ...(PAUSES.includes(pauseMs) ? { pauseMs } : {}),
+        ...(QUIETS.includes(quietMs) ? { quietMs } : {}),
+      });
+      speech.options = { ...speech.options, voice: voice ?? undefined };
       if (SPEEDS.includes(speed)) {
         set({ speed });
         speech.setSpeed(speed);

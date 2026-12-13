@@ -8,11 +8,6 @@ import { playCue } from "@/lib/cue";
 import { notify } from "@/stores/notices";
 import { SPEECH_URL as SPEECH, useVoice } from "@/stores/voice";
 
-/** Quiet after the last words that counts as the end of a spoken question. */
-const PAUSE_MS = 1500;
-/** Silence that ends a hands-free conversation. */
-const QUIET_MS = 10_000;
-
 /** Speaks into a text box. Absent when the speech service is not running. */
 export function Dictate({
   value,
@@ -37,6 +32,8 @@ export function Dictate({
   const talking = useVoice((s) => s.talking === me);
   const reading = useVoice((s) => s.reading);
   const listenTick = useVoice((s) => s.listenTick);
+  const pauseMs = useVoice((s) => s.pauseMs);
+  const quietMs = useVoice((s) => s.quietMs);
   useEffect(() => {
     if (error) notify({ text: error.message });
   }, [error]);
@@ -51,7 +48,7 @@ export function Dictate({
   useEffect(() => {
     if (hearing === heard.current) return;
     heard.current = hearing;
-    playCue(hearing ? "start" : "stop");
+    if (useVoice.getState().cues) playCue(hearing ? "start" : "stop");
     if (hearing) {
       // Reading aloud would talk over the person and into the microphone.
       useVoice.getState().stop();
@@ -65,7 +62,7 @@ export function Dictate({
       const quiet = window.setTimeout(() => {
         cancel();
         useVoice.getState().setTalking(null);
-      }, QUIET_MS);
+      }, quietMs);
       return () => window.clearTimeout(quiet);
     }
     if (partial) return;
@@ -73,9 +70,9 @@ export function Dictate({
       await stop();
       // After the box has taken the last words.
       window.setTimeout(() => send.current?.(), 50);
-    }, PAUSE_MS);
+    }, pauseMs);
     return () => window.clearTimeout(pause);
-  }, [talking, status, text, partial, stop, cancel]);
+  }, [talking, status, text, partial, stop, cancel, pauseMs, quietMs]);
 
   // The next turn starts when the answer has been read, or when there was nothing to read.
   const wasReading = useRef(reading);

@@ -120,14 +120,17 @@ function silence(seconds = 3, rate = 24000) {
 export async function fakeSpeech(page: Page, ready = true, voice = false) {
   const read: string[] = [];
   const speeds: (number | undefined)[] = [];
+  const voices: (string | undefined)[] = [];
+  const speech = { ready: voice, voice: "af_heart", voices: ["af_heart", "bm_george", "jf_alpha"] };
   await page.route("**/localhost:8100/health", (r) =>
-    ready ? r.fulfill({ json: { ready, status: "ok", speech: { ready: voice } } }) : r.abort(),
+    ready ? r.fulfill({ json: { ready, status: "ok", speech } }) : r.abort(),
   );
   await page.route("**/localhost:8100/v1/audio/speech", (r) => {
     const body = r.request().postDataJSON();
     read.push(body.input);
     speeds.push(body.speed);
+    voices.push(body.voice);
     return r.fulfill({ body: silence(), contentType: "audio/wav" });
   });
-  return { read, speeds };
+  return { read, speeds, voices };
 }

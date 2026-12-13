@@ -1,24 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import {
+  Activity,
+  AudioLines,
+  BookMarked,
+  Cpu,
+  type LucideIcon,
+  Palette,
+  Plug,
+} from "lucide-react";
+import { type KeyboardEvent, useEffect, useState } from "react";
+import { useSpeechReady } from "whisper-live-client/react";
 import { ProviderLogo } from "@/components/ProviderLogo";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
 import { api, explain } from "@/lib/api";
 import { type Density, useDensity } from "@/stores/density";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
-import { useVoice } from "@/stores/voice";
+import { SPEECH_URL } from "@/stores/voice";
 import type { AppStatus, ModelChoice } from "@/types/library";
 import { Agents } from "./Agents";
 import { tokens } from "./format";
 import { Providers } from "./Providers";
+import { Row } from "./parts";
+import { VoiceSettings } from "./Voice";
 import { ZoteroImport } from "./ZoteroImport";
 
-const THEMES: [ThemeChoice, string][] = [
-  ["system", "Same as my computer"],
-  ["light", "Light"],
-  ["dark", "Dark"],
+const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
+
+type Tab = "models" | "voice" | "connections" | "zotero" | "appearance" | "status";
+
+const TABS: [Tab, string, LucideIcon][] = [
+  ["models", "Models", Cpu],
+  ["voice", "Voice", AudioLines],
+  ["connections", "Connections", Plug],
+  ["zotero", "Zotero", BookMarked],
+  ["appearance", "Appearance", Palette],
+  ["status", "Status", Activity],
+];
+
+// Older links name a part of a tab.
+const ALIASES: Record<string, Tab> = { providers: "connections", agents: "connections" };
+
+const tabFromHash = (): Tab => {
+  const hash = window.location.hash.slice(1);
+  return ALIASES[hash] ?? TABS.find(([t]) => t === hash)?.[0] ?? "models";
+};
 
 const Service = ({ name, up, down }: { name: string; up: boolean; down: string }) => (
   <li className="flex items-baseline gap-3 py-3 text-ui">
@@ -46,7 +79,7 @@ const Choice = ({
   checked: boolean;
   onPick: () => void;
 }) => (
-  <label className="flex min-h-row cursor-pointer items-center gap-3 px-2 text-ui text-ink hover:bg-hover has-checked:bg-selected">
+  <label className="flex min-h-row cursor-pointer items-center gap-3 rounded-sm px-2 text-ui text-ink hover:bg-hover has-checked:bg-selected">
     <input
       type="radio"
       name={group}
@@ -60,18 +93,29 @@ const Choice = ({
   </label>
 );
 
-const DENSITIES: [Density, string, string][] = [
-  ["comfortable", "Comfortable", "Larger rows and buttons"],
-  ["compact", "Compact", "More papers on screen"],
+const DENSITIES: { value: Density; label: string }[] = [
+  { value: "comfortable", label: "Comfortable" },
+  { value: "compact", label: "Compact" },
 ];
 
 export function SettingsPage() {
   useTheme();
   const theme = useThemeChoice((s) => s.theme);
   const density = useDensity((s) => s.density);
-  const speakSpoken = useVoice((s) => s.speakSpoken);
+  const speechUp = useSpeechReady(SPEECH_URL);
   const status = usePoll(api.status, () => 5000);
   const [problem, setProblem] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("models");
+  useEffect(() => {
+    const follow = () => setTab(tabFromHash());
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
+  const open = (next: Tab) => {
+    setTab(next);
+    window.history.replaceState(null, "", `#${next}`);
+  };
 
   const [picked, setPicked] = useState<string | null>(null);
   const [chatPicked, setChatPicked] = useState<string | null | undefined>(undefined);
@@ -120,131 +164,147 @@ export function SettingsPage() {
     status.refresh();
   };
 
+  const keys = (e: KeyboardEvent, i: number) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = TABS[(i + step + TABS.length) % TABS.length]?.[0];
+    if (!next) return;
+    open(next);
+    document.getElementById(`settings-tab-${next}`)?.focus();
+  };
+
   return (
     <main className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-5 py-12">
-        <h1 className="text-display leading-tight">Settings</h1>
-        {(status.error || problem) && (
-          <p
-            role="alert"
-            className="mt-5 rounded-md border border-line-strong bg-surface px-4 py-3 text-ui text-ink"
+      <div className="mx-auto grid max-w-4xl gap-8 px-5 py-10 md:grid-cols-[11rem_1fr]">
+        <div>
+          <h1 className="mb-5 px-2 text-display leading-tight">Settings</h1>
+          <div
+            role="tablist"
+            aria-label="Settings"
+            aria-orientation="vertical"
+            className="flex gap-0.5 overflow-x-auto md:flex-col"
           >
-            {problem ?? explain(status.error)}
-          </p>
-        )}
-
-        <h2 className="eyebrow mt-10 mb-2">Mapping model</h2>
-        {status.data && (
-          <Models status={status.data} model={picked ?? status.data.model} onPick={pick} />
-        )}
-        {status.data && (
-          <label className="mt-4 flex cursor-pointer items-start gap-3 px-2 py-2 text-ui text-ink">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 cursor-pointer accent-(--accent)"
-              checked={autoMap ?? status.data.auto_map ?? false}
-              onChange={(e) => toggleAutoMap(e.target.checked)}
-            />
-            <span>
-              Map new papers automatically
-              <span className="block text-caption text-muted">
-                Off: papers open in seconds and you map them when you like. Best off when adding
-                many at once.
-              </span>
-            </span>
-          </label>
-        )}
-
-        <h2 className="eyebrow mt-10 mb-2">Chat model</h2>
-        {status.data && (
-          <Answerers
-            status={status.data}
-            model={chatPicked === undefined ? (status.data.chat_model ?? null) : chatPicked}
-            onPick={pickChat}
-          />
-        )}
-        <label className="mt-4 flex cursor-pointer items-start gap-3 px-2 py-2 text-ui text-ink">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 cursor-pointer accent-(--accent)"
-            checked={speakSpoken}
-            onChange={(e) => useVoice.getState().setSpeakSpoken(e.target.checked)}
-          />
-          <span>
-            Read the answer aloud when you ask by voice
-            <span className="block text-caption text-muted">
-              Needs the speech service on this computer. Any answer can also be read aloud from its
-              speaker button.
-            </span>
-          </span>
-        </label>
-
-        <h2 id="providers" className="eyebrow mt-10 mb-2 scroll-mt-6">
-          Providers
-        </h2>
-        <p className="mb-3 text-ui text-muted">
-          Use your own API key, then pick which of its models to list above.
-        </p>
-        <Providers onChange={changed} />
-
-        <h2 id="agents" className="eyebrow mt-10 mb-2 scroll-mt-6">
-          Agents
-        </h2>
-        <p className="mb-3 text-ui text-muted">
-          Claude Code, Codex, OpenCode and other ACP agents can chat with their own models.
-        </p>
-        <Agents onChange={changed} />
-
-        <h2 id="zotero" className="eyebrow mt-10 mb-2 scroll-mt-6">
-          Zotero
-        </h2>
-        <ZoteroImport />
-
-        <h2 className="eyebrow mt-10 mb-2">Appearance</h2>
-        <div className="divide-y divide-line border-y border-line">
-          {THEMES.map(([value, label]) => (
-            <Choice
-              key={value}
-              group="theme"
-              label={label}
-              checked={theme === value}
-              onPick={() => useThemeChoice.getState().setTheme(value)}
-            />
-          ))}
-        </div>
-        <div className="mt-4 divide-y divide-line border-y border-line">
-          {DENSITIES.map(([value, label, note]) => (
-            <Choice
-              key={value}
-              group="density"
-              label={label}
-              note={note}
-              checked={density === value}
-              onPick={() => useDensity.getState().setDensity(value)}
-            />
-          ))}
+            {TABS.map(([value, label, Icon], i) => (
+              <button
+                key={value}
+                id={`settings-tab-${value}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === value}
+                aria-controls="settings-panel"
+                tabIndex={tab === value ? 0 : -1}
+                onClick={() => open(value)}
+                onKeyDown={(e) => keys(e, i)}
+                className="flex h-control shrink-0 items-center gap-2.5 rounded-sm px-2 text-left text-ui text-body hover:bg-hover hover:text-ink aria-selected:bg-selected aria-selected:text-accent"
+              >
+                <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <h2 className="eyebrow mt-10 mb-2">Status</h2>
-        {status.data && (
-          <ul className="divide-y divide-line border-y border-line">
-            <Service
-              name="Library"
-              up={status.data.database}
-              down="Not running. Papers cannot be opened until it is back."
-            />
-            <Service
-              name="Paper parser"
-              up={status.data.parser}
-              down="Not running. New papers still open, without sections or references."
-            />
-            <Service
-              name="Model"
-              up={status.data.model_ready}
-              down="Not answering. You can read and highlight, but new maps will fail."
-            />
-          </ul>
-        )}
+        <div
+          id="settings-panel"
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${tab}`}
+          className="min-w-0 md:pt-[3.75rem]"
+        >
+          {(status.error || problem) && (
+            <p
+              role="alert"
+              className="mb-6 rounded-md border border-line-strong bg-surface px-4 py-3 text-ui text-ink"
+            >
+              {problem ?? explain(status.error)}
+            </p>
+          )}
+
+          {tab === "models" && status.data && (
+            <div className="grid gap-8">
+              <section>
+                <h2 className="eyebrow mb-2">Maps</h2>
+                <Models status={status.data} model={picked ?? status.data.model} onPick={pick} />
+                <Checkbox
+                  className="mt-3 px-2"
+                  checked={autoMap ?? status.data.auto_map ?? false}
+                  onChange={(e) => toggleAutoMap(e.target.checked)}
+                >
+                  Map new papers automatically
+                </Checkbox>
+              </section>
+              <section>
+                <h2 className="eyebrow mb-2">Chat</h2>
+                <Answerers
+                  status={status.data}
+                  model={chatPicked === undefined ? (status.data.chat_model ?? null) : chatPicked}
+                  onPick={pickChat}
+                />
+              </section>
+            </div>
+          )}
+
+          {tab === "voice" && <VoiceSettings />}
+
+          {tab === "connections" && (
+            <div className="grid gap-8">
+              <section id="providers">
+                <h2 className="eyebrow mb-2">Providers</h2>
+                <Providers onChange={changed} />
+              </section>
+              <section id="agents">
+                <h2 className="eyebrow mb-2">Agents</h2>
+                <Agents onChange={changed} />
+              </section>
+            </div>
+          )}
+
+          {tab === "zotero" && <ZoteroImport />}
+
+          {tab === "appearance" && (
+            <section className="grid gap-1">
+              <Row label="Theme">
+                <SegmentedControl
+                  label="Theme"
+                  size="sm"
+                  options={THEMES}
+                  value={theme}
+                  onChange={(t) => useThemeChoice.getState().setTheme(t)}
+                />
+              </Row>
+              <Row label="Density">
+                <SegmentedControl
+                  label="Density"
+                  size="sm"
+                  options={DENSITIES}
+                  value={density}
+                  onChange={(d) => useDensity.getState().setDensity(d)}
+                />
+              </Row>
+            </section>
+          )}
+
+          {tab === "status" && status.data && (
+            <ul className="divide-y divide-line border-y border-line">
+              <Service name="Library" up={status.data.database} down="Not running" />
+              <Service
+                name="Paper parser"
+                up={status.data.parser}
+                down="Not running: papers open without sections or references"
+              />
+              <Service
+                name="Model"
+                up={status.data.model_ready}
+                down="Not answering: new maps will fail"
+              />
+              <Service
+                name="Speech"
+                up={speechUp}
+                down="Not running: no dictation or reading aloud"
+              />
+            </ul>
+          )}
+        </div>
       </div>
     </main>
   );
@@ -262,36 +322,27 @@ function Models({
   const models = status.choices.filter((c) => !c.agent);
   const listed = models.some((c) => c.ref === model);
   return (
-    <>
-      <div
-        role="radiogroup"
-        aria-label="Mapping model"
-        className="divide-y divide-line border-y border-line"
-      >
-        {!listed && (
-          <Choice group="model" label={model} note="Not answering" checked onPick={() => {}} />
-        )}
-        {models.map((c) => (
-          <Choice
-            key={c.ref}
-            group="model"
-            logo={c.ref}
-            label={c.name}
-            note={[
-              c.local ? "Local, free" : `${c.provider}, paid`,
-              c.context_window ? `${tokens(c.context_window)} context` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            checked={c.ref === model}
-            onPick={() => onPick(c.ref)}
-          />
-        ))}
-      </div>
-      <p className="mt-2.5 text-caption text-muted">
-        Applies to new maps. Existing maps stay as they are.
-      </p>
-    </>
+    <div role="radiogroup" aria-label="Mapping model" className="grid gap-0.5">
+      {!listed && (
+        <Choice group="model" label={model} note="Not answering" checked onPick={() => {}} />
+      )}
+      {models.map((c) => (
+        <Choice
+          key={c.ref}
+          group="model"
+          logo={c.ref}
+          label={c.name}
+          note={[
+            c.local ? "Local, free" : `${c.provider}, paid`,
+            c.context_window ? `${tokens(c.context_window)} context` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          checked={c.ref === model}
+          onPick={() => onPick(c.ref)}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -320,38 +371,28 @@ function Answerers({
     Boolean(c.agent) && c.ref !== model && c.ref.startsWith(`${owner}:`);
   const listed = model === null || status.choices.some((c) => c.ref === model || agentModel(c));
   return (
-    <>
-      <div
-        role="radiogroup"
-        aria-label="Chat model"
-        className="divide-y divide-line border-y border-line"
-      >
+    <div role="radiogroup" aria-label="Chat model" className="grid gap-0.5">
+      <Choice
+        group="chat-model"
+        logo={status.model}
+        label="Same as mapping model"
+        checked={model === null}
+        onPick={() => onPick(null)}
+      />
+      {!listed && model && (
+        <Choice group="chat-model" label={model} note="Not answering" checked onPick={() => {}} />
+      )}
+      {status.choices.map((c) => (
         <Choice
+          key={c.ref}
           group="chat-model"
-          logo={status.model}
-          label="Same as mapping model"
-          checked={model === null}
-          onPick={() => onPick(null)}
+          logo={c.ref}
+          label={c.name}
+          note={agentModel(c) && model ? model.slice(model.indexOf(":") + 1) : noteFor(c)}
+          checked={c.ref === model || agentModel(c)}
+          onPick={() => onPick(c.ref)}
         />
-        {!listed && model && (
-          <Choice group="chat-model" label={model} note="Not answering" checked onPick={() => {}} />
-        )}
-        {status.choices.map((c) => (
-          <Choice
-            key={c.ref}
-            group="chat-model"
-            logo={c.ref}
-            label={c.name}
-            note={agentModel(c) && model ? model.slice(model.indexOf(":") + 1) : noteFor(c)}
-            checked={c.ref === model || agentModel(c)}
-            onPick={() => onPick(c.ref)}
-          />
-        ))}
-      </div>
-      <p className="mt-2.5 text-caption text-muted">
-        Used in paper chats and library questions. Pick an agent's own models from the chat's model
-        menu.
-      </p>
-    </>
+      ))}
+    </div>
   );
 }

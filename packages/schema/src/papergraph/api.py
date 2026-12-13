@@ -125,6 +125,9 @@ class ModelChoice(Strict):
     name: str
     provider: str
     local: bool = Field(description="Runs on the user's own server, so it costs nothing per paper")
+    context_window: int | None = Field(
+        default=None, description="Tokens the model reads at once, when the provider says"
+    )
 
 
 class AppStatus(Strict):
@@ -140,6 +143,60 @@ class AppStatus(Strict):
 
 class ModelUpdate(Strict):
     model: str
+
+
+class ProviderPreset(Strict):
+    """A provider Settings can connect: a hosted API or any OpenAI-compatible server."""
+
+    id: str
+    label: str
+    base_url: str | None = None
+    needs_key: bool
+    keys_url: str | None = Field(default=None, description="Where the provider hands out API keys")
+
+
+class ProviderModel(Strict):
+    id: str
+    name: str
+    context_window: int | None = None
+    max_output: int | None = None
+
+
+class ProviderConnection(Strict):
+    """A connected provider; the key itself never leaves the server."""
+
+    id: str = Field(description="The provider part of a model name, as in id:model")
+    preset: str
+    label: str
+    base_url: str | None = None
+    key_hint: str | None = Field(default=None, description="The key's last four characters, when one is stored")
+    models: list[ProviderModel] = Field(description="The models chosen for the model list")
+
+
+class ProvidersOut(Strict):
+    presets: list[ProviderPreset]
+    connections: list[ProviderConnection]
+
+
+class ProviderProbe(Strict):
+    """Asks a provider for its models, with a new key or the one stored for a connection."""
+
+    preset: str
+    base_url: str | None = Field(default=None, max_length=500)
+    api_key: str | None = Field(default=None, max_length=1000)
+    connection: str | None = Field(default=None, description="Use this connection's stored key and address")
+
+
+class ProviderModels(Strict):
+    models: list[ProviderModel]
+
+
+class ConnectionIn(Strict):
+    preset: str
+    label: str | None = Field(default=None, max_length=100)
+    base_url: str | None = Field(default=None, max_length=500)
+    api_key: str | None = Field(default=None, max_length=1000, description="Leave out to keep the stored key")
+    models: list[ProviderModel] = Field(min_length=1, max_length=500)
 
 
 class ZoteroCollection(Strict):
@@ -283,6 +340,10 @@ class LibraryContract(Strict):
     map_version: MapVersion
     app_status: AppStatus
     model_update: ModelUpdate
+    providers: ProvidersOut
+    provider_probe: ProviderProbe
+    provider_models: ProviderModels
+    connection_in: ConnectionIn
     auto_map_update: AutoMapUpdate
     zotero_status: ZoteroStatus
     zotero_folder: ZoteroFolder

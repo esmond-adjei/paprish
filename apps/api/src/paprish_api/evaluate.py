@@ -14,7 +14,7 @@ from paprish_api import db
 from paprish_api.config import get_settings
 from paprish_api.papers.library import MODEL_SETTING
 from paprish_api.stores import Stores
-from paprish_llm import LLMSettings, ModelSelector, Stage
+from paprish_llm import ModelSelector, Stage
 from paprish_pipeline.evaluate import PaperResult, QuestionSet, evaluate_paper, generate_questions
 from paprish_pipeline.evaluate.models import CATEGORIES, Question
 
@@ -132,7 +132,7 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> 
     stores = Stores.open(pool, settings.data_dir)
     # The model chosen in the app's settings, so questions and grades come from the same model as the maps.
     ref = await stores.settings.get(MODEL_SETTING)
-    selector = ModelSelector(LLMSettings(default_model=ref)) if ref else ModelSelector()
+    selector = ModelSelector(stores.connections.settings(ref))
     judge = str(selector.spec(Stage.EVAL).ref)
     started = datetime.now(UTC)
     (ROOT / "questions").mkdir(parents=True, exist_ok=True)

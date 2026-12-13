@@ -24,6 +24,10 @@ export interface LibraryContract {
   map_version: MapVersion;
   app_status: AppStatus;
   model_update: ModelUpdate;
+  providers: ProvidersOut;
+  provider_probe: ProviderProbe;
+  provider_models: ProviderModels;
+  connection_in: ConnectionIn;
   auto_map_update: AutoMapUpdate;
   zotero_status: ZoteroStatus;
   zotero_folder: ZoteroFolder;
@@ -280,6 +284,10 @@ export interface ModelChoice {
    * Runs on the user's own server, so it costs nothing per paper
    */
   local: boolean;
+  /**
+   * Tokens the model reads at once, when the provider says
+   */
+  context_window?: number | null;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -287,6 +295,103 @@ export interface ModelChoice {
  */
 export interface ModelUpdate {
   model: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ProvidersOut".
+ */
+export interface ProvidersOut {
+  presets: ProviderPreset[];
+  connections: ProviderConnection[];
+}
+/**
+ * A provider Settings can connect: a hosted API or any OpenAI-compatible server.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ProviderPreset".
+ */
+export interface ProviderPreset {
+  id: string;
+  label: string;
+  base_url?: string | null;
+  needs_key: boolean;
+  /**
+   * Where the provider hands out API keys
+   */
+  keys_url?: string | null;
+}
+/**
+ * A connected provider; the key itself never leaves the server.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ProviderConnection".
+ */
+export interface ProviderConnection {
+  /**
+   * The provider part of a model name, as in id:model
+   */
+  id: string;
+  preset: string;
+  label: string;
+  base_url?: string | null;
+  /**
+   * The key's last four characters, when one is stored
+   */
+  key_hint?: string | null;
+  /**
+   * The models chosen for the model list
+   */
+  models: ProviderModel[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ProviderModel".
+ */
+export interface ProviderModel {
+  id: string;
+  name: string;
+  context_window?: number | null;
+  max_output?: number | null;
+}
+/**
+ * Asks a provider for its models, with a new key or the one stored for a connection.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ProviderProbe".
+ */
+export interface ProviderProbe {
+  preset: string;
+  base_url?: string | null;
+  api_key?: string | null;
+  /**
+   * Use this connection's stored key and address
+   */
+  connection?: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ProviderModels".
+ */
+export interface ProviderModels {
+  models: ProviderModel[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ConnectionIn".
+ */
+export interface ConnectionIn {
+  preset: string;
+  label?: string | null;
+  base_url?: string | null;
+  /**
+   * Leave out to keep the stored key
+   */
+  api_key?: string | null;
+  /**
+   * @minItems 1
+   * @maxItems 500
+   */
+  models: [ProviderModel, ...ProviderModel[]];
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

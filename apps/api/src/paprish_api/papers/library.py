@@ -16,7 +16,7 @@ from papergraph import (
 )
 from paprish_api.papers.sample import seed_graph
 from paprish_api.stores import Stores
-from paprish_llm import LLMError, LLMSettings, ModelSelector, Stage
+from paprish_llm import LLMError, ModelSelector, Stage
 from paprish_pipeline import JobRunner
 from paprish_pipeline.extract.run import extract_graph
 from paprish_pipeline.extract.terms import extract_terms
@@ -169,16 +169,20 @@ class Library:
 
     async def use_model(self, ref: str) -> None:
         """Raises ValueError for an unknown provider or a malformed name."""
-        selector = ModelSelector(LLMSettings(default_model=ref))
+        selector = ModelSelector(self.stores.connections.settings(ref))
         selector.spec(Stage.SECTION)
         await self.stores.settings.put(MODEL_SETTING, ref)
         self.selector = selector
 
     async def restore_settings(self) -> None:
-        ref = await self.stores.settings.get(MODEL_SETTING)
-        if ref:
-            self.selector = ModelSelector(LLMSettings(default_model=ref))
+        await self.reload_providers()
         self.auto_map = await self.stores.settings.get(AUTO_MAP_SETTING) == "1"
+
+    async def reload_providers(self) -> None:
+        """Picks up providers connected or removed in Settings."""
+        ref = await self.stores.settings.get(MODEL_SETTING)
+        if ref or self.stores.connections.all():
+            self.selector = ModelSelector(self.stores.connections.settings(ref))
 
     async def resume_interrupted(self) -> None:
         for paper in await self.stores.papers.search():

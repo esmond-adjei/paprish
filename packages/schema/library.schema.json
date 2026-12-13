@@ -646,6 +646,70 @@
       "title": "ChatThread",
       "type": "object"
     },
+    "ConnectionIn": {
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "title": "Preset",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "base_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Url"
+        },
+        "api_key": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Leave out to keep the stored key",
+          "title": "Api Key"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ProviderModel"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "title": "Models",
+          "type": "array"
+        }
+      },
+      "required": [
+        "preset",
+        "models"
+      ],
+      "title": "ConnectionIn",
+      "type": "object"
+    },
     "FolderIn": {
       "additionalProperties": false,
       "properties": {
@@ -933,6 +997,19 @@
           "description": "Runs on the user's own server, so it costs nothing per paper",
           "title": "Local",
           "type": "boolean"
+        },
+        "context_window": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Tokens the model reads at once, when the provider says",
+          "title": "Context Window"
         }
       },
       "required": [
@@ -1233,6 +1310,255 @@
       "title": "PaperStatus",
       "type": "string"
     },
+    "ProviderConnection": {
+      "additionalProperties": false,
+      "description": "A connected provider; the key itself never leaves the server.",
+      "properties": {
+        "id": {
+          "description": "The provider part of a model name, as in id:model",
+          "title": "Id",
+          "type": "string"
+        },
+        "preset": {
+          "title": "Preset",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "base_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Url"
+        },
+        "key_hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The key's last four characters, when one is stored",
+          "title": "Key Hint"
+        },
+        "models": {
+          "description": "The models chosen for the model list",
+          "items": {
+            "$ref": "#/$defs/ProviderModel"
+          },
+          "title": "Models",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "preset",
+        "label",
+        "models"
+      ],
+      "title": "ProviderConnection",
+      "type": "object"
+    },
+    "ProviderModel": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "context_window": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Window"
+        },
+        "max_output": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Output"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "ProviderModel",
+      "type": "object"
+    },
+    "ProviderModels": {
+      "additionalProperties": false,
+      "properties": {
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ProviderModel"
+          },
+          "title": "Models",
+          "type": "array"
+        }
+      },
+      "required": [
+        "models"
+      ],
+      "title": "ProviderModels",
+      "type": "object"
+    },
+    "ProviderPreset": {
+      "additionalProperties": false,
+      "description": "A provider Settings can connect: a hosted API or any OpenAI-compatible server.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "base_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Url"
+        },
+        "needs_key": {
+          "title": "Needs Key",
+          "type": "boolean"
+        },
+        "keys_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the provider hands out API keys",
+          "title": "Keys Url"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "needs_key"
+      ],
+      "title": "ProviderPreset",
+      "type": "object"
+    },
+    "ProviderProbe": {
+      "additionalProperties": false,
+      "description": "Asks a provider for its models, with a new key or the one stored for a connection.",
+      "properties": {
+        "preset": {
+          "title": "Preset",
+          "type": "string"
+        },
+        "base_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Url"
+        },
+        "api_key": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Key"
+        },
+        "connection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Use this connection's stored key and address",
+          "title": "Connection"
+        }
+      },
+      "required": [
+        "preset"
+      ],
+      "title": "ProviderProbe",
+      "type": "object"
+    },
+    "ProvidersOut": {
+      "additionalProperties": false,
+      "properties": {
+        "presets": {
+          "items": {
+            "$ref": "#/$defs/ProviderPreset"
+          },
+          "title": "Presets",
+          "type": "array"
+        },
+        "connections": {
+          "items": {
+            "$ref": "#/$defs/ProviderConnection"
+          },
+          "title": "Connections",
+          "type": "array"
+        }
+      },
+      "required": [
+        "presets",
+        "connections"
+      ],
+      "title": "ProvidersOut",
+      "type": "object"
+    },
     "Term": {
       "additionalProperties": false,
       "properties": {
@@ -1490,6 +1816,18 @@
     "model_update": {
       "$ref": "#/$defs/ModelUpdate"
     },
+    "providers": {
+      "$ref": "#/$defs/ProvidersOut"
+    },
+    "provider_probe": {
+      "$ref": "#/$defs/ProviderProbe"
+    },
+    "provider_models": {
+      "$ref": "#/$defs/ProviderModels"
+    },
+    "connection_in": {
+      "$ref": "#/$defs/ConnectionIn"
+    },
     "auto_map_update": {
       "$ref": "#/$defs/AutoMapUpdate"
     },
@@ -1545,6 +1883,10 @@
     "map_version",
     "app_status",
     "model_update",
+    "providers",
+    "provider_probe",
+    "provider_models",
+    "connection_in",
     "auto_map_update",
     "zotero_status",
     "zotero_folder",

@@ -7,6 +7,7 @@ from paprish_api.db import Pool
 from paprish_api.folders.store import FolderStore
 from paprish_api.maps.store import MapStore
 from paprish_api.papers.store import PaperStore
+from paprish_api.settings.connections import ConnectionStore
 from paprish_api.settings.store import SettingStore
 
 
@@ -20,6 +21,7 @@ class Stores:
     annotations: AnnotationStore
     chat: ChatStore
     settings: SettingStore
+    connections: ConnectionStore
 
     @classmethod
     def open(cls, pool: Pool, data_dir: Path) -> Stores:
@@ -30,4 +32,5 @@ class Stores:
             AnnotationStore(pool),
             ChatStore(pool),
             SettingStore(pool),
+            ConnectionStore(data_dir / "providers.json"),
         )

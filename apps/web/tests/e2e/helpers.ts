@@ -96,3 +96,35 @@ export async function fitMap(page: Page) {
   await page.evaluate(() => ((window as HookWindow).__paprish as PaprishHook).api.current?.fit());
   await settle(page);
 }
+
+/** Three seconds of silence, long enough to see a reading under way. */
+function silence(seconds = 3, rate = 24000) {
+  const data = rate * seconds * 2;
+  const wav = Buffer.alloc(44 + data);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + data, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(data, 40);
+  return wav;
+}
+
+/** A speech service that hears when `ready` and speaks when `voice`; returns what it was asked to read. */
+export async function fakeSpeech(page: Page, ready = true, voice = false): Promise<string[]> {
+  const read: string[] = [];
+  await page.route("**/localhost:8100/health", (r) =>
+    ready ? r.fulfill({ json: { ready, status: "ok", speech: { ready: voice } } }) : r.abort(),
+  );
+  await page.route("**/localhost:8100/v1/audio/speech", (r) => {
+    read.push(r.request().postDataJSON().input);
+    return r.fulfill({ body: silence(), contentType: "audio/wav" });
+  });
+  return read;
+}

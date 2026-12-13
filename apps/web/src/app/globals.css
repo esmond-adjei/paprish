@@ -547,6 +547,12 @@ dialog.overlay[open]::backdrop {
   outline: 2px solid var(--accent);
 }
 
+.mark-spoken {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+
 /* Without motion the light stays solid until the reader removes it. */
 @media (prefers-reduced-motion: no-preference) {
   .mark-focus {

@@ -1,5 +1,6 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { fakeApi, paper } from "./fakeApi";
+import { fakeSpeech } from "./helpers";
 
 test.use({
   permissions: ["microphone"],
@@ -10,27 +11,7 @@ test.use({
 
 const cues = (page: Page) => page.evaluate(() => (window as unknown as { tones: number[] }).tones);
 
-/** Three seconds of silence, long enough to see a reading under way. */
-function silence(seconds = 3, rate = 24000) {
-  const data = rate * seconds * 2;
-  const wav = Buffer.alloc(44 + data);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(36 + data, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(data, 40);
-  return wav;
-}
-
 async function chat(page: Page, ready = true, voice = false) {
-  const read: string[] = [];
   await page.addInitScript(() => {
     const tones: number[] = [];
     Object.assign(window, { tones });
@@ -41,13 +22,7 @@ async function chat(page: Page, ready = true, voice = false) {
     };
   });
   await fakeApi(page, [paper({ graph_version: 2 })]);
-  await page.route("**/localhost:8100/health", (r) =>
-    ready ? r.fulfill({ json: { ready, status: "ok", speech: { ready: voice } } }) : r.abort(),
-  );
-  await page.route("**/localhost:8100/v1/audio/speech", (r) => {
-    read.push(r.request().postDataJSON().input);
-    return r.fulfill({ body: silence(), contentType: "audio/wav" });
-  });
+  const read = await fakeSpeech(page, ready, voice);
   let opened: (ws: WebSocketRoute) => void = () => {};
   const recording = new Promise<WebSocketRoute>((resolve) => {
     opened = resolve;

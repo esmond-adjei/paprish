@@ -9,7 +9,9 @@ import {
   MoveHorizontal,
   Plus,
   Search,
+  Square,
   SunMoon,
+  Volume2,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -21,6 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useVoiceReady } from "whisper-live-client/react";
 import type { Point } from "@/components/Floating";
 import { PanelHeader } from "@/components/PanelHeader";
 import { IconButton } from "@/components/ui/IconButton";
@@ -30,7 +33,8 @@ import { Toolbar } from "@/components/ui/Toolbar";
 import { api, explain } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
-import type { BibEntry, DocModel } from "@/types/docmodel";
+import { SPEECH_URL, useVoice } from "@/stores/voice";
+import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
 import type { Annotation, AnnotationPatch, BBox, PaperRecord, Term } from "@/types/library";
 import { CitationCard, NoteCard, SelectionBar, TermCard, TopicCard } from "./Cards";
 import { inside } from "./geometry";
@@ -45,6 +49,7 @@ import {
   OWN,
   ownMarks,
 } from "./highlights";
+import { readable, startAt } from "./listen";
 import { type FindState, PdfView, type Selected } from "./pdfView";
 import { Sidebar, TABS, type Tab } from "./Sidebar";
 
@@ -129,6 +134,12 @@ export function Reader({
   const hoverTimer = useRef(0);
   const findBox = useRef<HTMLInputElement>(null);
   const { id } = paper;
+  const voice = useVoiceReady(SPEECH_URL);
+  const aloud = `paper:${id}`;
+  const listening = useVoice((s) => s.reading === aloud);
+  const piece = useVoice((s) => (s.reading === aloud ? s.piece : -1));
+  const heard = useRef<Sentence[]>([]);
+  const lastSpoken = useRef<BBox[] | null>(null);
 
   useEffect(() => {
     const el = container.current;
@@ -266,6 +277,36 @@ export function Reader({
     view.goTo(first.page, first.y0);
     view.focus(goTo.boxes);
   }, [view, goTo]);
+
+  const listen = (from?: { page: number; y: number }) => {
+    if (!doc || !view) return;
+    const all = readable(doc);
+    heard.current = all.slice(startAt(all, from ?? view.topSpot()));
+    lastSpoken.current = null;
+    useVoice.getState().read(
+      aloud,
+      heard.current.map((s) => s.text),
+    );
+  };
+
+  useEffect(() => {
+    if (!view) return;
+    const boxes = (piece >= 0 ? heard.current[piece]?.bboxes : undefined) ?? [];
+    view.setSpoken(boxes);
+    const first = boxes[0];
+    // Follows the voice only while the reader does; scrolling away is left alone.
+    const following = lastSpoken.current === null || view.shows(lastSpoken.current);
+    if (first && following && !view.shows(boxes)) view.goTo(first.page, first.y0);
+    lastSpoken.current = boxes.length ? boxes : lastSpoken.current;
+  }, [view, piece]);
+
+  useEffect(
+    () => () => {
+      const voice = useVoice.getState();
+      if (voice.reading === aloud) voice.stop();
+    },
+    [aloud],
+  );
 
   const toggleSidebar = useCallback((open: boolean) => {
     localStorage.setItem(SIDEBAR_KEY, open ? "1" : "0");
@@ -475,6 +516,14 @@ export function Reader({
           onClick={() => view?.fit("page-width")}
         />
         <span className="flex-1" />
+        {voice && doc && (
+          <IconButton
+            icon={listening ? Square : Volume2}
+            label={listening ? "Stop reading aloud" : "Read aloud from here"}
+            pressed={listening}
+            onClick={() => (listening ? useVoice.getState().stop() : listen())}
+          />
+        )}
         <IconButton
           icon={SunMoon}
           label={`Page colours: ${theme}`}
@@ -656,6 +705,16 @@ export function Reader({
           selected={selected}
           onHighlight={highlight}
           onExplain={doc ? explainSelection : undefined}
+          onListen={
+            voice && doc
+              ? () => {
+                  const first = selected.boxes[0];
+                  setSelected(null);
+                  window.getSelection()?.removeAllRanges();
+                  listen(first && { page: first.page, y: first.y0 });
+                }
+              : undefined
+          }
         />
       )}
       {note && openNote && (

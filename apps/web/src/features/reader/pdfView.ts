@@ -56,6 +56,7 @@ export class PdfView {
   private marks: Mark[] = [];
   private active: string | null = null;
   private focused: BBox[] = [];
+  private spoken: BBox[] = [];
   private focusTimer = 0;
   private terms: Term[] = [];
   private notHere: BBox[] = [];
@@ -255,6 +256,37 @@ export class PdfView {
     this.container.scrollTo({ top, behavior: still ? "auto" : "smooth" });
   }
 
+  /** The place at the top of the view, where reading from here should start. */
+  topSpot(): { page: number; y: number } {
+    const top = this.container.scrollTop;
+    for (let n = 1; n <= this.doc.numPages; n++) {
+      const p = this.page(n);
+      if (p && p.div.offsetTop + p.div.offsetHeight > top)
+        return { page: n, y: Math.max(0, (top - p.div.offsetTop) / p.viewport.scale) };
+    }
+    return { page: 1, y: 0 };
+  }
+
+  /** Whether any of the boxes is at least partly on screen. */
+  shows(boxes: BBox[]): boolean {
+    const top = this.container.scrollTop;
+    const bottom = top + this.container.clientHeight;
+    return boxes.some((b) => {
+      const p = this.page(b.page);
+      if (!p) return false;
+      const y0 = p.div.offsetTop + b.y0 * p.viewport.scale;
+      const y1 = p.div.offsetTop + b.y1 * p.viewport.scale;
+      return y1 > top && y0 < bottom;
+    });
+  }
+
+  /** Marks the sentence being read aloud until another replaces it. */
+  setSpoken(boxes: BBox[]) {
+    const pages = new Set([...this.spoken, ...boxes].map((b) => b.page));
+    this.spoken = boxes;
+    for (const n of pages) this.draw(n);
+  }
+
   setMarks(marks: Mark[], active: string | null) {
     this.marks = marks;
     this.active = active;
@@ -360,6 +392,13 @@ export class PdfView {
       if (b.page !== n) continue;
       const el = document.createElement("div");
       el.className = "mark-focus";
+      el.style.cssText = place(b);
+      cells.push(el);
+    }
+    for (const b of this.spoken) {
+      if (b.page !== n) continue;
+      const el = document.createElement("div");
+      el.className = "mark-spoken";
       el.style.cssText = place(b);
       cells.push(el);
     }

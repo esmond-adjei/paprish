@@ -48,4 +48,10 @@ describe("speakable", () => {
       "The loss is. L equals negative log p. for each token.",
     );
   });
+
+  it("drops a paper's numbered citations", () => {
+    expect(speakable("Sorting was studied before [1] at length [3, 4], and since [5–7].")).toBe(
+      "Sorting was studied before at length, and since.",
+    );
+  });
 });

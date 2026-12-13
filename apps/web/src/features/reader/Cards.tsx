@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquareText, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { MessageSquareText, Plus, Sparkles, Trash2, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
@@ -34,15 +34,17 @@ export function SelectionBar({
   selected,
   onHighlight,
   onExplain,
+  onListen,
 }: {
   selected: Selected;
   onHighlight: (colour: Colour, note: boolean) => void;
   onExplain?: () => void;
+  onListen?: () => void;
 }) {
   return (
     <Floating
       at={selected}
-      width={onExplain ? 336 : 252}
+      width={252 + (onExplain ? 84 : 0) + (onListen ? 84 : 0)}
       role="toolbar"
       aria-label="Highlight the selection"
       // Keeps the text selected while a button is pressed.
@@ -64,6 +66,15 @@ export function SelectionBar({
             onClick={onExplain}
           >
             <Sparkles className="size-4" strokeWidth={1.75} /> Explain
+          </button>
+        )}
+        {onListen && (
+          <button
+            type="button"
+            className="flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-caption text-ink hover:bg-hover"
+            onClick={onListen}
+          >
+            <Volume2 className="size-4" strokeWidth={1.75} /> Listen
           </button>
         )}
       </div>

@@ -1,4 +1,4 @@
-# 027: Reading answers aloud
+# 027: Reading aloud
 
 Date: 13 December 2026. Status: built.
 
@@ -10,4 +10,5 @@ Esmond asked for answers to be read aloud in a natural voice, on request, and on
 - **Dictating stops the reading**, so the voice never talks over the person or into the microphone.
 - **`speakable()` prepares the text**: citation ids and markup go, links become "a link", LaTeX is read as words ("Q K transpose, over the square root of d sub k"), and paper abbreviations are said in full. Each list item and paragraph ends as a sentence, so the voice pauses there.
 - **The client fetches one sentence or two at a time** and asks for the next while one plays, so the first words come in well under a second and stopping is instant.
+- **The paper can be read aloud too**, from the PDF toolbar (starting with the first sentence on screen) or from a selection. It reads the paper's own sentences in order, skipping the references and acknowledgements and the paper's numbered citations, and marks the sentence being heard. The view follows the voice while the reader does; scrolling elsewhere is left alone.
 - Later: say a paper's own acronyms and terms as its glossary does. Training our own voice only after a cost estimate.

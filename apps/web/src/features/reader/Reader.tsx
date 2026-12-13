@@ -5,6 +5,7 @@ import "pdfjs-dist/web/pdf_viewer.css";
 import {
   ChevronDown,
   ChevronUp,
+  Highlighter,
   Minus,
   MoveHorizontal,
   Plus,
@@ -61,6 +62,7 @@ const THEME_KEY = "paprish.reader.theme";
 const UNDERLINE_KEY = "paprish.reader.terms";
 const MAIN_KEY = "paprish.reader.main";
 const SIDEBAR_KEY = "paprish.reader.sidebar";
+const MARKS_KEY = "paprish.reader.marks";
 
 export interface GoTo {
   boxes: BBox[];
@@ -120,6 +122,7 @@ export function Reader({
   const [found, setFound] = useState<FindState>({ current: 0, total: 0, pending: false });
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [mainOnly, setMainOnly] = useState(() => read(MAIN_KEY) === "1");
+  const [showMarks, setShowMarks] = useState(() => read(MARKS_KEY) !== "0");
   const [notes, setNotes] = useState<Annotation[]>([]);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [openNote, setOpenNote] = useState<{ id: string; at: Point } | null>(null);
@@ -265,11 +268,13 @@ export function Reader({
   );
 
   useEffect(() => {
+    // Hidden highlights still let the one asked for, from the map or a list, show.
+    const shown = showMarks ? visible : [];
     view?.setMarks(
-      [...visible, ...marks.filter((m) => m.id === active && !visible.includes(m))],
+      [...shown, ...marks.filter((m) => m.id === active && !shown.includes(m))],
       active,
     );
-  }, [view, marks, visible, active]);
+  }, [view, marks, visible, active, showMarks]);
 
   useEffect(() => {
     const first = goTo?.boxes[0];
@@ -524,6 +529,15 @@ export function Reader({
             onClick={() => (listening ? useVoice.getState().stop() : listen())}
           />
         )}
+        <IconButton
+          icon={Highlighter}
+          label="Show highlights"
+          pressed={showMarks}
+          onClick={() => {
+            localStorage.setItem(MARKS_KEY, showMarks ? "0" : "1");
+            setShowMarks(!showMarks);
+          }}
+        />
         <IconButton
           icon={SunMoon}
           label={`Page colours: ${theme}`}

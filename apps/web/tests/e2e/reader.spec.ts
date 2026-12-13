@@ -40,6 +40,21 @@ test.describe("reader", () => {
     expect((await probe(page)).selected).toEqual(["q1"]);
   });
 
+  test("highlights can be hidden, and stay hidden after a reload", async ({ page }) => {
+    const toggle = page
+      .getByRole("toolbar", { name: "PDF tools" })
+      .getByRole("button", { name: "Show highlights" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(page.locator(".mark-map")).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator(".textLayer").first()).toContainText("faster sorting");
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".mark-map")).toHaveCount(0);
+    await toggle.click();
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+  });
+
   test("a pinch, Ctrl and the wheel, or Ctrl and plus or minus zoom the PDF and not the page", async ({
     page,
   }) => {

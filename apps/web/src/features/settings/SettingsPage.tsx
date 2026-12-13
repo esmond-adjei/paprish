@@ -7,6 +7,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { api, explain } from "@/lib/api";
 import { type Density, useDensity } from "@/stores/density";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
+import { useVoice } from "@/stores/voice";
 import type { AppStatus, ModelChoice } from "@/types/library";
 import { Agents } from "./Agents";
 import { tokens } from "./format";
@@ -68,6 +69,7 @@ export function SettingsPage() {
   useTheme();
   const theme = useThemeChoice((s) => s.theme);
   const density = useDensity((s) => s.density);
+  const speakSpoken = useVoice((s) => s.speakSpoken);
   const status = usePoll(api.status, () => 5000);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -161,6 +163,21 @@ export function SettingsPage() {
             onPick={pickChat}
           />
         )}
+        <label className="mt-4 flex cursor-pointer items-start gap-3 px-2 py-2 text-ui text-ink">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 cursor-pointer accent-(--accent)"
+            checked={speakSpoken}
+            onChange={(e) => useVoice.getState().setSpeakSpoken(e.target.checked)}
+          />
+          <span>
+            Read the answer aloud when you ask by voice
+            <span className="block text-caption text-muted">
+              Needs the speech service on this computer. Any answer can also be read aloud from its
+              speaker button.
+            </span>
+          </span>
+        </label>
 
         <h2 id="providers" className="eyebrow mt-10 mb-2 scroll-mt-6">
           Providers

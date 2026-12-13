@@ -14,6 +14,7 @@ import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
 import { savedDensity, useDensity } from "@/stores/density";
 import { useTabs } from "@/stores/tabs";
+import { savedSpeakSpoken, useVoice } from "@/stores/voice";
 import { PaperPage } from "./p/[id]/PaperPage";
 
 const LIBRARY = "/";
@@ -51,6 +52,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     useTabs.getState().load();
     useDensity.setState({ density: savedDensity() });
+    useVoice.setState({ speakSpoken: savedSpeakSpoken() });
   }, []);
   useEffect(() => {
     document.documentElement.dataset.density = density;

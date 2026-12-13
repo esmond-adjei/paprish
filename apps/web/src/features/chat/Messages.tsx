@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Highlighter, NotebookPen } from "lucide-react";
+import { ChevronRight, Highlighter, NotebookPen, Square, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
 import { CopyButton } from "@/components/CopyButton";
@@ -10,6 +10,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Dots } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { useAsk } from "@/stores/ask";
+import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatMessage } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
@@ -28,7 +29,11 @@ export function Question({ message }: { message: ChatMessage }) {
   );
 }
 
+/** How many copies of each saved answer are on screen, so reading stops when none is. */
+const shown = new Map<string, number>();
+
 export function Answer({
+  id,
   paperId,
   text,
   saved,
@@ -37,7 +42,10 @@ export function Answer({
   live = false,
   doc,
   onOpenSource,
+  listen = false,
 }: {
+  /** The saved message's id; a live answer has none. */
+  id?: string;
   paperId: string;
   text: string;
   saved?: ChatCitation[];
@@ -46,8 +54,23 @@ export function Answer({
   live?: boolean;
   doc: DocModel | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
+  /** Offer to read it aloud. */
+  listen?: boolean;
 }) {
   const [kept, setKept] = useState<string | null>(null);
+  const reading = useVoice((s) => id !== undefined && s.reading === id);
+  useEffect(() => {
+    if (id === undefined) return;
+    shown.set(id, (shown.get(id) ?? 0) + 1);
+    return () => {
+      shown.set(id, (shown.get(id) ?? 1) - 1);
+      // Checked later, as a remount (StrictMode, a moved panel) shows the answer again at once.
+      setTimeout(() => {
+        const voice = useVoice.getState();
+        if (!shown.get(id) && voice.reading === id) voice.stop();
+      });
+    };
+  }, [id]);
   const sources = sourcesOf(text, saved, doc);
   const blocks = blocksOf(text, sources);
   const first = [...sources.values()][0];
@@ -161,10 +184,24 @@ export function Answer({
           {kept && <span role="status">{kept}</span>}
           {saved.length === 0 && <span>No sentence of the paper cited.</span>}
           {/* Actions stay out of the way until the answer is pointed at or focused. */}
-          <div className="flex min-w-0 flex-1 items-center gap-2 opacity-0 transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100">
+          <div
+            className={`flex min-w-0 flex-1 items-center gap-2 ${reading ? "" : "opacity-0"} transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100`}
+          >
+            {listen && id && (
+              <IconButton
+                icon={reading ? Square : Volume2}
+                size="sm"
+                className="-ml-1"
+                label={reading ? "Stop reading aloud" : "Listen"}
+                pressed={reading}
+                onClick={() =>
+                  reading ? useVoice.getState().stop() : useVoice.getState().read(id, text)
+                }
+              />
+            )}
             <CopyButton
               label="Copy answer"
-              className="-ml-1"
+              className={listen && id ? "" : "-ml-1"}
               text={() => noteText(text, sources)}
             />
             {first && !kept && (

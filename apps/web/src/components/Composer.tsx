@@ -18,6 +18,7 @@ export function Composer({
   onChange,
   onSend,
   onStop,
+  onDictate,
 }: {
   value: string;
   placeholder: string;
@@ -27,6 +28,8 @@ export function Composer({
   onChange: (text: string) => void;
   onSend: () => void;
   onStop: () => void;
+  /** Called when the person starts speaking the question instead of typing it. */
+  onDictate?: () => void;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   // The least height the reader dragged to; the box still grows with the text past it.
@@ -98,7 +101,12 @@ export function Composer({
         }}
       />
       {/* Focus goes back to the box, so Enter sends what was said. */}
-      <Dictate value={value} onChange={onChange} onToggle={() => box.current?.focus()} />
+      <Dictate
+        value={value}
+        onChange={onChange}
+        onToggle={() => box.current?.focus()}
+        onStart={onDictate}
+      />
       {busy ? (
         <IconButton
           icon={Square}

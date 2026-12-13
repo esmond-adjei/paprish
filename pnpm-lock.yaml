@@ -48,8 +48,8 @@ importers:
         specifier: 0.54.0
         version: 0.54.0(three@0.187.0)
       whisper-live-client:
-        specifier: file:vendor/whisper-live-client-0.3.0.tgz
-        version: file:apps/web/vendor/whisper-live-client-0.3.0.tgz(react@19.3.1)
+        specifier: file:vendor/whisper-live-client-0.4.0.tgz
+        version: file:apps/web/vendor/whisper-live-client-0.4.0.tgz(react@19.3.1)
       zustand:
         specifier: 5.1.0
         version: 5.1.0(@types/react@19.3.3)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -1568,9 +1568,9 @@ packages:
   webgl-sdf-generator@1.1.1:
     resolution: {integrity: sha512-9Z0JcMTFxeE+b2x1LJTdnaT8rT8aEp7MVxkNwoycNmJWwPdzoXzMh0BjJSh/AEFP+KPYZUli814h8bJZFIZ2jA==}
 
-  whisper-live-client@file:apps/web/vendor/whisper-live-client-0.3.0.tgz:
-    resolution: {integrity: sha512-WfUtBzpFkEbEdI833PjiG8BszPydirPVgadWadN1Ao05psDl7tuE+3Kvh2zrHA7Olb0e7ScIEFqmK8Hhwi9jxA==, tarball: file:apps/web/vendor/whisper-live-client-0.3.0.tgz}
-    version: 0.3.0
+  whisper-live-client@file:apps/web/vendor/whisper-live-client-0.4.0.tgz:
+    resolution: {integrity: sha512-g02pO9aiWYf4Ee9HtaQ4dSTX+2+DXs3u3xI2YPO8KUxVIgSKtxBEk3+MF7SE8fSp/PUzR3TM4oDV2TmvHyO9xA==, tarball: file:apps/web/vendor/whisper-live-client-0.4.0.tgz}
+    version: 0.4.0
     peerDependencies:
       react: '>=18'
     peerDependenciesMeta:
@@ -2675,7 +2675,7 @@ snapshots:
 
   webgl-sdf-generator@1.1.1: {}
 
-  whisper-live-client@file:apps/web/vendor/whisper-live-client-0.3.0.tgz(react@19.3.1):
+  whisper-live-client@file:apps/web/vendor/whisper-live-client-0.4.0.tgz(react@19.3.1):
     optionalDependencies:
       react: 19.3.1
 

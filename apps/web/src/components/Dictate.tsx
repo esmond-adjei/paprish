@@ -6,18 +6,19 @@ import { useDictatedInput, useSpeechReady } from "whisper-live-client/react";
 import { IconButton } from "@/components/ui/IconButton";
 import { playCue } from "@/lib/cue";
 import { notify } from "@/stores/notices";
-
-const SPEECH = process.env.NEXT_PUBLIC_SPEECH_URL ?? "http://localhost:8100";
+import { SPEECH_URL as SPEECH, useVoice } from "@/stores/voice";
 
 /** Speaks into a text box. Absent when the speech service is not running. */
 export function Dictate({
   value,
   onChange,
   onToggle,
+  onStart,
 }: {
   value: string;
   onChange: (text: string) => void;
   onToggle: () => void;
+  onStart?: () => void;
 }) {
   const ready = useSpeechReady(SPEECH);
   const { status, error, toggle } = useDictatedInput(value, onChange, { url: SPEECH });
@@ -26,10 +27,19 @@ export function Dictate({
   }, [error]);
   const hearing = status === "connecting" || status === "listening";
   const heard = useRef(false);
+  const started = useRef(onStart);
+  useEffect(() => {
+    started.current = onStart;
+  });
   useEffect(() => {
     if (hearing === heard.current) return;
     heard.current = hearing;
     playCue(hearing ? "start" : "stop");
+    if (hearing) {
+      // Reading aloud would talk over the person and into the microphone.
+      useVoice.getState().stop();
+      started.current?.();
+    }
   }, [hearing]);
 
   const on = status !== "idle";

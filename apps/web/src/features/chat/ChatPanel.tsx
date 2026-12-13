@@ -2,6 +2,7 @@
 
 import { SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useVoiceReady } from "whisper-live-client/react";
 import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
 import { PanelEmpty } from "@/components/PanelEmpty";
@@ -12,6 +13,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
+import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
@@ -54,6 +56,13 @@ export function ChatPanel({
   const openId = useRef<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
+  // Whether the question in the box was dictated; its answer is then read aloud.
+  const spoken = useRef(false);
+  const voice = useVoiceReady(SPEECH_URL);
+  const voiceNow = useRef(voice);
+  useEffect(() => {
+    voiceNow.current = voice;
+  }, [voice]);
   const pendingTick = useAsk((s) => s.pending?.tick);
   const busy = live !== null;
 
@@ -177,9 +186,10 @@ export function ChatPanel({
   });
 
   const send = useCallback(
-    async (question: string, about: ChatContext | null) => {
+    async (question: string, about: ChatContext | null, said = false) => {
       const text = question.trim();
       if (!text || reading.current) return;
+      spoken.current = false;
       const controller = new AbortController();
       reading.current = controller;
       setProblem(null);
@@ -201,6 +211,9 @@ export function ChatPanel({
             if (e.kind === "question" && e.message) asked = e.message.id;
             if (e.kind === "error") failed = true;
             apply(e);
+            const voice = useVoice.getState();
+            if (e.kind === "answer" && e.message && said && voice.speakSpoken && voiceNow.current)
+              voice.read(e.message.id, e.message.content);
           },
           controller.signal,
         );
@@ -214,6 +227,7 @@ export function ChatPanel({
         setMessages((list) => (list ?? []).filter((m) => m.id !== asked));
         setDraft(text);
         setContext(about);
+        spoken.current = said;
       }
       if (reading.current === controller) {
         reading.current = null;
@@ -240,7 +254,7 @@ export function ChatPanel({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void send(draft, context);
+    void send(draft, context, spoken.current);
   };
 
   return (
@@ -331,6 +345,8 @@ export function ChatPanel({
             ) : (
               <Answer
                 key={m.id}
+                id={m.id}
+                listen={voice}
                 paperId={paperId}
                 text={m.content}
                 saved={m.citations ?? []}
@@ -386,8 +402,14 @@ export function ChatPanel({
             placeholder={context ? "What would you like to know about it?" : "Ask about the paper"}
             busy={busy}
             canStop={chatId !== null}
-            onChange={setDraft}
-            onSend={() => void send(draft, context)}
+            onChange={(text) => {
+              if (!text.trim()) spoken.current = false;
+              setDraft(text);
+            }}
+            onSend={() => void send(draft, context, spoken.current)}
+            onDictate={() => {
+              spoken.current = true;
+            }}
             onStop={() => chatId && void api.stopAnswer(paperId, chatId).catch(() => {})}
           />
           <div className="mt-1 flex">

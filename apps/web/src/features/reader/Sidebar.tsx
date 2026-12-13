@@ -7,12 +7,15 @@ import {
   GalleryVertical,
   Highlighter,
   ListTree,
+  RefreshCw,
+  Underline,
 } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 import { MathText } from "@/components/MathText";
 import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/Field";
+import { IconButton } from "@/components/ui/IconButton";
 import type { DocModel } from "@/types/docmodel";
 import type { Term } from "@/types/library";
 import { type Group, type Mark, OWN } from "./highlights";
@@ -51,11 +54,33 @@ export interface SidebarProps {
 
 export function Sidebar(props: SidebarProps) {
   const { tab, pdf, doc, page, onGo } = props;
+  const termTools = tab === "terms" && Boolean(props.terms?.length);
   return (
     <div className="flex h-full flex-col">
-      <h2 className="flex h-control shrink-0 items-center px-3 text-caption font-medium text-muted">
-        {TABS.find(([key]) => key === tab)?.[1]}
-      </h2>
+      <div className="flex h-control shrink-0 items-center gap-0.5 pr-1.5 pl-3">
+        <h2 className="flex-1 text-caption font-medium text-muted">
+          {TABS.find(([key]) => key === tab)?.[1]}
+        </h2>
+        {termTools && (
+          <>
+            <IconButton
+              icon={Underline}
+              size="sm"
+              label="Underline in the PDF"
+              pressed={props.underline}
+              onClick={() => props.onUnderline(!props.underline)}
+            />
+            <IconButton
+              icon={RefreshCw}
+              size="sm"
+              label={props.findingTerms ? "Finding the terms again" : "Find the terms again"}
+              disabled={props.findingTerms}
+              className={props.findingTerms ? "[&>svg]:animate-spin" : ""}
+              onClick={props.onFindTerms}
+            />
+          </>
+        )}
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "highlights" && <Highlights {...props} />}
         {tab === "terms" && <Terms {...props} />}
@@ -157,15 +182,7 @@ function Highlights({
   );
 }
 
-function Terms({
-  doc,
-  terms,
-  underline,
-  onUnderline,
-  findingTerms,
-  onFindTerms,
-  onTerm,
-}: SidebarProps) {
+function Terms({ doc, terms, findingTerms, onFindTerms, onTerm }: SidebarProps) {
   if (!terms?.length)
     return (
       <div className="p-4 text-ui text-muted">
@@ -181,30 +198,7 @@ function Terms({
         </Button>
       </div>
     );
-  return (
-    <>
-      <TermList terms={terms} onTerm={onTerm} />
-      <label className="flex cursor-pointer items-center gap-2 border-t border-line p-3 text-caption text-body">
-        <input
-          type="checkbox"
-          className="size-4 cursor-pointer accent-(--accent)"
-          checked={underline}
-          onChange={(e) => onUnderline(e.target.checked)}
-        />
-        Underline in the PDF
-      </label>
-      <div className="p-3">
-        <button
-          type="button"
-          className="text-caption text-accent underline-offset-2 hover:underline disabled:text-muted"
-          disabled={findingTerms}
-          onClick={onFindTerms}
-        >
-          {findingTerms ? "Finding the terms again" : "Find the terms again"}
-        </button>
-      </div>
-    </>
-  );
+  return <TermList terms={terms} onTerm={onTerm} />;
 }
 
 // "$\\epsilon$-greedy" sorts and matches as "epsilon-greedy".

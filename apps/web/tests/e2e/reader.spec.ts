@@ -182,7 +182,10 @@ test.describe("reader", () => {
     await page.getByRole("button", { name: "Explained on page 2" }).click();
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
 
-    await page.getByLabel("Underline in the PDF").uncheck();
+    const toggle = page.getByRole("button", { name: "Underline in the PDF" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(underline).toHaveCount(0);
   });
 

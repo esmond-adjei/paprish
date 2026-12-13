@@ -49,7 +49,7 @@ export function Composer({
   const now = () => height ?? box.current?.offsetHeight ?? 0;
 
   return (
-    <div className="relative flex items-end border border-edge bg-surface focus-within:border-accent">
+    <div className="relative flex items-end rounded-md border border-edge bg-surface focus-within:border-accent">
       {/* biome-ignore lint/a11y/useSemanticElements: a focusable separator is the ARIA pattern for a resize handle */}
       <div
         role="separator"

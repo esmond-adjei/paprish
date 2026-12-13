@@ -49,7 +49,7 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
           aria-modal="true"
           aria-label="Search the paper"
           data-presence="open"
-          className="relative h-fit w-[min(640px,92vw)] border border-line-strong bg-surface shadow-overlay"
+          className="relative h-fit w-[min(640px,92vw)] rounded-lg border border-line-strong bg-surface shadow-overlay"
           data-testid="search"
         >
           <div className="flex items-center gap-3 border-b border-line px-4">

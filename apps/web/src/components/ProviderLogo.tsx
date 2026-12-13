@@ -61,7 +61,7 @@ export function ProviderLogo({ id, name }: { id: string; name: string }) {
     return (
       <span
         aria-hidden
-        className="grid size-4 shrink-0 place-items-center border border-line-strong text-[0.625rem] leading-none text-muted uppercase"
+        className="grid size-4 shrink-0 place-items-center rounded-xs border border-line-strong text-[0.625rem] leading-none text-muted uppercase"
       >
         {name.trim().charAt(0) || "?"}
       </span>

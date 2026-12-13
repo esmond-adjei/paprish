@@ -73,7 +73,7 @@ export function KeyPanel({
       aria-label="Map key"
       data-presence="open"
       style={{ top, right, maxHeight: `calc(100% - ${top + 12}px)` }}
-      className="absolute z-40 w-80 overflow-y-auto border border-line-strong bg-surface p-4 text-ui text-body shadow-overlay"
+      className="absolute z-40 w-80 overflow-y-auto rounded-md border border-line-strong bg-surface p-4 text-ui text-body shadow-overlay"
       data-testid="key"
     >
       <p className="mb-4 text-ui text-body">{ABOUT[view]}</p>

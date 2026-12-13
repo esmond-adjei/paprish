@@ -48,7 +48,7 @@ export function ChatList({
         aria-label="Conversations"
         data-align="start"
         style={ANCHOR}
-        className="anchored max-h-96 w-72 overflow-y-auto border border-line-strong bg-surface py-1"
+        className="anchored max-h-96 w-72 overflow-y-auto rounded-md border border-line-strong bg-surface py-1"
         onToggle={(e) => {
           if ((e.nativeEvent as ToggleEvent).newState === "open") onOpen();
         }}

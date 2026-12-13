@@ -116,7 +116,7 @@ export function AskLibrary({
           </p>
         )}
         {asked && (
-          <p className="mb-4 ml-auto w-fit max-w-[85%] border border-line bg-surface px-3 py-2 text-reading whitespace-pre-wrap text-ink">
+          <p className="mb-4 ml-auto w-fit max-w-[85%] rounded-md border border-line bg-surface px-3 py-2 text-reading whitespace-pre-wrap text-ink">
             {asked}
           </p>
         )}

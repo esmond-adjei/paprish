@@ -78,7 +78,7 @@ export function Menu({
           popover="manual"
           data-presence={state}
           style={anchor}
-          className="anchored w-60 border border-line-strong bg-surface py-1"
+          className="anchored w-60 rounded-md border border-line-strong bg-surface py-1"
           onClick={() => setOpen(false)}
         >
           {children(item)}

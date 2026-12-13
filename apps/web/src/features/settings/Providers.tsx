@@ -212,7 +212,7 @@ function Connect({
     <form
       onSubmit={save}
       aria-label={conn ? `Change ${conn.label}` : "Connect a provider"}
-      className="grid gap-4 border border-line p-4"
+      className="grid gap-4 rounded-md border border-line p-4"
     >
       <fieldset className="grid gap-1.5" disabled={Boolean(conn)}>
         <legend className="mb-1.5 text-caption text-muted">Provider</legend>

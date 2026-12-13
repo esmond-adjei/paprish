@@ -55,7 +55,7 @@ export function HoverCard({ index }: { index: GraphIndex }) {
       <div
         role="tooltip"
         data-testid="hover-card"
-        className="pointer-events-none fixed z-20 border border-line-strong bg-surface px-4 py-3 shadow-overlay"
+        className="pointer-events-none fixed z-20 rounded-md border border-line-strong bg-surface px-4 py-3 shadow-overlay"
         style={{ left: pos.left, top: pos.top, width: WIDTH }}
       >
         <p className="flex items-center gap-2 text-caption text-muted">

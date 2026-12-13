@@ -40,7 +40,7 @@ function Option<T extends string>({
     <>
       <label
         {...(iconOnly ? anchor : {})}
-        className={`${iconOnly ? anchor.className : ""} inline-flex cursor-pointer items-center justify-center gap-1.5 text-body outline-accent outline-offset-2 select-none hover:bg-hover hover:text-ink has-checked:bg-selected has-checked:text-accent has-focus-visible:outline-2 ${
+        className={`${iconOnly ? anchor.className : ""} inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-sm text-body outline-accent outline-offset-2 select-none hover:bg-hover hover:text-ink has-checked:bg-selected has-checked:text-accent has-focus-visible:outline-2 ${
           small ? "h-control-sm text-caption" : "h-control text-ui"
         } ${iconOnly ? "w-control-sm" : "px-2.5"}`}
       >
@@ -71,7 +71,7 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const name = useId();
   return (
-    <fieldset className="inline-flex shrink-0 border border-line-strong bg-surface p-0.5">
+    <fieldset className="inline-flex shrink-0 rounded-md border border-line-strong bg-surface p-0.5">
       <legend className="sr-only">{label}</legend>
       {options.map((o) => (
         <Option

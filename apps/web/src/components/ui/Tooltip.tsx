@@ -45,7 +45,7 @@ export function useTooltip(label: ReactNode, shortcut?: string, side: "below" | 
       style={{ "--anchor": name } as CSSProperties}
       onPointerEnter={() => window.clearTimeout(timer.current)}
       onPointerLeave={() => hide(HIDE_MS)}
-      className="tooltip items-center gap-2 border border-line-strong bg-surface px-2 py-1 text-caption text-ink [&:popover-open]:flex"
+      className="tooltip items-center gap-2 rounded-sm border border-line-strong bg-surface px-2 py-1 text-caption text-ink [&:popover-open]:flex"
     >
       {label}
       {shortcut && <Kbd>{shortcut}</Kbd>}

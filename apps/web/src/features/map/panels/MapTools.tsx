@@ -12,7 +12,7 @@ export function MapTools() {
     <button
       type="button"
       onClick={() => map.getState().setPanel(panel === "search" ? null : "search")}
-      className="flex h-control w-56 items-center gap-2 border border-edge bg-surface px-2.5 text-left text-ui text-muted hover:bg-hover"
+      className="flex h-control w-56 items-center gap-2 rounded-sm border border-edge bg-surface px-2.5 text-left text-ui text-muted hover:bg-hover"
       aria-keyshortcuts="Control+K Meta+K"
       data-testid="open-search"
     >

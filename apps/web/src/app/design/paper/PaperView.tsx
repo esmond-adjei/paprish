@@ -157,7 +157,7 @@ function PdfPane({ pages }: { pages: number }) {
           <input
             aria-label="Page"
             defaultValue="4"
-            className="h-control-sm w-10 border border-edge bg-surface text-center font-mono text-caption text-ink"
+            className="h-control-sm w-10 rounded-sm border border-edge bg-surface text-center font-mono text-caption text-ink"
           />
           of {pages}
         </span>
@@ -355,7 +355,7 @@ function AskContent({ onCite, onClose }: { onCite: (id: string) => void; onClose
         </div>
       </div>
       <form className="border-t border-line p-3" onSubmit={(e) => e.preventDefault()}>
-        <div className="flex items-end gap-2 border border-edge bg-surface p-2">
+        <div className="flex items-end gap-2 rounded-md border border-edge bg-surface p-2">
           <textarea
             aria-label="Ask about this paper"
             rows={2}

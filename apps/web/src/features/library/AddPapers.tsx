@@ -63,7 +63,7 @@ export function AddPapers({
         aria-label="Add papers"
         popover="auto"
         style={ANCHOR}
-        className="anchored w-80 border border-line-strong bg-surface p-4 text-body"
+        className="anchored w-80 rounded-md border border-line-strong bg-surface p-4 text-body"
       >
         <div className="grid gap-4">
           <form className="grid gap-2" onSubmit={add}>

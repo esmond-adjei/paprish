@@ -125,7 +125,7 @@ export function SettingsPage() {
         {(status.error || problem) && (
           <p
             role="alert"
-            className="mt-5 border border-line-strong bg-surface px-4 py-3 text-ui text-ink"
+            className="mt-5 rounded-md border border-line-strong bg-surface px-4 py-3 text-ui text-ink"
           >
             {problem ?? explain(status.error)}
           </p>

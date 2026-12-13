@@ -454,7 +454,7 @@ export function Reader({
           }}
         >
           <input
-            className="h-control-sm w-10 border border-edge bg-surface text-center font-mono text-ink"
+            className="h-control-sm w-10 rounded-sm border border-edge bg-surface text-center font-mono text-ink"
             aria-label="Page"
             inputMode="numeric"
             value={typed ?? page}
@@ -501,7 +501,7 @@ export function Reader({
         >
           <input
             ref={findBox}
-            className="h-control min-w-0 flex-1 border border-edge bg-surface px-2.5 text-ui text-ink"
+            className="h-control min-w-0 flex-1 rounded-sm border border-edge bg-surface px-2.5 text-ui text-ink"
             aria-label="Find in the PDF text"
             placeholder="Find in the PDF"
             value={query}

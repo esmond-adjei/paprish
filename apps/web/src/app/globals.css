@@ -182,6 +182,10 @@
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
 
   --radius-*: initial;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
   --radius-full: 9999px;
   --shadow-*: initial;
   --shadow-overlay: var(--overlay-shadow);

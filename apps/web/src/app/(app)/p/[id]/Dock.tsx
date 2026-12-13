@@ -247,7 +247,7 @@ export function PanelsMenu({
       {mounted && (
         <div
           data-presence={state}
-          className="absolute top-full right-0 z-50 mt-1 w-72 border border-line-strong bg-surface py-1 text-ui shadow-overlay"
+          className="absolute top-full right-0 z-50 mt-1 w-72 rounded-md border border-line-strong bg-surface py-1 text-ui shadow-overlay"
           data-testid="panels-menu"
         >
           {ORDER.filter((id) => available.has(id)).map((id) => (

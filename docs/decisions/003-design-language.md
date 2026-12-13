@@ -9,7 +9,7 @@ Taken from OpenCode:
 - An 11-step neutral grey scale where each step has one job, in both themes.
 - A single accent reserved for links, focus and selection.
 - Mono for headings and labels at regular weight, uppercase mono eyebrows, Inter for body text.
-- Square corners, hairline dividers, no gradients, generous grid spacing.
+- Square corners (since rounded slightly, see 026), hairline dividers, no gradients, generous grid spacing.
 - Copy rules: statements, no colons in headings or buttons.
 
 Kept as Paprish's own, so it reads as a sibling and not a copy:

@@ -160,7 +160,7 @@ export function ModelPicker() {
         aria-label="Chat model"
         data-align="start"
         style={anchor}
-        className="anchored w-80 border border-line-strong bg-surface"
+        className="anchored w-80 rounded-md border border-line-strong bg-surface"
         onToggle={(e) => {
           if ((e.nativeEvent as ToggleEvent).newState === "open") opened();
           else {

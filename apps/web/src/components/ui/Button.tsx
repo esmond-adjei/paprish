@@ -19,7 +19,7 @@ const SIZE: Record<ButtonSize, string> = {
 
 /** Classes for anything that should look like a button, such as a link. */
 export const buttonClass = (variant: ButtonVariant = "secondary", size: ButtonSize = "md") =>
-  `inline-flex shrink-0 items-center justify-center whitespace-nowrap no-underline select-none disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${SIZE[size]}`;
+  `inline-flex shrink-0 items-center justify-center rounded-sm whitespace-nowrap no-underline select-none disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${SIZE[size]}`;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;

@@ -237,7 +237,7 @@ export function ItemPane({
                   {paper.collections.map((c) => (
                     <li
                       key={c}
-                      className="inline-flex h-control-sm items-center gap-1.5 border border-line-strong px-2 text-caption text-body"
+                      className="inline-flex h-control-sm items-center gap-1.5 rounded-sm border border-line-strong px-2 text-caption text-body"
                     >
                       <Folder className="size-3.5 text-icon" strokeWidth={1.75} aria-hidden />
                       {c}

@@ -11,7 +11,7 @@ export function ZoomControls() {
     <Toolbar
       label="Zoom"
       orientation="vertical"
-      className="pointer-events-auto border border-line bg-surface shadow-overlay"
+      className="pointer-events-auto rounded-md border border-line bg-surface shadow-overlay"
     >
       <IconButton
         icon={Plus}

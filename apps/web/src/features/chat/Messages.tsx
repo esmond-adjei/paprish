@@ -17,7 +17,7 @@ import { BEYOND, blocksOf, noteText, type Piece, sourcesOf } from "./answer";
 
 export function Question({ message }: { message: ChatMessage }) {
   return (
-    <div className="mb-4 ml-auto w-fit max-w-[85%] border border-line bg-surface px-3 py-2">
+    <div className="mb-4 ml-auto w-fit max-w-[85%] rounded-md border border-line bg-surface px-3 py-2">
       {message.context && (
         <p className="quote mb-1.5 line-clamp-3 border-l-2 border-line-strong pl-2 text-caption text-muted">
           {message.context}

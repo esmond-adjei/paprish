@@ -31,7 +31,7 @@ export function MapBar({
         <label className="ml-auto flex items-center gap-2">
           Map version
           <select
-            className="h-control-sm border border-edge bg-surface px-1.5 text-ink"
+            className="h-control-sm rounded-sm border border-edge bg-surface px-1.5 text-ink"
             value={version ?? newest}
             onChange={(e) => {
               const v = Number(e.target.value);

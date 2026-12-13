@@ -41,7 +41,7 @@ function Item({ notice }: { notice: Notice }) {
     <div
       data-presence="open"
       role="status"
-      className="pointer-events-auto flex min-h-control-lg items-center gap-2 border border-line-strong bg-surface py-1 pr-1 pl-3 text-ui text-ink shadow-overlay"
+      className="pointer-events-auto flex min-h-control-lg items-center gap-2 rounded-md border border-line-strong bg-surface py-1 pr-1 pl-3 text-ui text-ink shadow-overlay"
       onPointerEnter={hold}
       onPointerLeave={start}
       onFocus={hold}

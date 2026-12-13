@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef } from "react";
 import { Button } from "./ui/Button";
 
 export const field =
-  "h-control w-full min-w-0 border border-edge bg-surface px-3 text-ui text-ink placeholder:text-muted";
+  "h-control w-full min-w-0 rounded-sm border border-edge bg-surface px-3 text-ui text-ink placeholder:text-muted";
 
 export interface DialogProps {
   title: string;
@@ -32,7 +32,7 @@ export function Dialog({ title, action, onConfirm, onClose, danger, children }: 
       onClose={onClose}
       onKeyDown={(e) => e.stopPropagation()}
       aria-label={title}
-      className="overlay m-auto w-[26rem] max-w-[calc(100vw-2rem)] border border-line-strong bg-surface p-5 text-body"
+      className="overlay m-auto w-[26rem] max-w-[calc(100vw-2rem)] rounded-lg border border-line-strong bg-surface p-5 text-body"
     >
       <form onSubmit={submit}>
         <h2 className="mb-3 font-sans text-title font-medium text-ink">{title}</h2>

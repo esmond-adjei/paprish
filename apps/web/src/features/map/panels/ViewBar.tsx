@@ -22,7 +22,8 @@ import { closedAtDepth } from "@/features/map/views/layers";
 import { VIEWS, type ViewId, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 
-const FLOATING = "flex max-w-full flex-wrap border border-line bg-surface shadow-overlay";
+const FLOATING =
+  "flex max-w-full flex-wrap rounded-md border border-line bg-surface shadow-overlay";
 const INLINE = "flex shrink-0 items-center";
 
 const VIEW_ICON: Record<ViewId, LucideIcon> = {
@@ -166,7 +167,7 @@ export function OffView({ layout }: { layout: ViewLayout | null }) {
   if (!primary || layout?.view !== view || layout.placed.has(primary)) return null;
   return (
     <p
-      className="pointer-events-auto border border-line bg-surface px-3 py-1.5 text-caption text-muted shadow-overlay"
+      className="pointer-events-auto rounded-md border border-line bg-surface px-3 py-1.5 text-caption text-muted shadow-overlay"
       role="status"
     >
       The selected topic is not part of this view.

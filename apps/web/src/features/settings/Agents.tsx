@@ -169,7 +169,7 @@ function ConnectAgent({
     <form
       onSubmit={save}
       aria-label={agent ? `Change ${agent.label}` : "Connect an agent"}
-      className="grid gap-4 border border-line p-4"
+      className="grid gap-4 rounded-md border border-line p-4"
     >
       <fieldset className="grid gap-1.5" disabled={Boolean(agent)}>
         <legend className="mb-1.5 text-caption text-muted">Agent</legend>

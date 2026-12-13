@@ -189,6 +189,19 @@ test.describe("reader", () => {
     await expect(underline).toHaveCount(0);
   });
 
+  test("term underlines stay through zooming in and out", async ({ page }) => {
+    await page.getByRole("button", { name: "Terms" }).click();
+    await page.getByRole("button", { name: "Find key terms" }).click();
+    const underline = page.locator(".term-line");
+    await expect(underline).toHaveCount(1);
+    await page.getByRole("button", { name: "Zoom into the PDF" }).click();
+    await page.waitForTimeout(600);
+    await expect(underline).toHaveCount(1);
+    await page.getByRole("button", { name: "Zoom out of the PDF" }).click();
+    await page.waitForTimeout(600);
+    await expect(underline).toHaveCount(1);
+  });
+
   test("a term's meaning gives way to an open card and comes back after it", async ({ page }) => {
     await page.getByRole("button", { name: "Terms" }).click();
     await page.getByRole("button", { name: "Find key terms" }).click();

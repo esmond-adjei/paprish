@@ -77,11 +77,9 @@ export class PdfView {
     const on = <T>(name: string, fn: (e: T) => void) =>
       bus.on(name, fn as (e: object) => void, { signal } as never);
     on<{ pageNumber: number }>("pagechanging", (e) => events.onPage(e.pageNumber));
-    on<{ scale: number }>("scalechanging", (e) => {
-      // Term boxes are measured from the text layer, so measure again once it is redrawn at the new scale.
-      this.termUses.clear();
-      events.onScale(Math.round(e.scale * 100));
-    });
+    // Term boxes are kept in PDF units, so they hold at any zoom. pdf.js rescales a text layer without
+    // drawing it again, so a cleared page would never be measured again.
+    on<{ scale: number }>("scalechanging", (e) => events.onScale(Math.round(e.scale * 100)));
     // pdf.js drops everything inside a page when it draws it again.
     on<{ pageNumber: number }>("pagerendered", (e) => this.draw(e.pageNumber));
     on<{ pageNumber: number }>("textlayerrendered", (e) => {
@@ -203,7 +201,10 @@ export class PdfView {
       links.setDocument(doc, null);
     });
     viewer.currentScaleValue = "page-width";
-    container.scrollTop = start * container.scrollHeight;
+    if (start > 0) {
+      await laidOut(container, signal);
+      container.scrollTop = start * container.scrollHeight;
+    }
     return view;
   }
 
@@ -342,13 +343,13 @@ export class PdfView {
     const banned = (b: BBox) =>
       this.notHere.some((x) => inside(x, n, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2));
     const hits = firstUses(text, this.terms, (hit) => boxesOf(hit).some(banned));
-    this.termUses.set(
-      n,
-      hits.flatMap((hit) => {
-        const term = this.terms[hit.term];
-        return term ? [{ term, boxes: boxesOf(hit) }] : [];
-      }),
-    );
+    const uses = hits.flatMap((hit) => {
+      const term = this.terms[hit.term];
+      return term ? [{ term, boxes: boxesOf(hit) }] : [];
+    });
+    // pdf.js hides a text layer while drawing it; measured then, it has text but no boxes. Try at the next draw.
+    if (uses.some((u) => !u.boxes.length)) return;
+    this.termUses.set(n, uses);
   }
 
   /** Lights up a passage for a moment, so the eye finds what a link pointed at. */
@@ -480,4 +481,16 @@ export class PdfView {
     if (!boxes.length || !last) return null;
     return { quote, boxes: mergeLines(boxes), x: last.right, y: last.bottom };
   }
+}
+
+/** Resolves once the container has a height and pages taller than it, so a scroll position sticks. */
+function laidOut(container: HTMLElement, signal: AbortSignal): Promise<void> {
+  const ready = () => container.clientHeight > 0 && container.scrollHeight > container.clientHeight;
+  return new Promise((done) => {
+    const check = () => {
+      if (signal.aborted || ready()) done();
+      else requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  });
 }

@@ -127,7 +127,7 @@ export function AskLibrary({
           </p>
         )}
         <div
-          className="text-reading leading-relaxed whitespace-pre-wrap text-body"
+          className="text-reading leading-relaxed whitespace-pre-wrap text-ink"
           data-testid="library-answer"
         >
           {answer

@@ -123,7 +123,7 @@ export function Answer({
   };
 
   return (
-    <div className="group/answer mb-5 text-reading leading-relaxed text-body" data-testid="answer">
+    <div className="group/answer mb-5 text-reading leading-relaxed text-ink" data-testid="answer">
       {thinking && <Thinking text={thinking} live={live && !text} />}
       {blocks.map((b, bi) => {
         const key = `${bi}-${b.items.length}`;

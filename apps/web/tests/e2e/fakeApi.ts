@@ -257,6 +257,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           options: [
             { value: "opencode/free", name: "OpenCode / Free" },
             { value: "ollama/qwen3vl:latest", name: "Ollama / Qwen3 VL" },
+            { value: "big-pickle", name: "Big Pickle" },
           ],
         });
       if (id === "check") {

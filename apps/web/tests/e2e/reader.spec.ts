@@ -517,7 +517,17 @@ test.describe("asking about the paper", () => {
     await expect(menu).toBeHidden();
     expect(api.status.chat_model).toBe("opencode:ollama/qwen3vl:latest");
     const button = chat(page).getByRole("button", { name: /^Chat model/ });
-    await expect(button).toHaveText("OpenCode · Qwen3 VL");
+    await expect(button).toHaveText("Qwen3 VL");
+    await expect(button).toHaveAccessibleName("Chat model: OpenCode · Qwen3 VL");
+    const logo = button.locator("[aria-hidden]").first();
+    const drawn = () => logo.evaluate((el) => getComputedStyle(el).maskImage);
+    expect(await drawn()).toContain("ollama.svg");
+
+    // A model whose name gives no maker shows the agent's own logo, not a letter.
+    await button.click();
+    await agent.getByRole("button", { name: "Big Pickle" }).click();
+    await expect(button).toHaveText("Big Pickle");
+    expect(await drawn()).toContain("opencode.svg");
 
     await button.click();
     await expect(agent.getByRole("button", { expanded: true })).toBeVisible();

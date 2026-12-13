@@ -93,16 +93,31 @@ export function ModelPicker() {
 
   const isAgent = (ref: string) =>
     Boolean(status?.choices.some((c) => c.agent && provider(c.ref) === provider(ref)));
-  /** An agent's own model shows its maker's logo, as its name does; "agent" means the agent itself. */
+  /** An agent's model shows its maker's logo when its value names one ("maker/model"), else the agent's. */
   const logoOf = (ref: string | null): string => {
     if (ref === null) return status?.model ?? "";
     if (!isAgent(ref)) return ref;
-    const model = modelOf(ref);
-    if (model !== "agent") return model;
     const own = agents[provider(ref)];
-    return own && typeof own === "object" && "current" in own && own.current
-      ? own.current
-      : provider(ref);
+    const model =
+      modelOf(ref) === "agent"
+        ? own && typeof own === "object" && "current" in own
+          ? own.current
+          : null
+        : modelOf(ref);
+    return model?.includes("/") ? model : provider(ref);
+  };
+  /** What the button shows beside the logo: the model alone, as the logo already names its maker. */
+  const shownOf = (ref: string | null): string => {
+    if (!status || ref === null || !isAgent(ref)) return withoutMaker(nameOf(ref));
+    const aid = provider(ref);
+    const own = agents[aid];
+    const value =
+      modelOf(ref) === "agent"
+        ? own && typeof own === "object" && "current" in own
+          ? own.current
+          : null
+        : modelOf(ref);
+    return agentModelName(aid, value) ?? agentLabel(aid);
   };
 
   const q = query.trim().toLowerCase();
@@ -134,7 +149,7 @@ export function ModelPicker() {
         style={anchor}
       >
         {status && <ProviderLogo id={logoOf(current)} name={nameOf(current)} />}
-        <span className="truncate">{nameOf(current)}</span>
+        <span className="truncate">{shownOf(current)}</span>
         <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
       </button>
       <div

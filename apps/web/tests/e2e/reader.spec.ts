@@ -273,6 +273,31 @@ test.describe("panels", () => {
   const checked = (page: Page) =>
     page.getByRole("group", { name: "Layout" }).getByRole("radio", { checked: true });
 
+  test("each window's own controls share its title row, and hovering it shows the move sign", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    const row = (name: string) =>
+      page.locator(".dv-tabs-and-actions-container", {
+        has: page.locator(".dv-tab", { hasText: name }),
+      });
+    await expect(row("Map").getByRole("button", { name: "Layers" })).toBeVisible();
+    await expect(row("PDF").getByRole("toolbar", { name: "PDF tools" })).toBeVisible();
+    await expect(row("Ask").getByRole("button", { name: "New conversation" })).toHaveCount(2);
+    const ask = await row("Ask").boundingBox();
+    const log = await page.getByRole("log", { name: "Conversation" }).boundingBox();
+    expect((log?.y ?? 0) - ((ask?.y ?? 0) + (ask?.height ?? 0))).toBeLessThan(2);
+
+    const name = row("Ask").locator(".dock-title-name");
+    const grip = row("Ask").locator(".dock-title-grip");
+    await expect(name).toBeVisible();
+    await expect(grip).toBeHidden();
+    await row("Ask").getByRole("button", { name: "New conversation" }).first().hover();
+    await expect(name).toBeHidden();
+    await expect(grip).toBeVisible();
+    await expect(row("PDF").locator(".dock-title-name")).toBeVisible();
+  });
+
   test("a panel moves by dragging its title, and every title shows after a reload", async ({
     page,
   }) => {
@@ -394,8 +419,8 @@ test.describe("asking about the paper", () => {
 
     await page.reload();
     await expect(said(page, "How fast is it?")).toBeVisible();
-    await chat(page).getByRole("button", { name: "Delete this conversation" }).click();
-    await chat(page).getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("button", { name: "Delete this conversation" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(
       chat(page).getByRole("button", { name: "What is the main finding?" }),
     ).toBeVisible();
@@ -531,14 +556,14 @@ test.describe("asking about the paper", () => {
     await page.keyboard.press("Enter");
     await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
 
-    await chat(page).getByRole("button", { name: "New conversation" }).click();
+    await page.getByRole("button", { name: "New conversation" }).click();
     await expect(chat(page).getByTestId("answer")).toHaveCount(0);
     await box.fill("What does it cost?");
     await page.keyboard.press("Enter");
     await expect(chat(page).getByTestId("answer")).toHaveCount(1);
     expect(api.asked.at(-1)).toMatchObject({ question: "What does it cost?", chat_id: null });
 
-    await chat(page).getByRole("button", { name: "What does it cost?" }).click();
+    await page.getByRole("button", { name: "What does it cost?", exact: true }).click();
     const list = page.getByRole("dialog", { name: "Conversations" });
     await expect(list.getByRole("listitem")).toHaveText(
       ["What does it cost?", "How fast is it?"].map((t) => new RegExp(t)),
@@ -609,7 +634,7 @@ test.describe("asking about the paper", () => {
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
     await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
-    await chat(page).getByRole("button", { name: "How fast is it?" }).click();
+    await page.getByRole("button", { name: "How fast is it?", exact: true }).click();
     const list = page.getByRole("dialog", { name: "Conversations" });
     await list.getByRole("button", { name: "Rename How fast is it?" }).click();
     await list.getByRole("textbox", { name: "Conversation name" }).fill("Speed");
@@ -618,7 +643,7 @@ test.describe("asking about the paper", () => {
     expect(api.chats[0]?.title).toBe("Speed");
     await page.keyboard.press("Escape");
     await expect(list).toBeHidden();
-    await expect(chat(page).getByRole("button", { name: "Speed", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Speed", exact: true })).toBeVisible();
   });
 
   test("an answer still being written when the page reloads arrives after it", async ({ page }) => {
@@ -727,7 +752,7 @@ test("a narrow map shows its view buttons as icons that keep their names", async
   await expect(page.locator(".mark-map").first()).toBeVisible();
   const views = page.getByTestId("views");
   await expect(views.getByText("Citations", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Show outline" }).click();
+  await page.setViewportSize({ width: 900, height: 800 });
   await expect(views.getByText("Citations", { exact: true })).toBeHidden();
   const citations = views.getByRole("button", { name: "Citations" });
   await expect(citations).toBeVisible();

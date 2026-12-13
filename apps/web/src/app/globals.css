@@ -618,9 +618,9 @@ dialog.overlay[open]::backdrop {
 /* The dock (dockview) drawn with the app's own tokens, so it follows light, sepia and dark. */
 .dockview-theme-paprish {
   --dv-group-view-background-color: var(--g1);
-  --dv-tabs-and-actions-container-background-color: var(--g2);
-  --dv-tabs-and-actions-container-height: 26px;
-  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-tabs-and-actions-container-background-color: var(--g1);
+  --dv-tabs-and-actions-container-height: var(--control-lg);
+  --dv-tabs-and-actions-container-font-size: 13px;
   --dv-activegroup-visiblepanel-tab-background-color: var(--g1);
   --dv-activegroup-hiddenpanel-tab-background-color: var(--g2);
   --dv-inactivegroup-visiblepanel-tab-background-color: var(--g1);
@@ -663,7 +663,52 @@ dialog.overlay[open]::backdrop {
 /* Every panel shows its title, which is also the handle to drag it anywhere in the dock. */
 .dockview-theme-paprish .dv-tab {
   padding: 0 10px;
+  font-weight: 500;
   cursor: grab;
+}
+
+/* Over a window's title row its name gives way to a move sign, in the same space so nothing shifts.
+   With several tabs only the hovered one changes, so the others still say what they are. */
+.dock-title {
+  position: relative;
+  display: grid;
+  height: 100%;
+  place-items: center;
+}
+
+.dock-title-grip {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  color: var(--g11);
+  visibility: hidden;
+}
+
+.dv-single-tab:hover .dock-title-name,
+.dv-tab:hover .dock-title-name {
+  visibility: hidden;
+}
+
+.dv-single-tab:hover .dock-title-grip,
+.dv-tab:hover .dock-title-grip {
+  visibility: visible;
+}
+
+/* The title row also holds the panel's own header, which takes the room after the titles. */
+.dockview-theme-paprish .dv-left-actions-container {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dockview-theme-paprish .dv-left-actions-container > * {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dockview-theme-paprish .dv-tabs-and-actions-container .dv-void-container {
+  flex: 0 0 auto;
 }
 
 .dockview-theme-paprish .dv-tab:active {

@@ -5,6 +5,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
 import { PanelEmpty } from "@/components/PanelEmpty";
+import { PanelHeader } from "@/components/PanelHeader";
 import { useTabActive } from "@/components/TabActions";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -244,7 +245,7 @@ export function ChatPanel({
 
   return (
     <section aria-label="Ask about the paper" className="flex size-full flex-col bg-page">
-      <div className="flex h-control-lg shrink-0 items-center gap-1 border-b border-line pr-1 pl-2">
+      <PanelHeader className="gap-1 pr-1 pl-2">
         <div className="flex min-w-0 flex-1">
           <ChatList
             threads={threads}
@@ -301,7 +302,7 @@ export function ChatPanel({
             )}
           </>
         )}
-      </div>
+      </PanelHeader>
 
       <div
         ref={log}

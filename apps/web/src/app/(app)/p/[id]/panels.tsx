@@ -4,6 +4,7 @@ import type { IDockviewPanelProps } from "dockview-react";
 import dynamic from "next/dynamic";
 import { createContext, use } from "react";
 import { PanelEmpty } from "@/components/PanelEmpty";
+import { HeaderSlot, useHeaderSlot } from "@/components/PanelHeader";
 import { Delayed, Spinner } from "@/components/ui/Loading";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { MapPane } from "@/features/map/MapPane";
@@ -44,6 +45,7 @@ export const usePanels = () => {
 
 export function MapPanel(_: IDockviewPanelProps) {
   const p = usePanels();
+  const header = useHeaderSlot("map");
   if (!p.index || !p.graphKey) {
     // A finished map still on its way from the server: nothing is being built, so say only that it is opening.
     if (p.paper.graph_version !== null && !isBusy(p.paper) && p.paper.status !== "failed")
@@ -64,6 +66,7 @@ export function MapPanel(_: IDockviewPanelProps) {
       onOpenSource={p.onOpenSource}
       detachedDetails={p.present.has("details")}
       detachedOutline={p.present.has("outline")}
+      header={header}
     />
   );
 }
@@ -72,18 +75,21 @@ export function PdfPanel(_: IDockviewPanelProps) {
   const p = usePanels();
   const picked = useMap((s) => s.selected.at(-1) ?? null);
   const hideFailed = useMap((s) => s.hideFailed);
+  const header = useHeaderSlot("pdf");
   if (!p.paper.has_pdf) return <Waiting paper={p.paper} onRetry={p.retry} />;
   return (
-    <Reader
-      paper={p.paper}
-      doc={p.doc}
-      index={p.index}
-      goTo={p.goTo}
-      besideMap={p.present.has("map") && p.index !== null}
-      onTopic={p.openTopic}
-      picked={picked}
-      hideFailed={hideFailed}
-    />
+    <HeaderSlot value={header}>
+      <Reader
+        paper={p.paper}
+        doc={p.doc}
+        index={p.index}
+        goTo={p.goTo}
+        besideMap={p.present.has("map") && p.index !== null}
+        onTopic={p.openTopic}
+        picked={picked}
+        hideFailed={hideFailed}
+      />
+    </HeaderSlot>
   );
 }
 
@@ -91,12 +97,15 @@ export function DetailsPanel(_: IDockviewPanelProps) {
   const p = usePanels();
   const selected = useMap((s) => s.selected.length > 0);
   const layout = useMap((s) => s.layout);
+  const header = useHeaderSlot("details");
   if (!p.index) return <PanelEmpty>Topic details appear here once the paper has a map.</PanelEmpty>;
   if (!selected)
     return <PanelEmpty>Select a topic on the map or a highlight in the PDF.</PanelEmpty>;
   return (
     <aside className="size-full overflow-hidden bg-page" aria-label="Details">
-      <Inspector index={p.index} layout={layout} onOpenSource={p.onOpenSource} />
+      <HeaderSlot value={header}>
+        <Inspector index={p.index} layout={layout} onOpenSource={p.onOpenSource} />
+      </HeaderSlot>
     </aside>
   );
 }
@@ -113,7 +122,12 @@ export function OutlinePanel(_: IDockviewPanelProps) {
 
 export function AskPanel(_: IDockviewPanelProps) {
   const p = usePanels();
-  return <ChatPanel paperId={p.paper.id} doc={p.doc} onOpenSource={p.onOpenSource} />;
+  const header = useHeaderSlot("chat");
+  return (
+    <HeaderSlot value={header}>
+      <ChatPanel paperId={p.paper.id} doc={p.doc} onOpenSource={p.onOpenSource} />
+    </HeaderSlot>
+  );
 }
 
 export const COMPONENTS = {

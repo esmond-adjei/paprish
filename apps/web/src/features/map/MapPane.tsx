@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTabActive } from "@/components/TabActions";
 import { IconButton } from "@/components/ui/IconButton";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
@@ -37,7 +38,7 @@ import { Inspector } from "./panels/Inspector";
 import { KeyPanel } from "./panels/KeyPanel";
 import { Outline } from "./panels/Outline";
 import { SearchPalette } from "./panels/SearchPalette";
-import { ViewBar } from "./panels/ViewBar";
+import { OffView, ViewBar } from "./panels/ViewBar";
 import { ZoomControls } from "./panels/ZoomControls";
 
 const Stage = dynamic(() => import("@/features/map/canvas/Stage").then((m) => m.Stage), {
@@ -93,6 +94,8 @@ export interface MapPaneProps {
   detachedDetails?: boolean;
   /** The outline lives in its own panel. */
   detachedOutline?: boolean;
+  /** The dock window's title row for the view bar; absent, the bar floats over the map. */
+  header?: HTMLElement | null;
 }
 
 /** The map with its drawers, filling whatever box it is given. */
@@ -104,6 +107,7 @@ export function MapPane({
   onOpenSource,
   detachedDetails = false,
   detachedOutline = false,
+  header,
 }: MapPaneProps) {
   const active = useTabActive();
   const map = useMapStore();
@@ -158,6 +162,8 @@ export function MapPane({
     return () => watch.disconnect();
   }, []);
 
+  // Beside the map under its title row, a drawer needs no header of its own: the row toggles it.
+  const beside = header !== undefined && !docked;
   const insets = {
     left: outlineOpen ? outlineWidth : 0,
     right: drawerOpen && !docked ? DRAWER_W : 0,
@@ -384,7 +390,7 @@ export function MapPane({
               edge="right"
               resizable={outlineOpen}
             >
-              <Outline index={index} open={outlineOpen} />
+              <Outline index={index} open={outlineOpen} panel={header !== undefined} />
             </Pane>
           </aside>
         )}
@@ -410,15 +416,23 @@ export function MapPane({
                 layout={layout}
                 onOpenSource={onOpenSource}
                 onClose={() => map.getState().setDetails(false)}
+                bare={beside}
               />
             ) : (
               <div className="flex h-full flex-col">
-                <div className="flex h-control-lg shrink-0 items-center border-b border-line pr-1 pl-gutter">
+                <div
+                  className={
+                    beside
+                      ? "sr-only"
+                      : "flex h-control-lg shrink-0 items-center border-b border-line pr-1 pl-gutter"
+                  }
+                >
                   <p className="flex-1 text-caption text-muted">Details</p>
                   <IconButton
                     icon={X}
                     label="Close details"
                     shortcut="Esc"
+                    hidden={beside}
                     onClick={() => map.getState().setDetails(false)}
                   />
                 </div>
@@ -430,18 +444,40 @@ export function MapPane({
           </aside>
         )}
 
-        <div
-          ref={viewBar}
-          className="@container pointer-events-none absolute top-0 z-10 p-3"
-          style={{ left: insets.left, right: insets.right }}
-        >
-          <ViewBar
-            index={index}
-            layout={layout}
-            outlineToggle={!detachedOutline && !outlineOpen}
-            detailsToggle={detachedDetails ? null : docked ? "below" : "side"}
-          />
-        </div>
+        {header === undefined ? (
+          <div
+            ref={viewBar}
+            className="@container pointer-events-none absolute top-0 z-10 p-3"
+            style={{ left: insets.left, right: insets.right }}
+          >
+            <ViewBar
+              index={index}
+              layout={layout}
+              outlineToggle={!detachedOutline && !outlineOpen}
+              detailsToggle={detachedDetails ? null : docked ? "below" : "side"}
+            />
+          </div>
+        ) : (
+          <>
+            {header &&
+              createPortal(
+                <ViewBar
+                  index={index}
+                  layout={layout}
+                  outlineToggle={!detachedOutline}
+                  detailsToggle={detachedDetails ? null : docked ? "below" : "side"}
+                  inline
+                />,
+                header,
+              )}
+            <div
+              className="pointer-events-none absolute top-0 z-10 p-3"
+              style={{ left: insets.left, right: insets.right }}
+            >
+              <OffView layout={layout} />
+            </div>
+          </>
+        )}
 
         <div
           className="pointer-events-none absolute top-0 z-10 flex flex-col justify-end p-3"
@@ -456,7 +492,12 @@ export function MapPane({
           </div>
         </div>
 
-        <KeyPanel index={index} view={view} top={barHeight} right={insets.right + 12} />
+        <KeyPanel
+          index={index}
+          view={view}
+          top={header === undefined ? barHeight : 12}
+          right={insets.right + 12}
+        />
         <HoverCard index={index} />
         <SearchPalette index={index} />
         <p aria-live="polite" className="sr-only" data-testid="live">

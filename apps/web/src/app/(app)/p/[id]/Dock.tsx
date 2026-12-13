@@ -2,16 +2,25 @@
 
 import {
   type DockviewApi,
-  DockviewDefaultTab,
   DockviewReact,
   type DockviewReadyEvent,
   type DockviewTheme,
+  type IDockviewHeaderActionsProps,
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, PanelsTopLeft, RotateCcw } from "lucide-react";
-import { type FunctionComponent, useEffect, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Move,
+  PanelsTopLeft,
+  RotateCcw,
+} from "lucide-react";
+import { type FunctionComponent, useCallback, useEffect, useRef, useState } from "react";
+import { createSlots, SlotsContext, useSetHeaderSlot } from "@/components/PanelHeader";
 import { IconButton } from "@/components/ui/IconButton";
 import { usePresence } from "@/components/ui/Presence";
 
@@ -33,7 +42,30 @@ const OLD_PRESET = "paprish.layout";
 const theme: DockviewTheme = { name: "paprish", className: "dockview-theme-paprish", gap: 0 };
 
 // No close button inside the title: a button in a tab is a control inside a control. Panels close from the menu.
-const Title = (props: IDockviewPanelHeaderProps) => <DockviewDefaultTab {...props} hideClose />;
+/** The window's name, which turns into a move sign while the title row is hovered. */
+function Title({ api }: IDockviewPanelHeaderProps) {
+  return (
+    <span className="dock-title">
+      <span className="dock-title-name">{api.title}</span>
+      <Move className="dock-title-grip" strokeWidth={1.75} aria-hidden />
+    </span>
+  );
+}
+
+/** The rest of a window's title row, where the panel showing in it draws its own header. */
+function Slot({ activePanel }: IDockviewHeaderActionsProps) {
+  const id = activePanel?.id;
+  const setHeaderSlot = useSetHeaderSlot();
+  const ref = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!id) return;
+      setHeaderSlot(id, el);
+      return () => setHeaderSlot(id, null);
+    },
+    [id, setHeaderSlot],
+  );
+  return <div ref={ref} className="@container flex h-full min-w-0 flex-1 overflow-hidden" />;
+}
 
 type Edge = "left" | "right" | "top" | "bottom";
 const EDGES: { edge: Edge; label: string; Icon: typeof ArrowLeft }[] = [
@@ -114,6 +146,7 @@ export interface DockProps {
 
 /** The paper page's panels: drag a title to any edge or onto another title, drag a divider to resize; remembered. */
 export function Dock({ components, onReady, onPanels }: DockProps) {
+  const [slots] = useState(createSlots);
   const ready = (e: DockviewReadyEvent) => {
     const { api } = e;
     let restored = false;
@@ -143,15 +176,18 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
     onReady(api);
   };
   return (
-    <DockviewReact
-      className="size-full"
-      components={components}
-      onReady={ready}
-      theme={theme}
-      defaultRenderer="always"
-      defaultTabComponent={Title}
-      disableFloatingGroups
-    />
+    <SlotsContext value={slots}>
+      <DockviewReact
+        className="size-full"
+        components={components}
+        onReady={ready}
+        theme={theme}
+        defaultRenderer="always"
+        defaultTabComponent={Title}
+        leftHeaderActionsComponent={Slot}
+        disableFloatingGroups
+      />
+    </SlotsContext>
   );
 }
 

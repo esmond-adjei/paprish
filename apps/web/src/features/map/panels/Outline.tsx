@@ -26,7 +26,7 @@ export function Outline({
 }: {
   index: GraphIndex;
   open: boolean;
-  /** In its own dock panel, whose tab already names and closes it. */
+  /** Under a dock window title row, which already names it and opens and closes it. */
   panel?: boolean;
 }) {
   const map = useMapStore();

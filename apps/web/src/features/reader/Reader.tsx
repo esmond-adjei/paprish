@@ -22,6 +22,7 @@ import {
   useState,
 } from "react";
 import type { Point } from "@/components/Floating";
+import { PanelHeader } from "@/components/PanelHeader";
 import { IconButton } from "@/components/ui/IconButton";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
@@ -443,11 +444,7 @@ export function Reader({
       aria-label="PDF"
       data-testid="reader"
     >
-      <div
-        role="toolbar"
-        aria-label="PDF tools"
-        className="flex h-control-lg shrink-0 items-center gap-1 border-b border-line px-2 text-caption"
-      >
+      <PanelHeader role="toolbar" aria-label="PDF tools" className="gap-1 px-2 text-caption">
         <form
           className="flex items-center gap-1.5 px-1 text-muted"
           onSubmit={(e) => {
@@ -495,7 +492,7 @@ export function Reader({
           pressed={finding}
           onClick={() => (finding ? closeFind() : openFind())}
         />
-      </div>
+      </PanelHeader>
 
       {finding && (
         <search

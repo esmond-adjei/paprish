@@ -22,7 +22,8 @@ import { closedAtDepth } from "@/features/map/views/layers";
 import { VIEWS, type ViewId, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 
-const group = "flex max-w-full flex-wrap border border-line bg-surface shadow-overlay";
+const FLOATING = "flex max-w-full flex-wrap border border-line bg-surface shadow-overlay";
+const INLINE = "flex shrink-0 items-center";
 
 const VIEW_ICON: Record<ViewId, LucideIcon> = {
   mind: Network,
@@ -43,6 +44,7 @@ export function ViewBar({
   layout,
   outlineToggle = false,
   detailsToggle = null,
+  inline = false,
 }: {
   index: GraphIndex;
   layout: ViewLayout | null;
@@ -50,27 +52,36 @@ export function ViewBar({
   outlineToggle?: boolean;
   /** Where the details drawer opens, or null when details live in their own panel. */
   detailsToggle?: "side" | "below" | null;
+  /** Sits in the map window's title row rather than floating over the map. */
+  inline?: boolean;
 }) {
   const map = useMapStore();
   const view = useMap((s) => s.view);
   const threeD = useMap((s) => s.threeD);
   const collapsed = useMap((s) => s.collapsed);
-  const primary = useMap((s) => s.selected.at(-1) ?? null);
   const detailsOpen = useMap((s) => s.detailsOpen);
+  const outlineOpen = useMap((s) => s.outlineOpen);
   const panel = useMap((s) => s.panel);
-  const missing = primary && layout?.view === view && !layout.placed.has(primary);
+  const group = inline ? INLINE : FLOATING;
   const allOpen = collapsed.size === 0;
   const depth = allOpen ? 1 : sameSet(collapsed, closedAtDepth(index, 1)) ? 0 : -1;
 
   return (
-    <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+    <div
+      className={
+        inline
+          ? "flex min-w-0 flex-1 items-center gap-2 pr-1"
+          : "pointer-events-auto flex flex-wrap items-center gap-2"
+      }
+    >
       {outlineToggle && (
         <div className={group}>
           <IconButton
             icon={PanelLeftOpen}
-            label="Show outline"
+            label={outlineOpen ? "Hide outline" : "Show outline"}
             shortcut="O"
-            onClick={() => map.getState().setOutline(true)}
+            pressed={outlineOpen}
+            onClick={() => map.getState().setOutline(!outlineOpen)}
           />
         </div>
       )}
@@ -143,15 +154,23 @@ export function ViewBar({
           />
         )}
       </div>
-      {missing && (
-        <p
-          className="border border-line bg-surface px-3 py-1.5 text-caption text-muted shadow-overlay"
-          role="status"
-        >
-          The selected topic is not part of this view.
-        </p>
-      )}
+      {!inline && <OffView layout={layout} />}
     </div>
+  );
+}
+
+/** Says when the selected topic is not drawn in the current view. */
+export function OffView({ layout }: { layout: ViewLayout | null }) {
+  const view = useMap((s) => s.view);
+  const primary = useMap((s) => s.selected.at(-1) ?? null);
+  if (!primary || layout?.view !== view || layout.placed.has(primary)) return null;
+  return (
+    <p
+      className="pointer-events-auto border border-line bg-surface px-3 py-1.5 text-caption text-muted shadow-overlay"
+      role="status"
+    >
+      The selected topic is not part of this view.
+    </p>
   );
 }
 

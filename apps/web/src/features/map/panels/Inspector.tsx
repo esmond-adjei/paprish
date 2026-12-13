@@ -3,6 +3,7 @@
 import { FileText, MessagesSquare, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { MathText } from "@/components/MathText";
+import { PanelHeader } from "@/components/PanelHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -21,12 +22,15 @@ export function Inspector({
   layout,
   onOpenSource,
   onClose,
+  bare = false,
 }: {
   index: GraphIndex;
   layout: ViewLayout | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
   /** Offered in the map's drawer; a dock panel closes from its own tab. */
   onClose?: () => void;
+  /** No header row, as the map's title row already toggles the drawer; the topic's kind goes above its name. */
+  bare?: boolean;
 }) {
   const id = useMap(primarySelection);
   const count = useMap((s) => s.selected.length);
@@ -58,21 +62,32 @@ export function Inspector({
   const ref = n.reference;
   const hidden = layout && !layout.placed.has(n.id);
 
+  const kindLine = (
+    <>
+      <span
+        className="size-2.5 shrink-0 rounded-full"
+        style={{ background: nodeColour(index, n.id) }}
+      />
+      <p className="min-w-0 flex-1 truncate text-caption text-muted">
+        {TYPE_LABEL[n.type]}
+        {branch && branch !== n.id && branchName ? ` in ${branchName}` : ""}
+      </p>
+    </>
+  );
+
   return (
     <div className="flex h-full flex-col" data-testid="inspector">
-      <div className="flex h-control-lg shrink-0 items-center gap-2 border-b border-line pr-1 pl-gutter">
-        <span
-          className="size-2.5 shrink-0 rounded-full"
-          style={{ background: nodeColour(index, n.id) }}
-        />
-        <p className="min-w-0 flex-1 truncate text-caption text-muted">
-          {TYPE_LABEL[n.type]}
-          {branch && branch !== n.id && branchName ? ` in ${branchName}` : ""}
-        </p>
-        {onClose && <IconButton icon={X} label="Close details" shortcut="Esc" onClick={onClose} />}
-      </div>
+      {!bare && (
+        <PanelHeader className="gap-2 pr-1 pl-gutter">
+          {kindLine}
+          {onClose && (
+            <IconButton icon={X} label="Close details" shortcut="Esc" onClick={onClose} />
+          )}
+        </PanelHeader>
+      )}
       <div className="flex-1 overflow-y-auto pb-8">
         <div className="px-gutter pt-4 pb-2">
+          {bare && <div className="mb-2 flex items-center gap-2">{kindLine}</div>}
           {count > 1 && (
             <p className="mb-3 text-caption text-muted">
               {count} topics selected. Showing the last one.

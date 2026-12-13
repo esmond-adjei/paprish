@@ -373,6 +373,43 @@ test.describe("asking about the paper", () => {
     expect(api.chats).toEqual([]);
   });
 
+  test("the question box is one line, grows with the text, scrolls past its cap and resizes from the top", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    const box = chat(page).getByRole("textbox", { name: "Your question" });
+    const ask = chat(page).getByRole("button", { name: "Ask" });
+    const height = async () => (await box.boundingBox())?.height ?? 0;
+    const one = await height();
+    const [b, a] = [await box.boundingBox(), await ask.boundingBox()];
+    expect(
+      Math.abs((b?.y ?? 0) + (b?.height ?? 0) - ((a?.y ?? 0) + (a?.height ?? 0))),
+    ).toBeLessThan(8);
+    expect(one).toBeLessThan(50);
+
+    await box.fill("line\n".repeat(4));
+    expect(await height()).toBeGreaterThan(one + 50);
+    await box.fill("line\n".repeat(80));
+    const capped = await height();
+    expect(capped).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) * 0.4 + 1);
+    expect(await box.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+
+    await box.fill("");
+    const grip = chat(page).getByRole("separator", { name: "Resize the question box" });
+    await grip.focus();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    expect(await height()).toBeGreaterThan(one + 40);
+    await grip.dblclick();
+    expect(await height()).toBeLessThan(one + 2);
+  });
+
+  test("settings and the theme are in the bar on a paper page too", async ({ page }) => {
+    await expect(page.getByRole("button", { name: /^Theme:/ })).toBeVisible();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  });
+
   test("one menu under the question offers local, own-key and agent models", async ({ page }) => {
     api.status.choices.push(
       { ref: "openai:gpt-6", name: "GPT-6", provider: "OpenAI", local: false },
@@ -386,6 +423,11 @@ test.describe("asking about the paper", () => {
     await chat(page).getByRole("button", { name: "Model that answers: small" }).click();
     const menu = page.getByRole("dialog", { name: "Model that answers" });
     await expect(menu.getByRole("searchbox", { name: "Find a model" })).toBeFocused();
+    await expect(menu.getByText("The model that builds maps")).toHaveCount(0);
+    await expect(menu.getByRole("button", { name: "small", exact: true })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
     await expect(
       menu.getByRole("region", { name: "Local" }).locator("button:not([aria-expanded])"),
     ).toHaveText(["small", "large"]);
@@ -415,6 +457,10 @@ test.describe("asking about the paper", () => {
     await menu.getByRole("button", { name: "GPT-6" }).click();
     expect(api.status.chat_model).toBe("openai:gpt-6");
     await expect(button).toHaveText("GPT-6");
+
+    await button.click();
+    await menu.getByRole("button", { name: "Model settings" }).click();
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   });
 
   test("an answer's actions show only while it is pointed at or focused", async ({ page }) => {

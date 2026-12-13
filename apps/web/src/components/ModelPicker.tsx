@@ -1,8 +1,10 @@
 "use client";
 
-import { Check, ChevronDown, ChevronRight, RotateCw } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, RotateCw, Settings } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ProviderLogo, withoutMaker } from "@/components/ProviderLogo";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
@@ -18,6 +20,7 @@ export function ModelPicker() {
   const raw = useId();
   const id = `models-${raw.replace(/[^a-zA-Z0-9]/g, "")}`;
   const anchor = { "--anchor": `--${id}` } as CSSProperties;
+  const router = useRouter();
   const pop = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<AppStatus | null>(null);
@@ -62,6 +65,8 @@ export function ModelPicker() {
   };
 
   const current = status?.chat_model ?? null;
+  // With no choice of its own, the chat answers with the map model, so that row is ticked.
+  const answering = current ?? status?.model ?? null;
   const agentLabel = (aid: string) =>
     status?.choices.find((c) => c.agent && provider(c.ref) === aid)?.name ?? aid;
   const agentModelName = (aid: string, value: string | null | undefined) => {
@@ -170,15 +175,6 @@ export function ModelPicker() {
               <Spinner className="m-3" />
             ) : (
               <>
-                {hit("The model that builds maps", nameOf(null)) && (
-                  <Row
-                    logo={logoOf(null)}
-                    label="The model that builds maps"
-                    note={nameOf(null)}
-                    on={current === null}
-                    onPick={() => void pick(null)}
-                  />
-                )}
                 {[...groups].map(([name, list]) => (
                   <Group
                     key={name}
@@ -191,7 +187,7 @@ export function ModelPicker() {
                         key={c.ref}
                         logo={c.ref}
                         label={c.name}
-                        on={c.ref === current}
+                        on={c.ref === answering}
                         onPick={() => void pick(c.ref)}
                       />
                     ))}
@@ -255,10 +251,19 @@ export function ModelPicker() {
               </>
             )}
           </div>
-          <p className="shrink-0 border-t border-line px-3 py-2 text-caption text-muted">
-            Used in every paper chat and for questions across the library. An agent answers through
-            its own account, which may cost money there.
-          </p>
+          <div className="shrink-0 border-t border-line p-1.5">
+            <Button
+              variant="ghost"
+              icon={Settings}
+              className="w-full justify-start"
+              onClick={() => {
+                pop.current?.hidePopover();
+                router.push("/settings");
+              }}
+            >
+              Model settings
+            </Button>
+          </div>
         </div>
       </div>
     </>

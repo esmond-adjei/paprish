@@ -4,11 +4,15 @@ unexport PYTHONPATH
 PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src apps/api/src
 PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests apps/api/tests
 
-.PHONY: install up down dev gen check-gen lint typecheck test check e2e bench eval eval-review
+.PHONY: install up down dev gen check-gen lint typecheck test check e2e bench eval eval-review models
 
 install:
 	uv sync
 	pnpm install
+
+# The 250 MB entailment model that checks map points on the CPU; maps fall back to the judge model without it.
+models:
+	uv run python -m paprish_pipeline.rules.nli data/models
 
 up:
 	docker compose up -d --wait

@@ -1,6 +1,6 @@
 # The library assistant
 
-Date: 13 December 2026. Status: planned; tier 1 next.
+Date: 13 December 2026. Status: shelved on 13 December 2026; not to be built unless Esmond picks it up again.
 
 The paper chat answers about one paper and cites its exact sentences. The library assistant is a second chat, for the whole library: it reads across papers, helps think, finds new papers and helps keep the library in order. The paper chat stays as it is.
 

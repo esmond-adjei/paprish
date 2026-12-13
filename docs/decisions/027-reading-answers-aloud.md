@@ -4,7 +4,7 @@ Date: 13 December 2026. Status: built.
 
 Esmond asked for answers to be read aloud in a natural voice, on request, and on their own when the question was spoken.
 
-- **The voice lives in whisper-live** (0.4.0), beside dictation: `POST /v1/audio/speech` in OpenAI's shape. Kokoro 82M, Apache 2.0, runs on the CPU through ONNX, about four times faster than it speaks on this machine. It was picked over Supertonic 3 after a listening test of both on real answers: similar clarity, Kokoro faster here and under a plainer licence. The engine sits behind a small interface, so another can replace it.
+- **The voice lives in whisper-live** (0.4.0), beside dictation: `POST /v1/audio/speech` in OpenAI's shape. Kokoro 82M, Apache 2.0, runs on the CPU through ONNX, about four times faster than it speaks on this machine. It was picked over Supertonic 3 after a listening test of both on real answers: Kokoro faster here and under a plainer licence, and Esmond found it much better by ear. The engine sits behind a small interface, so another can replace it.
 - **A speaker button on each saved answer** reads it, and becomes a stop button while it plays. It is absent while the voice is not ready. Only one answer reads at a time, and reading stops when the answer leaves the screen.
 - **A spoken question gets a spoken answer**, once the answer is complete, not sentence by sentence while it is written, so answers are never read halfway and then rewritten. A setting turns this off. A question counts as spoken when it was dictated into the box, until the box is emptied.
 - **Dictating stops the reading**, so the voice never talks over the person or into the microphone.

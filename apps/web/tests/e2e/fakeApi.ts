@@ -213,8 +213,11 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     }
     if (pathname === "/settings/chat-model") {
       const model = req.postDataJSON().model;
-      if (model && !api.status.choices.some((c) => c.ref === model))
-        return json({ detail: "unknown provider" }, 422);
+      const owner = model?.slice(0, model.indexOf(":"));
+      const known = api.status.choices.some(
+        (c) => c.ref === model || (c.agent && c.ref.startsWith(`${owner}:`)),
+      );
+      if (model && !known) return json({ detail: "unknown provider" }, 422);
       api.status.chat_model = model;
       return json(api.status);
     }
@@ -247,6 +250,15 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           api.status.chat_model = null;
       };
       const id = pathname.split("/")[3];
+      if (pathname.endsWith("/models"))
+        return json({
+          agent: id,
+          current: "opencode/free",
+          options: [
+            { value: "opencode/free", name: "OpenCode / Free" },
+            { value: "ollama/qwen3vl:latest", name: "Ollama / Qwen3 VL" },
+          ],
+        });
       if (id === "check") {
         const command: string = req.postDataJSON().command;
         if (command.startsWith("missing"))

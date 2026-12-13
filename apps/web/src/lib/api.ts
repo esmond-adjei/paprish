@@ -2,6 +2,7 @@ import type { DocModel } from "@/types/docmodel";
 import type {
   AgentFound,
   AgentIn,
+  AgentModels,
   AgentsOut,
   Annotation,
   AnnotationIn,
@@ -141,6 +142,10 @@ export const api = {
   setChatModel: (model: string | null) =>
     call<AppStatus>("/settings/chat-model", json("PUT", { model })),
   agents: () => call<AgentsOut>("/settings/agents"),
+  agentModels: (id: string, fresh = false) =>
+    call<AgentModels>(
+      `/settings/agents/${encodeURIComponent(id)}/models${fresh ? "?fresh=true" : ""}`,
+    ),
   checkAgent: (command: string) =>
     call<AgentFound>("/settings/agents/check", json("POST", { command })),
   saveAgent: (id: string | null, body: AgentIn) =>

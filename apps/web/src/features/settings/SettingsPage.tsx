@@ -6,7 +6,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { api, explain } from "@/lib/api";
 import { type Density, useDensity } from "@/stores/density";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
-import type { AppStatus } from "@/types/library";
+import type { AppStatus, ModelChoice } from "@/types/library";
 import { Agents } from "./Agents";
 import { tokens } from "./format";
 import { Providers } from "./Providers";
@@ -294,7 +294,11 @@ function Answerers({
   model: string | null;
   onPick: (ref: string | null) => void;
 }) {
-  const listed = model === null || status.choices.some((c) => c.ref === model);
+  const owner = model?.slice(0, model.indexOf(":"));
+  // An agent's own model is chosen in the chat; here it counts as that agent.
+  const agentModel = (c: ModelChoice) =>
+    Boolean(c.agent) && c.ref !== model && c.ref.startsWith(`${owner}:`);
+  const listed = model === null || status.choices.some((c) => c.ref === model || agentModel(c));
   return (
     <>
       <div
@@ -316,14 +320,15 @@ function Answerers({
             key={c.ref}
             group="chat-model"
             label={c.name}
-            note={noteFor(c)}
-            checked={c.ref === model}
+            note={agentModel(c) && model ? model.slice(model.indexOf(":") + 1) : noteFor(c)}
+            checked={c.ref === model || agentModel(c)}
             onPick={() => onPick(c.ref)}
           />
         ))}
       </div>
       <p className="mt-2.5 text-caption text-muted">
-        Used in the paper chat and for questions across the library.
+        Used in the paper chat and for questions across the library. Choose an agent's own models
+        from the model menu under the question box.
       </p>
     </>
   );

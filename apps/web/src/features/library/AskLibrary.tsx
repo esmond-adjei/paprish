@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
 import { CopyButton } from "@/components/CopyButton";
 import { MathText } from "@/components/MathText";
+import { ModelPicker } from "@/components/ModelPicker";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
@@ -206,6 +207,9 @@ export function AskLibrary({
               className="m-1.5 bg-accent! text-on-accent! hover:bg-accent-hover!"
             />
           )}
+        </div>
+        <div className="mt-1 flex">
+          <ModelPicker />
         </div>
       </form>
     </section>

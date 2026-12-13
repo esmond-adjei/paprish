@@ -1,0 +1,275 @@
+"use client";
+
+import { Check, ChevronDown, RotateCw } from "lucide-react";
+import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
+import { IconButton } from "@/components/ui/IconButton";
+import { Spinner } from "@/components/ui/Loading";
+import { api, explain } from "@/lib/api";
+import type { AgentModels, AppStatus, ModelChoice } from "@/types/library";
+
+type Listed = AgentModels | { error: string } | "loading";
+
+const provider = (ref: string) => ref.slice(0, ref.indexOf(":"));
+const modelOf = (ref: string) => ref.slice(ref.indexOf(":") + 1);
+
+/** Every model that can answer: the map model, local and connected ones, and each agent's own. */
+export function ModelPicker() {
+  const raw = useId();
+  const id = `models-${raw.replace(/[^a-zA-Z0-9]/g, "")}`;
+  const anchor = { "--anchor": `--${id}` } as CSSProperties;
+  const pop = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<AppStatus | null>(null);
+  const [agents, setAgents] = useState<Record<string, Listed>>({});
+  const [query, setQuery] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.status().then(setStatus, () => {});
+  }, []);
+
+  const listAgent = useCallback((aid: string, fresh = false) => {
+    setAgents((a) => ({ ...a, [aid]: "loading" }));
+    api.agentModels(aid, fresh).then(
+      (m) => setAgents((a) => ({ ...a, [aid]: m })),
+      (e) => setAgents((a) => ({ ...a, [aid]: { error: explain(e) } })),
+    );
+  }, []);
+
+  const opened = () => {
+    search.current?.focus();
+    api.status().then(
+      (s) => {
+        setStatus(s);
+        for (const c of s.choices)
+          if (c.agent && !agents[provider(c.ref)]) listAgent(provider(c.ref));
+      },
+      () => {},
+    );
+  };
+
+  const pick = async (ref: string | null) => {
+    setProblem(null);
+    try {
+      setStatus(await api.setChatModel(ref));
+      pop.current?.hidePopover();
+    } catch (e) {
+      setProblem(explain(e));
+    }
+  };
+
+  const current = status?.chat_model ?? null;
+  const agentLabel = (aid: string) =>
+    status?.choices.find((c) => c.agent && provider(c.ref) === aid)?.name ?? aid;
+  const agentModelName = (aid: string, value: string | null | undefined) => {
+    const listed = agents[aid];
+    const found =
+      listed && typeof listed === "object" && "options" in listed
+        ? listed.options.find((o) => o.value === value)
+        : undefined;
+    return found?.name ?? value ?? null;
+  };
+  const nameOf = (ref: string | null): string => {
+    if (!status) return "Model";
+    if (ref === null) {
+      const map = status.choices.find((c) => c.ref === status.model);
+      return map?.name ?? modelOf(status.model);
+    }
+    const choice = status.choices.find((c) => c.ref === ref);
+    if (choice) return choice.name;
+    const aid = provider(ref);
+    const agent = status.choices.find((c) => c.agent && provider(c.ref) === aid);
+    return agent ? `${agent.name} · ${agentModelName(aid, modelOf(ref))}` : modelOf(ref);
+  };
+
+  const q = query.trim().toLowerCase();
+  const hit = (...texts: (string | null | undefined)[]) =>
+    !q || texts.some((t) => t?.toLowerCase().includes(q));
+
+  const groups = new Map<string, ModelChoice[]>();
+  for (const c of status?.choices ?? []) {
+    if (c.agent || !hit(c.name, c.provider)) continue;
+    groups.set(c.provider, [...(groups.get(c.provider) ?? []), c]);
+  }
+  const agentChoices = (status?.choices ?? []).filter((c) => c.agent);
+
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget={id}
+        aria-haspopup="dialog"
+        aria-label={`Model that answers: ${nameOf(current)}`}
+        className="tooltip-anchor flex h-control-sm max-w-full min-w-0 items-center gap-1 px-1.5 text-caption text-muted hover:bg-hover hover:text-ink"
+        style={anchor}
+      >
+        <span className="truncate">{nameOf(current)}</span>
+        <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+      </button>
+      <div
+        ref={pop}
+        id={id}
+        popover="auto"
+        role="dialog"
+        aria-label="Model that answers"
+        data-align="start"
+        style={anchor}
+        className="anchored w-80 border border-line-strong bg-surface"
+        onToggle={(e) => {
+          if ((e.nativeEvent as ToggleEvent).newState === "open") opened();
+          else {
+            setQuery("");
+            setProblem(null);
+          }
+        }}
+      >
+        {/* Layout lives inside: a display class on the popover itself would keep it shown when closed. */}
+        <div className="flex max-h-[min(28rem,70vh)] flex-col">
+          <input
+            ref={search}
+            type="search"
+            value={query}
+            aria-label="Find a model"
+            placeholder="Find a model"
+            className="h-control shrink-0 border-b border-line bg-transparent px-3 text-ui text-ink outline-none placeholder:text-muted"
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {problem && (
+            <p role="alert" className="shrink-0 px-3 py-2 text-caption text-ink">
+              {problem}
+            </p>
+          )}
+          <div className="overflow-y-auto py-1">
+            {!status ? (
+              <Spinner className="m-3" />
+            ) : (
+              <>
+                {hit("The model that builds maps", nameOf(null)) && (
+                  <Row
+                    label="The model that builds maps"
+                    note={nameOf(null)}
+                    on={current === null}
+                    onPick={() => void pick(null)}
+                  />
+                )}
+                {[...groups].map(([name, list]) => (
+                  <Group key={name} title={name === "local" ? "Local" : name}>
+                    {list.map((c) => (
+                      <Row
+                        key={c.ref}
+                        label={c.name}
+                        on={c.ref === current}
+                        onPick={() => void pick(c.ref)}
+                      />
+                    ))}
+                  </Group>
+                ))}
+                {agentChoices.map((c) => {
+                  const aid = provider(c.ref);
+                  const listed = agents[aid];
+                  const models =
+                    listed && typeof listed === "object" && "options" in listed ? listed : null;
+                  const shown = models?.options.filter((o) => hit(o.name, o.value, c.name)) ?? [];
+                  const ownNote = models?.current ? agentModelName(aid, models.current) : null;
+                  if (q && !hit(c.name) && shown.length === 0) return null;
+                  return (
+                    <Group
+                      key={c.ref}
+                      title={agentLabel(aid)}
+                      action={
+                        <IconButton
+                          icon={RotateCw}
+                          size="sm"
+                          label={`List ${c.name}'s models again`}
+                          disabled={listed === "loading"}
+                          onClick={() => listAgent(aid, true)}
+                        />
+                      }
+                    >
+                      <Row
+                        label="Its own default"
+                        note={ownNote}
+                        on={current === c.ref}
+                        onPick={() => void pick(c.ref)}
+                      />
+                      {listed === "loading" && (
+                        <p className="flex items-center gap-2 px-3 py-1.5 text-caption text-muted">
+                          <Spinner className="size-3.5" /> Asking {c.name} for its models
+                        </p>
+                      )}
+                      {listed && typeof listed === "object" && "error" in listed && (
+                        <p className="px-3 py-1.5 text-caption text-muted">{listed.error}</p>
+                      )}
+                      {shown.map((o) => {
+                        const ref = `${aid}:${o.value}`;
+                        return (
+                          <Row
+                            key={ref}
+                            label={o.name}
+                            on={current === ref}
+                            onPick={() => void pick(ref)}
+                          />
+                        );
+                      })}
+                    </Group>
+                  );
+                })}
+              </>
+            )}
+          </div>
+          <p className="shrink-0 border-t border-line px-3 py-2 text-caption text-muted">
+            Used in every paper chat and for questions across the library. An agent answers through
+            its own account, which may cost money there.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Group({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-label={title} className="mt-1 border-t border-line pt-1 first:mt-0">
+      <div className="flex min-h-control-sm items-center pr-1 pl-3">
+        <span className="eyebrow flex-1 truncate">{title}</span>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Row({
+  label,
+  note,
+  on,
+  onPick,
+}: {
+  label: string;
+  note?: string | null;
+  on: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={on || undefined}
+      className="flex min-h-control w-full items-center gap-2 px-3 py-1 text-left text-ui text-ink hover:bg-hover"
+      onClick={onPick}
+    >
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate">{label}</span>
+        {note && <span className="truncate text-caption text-muted">{note}</span>}
+      </span>
+      {on && <Check className="size-4 shrink-0 text-accent" strokeWidth={2} aria-hidden />}
+    </button>
+  );
+}

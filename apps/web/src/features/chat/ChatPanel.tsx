@@ -2,6 +2,7 @@
 
 import { ArrowUp, Square, SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { ModelPicker } from "@/components/ModelPicker";
 import { PanelEmpty } from "@/components/PanelEmpty";
 import { useTabActive } from "@/components/TabActions";
 import { Button } from "@/components/ui/Button";
@@ -410,6 +411,9 @@ export function ChatPanel({
                 className="m-1.5 bg-accent! text-on-accent! hover:bg-accent-hover!"
               />
             )}
+          </div>
+          <div className="mt-1 flex">
+            <ModelPicker />
           </div>
         </div>
       </form>

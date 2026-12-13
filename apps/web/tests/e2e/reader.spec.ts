@@ -373,6 +373,42 @@ test.describe("asking about the paper", () => {
     expect(api.chats).toEqual([]);
   });
 
+  test("one menu under the question offers local, own-key and agent models", async ({ page }) => {
+    api.status.choices.push(
+      { ref: "openai:gpt-6", name: "GPT-6", provider: "OpenAI", local: false },
+      { ref: "opencode:agent", name: "OpenCode", provider: "Agent", local: true, agent: true },
+    );
+    api.agents = [
+      { id: "opencode", preset: "opencode", label: "OpenCode", command: "opencode acp" },
+    ];
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+
+    await chat(page).getByRole("button", { name: "Model that answers: small" }).click();
+    const menu = page.getByRole("dialog", { name: "Model that answers" });
+    await expect(menu.getByRole("searchbox", { name: "Find a model" })).toBeFocused();
+    await expect(menu.getByRole("region", { name: "Local" }).getByRole("button")).toHaveText([
+      "small",
+      "large",
+    ]);
+    await expect(menu.getByRole("region", { name: "OpenAI" })).toContainText("GPT-6");
+    const agent = menu.getByRole("region", { name: "OpenCode" });
+    await expect(agent.getByRole("button", { name: /^Its own default/ })).toContainText(
+      "OpenCode / Free",
+    );
+    await agent.getByRole("button", { name: "Ollama / Qwen3 VL" }).click();
+    await expect(menu).toBeHidden();
+    expect(api.status.chat_model).toBe("opencode:ollama/qwen3vl:latest");
+    const button = chat(page).getByRole("button", { name: /^Model that answers/ });
+    await expect(button).toHaveText("OpenCode · Ollama / Qwen3 VL");
+
+    await button.click();
+    await menu.getByRole("searchbox", { name: "Find a model" }).fill("gpt");
+    await expect(menu.getByRole("region")).toHaveCount(1);
+    await menu.getByRole("button", { name: "GPT-6" }).click();
+    expect(api.status.chat_model).toBe("openai:gpt-6");
+    await expect(button).toHaveText("GPT-6");
+  });
+
   test("an answer's actions show only while it is pointed at or focused", async ({ page }) => {
     await page.getByRole("button", { name: "Ask about the paper" }).click();
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");

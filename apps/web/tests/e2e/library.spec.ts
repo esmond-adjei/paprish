@@ -370,3 +370,20 @@ test("a library question the model fails on says why", async ({ page }) => {
     page.getByRole("region", { name: "Ask the library" }).getByRole("alert"),
   ).toContainText("No paper in the library mentions those words");
 });
+
+test("the details pane closes from its own button and opens again from the list", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/");
+  const details = page.locator('aside[aria-label="Paper details"]');
+  await rows(page).first().click();
+  await expect(details.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+
+  await details.getByRole("button", { name: "Close details" }).click();
+  await expect(details).toBeEmpty();
+  await expect(details.locator("xpath=ancestor::div[@inert]")).toHaveCount(1);
+
+  await rows(page).first().click();
+  await expect(details.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+});

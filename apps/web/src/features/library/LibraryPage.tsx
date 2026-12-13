@@ -473,7 +473,13 @@ export function LibraryPage() {
         ) : (
           <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
             {paper && (
-              <ItemPane key={paper.id} paper={paper} actions={actions} onOpen={() => open(paper)} />
+              <ItemPane
+                key={paper.id}
+                paper={paper}
+                actions={actions}
+                onOpen={() => open(paper)}
+                onClose={() => setSelected(null)}
+              />
             )}
           </aside>
         )}

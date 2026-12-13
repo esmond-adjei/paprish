@@ -10,6 +10,7 @@ import {
   Network,
   RefreshCw,
   Sparkles,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/Menu";
@@ -85,10 +86,12 @@ export function ItemPane({
   paper,
   actions,
   onOpen,
+  onClose,
 }: {
   paper: PaperRecord;
   actions: PaperActions;
   onOpen: () => void;
+  onClose: () => void;
 }) {
   const [open, setOpen] = useState<Record<Key, boolean>>({
     map: true,
@@ -310,21 +313,23 @@ export function ItemPane({
           </div>
         </div>
       </div>
-      <Toolbar
-        label="Jump to a section"
-        orientation="vertical"
-        className="w-11 shrink-0 items-center border-l border-line py-2"
-      >
-        {RAIL.filter(([key]) => key !== "abstract" || paper.abstract).map(([key, label, icon]) => (
-          <IconButton
-            key={key}
-            icon={icon}
-            label={label}
-            tooltipSide="right"
-            onClick={() => jump(key)}
-          />
-        ))}
-      </Toolbar>
+      <div className="flex w-11 shrink-0 flex-col items-center border-l border-line py-2">
+        <IconButton icon={X} label="Close details" onClick={onClose} />
+        <hr className="my-2 w-5 border-line" />
+        <Toolbar label="Jump to a section" orientation="vertical" className="items-center">
+          {RAIL.filter(([key]) => key !== "abstract" || paper.abstract).map(
+            ([key, label, icon]) => (
+              <IconButton
+                key={key}
+                icon={icon}
+                label={label}
+                tooltipSide="right"
+                onClick={() => jump(key)}
+              />
+            ),
+          )}
+        </Toolbar>
+      </div>
     </div>
   );
 }

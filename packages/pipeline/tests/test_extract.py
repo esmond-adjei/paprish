@@ -68,13 +68,21 @@ async def test_survives_a_bad_plan_and_failed_passes() -> None:
         "merges": [],
         "gist": {"label": "Gist", "summary": "", "sentence_ids": ["s9999"]},
     }
-    graph = await _extract(**(answers | {"ReferencesOut": LLMError("no"), "VerifyOut": LLMError("no")}))
+    graph = await _extract(**(answers | {"VerifyOut": LLMError("no")}))
     assert {"Sorts 40,000 items in 2.5 s", "Uses twice the memory"} <= {n.label for n in graph.nodes}
     assert all(
         n.verification.status == VerificationStatus.UNVERIFIED
         for n in graph.nodes
         if not n.synthetic and n.type != NodeType.PRIOR_WORK
     )
+
+
+async def test_cited_works_are_judged_by_rules_when_the_model_fails() -> None:
+    graph = await _extract(ReferencesOut=LLMError("no"))
+    prior = [n for n in graph.nodes if n.type == NodeType.PRIOR_WORK and not n.synthetic]
+    assert [(n.label, n.summary) for n in prior] == [
+        ("Fast sorts", "Background the paper cites. Cited once, in the introduction.")
+    ]
 
 
 async def test_nothing_extracted_is_an_error() -> None:

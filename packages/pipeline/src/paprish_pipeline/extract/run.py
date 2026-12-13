@@ -15,6 +15,7 @@ from paprish_pipeline.extract.render import Part, render_document, split_parts
 from paprish_pipeline.extract.spans import Spans
 from paprish_pipeline.jobs import Report
 from paprish_pipeline.prompts import prompt
+from paprish_pipeline.rules.references import judge_references
 
 log = structlog.get_logger()
 
@@ -143,16 +144,25 @@ class Extraction:
             contexts = " ; ".join(f"[{sid}] {self.spans.by_id[sid].text[:220]}" for sid in cited[bid][:2])
             lines.append(f"{bid} | {bib.label or ''} | {_bib_line(bib)} | cited in: {contexts}")
         topics = "\n".join(f"{n.id} | {n.label}" for n in builder.nodes.values() if not n.synthetic)
+        quoted = {
+            n.id: (f"{n.label} {n.summary or ''}", {sid for sp in n.spans for sid in sp.sentence_ids})
+            for n in builder.nodes.values()
+            if not n.synthetic
+        }
+        rules = {j.bib_id: j for j in judge_references(self.doc, quoted)}
         try:
             out = await self._ask(
                 Stage.REFERENCES,
                 prompt("references").format(references="\n".join(lines), topics=topics),
                 ReferencesOut,
             )
+            judged = [j for j in out.references if j.bib_id in bibs]
         except LLMError as exc:
-            log.warning("references pass failed", error=str(exc))
-            return
-        judged = [j for j in out.references if j.bib_id in bibs]
+            log.warning("references pass failed, judging them by rules", error=str(exc))
+            judged = [j for j in rules.values() if j.bib_id in bibs]
+        for j in judged:
+            if (j.relates_to not in builder.nodes) and j.bib_id in rules:
+                j.relates_to = rules[j.bib_id].relates_to
         # Works the paper builds on, departs from or compares against matter more to a reader than background.
         keep = [j for j in judged if j.importance >= 0.25]
         keep.sort(key=lambda j: (j.role == "background", -j.importance))

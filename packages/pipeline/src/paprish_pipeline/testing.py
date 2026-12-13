@@ -51,6 +51,7 @@ def small_doc() -> DocModel:
 def text_doc(sections: list[tuple[str, list[str]]], bibliography: list[dict[str, Any]] | None = None) -> DocModel:
     """A document from (heading, sentences) pairs, where '3.1 Title' sets the level; '[n]' cites b<n-1>."""
     sentences: list[dict[str, Any]] = []
+    citations: list[dict[str, Any]] = []
     heads = []
     for k, (heading, texts) in enumerate(sections):
         n, _, rest = heading.partition(" ")
@@ -59,7 +60,11 @@ def text_doc(sections: list[tuple[str, list[str]]], bibliography: list[dict[str,
         ids = []
         for text in texts:
             sid = f"s{len(sentences) + 1:04d}"
-            cited = [f"b{int(x) - 1}" for group in re.findall(r"\[([\d, ]+)\]", text) for x in group.split(",")]
+            cited = []
+            for m in re.finditer(r"\[([\d, ]+)\]", text):
+                for x in m.group(1).split(","):
+                    cited.append(f"b{int(x) - 1}")
+                    citations.append({"bib_id": cited[-1], "text": m.group(0), "sentence_id": sid})
             sentences.append(
                 {"id": sid, "text": text, "page": 1, "section": title, "section_id": f"h{k}", "bib_ids": cited}
             )
@@ -67,7 +72,7 @@ def text_doc(sections: list[tuple[str, list[str]]], bibliography: list[dict[str,
         level = n.count(".") + 1 if numbered else 1
         heads.append({"id": f"h{k}", "title": title, "level": level, "page": 1, "sentence_ids": ids})
     base = small_doc().model_dump()
-    base.update(sentences=sentences, sections=heads, bibliography=bibliography or [], citations=[], figures=[])
+    base.update(sentences=sentences, sections=heads, bibliography=bibliography or [], citations=citations, figures=[])
     return DocModel.model_validate(base)
 
 

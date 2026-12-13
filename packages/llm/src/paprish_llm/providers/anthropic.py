@@ -1,4 +1,3 @@
-import os
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -47,7 +46,7 @@ class AnthropicProvider:
 
     def __init__(self, name: str, config: ProviderConfig, client: AsyncAnthropic | None = None) -> None:
         self.name = name
-        key = os.environ.get(config.api_key_env) if config.api_key_env else None
+        key = config.key()
         self._client = client or AsyncAnthropic(api_key=key, base_url=config.base_url)
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:

@@ -1,3 +1,4 @@
+from paprish_llm.catalog import PRESETS, ModelInfo, Preset, list_models
 from paprish_llm.config import LLMSettings, ProviderConfig, StageConfig
 from paprish_llm.selector import ModelSelector, ProviderInfo
 from paprish_llm.types import (
@@ -18,6 +19,7 @@ from paprish_llm.types import (
 )
 
 __all__ = [
+    "PRESETS",
     "ChatRequest",
     "ChatTurn",
     "Effort",
@@ -26,8 +28,10 @@ __all__ = [
     "LLMResult",
     "LLMSettings",
     "LLMTruncatedError",
+    "ModelInfo",
     "ModelRef",
     "ModelSelector",
+    "Preset",
     "Provider",
     "ProviderConfig",
     "ProviderInfo",
@@ -37,4 +41,5 @@ __all__ = [
     "StructuredRequest",
     "Thought",
     "Usage",
+    "list_models",
 ]

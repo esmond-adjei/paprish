@@ -1,4 +1,3 @@
-import os
 from collections.abc import AsyncIterator
 from typing import Any, Literal, cast
 
@@ -55,7 +54,7 @@ class OpenAICompatibleProvider:
     def __init__(self, name: str, config: ProviderConfig, client: AsyncOpenAI | None = None) -> None:
         self.name = name
         self._reasoning = config.reasoning_effort
-        key = os.environ.get(config.api_key_env) if config.api_key_env else None
+        key = config.key()
         # Local servers ignore the key, but the SDK refuses to start without one.
         self._client = client or AsyncOpenAI(
             api_key=key or "unused", base_url=config.base_url, timeout=config.timeout or NOT_GIVEN

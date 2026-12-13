@@ -8,6 +8,7 @@ dependencies = [
   "pydantic-settings>=2.16",
   "anthropic>=2.20",
   "openai>=3.66",
+  "httpx2>=2.18",
 ]
 
 [build-system]

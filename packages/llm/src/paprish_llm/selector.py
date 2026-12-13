@@ -1,4 +1,3 @@
-import os
 from dataclasses import dataclass
 
 from paprish_llm.config import LLMSettings, ProviderConfig
@@ -52,7 +51,7 @@ class ModelSelector:
                 name=name,
                 kind=cfg.kind,
                 base_url=cfg.base_url,
-                configured=cfg.api_key_env is None or bool(os.environ.get(cfg.api_key_env)),
+                configured=cfg.api_key_env is None or bool(cfg.key()),
             )
             for name, cfg in sorted(self.settings.providers.items())
         ]

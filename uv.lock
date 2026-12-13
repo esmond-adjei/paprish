@@ -690,6 +690,7 @@ version = "0.1.0"
 source = { editable = "packages/llm" }
 dependencies = [
     { name = "anthropic" },
+    { name = "httpx2" },
     { name = "openai" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -698,6 +699,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=2.20" },
+    { name = "httpx2", specifier = ">=2.18" },
     { name = "openai", specifier = ">=3.66" },
     { name = "pydantic", specifier = ">=2.14" },
     { name = "pydantic-settings", specifier = ">=2.16" },

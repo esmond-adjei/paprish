@@ -1,6 +1,7 @@
+import os
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from paprish_llm.types import Effort, ModelRef, Stage
@@ -12,10 +13,16 @@ class ProviderConfig(BaseModel):
     kind: ProviderKind
     base_url: str | None = None
     api_key_env: str | None = Field(default=None, description="Name of the env var holding the key, never the key")
+    api_key: SecretStr | None = Field(default=None, description="A key entered in Settings; wins over api_key_env")
     reasoning_effort: bool = Field(default=False, description="Send effort as OpenAI reasoning_effort")
     timeout: float | None = Field(
         default=None, description="Seconds to wait for one request; the SDK's default if unset"
     )
+
+    def key(self) -> str | None:
+        if self.api_key:
+            return self.api_key.get_secret_value()
+        return os.environ.get(self.api_key_env) if self.api_key_env else None
 
 
 class StageConfig(BaseModel):

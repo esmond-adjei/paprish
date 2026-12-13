@@ -45,7 +45,7 @@ for line in sys.stdin:
                 "id": msg["id"],
                 "result": {
                     "protocolVersion": 1,
-                    "agentCapabilities": {},
+                    "agentCapabilities": {"promptCapabilities": {"image": True}} if mode == "eyes" else {},
                     "agentInfo": {"name": "fake-agent", "title": "Fake Agent", "version": "1.2.3"},
                     "authMethods": [],
                 },
@@ -73,6 +73,8 @@ for line in sys.stdin:
     elif method == "session/prompt":
         text = msg["params"]["prompt"][0]["text"]
         note("prompt:" + json.dumps(text))
+        if mode == "eyes":
+            note("images:" + json.dumps([b["mimeType"] for b in msg["params"]["prompt"][1:]]))
         if mode == "hang":
             continue
         if mode == "late-auth":

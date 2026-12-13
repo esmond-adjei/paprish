@@ -24,6 +24,7 @@ from paprish_llm.types import (
     StageSpec,
     StructuredRequest,
     Thought,
+    image_parts,
 )
 
 log = structlog.get_logger()
@@ -312,12 +313,18 @@ class AcpProvider:
         sid: str | None = None
         finished = False
         try:
-            conn, _ = await _open(self.argv, self.label, cwd)
+            conn, init = await _open(self.argv, self.label, cwd)
+            pictures = request.turns[-1].images if request.turns else ()
+            if pictures and not init.get("agentCapabilities", {}).get("promptCapabilities", {}).get("image"):
+                raise LLMError(f"{self.label} cannot be shown pictures. Choose a model that can in Settings.")
             session = await _new_session(conn, self.label, cwd)
             sid = str(session["sessionId"])
             if spec.ref.model != OWN_MODEL:
                 await self._use_model(conn, sid, session, spec.ref.model)
-            prompt = [{"type": "text", "text": render(request)}]
+            prompt: list[dict[str, Any]] = [{"type": "text", "text": render(request)}]
+            for url in pictures:
+                media, data = image_parts(url)
+                prompt.append({"type": "image", "mimeType": media, "data": data})
             turn = asyncio.create_task(conn.request("session/prompt", {"sessionId": sid, "prompt": prompt}))
             while not (turn.done() and conn.updates.empty()):
                 getter = asyncio.ensure_future(conn.updates.get())

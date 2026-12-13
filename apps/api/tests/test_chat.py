@@ -190,3 +190,26 @@ def test_a_question_across_the_library_answers_from_matching_passages(client: Te
     sent = _events(client.post("/library/ask", json={"question": "items sorted"}).text)
     assert sent[-1]["kind"] == "error"
     assert "offline" in sent[-1]["text"]
+
+
+def test_a_picture_is_shown_to_the_model_but_never_saved(client: TestClient) -> None:
+    pid = add(client, build=False)
+    answers = _answers(client)
+    answers["chat"] = "It plots speed [s0005]."
+    picture = "data:image/png;base64,iVBORw0KGgo="
+    body = {"question": "What does it show?", "context_kind": "picture", "context": "page 2", "image": picture}
+    sent = _events(client.post(f"/papers/{pid}/chat", json=body).text)
+    assert sent[-1]["kind"] == "answer"
+    asked = answers["chat_requests"][-1].turns[-1]
+    assert asked.images == (picture,)
+    assert "attached picture, cut from the paper (page 2)" in asked.content
+    assert "each symbol" in asked.content
+    saved = client.get(f"/papers/{pid}/chats/{sent[0]['message']['chat_id']}").json()
+    assert saved[0]["context"] == "page 2"
+    assert "base64" not in str(saved)
+
+
+def test_only_png_or_jpeg_pictures_are_taken(client: TestClient) -> None:
+    pid = add(client, build=False)
+    body = {"question": "Hi?", "context_kind": "picture", "image": "data:image/svg+xml;base64,PHN2Zz4="}
+    assert client.post(f"/papers/{pid}/chat", json=body).status_code == 422

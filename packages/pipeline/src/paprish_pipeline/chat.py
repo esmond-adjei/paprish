@@ -34,6 +34,12 @@ def clean(answer: str, doc: DocModel) -> str:
 
 
 def question_with_context(question: str, kind: str | None, text: str | None) -> str:
+    if kind == "picture":
+        where = f" ({text.strip()})" if text else ""
+        return (
+            f"The reader asks about the attached picture, cut from the paper{where}. If it shows an equation, "
+            f"say what it computes, then what each symbol means, using the paper's own definitions.\n\n{question}"
+        )
     if not text:
         return question
     what = "map topic they are looking at" if kind == "topic" else "passage they selected"
@@ -41,11 +47,11 @@ def question_with_context(question: str, kind: str | None, text: str | None) -> 
 
 
 def ask(
-    doc: DocModel, history: list[ChatTurn], question: str, selector: ModelSelector
+    doc: DocModel, history: list[ChatTurn], question: str, selector: ModelSelector, image: str | None = None
 ) -> tuple[str, AsyncIterator[str | Thought]]:
     """The model that will answer, and its answer as it is written."""
     provider, spec = selector.for_stage(Stage.CHAT)
     system = prompt("chat")
-    turns = [*history[-HISTORY:], ChatTurn("user", question)]
+    turns = [*history[-HISTORY:], ChatTurn("user", question, (image,) if image else ())]
     request = ChatRequest(turns=turns, document=render_document(doc), system=system)
     return str(spec.ref), provider.chat(request, spec)

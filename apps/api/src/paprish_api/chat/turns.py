@@ -74,7 +74,7 @@ class ChatTurns:
             ]
         question = await store.add(paper_id, chat_id, "user", body.question, context=body.context)
         prompt = chat.question_with_context(body.question, body.context_kind, body.context)
-        model, pieces = chat.ask(doc, history, prompt, self.selector())
+        model, pieces = chat.ask(doc, history, prompt, self.selector(), body.image)
         answer = await store.add(paper_id, chat_id, "assistant", "", status="writing", model=model)
         turn = Turn(question, answer)
         self.running[chat_id] = turn

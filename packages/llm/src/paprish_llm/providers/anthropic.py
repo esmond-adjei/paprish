@@ -15,6 +15,7 @@ from paprish_llm.types import (
     StructuredRequest,
     Thought,
     Usage,
+    image_parts,
 )
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -36,6 +37,9 @@ def build_chat(request: ChatRequest) -> list[dict[str, Any]]:
         content: list[dict[str, Any]] = []
         if i == 0 and request.document is not None:
             content.append({"type": "text", "text": request.document, "cache_control": {"type": "ephemeral"}})
+        for url in turn.images:
+            media, data = image_parts(url)
+            content.append({"type": "image", "source": {"type": "base64", "media_type": media, "data": data}})
         content.append({"type": "text", "text": turn.content})
         messages.append({"role": turn.role, "content": content})
     return messages

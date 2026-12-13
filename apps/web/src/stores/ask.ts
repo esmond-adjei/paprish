@@ -2,10 +2,12 @@ import { create } from "zustand";
 import type { Annotation } from "@/types/library";
 
 export interface ChatContext {
-  kind: "selection" | "topic";
+  kind: "selection" | "topic" | "picture";
   text: string;
   /** What the reader sees on the attached chip. */
   label: string;
+  /** A part of a page as a data URL, for a model that can see. */
+  image?: string;
 }
 
 interface AskState {

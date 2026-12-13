@@ -175,3 +175,19 @@ def test_only_the_local_server_waits_longer_than_the_sdk_default() -> None:
     providers = LLMSettings().providers
     assert providers["local"].timeout == 1800
     assert providers["openai"].timeout is None
+
+
+def test_a_picture_travels_with_its_question_in_each_provider_format() -> None:
+    from paprish_llm import ChatRequest, ChatTurn
+    from paprish_llm.providers import anthropic, openai_compat
+
+    url = "data:image/jpeg;base64,/9j/4AAQ"
+    request = ChatRequest(document="paper", turns=[ChatTurn("user", "What is this?", (url,))])
+    last = openai_compat.build_chat(request)[-1]
+    assert last["content"] == [
+        {"type": "text", "text": "What is this?"},
+        {"type": "image_url", "image_url": {"url": url}},
+    ]
+    blocks = anthropic.build_chat(request)[0]["content"]
+    assert blocks[1] == {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AAQ"}}
+    assert blocks[-1] == {"type": "text", "text": "What is this?"}

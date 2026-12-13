@@ -336,8 +336,14 @@ class ChatMessage(Strict):
 class ChatAsk(Strict):
     question: str = Field(min_length=1, max_length=4000)
     chat_id: str | None = Field(default=None, description="Leave out to start a new conversation")
-    context_kind: Literal["selection", "topic"] | None = None
+    context_kind: Literal["selection", "topic", "picture"] | None = None
     context: str | None = Field(default=None, max_length=8000)
+    image: str | None = Field(
+        default=None,
+        max_length=8_000_000,
+        pattern=r"^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$",
+        description="A part of a page the reader cut out, for a model that can see; never saved",
+    )
 
 
 class ChatEvent(Strict):

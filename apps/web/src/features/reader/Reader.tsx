@@ -9,6 +9,7 @@ import {
   Minus,
   MoveHorizontal,
   Plus,
+  ScanSearch,
   Search,
   Square,
   SunMoon,
@@ -39,6 +40,7 @@ import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
 import type { Annotation, AnnotationPatch, BBox, PaperRecord, Term } from "@/types/library";
 import { CitationCard, NoteCard, SelectionBar, TermCard, TopicCard } from "./Cards";
+import { Cutter } from "./Cutter";
 import { inside } from "./geometry";
 import {
   type Colour,
@@ -124,6 +126,8 @@ export function Reader({
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [mainOnly, setMainOnly] = useState(() => read(MAIN_KEY) === "1");
   const [showMarks, setShowMarks] = useState(() => read(MARKS_KEY) !== "0");
+  const [cutting, setCutting] = useState(false);
+  const stopCutting = useCallback(() => setCutting(false), []);
   const [notes, setNotes] = useState<Annotation[]>([]);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [openNote, setOpenNote] = useState<{ id: string; at: Point } | null>(null);
@@ -530,6 +534,14 @@ export function Reader({
             onClick={() => (listening ? useVoice.getState().stop() : listen())}
           />
         )}
+        {doc && (
+          <IconButton
+            icon={ScanSearch}
+            label="Ask about a figure or equation"
+            pressed={cutting}
+            onClick={() => setCutting(!cutting)}
+          />
+        )}
         <IconButton
           icon={Highlighter}
           label="Show highlights"
@@ -698,6 +710,21 @@ export function Reader({
           >
             <div className="pdfViewer" />
           </div>
+          {cutting && view && (
+            <Cutter
+              scroller={container}
+              onCancel={stopCutting}
+              onCut={(image, page) => {
+                setCutting(false);
+                useAsk.getState().request({
+                  kind: "picture",
+                  text: `page ${page}`,
+                  label: `the part of page ${page} you cut out`,
+                  image,
+                });
+              }}
+            />
+          )}
           {!view &&
             (failure ? (
               <p className="absolute inset-0 grid place-items-center bg-page px-8 text-center text-ui text-muted">

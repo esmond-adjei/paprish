@@ -58,6 +58,14 @@ class StructuredRequest[T: BaseModel]:
 class ChatTurn:
     role: Literal["user", "assistant"]
     content: str
+    images: tuple[str, ...] = ()
+    """PNG or JPEG data URLs shown with the text."""
+
+
+def image_parts(url: str) -> tuple[str, str]:
+    """The media type and base64 data of a data URL."""
+    head, _, data = url.partition(",")
+    return head.removeprefix("data:").removesuffix(";base64"), data
 
 
 @dataclass(frozen=True)

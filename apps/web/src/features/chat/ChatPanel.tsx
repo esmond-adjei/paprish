@@ -215,6 +215,7 @@ export function ChatPanel({
             chat_id: openId.current,
             context_kind: about?.kind ?? null,
             context: about?.text ?? null,
+            image: about?.image ?? null,
           },
           (e) => {
             if (e.kind === "question" && e.message) asked = e.message.id;
@@ -259,7 +260,8 @@ export function ChatPanel({
       void send(p.ask, p.context);
     } else {
       setContext(p.context);
-      input.current?.focus();
+      // After the dock has brought the panel forward, which moves focus itself.
+      requestAnimationFrame(() => input.current?.focus());
     }
   }, [pendingTick, doc, active]);
 
@@ -396,6 +398,14 @@ export function ChatPanel({
           )}
           {context && (
             <div className="mb-2 flex items-start gap-2 border-l-2 border-accent bg-surface py-1.5 pr-1 pl-2.5">
+              {context.image && (
+                // biome-ignore lint/performance/noImgElement: a data URL made in the browser, which next/image cannot optimise
+                <img
+                  src={context.image}
+                  alt=""
+                  className="max-h-16 max-w-24 shrink-0 rounded-xs border border-edge bg-white object-contain"
+                />
+              )}
               <p className="line-clamp-2 min-w-0 flex-1 text-caption text-body">
                 <span className="text-muted">
                   {context.kind === "topic" ? "About the topic: " : "About: "}

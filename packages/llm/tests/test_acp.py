@@ -149,3 +149,20 @@ async def test_the_agent_default_or_its_current_model_sets_nothing(tmp_path: Pat
 async def test_a_model_the_agent_no_longer_offers_is_named(tmp_path: Path) -> None:
     with pytest.raises(LLMError, match="no longer offers huge"):
         await collect(agent("ok", tmp_path / "j"), model="huge")
+
+
+PICTURE = "data:image/png;base64,iVBORw0KGgo="
+SEEN = ChatRequest(turns=[ChatTurn("user", "What does this show?", (PICTURE,))])
+
+
+async def test_a_picture_goes_to_an_agent_that_can_see_it(tmp_path: Path) -> None:
+    journal = tmp_path / "journal"
+    await collect(agent("eyes", journal), SEEN)
+    assert json.loads(journal.read_text().splitlines()[1].removeprefix("images:")) == ["image/png"]
+
+
+async def test_an_agent_that_cannot_see_says_so_before_it_is_asked(tmp_path: Path) -> None:
+    journal = tmp_path / "journal"
+    with pytest.raises(LLMError, match="cannot be shown pictures"):
+        await collect(agent("ok", journal), SEEN)
+    assert not journal.exists() or "prompt:" not in journal.read_text()

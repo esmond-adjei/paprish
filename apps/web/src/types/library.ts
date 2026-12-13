@@ -649,8 +649,12 @@ export interface ChatAsk {
    * Leave out to start a new conversation
    */
   chat_id?: string | null;
-  context_kind?: ("selection" | "topic") | null;
+  context_kind?: ("selection" | "topic" | "picture") | null;
   context?: string | null;
+  /**
+   * A part of a page the reader cut out, for a model that can see; never saved
+   */
+  image?: string | null;
 }
 /**
  * A piece of an answer: the text so far, then reasoning and text as written, then the saved message or an error.

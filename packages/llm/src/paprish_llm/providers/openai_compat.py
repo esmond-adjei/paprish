@@ -38,13 +38,18 @@ def build_messages(request: StructuredRequest[Any]) -> list[dict[str, str]]:
     return messages
 
 
-def build_chat(request: ChatRequest) -> list[dict[str, str]]:
-    messages = []
+def build_chat(request: ChatRequest) -> list[dict[str, Any]]:
+    messages: list[dict[str, Any]] = []
     if request.system:
         messages.append({"role": "system", "content": request.system})
     if request.document is not None:
         messages.append({"role": "user", "content": request.document})
-    messages.extend({"role": t.role, "content": t.content} for t in request.turns)
+    for t in request.turns:
+        if not t.images:
+            messages.append({"role": t.role, "content": t.content})
+            continue
+        pictures = [{"type": "image_url", "image_url": {"url": url}} for url in t.images]
+        messages.append({"role": t.role, "content": [{"type": "text", "text": t.content}, *pictures]})
     return messages
 
 

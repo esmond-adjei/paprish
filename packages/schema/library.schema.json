@@ -623,7 +623,8 @@
             {
               "enum": [
                 "selection",
-                "topic"
+                "topic",
+                "picture"
               ],
               "type": "string"
             },
@@ -646,6 +647,21 @@
           ],
           "default": null,
           "title": "Context"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "maxLength": 8000000,
+              "pattern": "^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A part of a page the reader cut out, for a model that can see; never saved",
+          "title": "Image"
         }
       },
       "required": [

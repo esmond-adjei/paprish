@@ -759,6 +759,44 @@ test.describe("asking about the paper", () => {
     await expect(chat(page).getByText("Plain words for the reader")).toBeVisible();
   });
 
+  test("a box dragged around part of a page asks about it as a picture", async ({ page }) => {
+    await page.getByRole("button", { name: "Ask about a figure or equation" }).click();
+    const r = await line(page, "Plain words").boundingBox();
+    if (!r) throw new Error("no such line");
+    await page.mouse.move(r.x - 4, r.y - 4);
+    await page.mouse.down();
+    await page.mouse.move(r.x + 120, r.y + r.height + 30, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.getByTestId("cutter")).toHaveCount(0);
+    await expect(chat(page).getByText("the part of page 1 you cut out")).toBeVisible();
+    const box = chat(page).getByRole("textbox", { name: "Your question" });
+    await expect(box).toBeFocused();
+    await box.fill("What does this say?");
+    await box.press("Enter");
+    await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
+    const asked = api.asked[0] as { context_kind: string; context: string; image: string };
+    expect(asked).toMatchObject({ context_kind: "picture", context: "page 1" });
+    expect(asked.image).toMatch(/^data:image\/png;base64,/);
+    // Large enough to hold the words, not a blank or whole-page grab.
+    const size = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return [img.width, img.height];
+    }, asked.image);
+    const [width = 0, height = 0] = size;
+    expect(width).toBeGreaterThan(100);
+    expect(height).toBeGreaterThan(20);
+    expect(height).toBeLessThan(width);
+  });
+
+  test("Escape puts the cutting tool away", async ({ page }) => {
+    await page.getByRole("button", { name: "Ask about a figure or equation" }).click();
+    await expect(page.getByTestId("cutter")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("cutter")).toHaveCount(0);
+  });
+
   test("a failed answer says why and gives the question back", async ({ page }) => {
     api.reply = { error: "The model could not answer: offline" };
     await page.getByRole("button", { name: "Ask about the paper" }).click();

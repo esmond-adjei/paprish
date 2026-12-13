@@ -56,7 +56,7 @@ export function Cite({
         aria-label={`Source ${cite}, page ${source.page}`}
         aria-describedby={at ? id : undefined}
         aria-disabled={!onOpen}
-        className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center border border-accent px-1 align-[2px] font-sans text-[11px] leading-none text-accent hover:bg-accent-pale aria-disabled:cursor-default"
+        className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-pale px-1.5 align-[2px] font-sans text-[11px] leading-none text-accent hover:bg-accent hover:text-on-accent aria-disabled:cursor-default"
         onClick={() => onOpen?.()}
         onPointerEnter={() => later(show, SHOW_MS)}
         onPointerLeave={() => later(hide, HIDE_MS)}

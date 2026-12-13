@@ -656,7 +656,7 @@ export function Reader({
           edge="right"
           open={sidebar}
         >
-          <aside className="h-full min-h-0" aria-label="Reader panel">
+          <aside className={`thumbs-${theme} h-full min-h-0`} aria-label="Reader panel">
             <Sidebar
               tab={tab}
               pdf={view?.doc ?? null}

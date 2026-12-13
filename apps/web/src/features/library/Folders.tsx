@@ -135,7 +135,7 @@ export function Folders({
     const Icon = icon;
     return (
       <div
-        className={`group flex items-center ${over === key ? "bg-selected outline-2 -outline-offset-2 outline-accent" : ""}`}
+        className={`group flex items-center rounded-sm ${over === key ? "bg-selected outline-2 -outline-offset-2 outline-accent" : ""}`}
         style={{ paddingLeft: depth * 16 }}
         data-testid={key === ALL || key === UNFILED ? undefined : "folder"}
         {...drop(target, key)}
@@ -145,7 +145,7 @@ export function Folders({
           type="button"
           aria-current={selected === key ? "page" : undefined}
           onClick={() => onSelect(key)}
-          className="flex h-row min-w-0 flex-1 items-center gap-2 pl-1 text-left text-ui text-body group-hover:text-ink hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:text-accent"
+          className="flex h-row min-w-0 flex-1 items-center gap-2 rounded-sm pl-1.5 text-left text-ui text-body group-hover:text-ink hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:text-accent"
         >
           <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
           <span className="min-w-0 flex-1 truncate" title={name}>
@@ -229,7 +229,7 @@ export function Folders({
       aria-label="Folders"
       className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto py-2"
     >
-      <ul className="grid gap-px">
+      <ul className="grid gap-0.5 px-1.5">
         <li>{row(ALL, null, Library, "All papers", papers.length, 0)}</li>
         {folders.length > 0 && <li>{row(UNFILED, null, Inbox, "Library", count(UNFILED), 0)}</li>}
       </ul>
@@ -242,7 +242,7 @@ export function Folders({
           onClick={() => start({ kind: "new", parent: "" })}
         />
       </div>
-      <ul className="grid gap-px">{kids("").map((f) => branch(f, 0))}</ul>
+      <ul className="grid gap-0.5 px-1.5">{kids("").map((f) => branch(f, 0))}</ul>
       {problem && !ask && (
         <p role="alert" className="mt-2 px-gutter text-caption text-ink">
           {problem}

@@ -612,11 +612,13 @@ dialog.overlay[open]::backdrop {
   --page-bg-color: #1c1c1c;
 }
 
-.pdf-sepia .canvasWrapper canvas {
+.pdf-sepia .canvasWrapper canvas,
+.thumbs-sepia .page-thumb {
   filter: sepia(0.45) brightness(0.96);
 }
 
-.pdf-dark .canvasWrapper canvas {
+.pdf-dark .canvasWrapper canvas,
+.thumbs-dark .page-thumb {
   filter: invert(0.89) hue-rotate(180deg);
 }
 
@@ -629,7 +631,8 @@ dialog.overlay[open]::backdrop {
 .dockview-theme-paprish {
   --dv-group-view-background-color: var(--g1);
   --dv-tabs-and-actions-container-background-color: var(--g1);
-  --dv-tabs-and-actions-container-height: var(--control-lg);
+  /* Room above and below the header's buttons. */
+  --dv-tabs-and-actions-container-height: calc(var(--control) + 8px);
   --dv-tabs-and-actions-container-font-size: 13px;
   --dv-activegroup-visiblepanel-tab-background-color: var(--g1);
   --dv-activegroup-hiddenpanel-tab-background-color: var(--g2);
@@ -723,4 +726,17 @@ dialog.overlay[open]::backdrop {
 
 .dockview-theme-paprish .dv-tab:active {
   cursor: grabbing;
+}
+
+/* Several windows stacked in one place show as tabs; the open one stands out. */
+.dockview-theme-paprish .dv-tabs-and-actions-container:not(.dv-single-tab) .dv-tab {
+  height: var(--control);
+  margin: auto 2px;
+  border-radius: var(--radius-sm);
+}
+
+.dockview-theme-paprish .dv-tabs-and-actions-container:not(.dv-single-tab) .dv-tab.dv-active-tab {
+  background: var(--accent-pale);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--g11);
 }

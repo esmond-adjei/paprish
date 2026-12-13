@@ -3,7 +3,7 @@ import { sample } from "@/features/map/demo/sample";
 import { COLUMNS, layoutArgument } from "@/features/map/views/argument";
 import { layoutCitations } from "@/features/map/views/citations";
 import { closedAtDepth, layoutLayers } from "@/features/map/views/layers";
-import { LEVEL_NAMES, layoutStack, SOURCES } from "@/features/map/views/stack";
+import { LEVEL_NAMES, layoutStack } from "@/features/map/views/stack";
 import { LIFT, type Placed } from "@/features/map/views/types";
 import { indexGraph } from "@/lib/graph";
 
@@ -20,7 +20,6 @@ describe("depth layers", () => {
     const { layout } = layoutLayers(index, {
       collapsed: new Set(),
       hideFailed: false,
-      quotes: false,
     });
     expect(layout.placed.size).toBe(sample.nodes.length);
     const rows = [...layout.placed.values()];
@@ -29,18 +28,13 @@ describe("depth layers", () => {
     expect(layout.elbow).toBe(true);
   });
 
-  it("opens to a depth and can add every source sentence", () => {
+  it("opens to a depth", () => {
     const closed = closedAtDepth(index, 1);
-    const top = layoutLayers(index, { collapsed: closed, hideFailed: false, quotes: false }).layout;
+    const top = layoutLayers(index, { collapsed: closed, hideFailed: false }).layout;
     expect([...top.placed.values()].every((p) => p.depth <= 1)).toBe(true);
     expect([...top.placed.values()].some((p) => p.hiddenChildren > 0)).toBe(true);
-    const all = layoutLayers(index, {
-      collapsed: new Set(),
-      hideFailed: false,
-      quotes: true,
-    }).layout;
-    const quoted = sample.nodes.filter((n) => n.spans?.length).length;
-    expect(all.notes).toHaveLength(quoted);
+    const all = layoutLayers(index, { collapsed: new Set(), hideFailed: false }).layout;
+    expect(all.notes).toHaveLength(0);
     expect(noOverlaps(all.placed)).toBe(true);
   });
 });
@@ -96,18 +90,18 @@ describe("depth stack", () => {
   const { layout } = layoutStack(index, { hideFailed: false });
   const placed = [...layout.placed.values()];
 
-  it("puts each depth on its own floor, the main claim on top and source sentences at the bottom", () => {
+  it("puts each depth on its own floor, the main claim on top and no source sentences", () => {
     expect(layout.placed.size).toBe(sample.nodes.length);
     for (const p of placed) expect(p.z).toBe(-p.depth * LIFT.stack);
     const deepest = Math.max(...placed.map((p) => p.depth));
     const floors = layout.planes ?? [];
-    expect(floors).toHaveLength(deepest + 2);
+    expect(floors).toHaveLength(deepest + 1);
     expect(floors[0]?.z).toBeCloseTo(0);
-    expect(floors.at(-1)?.z).toBe(-(deepest + 1) * LIFT.stack);
+    expect(floors.at(-1)?.z).toBe(-deepest * LIFT.stack);
     const labels = layout.notes.filter((n) => n.key.startsWith("floor:")).map((n) => n.text);
     expect(labels[0]).toBe(LEVEL_NAMES[0]);
-    expect(labels.at(-1)).toBe(SOURCES);
-    expect(layout.notes.filter((n) => n.key.startsWith("source:")).length).toBeGreaterThan(20);
+    expect(labels).not.toContain("Source sentences");
+    expect(layout.notes.filter((n) => n.key.startsWith("source:"))).toHaveLength(0);
   });
 
   it("links every child one floor below its parent, and no two topics on a floor overlap", () => {

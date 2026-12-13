@@ -14,7 +14,6 @@ import {
   Quote,
   Scale,
   SquareStack,
-  TextQuote,
 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { ToggleButton } from "@/components/ui/ToggleButton";
@@ -34,9 +33,8 @@ const VIEW_ICON: Record<ViewId, LucideIcon> = {
 };
 
 const DEPTHS = [
-  { label: "Main points", icon: List, depth: 1, quotes: false },
-  { label: "Details", icon: ListTree, depth: Number.POSITIVE_INFINITY, quotes: false },
-  { label: "Sources", icon: TextQuote, depth: Number.POSITIVE_INFINITY, quotes: true },
+  { label: "Main points", icon: List, depth: 1 },
+  { label: "Details", icon: ListTree, depth: Number.POSITIVE_INFINITY },
 ];
 
 /** Switches between the ways of drawing the paper and into 3D; the layers view adds how deep to open. */
@@ -55,7 +53,6 @@ export function ViewBar({
 }) {
   const map = useMapStore();
   const view = useMap((s) => s.view);
-  const quotes = useMap((s) => s.quotes);
   const threeD = useMap((s) => s.threeD);
   const collapsed = useMap((s) => s.collapsed);
   const primary = useMap((s) => s.selected.at(-1) ?? null);
@@ -63,8 +60,7 @@ export function ViewBar({
   const panel = useMap((s) => s.panel);
   const missing = primary && layout?.view === view && !layout.placed.has(primary);
   const allOpen = collapsed.size === 0;
-  const depth =
-    quotes && allOpen ? 2 : allOpen ? 1 : sameSet(collapsed, closedAtDepth(index, 1)) ? 0 : -1;
+  const depth = allOpen ? 1 : sameSet(collapsed, closedAtDepth(index, 1)) ? 0 : -1;
 
   return (
     <div className="pointer-events-auto flex flex-wrap items-center gap-2">
@@ -121,7 +117,6 @@ export function ViewBar({
                 store.resetCollapsed(
                   Number.isFinite(d.depth) ? closedAtDepth(index, d.depth) : new Set(),
                 );
-                store.setQuotes(d.quotes);
               }}
             >
               {d.label}

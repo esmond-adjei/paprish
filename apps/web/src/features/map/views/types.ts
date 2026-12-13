@@ -39,7 +39,7 @@ export interface Placed {
   z?: number;
 }
 
-/** Text drawn on the page rather than in a topic: column headings, lane names, quotes. */
+/** Text drawn on the page rather than in a topic: column headings and lane names. */
 export interface Note {
   key: string;
   text: string;

@@ -1,4 +1,3 @@
-import { wrapLines } from "@/features/map/canvas/engine/text";
 import type { GraphIndex } from "@/lib/graph";
 import { layersChildren } from "./layers";
 import { measureNode, roleOf } from "./mind/style";
@@ -8,9 +7,7 @@ const GAP_X = 28;
 const GAP_Y = 22;
 const MARGIN = 60;
 const ASPECT = 1.7;
-const QUOTE = { size: 13, lineHeight: 1.4, width: 300, lines: 4 };
 export const LEVEL_NAMES = ["Main claim", "Main points", "Details", "Finer details"];
-export const SOURCES = "Source sentences";
 
 interface Cell {
   w: number;
@@ -39,7 +36,7 @@ function grid(cells: Cell[]): { x: number; y: number }[] {
   });
 }
 
-/** One floor per depth: the gist on top, each level below, source sentences at the bottom. */
+/** One floor per depth: the gist on top, each level below. */
 export function layoutStack(index: GraphIndex, opts: { hideFailed: boolean }): Laid {
   const pivot = index.graph.root_id;
   const levels: string[][] = [];
@@ -127,39 +124,6 @@ export function layoutStack(index: GraphIndex, opts: { hideFailed: boolean }): L
       [...placed.values()].filter((p) => p.depth === depth),
     );
   });
-
-  const quoted = levels.flat().flatMap((id) => {
-    const span = index.byId.get(id)?.spans?.[0];
-    if (!span) return [];
-    const text = wrapLines(
-      `“${span.quote}” p. ${span.page}`,
-      "serif",
-      QUOTE.size,
-      QUOTE.width,
-      QUOTE.lines,
-    );
-    return [{ id, text, w: QUOTE.width, h: text.length * QUOTE.size * QUOTE.lineHeight }];
-  });
-  if (quoted.length) {
-    const z = -levels.length * LIFT.stack;
-    const at = grid(quoted);
-    const boxes = quoted.map((q, i) => ({ x: at[i]?.x ?? 0, y: at[i]?.y ?? 0, w: q.w, h: q.h }));
-    quoted.forEach((q, i) => {
-      notes.push({
-        key: `source:${q.id}`,
-        text: q.text.join("\n"),
-        x: boxes[i]?.x ?? 0,
-        y: boxes[i]?.y ?? 0,
-        size: QUOTE.size,
-        lineHeight: QUOTE.lineHeight,
-        font: "serif",
-        tone: "ink",
-        anchorX: "left",
-        z,
-      });
-    });
-    floor("sources", SOURCES, z, boxes);
-  }
 
   const width = Math.max(0, ...planes.map((p) => p.w));
   const height = Math.max(0, ...planes.map((p) => p.h));

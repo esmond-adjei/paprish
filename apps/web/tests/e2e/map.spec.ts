@@ -360,7 +360,7 @@ test.describe("other views", () => {
     await expect.poll(async () => (await probe(page)).view).toBe("mind");
   });
 
-  test("layers open level by level, down to the source sentences", async ({ page }) => {
+  test("layers open level by level", async ({ page }) => {
     await views(page).getByRole("button", { name: "Layers" }).click();
     await expect(page.getByRole("button", { name: "Main points" })).toHaveAttribute(
       "aria-pressed",
@@ -370,8 +370,7 @@ test.describe("other views", () => {
     await page.getByRole("button", { name: "Details", exact: true }).click();
     await expect.poll(async () => (await probe(page)).placed).toBeGreaterThan(top);
     expect((await probe(page)).notes).toBe(0);
-    await page.getByRole("button", { name: "Sources" }).click();
-    await expect.poll(async () => (await probe(page)).notes).toBeGreaterThan(20);
+    await expect(page.getByRole("button", { name: "Sources" })).toHaveCount(0);
     await page.getByRole("button", { name: "Main points" }).click();
     await expect.poll(async () => (await probe(page)).collapsed).toContain("p0");
     expect((await probe(page)).placed).toBe(top);

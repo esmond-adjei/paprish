@@ -33,8 +33,7 @@ const ABOUT: Record<ViewId, string> = {
     "Read left to right: the question, the methods, the evidence they give, the claims it backs, the thesis.",
   citations:
     "The work this paper draws on, by theme and year, under the paper's own contributions.",
-  stack:
-    "Each level of the paper on its own floor: the main claim on top, source sentences at the bottom. Scroll to dive down.",
+  stack: "Each level of the paper on its own floor, the main claim on top. Scroll to dive down.",
 };
 
 function count(index: GraphIndex, id: string): number {

@@ -120,7 +120,6 @@ export function MapPane({
   const [outlineWidth, setOutlineWidth] = useStoredWidth("map.outline", 320);
   const primary = useMap(primarySelection);
   const view = useMap((s) => s.view);
-  const quotes = useMap((s) => s.quotes);
   const threeD = useMap((s) => s.threeD);
   const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(
     () => measured.get(index) ?? null,
@@ -129,11 +128,11 @@ export function MapPane({
   // The other views lay out in linear time on the main thread, where text can be measured exactly.
   const other = useMemo((): Laid | null => {
     if (!sizes || !ready || view === "mind") return null;
-    if (view === "layers") return layoutLayers(index, { collapsed, hideFailed, quotes });
+    if (view === "layers") return layoutLayers(index, { collapsed, hideFailed });
     if (view === "argument") return layoutArgument(index, { hideFailed });
     if (view === "stack") return layoutStack(index, { hideFailed });
     return layoutCitations(index, { hideFailed });
-  }, [view, index, collapsed, hideFailed, quotes, sizes, ready]);
+  }, [view, index, collapsed, hideFailed, sizes, ready]);
   const layout = view === "mind" ? mind : (other?.layout ?? null);
   const lines = view === "mind" ? sizes : (other?.lines ?? null);
   const api = useRef<MapApi | null>(null);

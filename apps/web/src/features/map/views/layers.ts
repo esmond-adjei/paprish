@@ -1,17 +1,13 @@
-import { wrapLines } from "@/features/map/canvas/engine/text";
 import { type GraphIndex, isFailed } from "@/lib/graph";
 import { measureNode, type Role, roleOf } from "./mind/style";
 import { bounds, type Laid, LIFT, type Note, type Placed } from "./types";
 
 const INDENT = 34;
 const GAP: Record<Role, number> = { central: 18, main: 10, sub: 6 };
-const QUOTE = { size: 13, lineHeight: 1.45, width: 520, lines: 4 };
 
 export interface LayersOptions {
   collapsed: ReadonlySet<string>;
   hideFailed: boolean;
-  /** Show each topic's source sentence under it: the deepest layer. */
-  quotes: boolean;
 }
 
 /** The whole contains tree, prior work included. */
@@ -22,7 +18,7 @@ export function layersChildren(index: GraphIndex, id: string, hideFailed: boolea
   });
 }
 
-/** The tree as an indented list from the gist down, ending at the source sentences. */
+/** The tree as an indented list from the gist down. */
 export function layoutLayers(index: GraphIndex, opts: LayersOptions): Laid {
   const pivot = index.graph.root_id;
   const placed = new Map<string, Placed>();
@@ -58,29 +54,6 @@ export function layoutLayers(index: GraphIndex, opts: LayersOptions): Laid {
     });
     lines.set(id, { lines: box.lines });
     y += box.h;
-    const span = n.spans?.[0];
-    if (opts.quotes && span) {
-      const wrapped = wrapLines(
-        `“${span.quote}” p. ${span.page}`,
-        "serif",
-        QUOTE.size,
-        QUOTE.width,
-        QUOTE.lines,
-      );
-      notes.push({
-        key: `quote:${id}`,
-        text: wrapped.join("\n"),
-        x: x + 6,
-        y: y + 6,
-        size: QUOTE.size,
-        lineHeight: QUOTE.lineHeight,
-        font: "serif",
-        tone: "muted",
-        anchorX: "left",
-        z: -depth * LIFT.layers,
-      });
-      y += 6 + wrapped.length * QUOTE.size * QUOTE.lineHeight + 4;
-    }
     y += GAP[role];
     if (closed) return;
     for (const k of kids) {

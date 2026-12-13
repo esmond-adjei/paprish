@@ -339,6 +339,13 @@ test.describe("asking about the paper", () => {
     const answer = chat(page).getByTestId("answer");
     await expect(answer).toContainText("It sorts quickly");
     await expect(answer).toContainText("local:small");
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await answer.hover();
+    await answer.getByRole("button", { name: "Copy answer" }).click();
+    await expect(answer.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      "It sorts quickly (p. 2).",
+    );
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
     await answer.getByRole("button", { name: "Source 1, page 2" }).click();
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");

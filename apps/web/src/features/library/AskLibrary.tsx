@@ -3,6 +3,7 @@
 import { ArrowUp, Square, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
+import { CopyButton } from "@/components/CopyButton";
 import { MathText } from "@/components/MathText";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
@@ -29,6 +30,22 @@ function pieces(answer: LibraryAnswer): (string | { n: number; c: LibraryCitatio
   }
   out.push(answer.content.slice(at));
   return out;
+}
+
+/** The answer as plain text: numbered citations, then the sentences they point to. */
+function plain(answer: LibraryAnswer): string {
+  const cited = new Map<number, LibraryCitation>();
+  const body = pieces(answer)
+    .map((p) => {
+      if (typeof p === "string") return p;
+      cited.set(p.n, p.c);
+      return ` [${p.n}]`;
+    })
+    .join("")
+    .trim();
+  if (!cited.size) return body;
+  const sources = [...cited].map(([n, c]) => `[${n}] ${c.title}, p. ${c.page}`);
+  return `${body}\n\nSources\n${sources.join("\n")}`;
 }
 
 export function AskLibrary({
@@ -133,10 +150,13 @@ export function AskLibrary({
         {busy && written && !answer && <Dots className="mt-3 text-muted" />}
         {answer && (
           <div className="mt-4 text-caption text-muted">
-            <p>
-              From {answer.papers} {answer.papers === 1 ? "paper" : "papers"} that matched, by{" "}
-              {answer.model}.
-            </p>
+            <div className="flex items-center gap-2">
+              <CopyButton label="Copy answer" className="-ml-1" text={() => plain(answer)} />
+              <p>
+                From {answer.papers} {answer.papers === 1 ? "paper" : "papers"} that matched, by{" "}
+                {answer.model}.
+              </p>
+            </div>
             {papers.length > 0 && (
               <ul className="mt-2 grid gap-1">
                 {papers.map((c) => (

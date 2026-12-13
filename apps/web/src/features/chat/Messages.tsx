@@ -3,6 +3,7 @@
 import { ChevronRight, Highlighter, NotebookPen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
+import { CopyButton } from "@/components/CopyButton";
 import { MathText } from "@/components/MathText";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots } from "@/components/ui/Loading";
@@ -160,14 +161,13 @@ export function Answer({
           {saved.length === 0 && <span>No sentence of the paper cited.</span>}
           {/* Actions stay out of the way until the answer is pointed at or focused. */}
           <div className="flex min-w-0 flex-1 items-center gap-2 opacity-0 transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100">
+            <CopyButton
+              label="Copy answer"
+              className="-ml-1"
+              text={() => noteText(text, sources)}
+            />
             {first && !kept && (
-              <IconButton
-                icon={NotebookPen}
-                size="sm"
-                label="Keep as note"
-                className="-ml-1"
-                onClick={keep}
-              />
+              <IconButton icon={NotebookPen} size="sm" label="Keep as note" onClick={keep} />
             )}
             {cited.length > 0 && !marked && (
               <IconButton
@@ -178,7 +178,6 @@ export function Answer({
                     ? "Highlight the cited sentence"
                     : `Highlight the ${cited.length} cited sentences`
                 }
-                className={first && !kept ? "" : "-ml-1"}
                 onClick={highlight}
               />
             )}

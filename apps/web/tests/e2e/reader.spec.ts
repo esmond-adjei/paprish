@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import type { Term } from "@/types/library";
 import { type FakeApi, fakeApi, paper } from "./fakeApi";
 import { openDetails, probe } from "./helpers";
 
@@ -656,4 +657,34 @@ test("the library stays as it was behind a paper tab", async ({ page }) => {
   await page.getByRole("tab", { name: "Library" }).click();
   await expect(page.getByRole("searchbox", { name: "Find a paper" })).toHaveValue("Second");
   await expect(page).toHaveTitle("Paprish");
+});
+
+test("the paper's own terms show at once and the model's join them while the map builds", async ({
+  page,
+}) => {
+  const building = { stage: "extracting" as const, percent: 40, message: "Read 2 of 5 parts" };
+  const api = await fakeApi(page, [
+    paper({ graph_version: null, status: "extracting", job_id: "j", progress: building }),
+  ]);
+  const own: Term = {
+    term: "Sorting",
+    forms: ["sorting"],
+    meaning: "Sorting is slow in practice.",
+    sentence_id: "s1",
+  };
+  api.glossary = { model: "rules", terms: [own] };
+  await page.goto("/p/p1");
+  await page.getByRole("button", { name: "Terms" }).click();
+  await expect(page.getByText("Sorting is slow in practice.")).toBeVisible();
+
+  const added: Term = {
+    term: "Memory",
+    forms: ["memory"],
+    meaning: "Space a program uses.",
+    sentence_id: null,
+  };
+  api.glossary = { model: "rules + local:small", terms: [own, added] };
+  for (const p of api.papers)
+    p.progress = { stage: "verifying", percent: 88, message: "Checking every point" };
+  await expect(page.getByText("Space a program uses.")).toBeVisible({ timeout: 15000 });
 });

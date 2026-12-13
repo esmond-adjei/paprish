@@ -1,9 +1,18 @@
 "use client";
 
-import { BookA, Download, GalleryVertical, Highlighter, ListTree } from "lucide-react";
+import {
+  BookA,
+  ChevronRight,
+  Download,
+  GalleryVertical,
+  Highlighter,
+  ListTree,
+} from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
+import { MathText } from "@/components/MathText";
 import { Button } from "@/components/ui/Button";
+import { SearchField } from "@/components/ui/Field";
 import type { DocModel } from "@/types/docmodel";
 import type { Term } from "@/types/library";
 import { type Group, type Mark, OWN } from "./highlights";
@@ -172,10 +181,10 @@ function Terms({
         </Button>
       </div>
     );
-  const sorted = [...terms].sort((a, b) => a.term.localeCompare(b.term));
   return (
     <>
-      <label className="flex cursor-pointer items-center gap-2 border-b border-line p-3 text-caption text-body">
+      <TermList terms={terms} onTerm={onTerm} />
+      <label className="flex cursor-pointer items-center gap-2 border-t border-line p-3 text-caption text-body">
         <input
           type="checkbox"
           className="size-4 cursor-pointer accent-(--accent)"
@@ -184,21 +193,6 @@ function Terms({
         />
         Underline in the PDF
       </label>
-      <ul>
-        {sorted.map((t) => (
-          <li key={t.term} className="border-b border-line">
-            <button
-              type="button"
-              disabled={!t.sentence_id}
-              className="w-full px-3 py-2.5 text-left enabled:hover:bg-hover"
-              onClick={() => onTerm(t)}
-            >
-              <span className="block text-ui font-medium text-ink">{t.term}</span>
-              <span className="block text-caption text-body">{t.meaning}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
       <div className="p-3">
         <button
           type="button"
@@ -209,6 +203,67 @@ function Terms({
           {findingTerms ? "Finding the terms again" : "Find the terms again"}
         </button>
       </div>
+    </>
+  );
+}
+
+// "$\\epsilon$-greedy" sorts and matches as "epsilon-greedy".
+const plain = (s: string) => s.replace(/[$\\{}]/g, "").toLowerCase();
+
+/** Term names to search; a meaning shows only once its term is clicked. */
+function TermList({ terms, onTerm }: { terms: Term[]; onTerm: (term: Term) => void }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const q = query.trim().toLowerCase();
+  const shown = [...terms]
+    .sort((a, b) => plain(a.term).localeCompare(plain(b.term)))
+    .filter((t) => !q || plain(t.term).includes(q) || t.forms.some((f) => f.includes(q)));
+  return (
+    <>
+      <div className="sticky top-0 z-10 bg-page p-2">
+        <SearchField label="Find a term" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      {!shown.length && <p className="px-3 py-2 text-caption text-muted">No term matches.</p>}
+      <ul className="flex flex-col gap-px px-1.5 pb-2">
+        {shown.map((t) => {
+          const on = open === t.term;
+          return (
+            <li key={t.term}>
+              <button
+                type="button"
+                aria-expanded={on}
+                className="flex h-row w-full items-center gap-1.5 rounded-sm px-1.5 text-left text-ui text-ink hover:bg-hover aria-expanded:bg-surface"
+                onClick={() => setOpen(on ? null : t.term)}
+              >
+                <ChevronRight
+                  className={`size-3.5 shrink-0 text-icon transition-transform duration-150 ${on ? "rotate-90" : ""}`}
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+                <span className="truncate">
+                  <MathText text={t.term} />
+                </span>
+              </button>
+              {on && (
+                <div className="px-3 pt-1 pb-2.5 pl-7">
+                  <p className="text-caption text-body">
+                    <MathText text={t.meaning} />
+                  </p>
+                  {t.sentence_id && (
+                    <button
+                      type="button"
+                      className="mt-1.5 text-caption text-accent underline-offset-2 hover:underline"
+                      onClick={() => onTerm(t)}
+                    >
+                      Show in the PDF
+                    </button>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }
@@ -280,7 +335,7 @@ function Thumb({
       >
         <canvas
           ref={canvas}
-          className={`bg-white outline ${current ? "outline-2 outline-accent" : "outline-line-strong"}`}
+          className={`page-thumb rounded-xs bg-white outline ${current ? "outline-2 outline-accent" : "outline-line"}`}
           style={{ width: THUMB_W, minHeight: THUMB_W * 1.29 }}
         />
         {n}

@@ -243,8 +243,12 @@ export function TermCard({
       onPointerLeave={onLeave}
     >
       <div className="px-4 py-3">
-        <p className="text-ui font-medium text-ink">{term.term}</p>
-        <p className="mt-1 text-ui leading-snug text-body">{term.meaning}</p>
+        <p className="text-ui font-medium text-ink">
+          <MathText text={term.term} />
+        </p>
+        <p className="mt-1 text-ui leading-snug text-body">
+          <MathText text={term.meaning} />
+        </p>
         {page !== null && (
           <button
             type="button"

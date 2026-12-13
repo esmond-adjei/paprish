@@ -900,7 +900,10 @@ test("the paper's own terms show at once and the model's join them while the map
   api.glossary = { model: "rules", terms: [own] };
   await page.goto("/p/p1");
   await page.getByRole("button", { name: "Terms" }).click();
-  await expect(page.getByText("Sorting is slow in practice.")).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Reader panel" });
+  await expect(panel.getByText("Sorting is slow in practice.")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Sorting" }).click();
+  await expect(panel.getByText("Sorting is slow in practice.")).toBeVisible();
 
   const added: Term = {
     term: "Memory",
@@ -911,5 +914,9 @@ test("the paper's own terms show at once and the model's join them while the map
   api.glossary = { model: "rules + local:small", terms: [own, added] };
   for (const p of api.papers)
     p.progress = { stage: "verifying", percent: 88, message: "Checking every point" };
-  await expect(page.getByText("Space a program uses.")).toBeVisible({ timeout: 15000 });
+  await panel.getByRole("button", { name: "Memory" }).click({ timeout: 15000 });
+  await expect(panel.getByText("Space a program uses.")).toBeVisible();
+  await panel.getByLabel("Find a term").fill("sort");
+  await expect(panel.getByRole("button", { name: "Memory" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Sorting" })).toBeVisible();
 });

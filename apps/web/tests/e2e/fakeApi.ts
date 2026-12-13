@@ -601,5 +601,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     return json({ detail: "Not found" }, 404);
   };
   await page.route("http://localhost:8000/**", answer);
+  // A speech server running on this machine must not leak into tests; dictation tests route it themselves.
+  await page.route("**/localhost:8100/**", (route) => route.abort());
   return api;
 }

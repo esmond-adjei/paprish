@@ -75,7 +75,7 @@ class PaperResult(BaseModel):
     questions: int
     graph_accuracy: float
     text_accuracy: float
-    coverage: float
+    coverage: float | None = Field(description="None when the full text scored nothing, so there is no ratio")
     reviewed: int = 0
     golden_coverage: float | None = Field(default=None, description="Coverage over the questions a person reviewed")
     by_category: dict[str, float]

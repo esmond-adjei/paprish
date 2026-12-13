@@ -35,6 +35,8 @@ FOCUS: dict[Category, str] = {
 }
 PER_CATEGORY = 8
 GRADE_BATCH = 20
+# A local model sometimes returns one item where a list was asked for; asking again for the rest fixes it.
+ASK_AGAIN = 2
 NOT_STATED = "Not stated"
 
 
@@ -80,17 +82,16 @@ async def generate_questions(
         return kept
 
     async def batch(category: Category) -> list[Question]:
-        kept = await ask(category)
-        # A local model sometimes returns a thin batch; one more try is cheap next to a skewed question set.
-        if len(kept) * 2 < per_category:
-            kept += await ask(category)
+        unique: list[Question] = []
         seen: set[str] = set()
-        unique = []
-        for q in kept:
-            key = q.question.lower()
-            if key not in seen:
-                seen.add(key)
-                unique.append(q)
+        for _ in range(1 + ASK_AGAIN):
+            for q in await ask(category):
+                key = q.question.lower()
+                if key not in seen:
+                    seen.add(key)
+                    unique.append(q)
+            if len(unique) * 2 >= per_category:
+                break
         return unique[:per_category]
 
     batches = await asyncio.gather(*(batch(c) for c in CATEGORIES))
@@ -107,21 +108,30 @@ async def generate_questions(
 
 
 async def answer(selector: ModelSelector, material: str, questions: list[Question]) -> dict[str, str]:
-    listing = "\n".join(f"{q.id}: {q.question}" for q in questions)
-    out, _ = await _ask(selector, prompt("eval_answer").format(questions=listing), AnswersOut, material)
-    got = {a.id: a.answer.strip() for a in out.answers}
+    got: dict[str, str] = {}
+    for _ in range(1 + ASK_AGAIN):
+        missing = [q for q in questions if not got.get(q.id)]
+        if not missing:
+            break
+        listing = "\n".join(f"{q.id}: {q.question}" for q in missing)
+        out, _ = await _ask(selector, prompt("eval_answer").format(questions=listing), AnswersOut, material)
+        got |= {a.id: a.answer.strip() for a in out.answers if a.answer.strip()}
     return {q.id: got.get(q.id) or NOT_STATED for q in questions}
 
 
 async def grade(selector: ModelSelector, questions: list[Question], answers: dict[str, str]) -> dict[str, float]:
     scores: dict[str, float] = {}
     for start in range(0, len(questions), GRADE_BATCH):
-        chunk = questions[start : start + GRADE_BATCH]
-        items = "\n\n".join(
-            f"{q.id}\nQuestion: {q.question}\nReference: {q.answer}\nCandidate: {answers[q.id]}" for q in chunk
-        )
-        out, _ = await _ask(selector, prompt("eval_grade").format(items=items), GradesOut, None)
-        scores.update({g.id: round(g.score * 2) / 2 for g in out.grades})
+        for _ in range(1 + ASK_AGAIN):
+            chunk = [q for q in questions[start : start + GRADE_BATCH] if q.id not in scores]
+            if not chunk:
+                break
+            items = "\n\n".join(
+                f"{q.id}\nQuestion: {q.question}\nReference: {q.answer}\nCandidate: {answers[q.id]}" for q in chunk
+            )
+            out, _ = await _ask(selector, prompt("eval_grade").format(items=items), GradesOut, None)
+            asked = {q.id for q in chunk}
+            scores.update({g.id: round(g.score * 2) / 2 for g in out.grades if g.id in asked})
     # "Not stated" is never credit, whatever the grader says.
     return {
         q.id: 0.0 if answers[q.id].strip().rstrip(".").lower() == NOT_STATED.lower() else scores.get(q.id, 0.0)
@@ -170,7 +180,7 @@ async def evaluate_paper(
         questions=len(items),
         graph_accuracy=round(g / n, 3),
         text_accuracy=round(t / n, 3),
-        coverage=round(g / t, 3) if t else 0.0,
+        coverage=round(g / t, 3) if t else None,
         reviewed=len(golden),
         golden_coverage=round(sum(i.graph_score for i in golden) / golden_text, 3) if golden_text else None,
         by_category=by_category,

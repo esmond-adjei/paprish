@@ -106,3 +106,44 @@ async def test_coverage_is_map_accuracy_over_full_text_accuracy() -> None:
     assert result.coverage == 0.5
     assert result.by_category == {"numbers": 1.0, "limits": 0.0}
     assert (result.reviewed, result.golden_coverage) == (1, 1.0)
+
+
+async def test_answers_and_grades_the_model_left_out_are_asked_for_again() -> None:
+    graph = await _graph()
+    qs = [Question(id=f"q0{i}", category="numbers", question=f"Q{i}?", answer="A") for i in (1, 2, 3)]
+    qset = QuestionSet(
+        paper_id="p", title="Small Paper", model="fake", created_at=datetime(2026, 12, 12, tzinfo=UTC), questions=qs
+    )
+    answer_asks: list[str] = []
+    grade_asks: list[str] = []
+
+    def answers(request: StructuredRequest[Any]) -> dict[str, Any]:
+        answer_asks.append(request.instructions)
+        first = next(line.split(":")[0] for line in request.instructions.splitlines() if line.startswith("q0"))
+        return {"answers": [{"id": first, "answer": "A"}]}
+
+    def grades(request: StructuredRequest[Any]) -> dict[str, Any]:
+        grade_asks.append(request.instructions)
+        ids = [line for line in request.instructions.splitlines() if line.startswith("q0")]
+        return {"grades": [{"id": ids[0], "score": 1, "reason": "same"}, {"id": "q99", "score": 1, "reason": "stray"}]}
+
+    result = await evaluate_paper(
+        small_doc(), graph, qset, FakeSelector({"AnswersOut": answers, "GradesOut": grades}), "fake"
+    )
+    assert [i.text_answer for i in result.items] == ["A", "A", "A"]
+    assert [i.text_score for i in result.items] == [1, 1, 1]
+    assert len(answer_asks) == 6
+    # Map and text are answered side by side; once answered, a question is not asked again.
+    assert [sum(f"q0{i}:" in a for a in answer_asks) for i in (1, 2, 3)] == [2, 4, 6]
+    assert len(grade_asks) == 6
+
+
+async def test_coverage_is_not_a_number_when_the_full_text_scored_nothing() -> None:
+    graph = await _graph()
+    qs = [Question(id="q01", category="gist", question="Q?", answer="A")]
+    qset = QuestionSet(
+        paper_id="p", title="Small Paper", model="fake", created_at=datetime(2026, 12, 12, tzinfo=UTC), questions=qs
+    )
+    selector = FakeSelector({"AnswersOut": {"answers": []}, "GradesOut": {"grades": []}})
+    result = await evaluate_paper(small_doc(), graph, qset, selector, "fake")
+    assert (result.text_accuracy, result.graph_accuracy, result.coverage) == (0, 0, None)

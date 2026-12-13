@@ -28,6 +28,10 @@ def _pct(x: float) -> str:
     return f"{x * 100:.0f}%"
 
 
+def _ratio(x: float | None) -> str:
+    return "n/a" if x is None else f"{x:.2f}"
+
+
 def _pooled(results: list[PaperResult]) -> float | None:
     built = [r for r in results if r.graph_model != HAND_BUILT]
     g = sum(r.graph_accuracy * r.questions for r in built)
@@ -48,7 +52,7 @@ def drops(results: list[PaperResult], previous: list[PaperResult]) -> list[str]:
     if now is not None and before is not None and now < before - DROP:
         out.append(f"Pipeline coverage fell from {before:.2f} to {now:.2f}.")
     for r, p in pairs:
-        if r.coverage < p.coverage - DROP:
+        if r.coverage is not None and p.coverage is not None and r.coverage < p.coverage - DROP:
             out.append(f"{r.title}: coverage fell from {p.coverage:.2f} to {r.coverage:.2f}.")
         if r.verified_share < p.verified_share - DROP:
             out.append(f"{r.title}: verified fell from {_pct(p.verified_share)} to {_pct(r.verified_share)}.")
@@ -94,7 +98,8 @@ def report_markdown(
     for r in results:
         lines.append(
             f"| {r.title} | {r.graph_model} | {r.questions} | {r.reviewed} | {_pct(r.graph_accuracy)}"
-            f" | {_pct(r.text_accuracy)} | {r.coverage:.2f} | {_pct(r.verified_share)} | {r.glance_words} | {r.nodes} |"
+            f" | {_pct(r.text_accuracy)} | {_ratio(r.coverage)} | {_pct(r.verified_share)}"
+            f" | {r.glance_words} | {r.nodes} |"
         )
     if skipped:
         lines += ["", "Not evaluated, the model failed:", *[f"- {x}" for x in skipped]]
@@ -165,7 +170,7 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> 
                 print(f"{p.title}: skipped, {e}", flush=True)
                 skipped.append(f"{p.title}: {e}")
                 continue
-            print(f"{p.title}: coverage {result.coverage:.2f}", flush=True)
+            print(f"{p.title}: coverage {_ratio(result.coverage)}", flush=True)
             results.append(result)
     finally:
         await pool.close()

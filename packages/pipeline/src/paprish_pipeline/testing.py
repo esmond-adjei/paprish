@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import sqlite3
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -45,6 +46,29 @@ PAGES = [PageInfo(n=1, width=612, height=792), PageInfo(n=2, width=612, height=7
 
 def small_doc() -> DocModel:
     return tei_to_docmodel(TEI, PAGES)
+
+
+def text_doc(sections: list[tuple[str, list[str]]], bibliography: list[dict[str, Any]] | None = None) -> DocModel:
+    """A document from (heading, sentences) pairs, where '3.1 Title' sets the level; '[n]' cites b<n-1>."""
+    sentences: list[dict[str, Any]] = []
+    heads = []
+    for k, (heading, texts) in enumerate(sections):
+        n, _, rest = heading.partition(" ")
+        numbered = n[:1].isdigit()
+        title = rest if numbered else heading
+        ids = []
+        for text in texts:
+            sid = f"s{len(sentences) + 1:04d}"
+            cited = [f"b{int(x) - 1}" for group in re.findall(r"\[([\d, ]+)\]", text) for x in group.split(",")]
+            sentences.append(
+                {"id": sid, "text": text, "page": 1, "section": title, "section_id": f"h{k}", "bib_ids": cited}
+            )
+            ids.append(sid)
+        level = n.count(".") + 1 if numbered else 1
+        heads.append({"id": f"h{k}", "title": title, "level": level, "page": 1, "sentence_ids": ids})
+    base = small_doc().model_dump()
+    base.update(sentences=sentences, sections=heads, bibliography=bibliography or [], citations=[], figures=[])
+    return DocModel.model_validate(base)
 
 
 def make_pdf(lines: list[str], title: str = "Tiny") -> bytes:

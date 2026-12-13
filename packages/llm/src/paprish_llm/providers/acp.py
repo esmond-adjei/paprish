@@ -214,6 +214,11 @@ class AcpProvider:
         self.argv = list(config.command)
         self.label = config.label or name
 
+    def _signin(self, e: AcpError) -> LLMError:
+        if e.code == AUTH_REQUIRED or str(e).lower().startswith("authentication required"):
+            return LLMError(f"{self.label} needs you to sign in. Run it once in a terminal, log in, then ask again.")
+        return e
+
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
         raise LLMError(f"{self.label} is an agent: it answers questions, but a model builds maps")
 
@@ -229,11 +234,7 @@ class AcpProvider:
                     conn.request("session/new", {"cwd": cwd, "mcpServers": []}), START_SECONDS
                 )
             except AcpError as e:
-                if e.code == AUTH_REQUIRED:
-                    raise LLMError(
-                        f"{self.label} needs you to sign in. Run it once in a terminal, log in, then ask again."
-                    ) from e
-                raise
+                raise self._signin(e) from e
             sid = str(session["sessionId"])
             prompt = [{"type": "text", "text": render(request)}]
             turn = asyncio.create_task(conn.request("session/prompt", {"sessionId": sid, "prompt": prompt}))
@@ -257,7 +258,11 @@ class AcpProvider:
                     yield Thought(f"\n{update.get('title') or 'Using a tool'}\n")
                 elif kind == "paprish_declined":
                     yield Thought(f"\nPaprish declined: {update['title']}\n")
-            result = await turn
+            try:
+                result = await turn
+            except AcpError as e:
+                # Some agents open a session and only ask for a login when their model is first called.
+                raise self._signin(e) from e
             finished = True
             stop = (result or {}).get("stopReason")
             if stop == "refusal":

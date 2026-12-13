@@ -51,9 +51,10 @@ def test_the_prompt_carries_the_document_the_conversation_and_the_question() -> 
     assert text.endswith("Answer this:\n\nHow fast?")
 
 
-async def test_an_agent_that_wants_a_login_says_so(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ["auth", "late-auth"])
+async def test_an_agent_that_wants_a_login_says_so(mode: str, tmp_path: Path) -> None:
     with pytest.raises(LLMError, match="needs you to sign in"):
-        await collect(agent("auth", tmp_path / "j"))
+        await collect(agent(mode, tmp_path / "j"))
 
 
 async def test_a_refusal_is_reported_as_one(tmp_path: Path) -> None:

@@ -1,4 +1,4 @@
-"""A stand-in ACP agent for tests: argument one picks ok, auth, refuse, crash or hang; two is a log file."""
+"""A stand-in ACP agent for tests: argument one picks ok, auth, late-auth, refuse, crash or hang; two is a log file."""
 
 import json
 import sys
@@ -59,6 +59,9 @@ for line in sys.stdin:
         text = msg["params"]["prompt"][0]["text"]
         note("prompt:" + json.dumps(text))
         if mode == "hang":
+            continue
+        if mode == "late-auth":
+            send({"id": msg["id"], "error": {"code": -32000, "message": "Authentication required: provider"}})
             continue
         update("s1", sessionUpdate="agent_thought_chunk", content={"type": "text", "text": "Reading."})
         if mode == "refuse":

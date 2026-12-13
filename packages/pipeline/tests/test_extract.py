@@ -70,8 +70,10 @@ async def test_survives_a_bad_plan_and_failed_passes() -> None:
         "merges": [],
         "gist": {"label": "Gist", "summary": "", "sentence_ids": ["s9999"]},
     }
+    answers["SynthesisOut"]["branches"]["results"] = " "
     graph = await _extract(**(answers | {"VerifyOut": LLMError("no")}))
     assert {"Sorts 40,000 items in 2.5 s", "Uses twice the memory"} <= {n.label for n in graph.nodes}
+    assert next(n for n in graph.nodes if n.id == "r1").label == "Results"
     assert all(
         n.verification.status == VerificationStatus.UNVERIFIED
         for n in graph.nodes

@@ -36,6 +36,14 @@ BRANCH_NODE: dict[BranchKey, tuple[str, NodeType]] = {
     "limitations": ("l1", NodeType.LIMITATION),
     "definitions": ("k1", NodeType.DEFINITION),
 }
+# For a branch the model left unnamed, so one blank name does not fail the map.
+BRANCH_NAME: dict[BranchKey, str] = {
+    "claims": "Claims",
+    "method": "Method",
+    "results": "Results",
+    "limitations": "Limitations",
+    "definitions": "Definitions",
+}
 ID_PREFIX = {
     "question": "q",
     "claim": "c",
@@ -245,7 +253,7 @@ class GraphBuilder:
             self.nodes[gid] = Node(
                 id=gid,
                 type=gtype,
-                label=_clip(getattr(self.plan.branches, key)),
+                label=_clip(getattr(self.plan.branches, key)) or BRANCH_NAME[key],
                 importance=round(max(members), 2),
                 synthetic=True,
                 verification=Verification(status=VerificationStatus.NOT_APPLICABLE),

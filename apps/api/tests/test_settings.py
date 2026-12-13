@@ -182,5 +182,15 @@ def test_an_agent_connects_answers_questions_and_never_builds_maps(
     assert "Paprish declined: Read paper.md" in answer["thinking"]
     assert "How fast?" in (tmp_path / "journal").read_text()
 
+    assert client.get("/settings/agents/fake/models").json() == {
+        "agent": "fake",
+        "current": "small",
+        "options": [{"value": "small", "name": "Small"}, {"value": "large", "name": "Large"}],
+    }
+    assert client.get("/settings/agents/nobody/models").status_code == 404
+    assert client.put("/settings/chat-model", json={"model": "fake:large"}).json()["chat_model"] == "fake:large"
+    client.post(f"/papers/{pid}/chat", json={"question": "And the cost?"})
+    assert "session/set_config_option:large" in (tmp_path / "journal").read_text()
+
     assert client.delete("/settings/agents/fake").status_code == 204
     assert client.get("/status").json()["chat_model"] is None

@@ -30,6 +30,7 @@ export interface LibraryContract {
   agent_in: AgentIn;
   agent_check: AgentCheck;
   agent_found: AgentFound;
+  agent_models: AgentModels;
   provider_probe: ProviderProbe;
   provider_models: ProviderModels;
   connection_in: ConnectionIn;
@@ -406,7 +407,7 @@ export interface AgentPreset {
  */
 export interface AgentConnection {
   /**
-   * The provider part of the chat model name, as in id:agent
+   * The provider part of the chat model name, as in id:agent for its own default
    */
   id: string;
   preset: string;
@@ -436,6 +437,31 @@ export interface AgentCheck {
 export interface AgentFound {
   name: string;
   version?: string | null;
+}
+/**
+ * The models an agent offers through its own account, read from a session it opens and closes unused.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AgentModels".
+ */
+export interface AgentModels {
+  agent: string;
+  /**
+   * The agent's own default
+   */
+  current?: string | null;
+  options: AgentModelOption[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AgentModelOption".
+ */
+export interface AgentModelOption {
+  /**
+   * The model part of the chat model name, as in agent-id:value
+   */
+  value: string;
+  name: string;
 }
 /**
  * Asks a provider for its models, with a new key or the one stored for a connection.

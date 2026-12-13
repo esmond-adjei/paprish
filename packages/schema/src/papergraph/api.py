@@ -159,7 +159,7 @@ class AgentPreset(Strict):
 
 
 class AgentConnection(Strict):
-    id: str = Field(description="The provider part of the chat model name, as in id:agent")
+    id: str = Field(description="The provider part of the chat model name, as in id:agent for its own default")
     preset: str
     label: str
     command: str
@@ -183,6 +183,19 @@ class AgentCheck(Strict):
 class AgentFound(Strict):
     name: str
     version: str | None = None
+
+
+class AgentModelOption(Strict):
+    value: str = Field(description="The model part of the chat model name, as in agent-id:value")
+    name: str
+
+
+class AgentModels(Strict):
+    """The models an agent offers through its own account, read from a session it opens and closes unused."""
+
+    agent: str
+    current: str | None = Field(default=None, description="The agent's own default")
+    options: list[AgentModelOption]
 
 
 class ProviderPreset(Strict):
@@ -386,6 +399,7 @@ class LibraryContract(Strict):
     agent_in: AgentIn
     agent_check: AgentCheck
     agent_found: AgentFound
+    agent_models: AgentModels
     provider_probe: ProviderProbe
     provider_models: ProviderModels
     connection_in: ConnectionIn

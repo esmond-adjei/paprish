@@ -1,16 +1,21 @@
 """Connecting agent harnesses that speak the Agent Client Protocol, so they can answer questions."""
 
 import shlex
+import time
 
 from fastapi import APIRouter, HTTPException, Response, status
 
-from papergraph import AgentCheck, AgentFound, AgentIn, AgentPreset, AgentsOut
+from papergraph import AgentCheck, AgentFound, AgentIn, AgentModelOption, AgentModels, AgentPreset, AgentsOut
 from paprish_api.deps import Lib
 from paprish_api.papers.library import Library
 from paprish_api.settings.connections import Agent
-from paprish_llm import AGENTS, LLMError, check_agent
+from paprish_llm import AGENTS, LLMError, agent_models, check_agent
 
 router = APIRouter(prefix="/settings/agents", tags=["settings"])
+
+# Starting an agent takes seconds, and its list changes only when its own config does.
+MODELS_SECONDS = 600
+_models: dict[tuple[str, ...], tuple[float, AgentModels]] = {}
 
 
 def _argv(command: str) -> list[str]:
@@ -44,6 +49,28 @@ async def check(body: AgentCheck) -> AgentFound:
     except LLMError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
     return AgentFound(name=info.name, version=info.version)
+
+
+@router.get("/{aid}/models")
+async def models(library: Lib, aid: str, fresh: bool = False) -> AgentModels:
+    """Opens a session to read the agent's models and closes it unused, so no model runs."""
+    agent = library.stores.connections.agent(aid)
+    if not agent:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such agent")
+    key = tuple(agent.command)
+    if not fresh and (hit := _models.get(key)) and time.monotonic() - hit[0] < MODELS_SECONDS:
+        return hit[1]
+    try:
+        found = await agent_models(agent.command, agent.label)
+    except LLMError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+    out = AgentModels(
+        agent=aid,
+        current=found.current,
+        options=[AgentModelOption(value=m.value, name=m.name) for m in found.options],
+    )
+    _models[key] = (time.monotonic(), out)
+    return out
 
 
 async def _save(library: Library, aid: str | None, body: AgentIn) -> AgentsOut:

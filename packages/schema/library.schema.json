@@ -20,7 +20,7 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "description": "The provider part of the chat model name, as in id:agent",
+          "description": "The provider part of the chat model name, as in id:agent for its own default",
           "title": "Id",
           "type": "string"
         },
@@ -104,6 +104,62 @@
         "command"
       ],
       "title": "AgentIn",
+      "type": "object"
+    },
+    "AgentModelOption": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "description": "The model part of the chat model name, as in agent-id:value",
+          "title": "Value",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "name"
+      ],
+      "title": "AgentModelOption",
+      "type": "object"
+    },
+    "AgentModels": {
+      "additionalProperties": false,
+      "description": "The models an agent offers through its own account, read from a session it opens and closes unused.",
+      "properties": {
+        "agent": {
+          "title": "Agent",
+          "type": "string"
+        },
+        "current": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The agent's own default",
+          "title": "Current"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/AgentModelOption"
+          },
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "agent",
+        "options"
+      ],
+      "title": "AgentModels",
       "type": "object"
     },
     "AgentPreset": {
@@ -2044,6 +2100,9 @@
     "agent_found": {
       "$ref": "#/$defs/AgentFound"
     },
+    "agent_models": {
+      "$ref": "#/$defs/AgentModels"
+    },
     "provider_probe": {
       "$ref": "#/$defs/ProviderProbe"
     },
@@ -2114,6 +2173,7 @@
     "agent_in",
     "agent_check",
     "agent_found",
+    "agent_models",
     "provider_probe",
     "provider_models",
     "connection_in",

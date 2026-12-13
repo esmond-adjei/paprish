@@ -5,7 +5,7 @@ import type { ViewId, ViewLayout } from "@/features/map/views/types";
 
 export type Panel = "search" | "key" | null;
 
-const DETAILS_KEY = "paprish.map.details";
+export const DETAILS_KEY = "paprish.map.details";
 
 export interface MapState {
   graphKey: string | null;
@@ -62,7 +62,7 @@ export const createMapStore = (): MapStore =>
     hideFailed: true,
     allEdges: false,
     outlineOpen: false,
-    detailsOpen: typeof localStorage !== "undefined" && localStorage.getItem(DETAILS_KEY) === "1",
+    detailsOpen: false,
     panel: null,
     flyTick: 0,
     framing: null,

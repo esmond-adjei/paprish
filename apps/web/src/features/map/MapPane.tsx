@@ -11,6 +11,7 @@ import { type MapApi, MapApiContext } from "@/features/map/canvas/api";
 import { loadMeasureFonts } from "@/features/map/canvas/engine/fonts";
 import { buildScene } from "@/features/map/canvas/scene";
 import {
+  DETAILS_KEY,
   type MapStore,
   primarySelection,
   useMap,
@@ -187,6 +188,8 @@ export function MapPane({
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
     if (!bench && VIEWS.some((v) => v.id === saved)) map.getState().setView(saved as ViewId);
+    // Restored after the first render, which must match the server's.
+    if (localStorage.getItem(DETAILS_KEY) === "1") map.setState({ detailsOpen: true });
   }, [bench, map]);
 
   useEffect(() => {

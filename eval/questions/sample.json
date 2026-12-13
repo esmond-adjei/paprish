@@ -1,0 +1,500 @@
+{
+  "paper_id": "sample",
+  "title": "Attention Is All You Need",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-13T03:35:54.945423Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What architectural components does the Transformer eliminate, replacing them with attention alone?",
+      "answer": "It dispenses with recurrence and convolution entirely, using stacked self-attention and position-wise fully connected layers in place of the recurrent layers of standard encoder–decoder models.",
+      "evidence": [
+        "s0003",
+        "s0041",
+        "s0185"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "According to the paper, what limits the training of recurrent sequence models, and why does this get worse for long sequences?",
+      "answer": "Their inherently sequential computation precludes parallelization within a training example, and memory constraints limit batching across examples, which becomes critical at longer sequence lengths.",
+      "evidence": [
+        "s0021",
+        "s0023"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "What three criteria does the paper use to compare self-attention layers against recurrent and convolutional layers?",
+      "answer": "Total computational complexity per layer, the amount of computation that can be parallelized (minimum number of sequential operations), and the path length between long-range dependencies.",
+      "evidence": [
+        "s0113",
+        "s0114",
+        "s0115",
+        "s0116",
+        "s0120"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "Why does the paper scale the dot products by 1/√d_k before applying softmax in attention?",
+      "answer": "For large d_k the dot products grow large in magnitude, pushing the softmax into regions where its gradients are extremely small; dividing by √d_k counteracts this.",
+      "evidence": [
+        "s0057",
+        "s0066",
+        "s0067"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "What problem does multi-head attention solve that a single attention head does not?",
+      "answer": "It lets the model jointly attend to information from different representation subspaces at different positions; with a single head, averaging inhibits this. Because each head has reduced dimension, total cost is similar to single-head attention.",
+      "evidence": [
+        "s0068",
+        "s0071",
+        "s0072",
+        "s0077"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "Why must positional information be added to the Transformer's input embeddings?",
+      "answer": "Because the model contains no recurrence and no convolution, so information about the relative or absolute position of tokens has to be injected for the model to make use of sequence order.",
+      "evidence": [
+        "s0101",
+        "s0102",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "What is done inside the decoder's self-attention sub-layer, and what property does it preserve?",
+      "answer": "Illegal connections to subsequent positions are masked out (set to −∞) before the softmax, preventing leftward information flow so that prediction for position i depends only on known outputs at positions less than i, preserving the auto-regressive property.",
+      "evidence": [
+        "s0051",
+        "s0052",
+        "s0085",
+        "s0086",
+        "s0087"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "How much training does the Transformer need to reach state-of-the-art translation quality?",
+      "answer": "The base model trains for 100,000 steps, about 12 hours on 8 NVIDIA P100 GPUs; the big model takes 300,000 steps, about 3.5 days — a fraction of the cost of previous best models, yet reaching 28.4 BLEU on English-to-German and 41.0 BLEU on English-to-French.",
+      "evidence": [
+        "s0005",
+        "s0006",
+        "s0140",
+        "s0142",
+        "s0144",
+        "s0154",
+        "s0156",
+        "s0157"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "In the Transformer, how is the output of each sub-layer combined with its input, and why must all sub-layers and the embedding layers output the same dimension?",
+      "answer": "Each sub-layer's output is added to the sub-layer's input (a residual connection) and then layer-normalized, i.e. LayerNorm(x + Sublayer(x)); every sub-layer and both embedding layers therefore output vectors of the same width, d_model = 512, so these additions are possible.",
+      "evidence": [
+        "s0045",
+        "s0046",
+        "s0047"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "Why is the self-attention sub-layer inside the decoder's stack modified relative to the encoder's?",
+      "answer": "It is masked so no position can attend to subsequent positions; together with the output embeddings being offset by one position, this guarantees the prediction for position i depends only on outputs at positions earlier than i, preserving the auto-regressive property.",
+      "evidence": [
+        "s0051",
+        "s0052",
+        "s0086",
+        "s0087"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "Name the three different ways the Transformer uses multi-head attention, and say where the queries and keys/values come from in each.",
+      "answer": "Encoder self-attention (keys, values and queries all from the previous encoder layer, so each encoder position attends to all positions there); masked decoder self-attention (each decoder position attends to all decoder positions up to and including itself); and encoder-decoder attention (queries from the previous decoder layer, keys and values from the encoder stack's output, letting every decoder position attend over the whole input).",
+      "evidence": [
+        "s0078",
+        "s0079",
+        "s0080",
+        "s0082",
+        "s0083",
+        "s0084",
+        "s0085"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "Why are the dot products in scaled dot-product attention divided by the square root of the key dimension d_k?",
+      "answer": "Because for large d_k the dot products grow large in magnitude and push the softmax into regions where its gradients are extremely small, so the scaling by 1/√d_k counteracts that effect.",
+      "evidence": [
+        "s0057",
+        "s0066",
+        "s0067"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "What capability does using multiple parallel attention heads give the Transformer that a single attention head would not, and what does that cost in computation?",
+      "answer": "Multiple heads let the model jointly attend to information from different representation subspaces at different positions, which a single head loses because averaging inhibits it; since each head is projected to a smaller dimension, the total computational cost is similar to single-head attention with full dimensionality.",
+      "evidence": [
+        "s0068",
+        "s0071",
+        "s0072",
+        "s0077"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "Why did the authors choose fixed sine and cosine positional encodings rather than learned positional embeddings?",
+      "answer": "They hypothesized the sinusoidal form lets the model easily learn to attend by relative positions, since for any fixed offset k the encoding at pos+k is a linear function of the encoding at pos, and it may let the model extrapolate to sequence lengths longer than those seen in training; the two versions performed nearly identically.",
+      "evidence": [
+        "s0109",
+        "s0110",
+        "s0111"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "Describe the optimizer and learning-rate schedule used to train the Transformer.",
+      "answer": "Adam with β1 = 0.9, β2 = 0.98 and ε = 10^-9, with a schedule that increases the learning rate linearly for the first 4000 warmup steps and then decreases it proportionally to the inverse square root of the step number.",
+      "evidence": [
+        "s0145",
+        "s0147",
+        "s0148"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "What regularization techniques were applied during Transformer training, and what dropout rate did the base model use?",
+      "answer": "Three: dropout applied to the output of each sub-layer before it is added to the sub-layer input and normalized, dropout on the sums of the embeddings and positional encodings in both stacks, and label smoothing with ε_ls = 0.1; the base model used P_drop = 0.1. Label smoothing worsens perplexity but improves accuracy and BLEU.",
+      "evidence": [
+        "s0149",
+        "s0150",
+        "s0151",
+        "s0152",
+        "s0153"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "What BLEU score does the big Transformer reach on WMT 2014 English-to-German, and by how much does it beat the previously reported results?",
+      "answer": "It reaches 28.4 BLEU, improving over the previously reported results — including ensembles — by more than 2 BLEU.",
+      "evidence": [
+        "s0005",
+        "s0154"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "How large are the training corpora and token vocabularies used for the two WMT 2014 translation tasks?",
+      "answer": "English-German used about 4.5 million sentence pairs with a shared byte-pair vocabulary of about 37,000 tokens; English-French used 36 million sentences split into a 32,000-word-piece vocabulary.",
+      "evidence": [
+        "s0135",
+        "s0136",
+        "s0137"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "What hardware and training schedule did the base and big Transformer translation models use?",
+      "answer": "Both were trained on one machine with 8 NVIDIA P100 GPUs; the base model took about 0.4 seconds per step and was trained for 100,000 steps (12 hours), while the big model took about 1.0 second per step and was trained for 300,000 steps (3.5 days).",
+      "evidence": [
+        "s0140",
+        "s0141",
+        "s0142",
+        "s0143",
+        "s0144"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "How many attention heads does the Transformer use, and what happened when the authors varied the number of heads at constant computation?",
+      "answer": "It uses 8 heads; single-head attention was 0.9 BLEU worse than the best setting, and quality also dropped when there were too many heads.",
+      "evidence": [
+        "s0075",
+        "s0168",
+        "s0169"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "What regularization values were used during training of the Transformer, and what dropout value did the big English-to-French model use?",
+      "answer": "Dropout of P_drop = 0.1 for the base model and label smoothing of ε_ls = 0.1; the big English-to-French model used dropout 0.1 instead of 0.3. Label smoothing hurt perplexity but improved accuracy and BLEU.",
+      "evidence": [
+        "s0151",
+        "s0152",
+        "s0158"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "How was the learning rate scheduled during Transformer training, and how long was the warmup phase?",
+      "answer": "It rose linearly for the first 4,000 warmup steps and then decayed proportionally to the inverse square root of the step number.",
+      "evidence": [
+        "s0147",
+        "s0148"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "What beam search and checkpoint-averaging settings were used when translating with the Transformer?",
+      "answer": "Beam search with beam size 4 and length penalty α = 0.6, a maximum output length of input length + 50 with early termination, and averaging over the last 5 checkpoints for base models and the last 20 for big models.",
+      "evidence": [
+        "s0159",
+        "s0160",
+        "s0161",
+        "s0163"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "For English constituency parsing, how much training data was available in the two settings the Transformer was trained in?",
+      "answer": "About 40,000 sentences in the WSJ-only setting, and approximately 17 million sentences in the semi-supervised setting using the high-confidence and BerkeleyParser corpora.",
+      "evidence": [
+        "s0177",
+        "s0178"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "Why does the Transformer's attention divide the query–key dot products by √d_k instead of using plain dot-product attention?",
+      "answer": "Because for large key dimensions the dot products grow large in magnitude, pushing the softmax into regions where its gradients are extremely small; the 1/√d_k scaling counteracts this.",
+      "evidence": [
+        "s0065",
+        "s0066",
+        "s0067"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "The Transformer relates any two positions with a constant number of operations, unlike convolutional models. What does the paper say this buys at a cost, and how is the cost offset?",
+      "answer": "The cost is reduced effective resolution, because attention averages over the weighted positions; the authors offset it with Multi-Head Attention.",
+      "evidence": [
+        "s0031"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "In what condition on the input does a self-attention layer have lower computational complexity per layer than a recurrent layer?",
+      "answer": "When the sequence length n is smaller than the representation dimensionality d, which is usually the case for sentence representations such as word-piece and byte-pair encodings.",
+      "evidence": [
+        "s0122"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "What is the cost in maximum path length if the Transformer's self-attention is restricted to a local neighborhood of size r around each output position, and what do the authors say about pursuing this?",
+      "answer": "The maximum path length grows to O(n/r), and the authors say they plan to investigate this approach further in future work.",
+      "evidence": [
+        "s0123",
+        "s0124",
+        "s0125"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "What does the experiment in which the attention key dimension d_k is reduced reveal about the Transformer's compatibility function?",
+      "answer": "Reducing d_k hurts model quality, suggesting that determining compatibility is not easy and that a compatibility function more sophisticated than the dot product may be beneficial.",
+      "evidence": [
+        "s0170",
+        "s0171"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "According to the ablation on the number of attention heads for English-to-German translation, what happens as you move away from the best head count in either direction?",
+      "answer": "Quality falls off in both directions: single-head attention is 0.9 BLEU worse than the best setting, and performance also drops when there are too many heads.",
+      "evidence": [
+        "s0169"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "Which previously reported model still beats the Transformer on English constituency parsing, and what two features of the parsing task make it difficult?",
+      "answer": "The Recurrent Neural Network Grammar still performs better; the task is hard because the output is subject to strong structural constraints and is significantly longer than the input.",
+      "evidence": [
+        "s0175",
+        "s0183"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "What directions for extending the Transformer do the authors name as future work for inputs and outputs beyond text?",
+      "answer": "They plan to extend the Transformer to input and output modalities other than text and to investigate local, restricted attention mechanisms that can efficiently handle large inputs and outputs such as images, audio and video, as well as making generation less sequential.",
+      "evidence": [
+        "s0190",
+        "s0191"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "Why does the inherently sequential nature of recurrent models block parallelization within a training example, and did the recent factorization and conditional-computation tricks remove this limitation?",
+      "answer": "Recurrent models generate hidden states one step at a time, each computed from the previous hidden state and the current input, so steps cannot be run in parallel within an example; factorization tricks and conditional computation improve computational efficiency and sometimes quality, but the fundamental constraint of sequential computation remains.",
+      "evidence": [
+        "s0019",
+        "s0020",
+        "s0021",
+        "s0022",
+        "s0023"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "How did earlier work use attention mechanisms differently from the way the Transformer uses them?",
+      "answer": "In nearly all earlier work attention was used only in conjunction with a recurrent network, whereas the Transformer relies entirely on attention — dispensing with recurrence and convolutions — and is the first transduction model to compute input and output representations using self-attention alone.",
+      "evidence": [
+        "s0003",
+        "s0025",
+        "s0026",
+        "s0035"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "In the convolutional alternatives that reduce sequential computation (ConvS2S and ByteNet), how does the number of operations needed to relate two arbitrary positions grow with the distance between them, and how does the Transformer compare?",
+      "answer": "The number of operations grows with the distance — linearly for ConvS2S and logarithmically for ByteNet — while the Transformer reduces it to a constant number of operations.",
+      "evidence": [
+        "s0028",
+        "s0029",
+        "s0031"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "Under what condition on sequence length and representation dimension is a self-attention layer computationally cheaper than a recurrent layer?",
+      "answer": "When the sequence length n is smaller than the representation dimensionality d, which is usually true for the word-piece and byte-pair sentence representations used by state-of-the-art translation models.",
+      "evidence": [
+        "s0122"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "Why does the Transformer divide the query–key dot products by √d_k before applying the softmax?",
+      "answer": "To counteract the fact that for large d_k the dot products grow large in magnitude and push the softmax into regions where its gradients are extremely small; plain dot-product attention is identical apart from this scaling factor.",
+      "evidence": [
+        "s0057",
+        "s0062",
+        "s0065",
+        "s0066",
+        "s0067"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "What did the ablation on the number of attention heads show when compared with a single attention head?",
+      "answer": "Single-head attention scored 0.9 BLEU worse than the best setting, and quality also degraded when too many heads were used — averaging in a single head inhibits the model's ability to jointly attend to information from different representation subspaces.",
+      "evidence": [
+        "s0071",
+        "s0072",
+        "s0169"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "The authors tried learned positional embeddings instead of sinusoidal ones: what did the two versions achieve, and why did they keep the sinusoidal version?",
+      "answer": "The two produced nearly identical results, but they chose the sinusoidal encoding because it may let the model extrapolate to sequence lengths longer than those seen during training (it also should make it easy to attend by relative positions, since a fixed offset yields a linear function of the encoding).",
+      "evidence": [
+        "s0105",
+        "s0109",
+        "s0110",
+        "s0111"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "On English constituency parsing with only about 40K WSJ training sentences, how did the Transformer's performance compare with RNN sequence-to-sequence models and with the BerkeleyParser?",
+      "answer": "RNN sequence-to-sequence models have not achieved state-of-the-art results in small-data regimes, whereas the Transformer beat the BerkeleyParser even when trained only on the 40K-sentence WSJ set, placing it behind only the Recurrent Neural Network Grammar among previously reported models.",
+      "evidence": [
+        "s0176",
+        "s0183",
+        "s0184"
+      ],
+      "reviewed": false
+    }
+  ]
+}

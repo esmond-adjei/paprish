@@ -1,0 +1,308 @@
+{
+  "paper_id": "0a3f54d3451e",
+  "title": "A Proof of the CSP Dichotomy Conjecture",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-13T01:05:06.203571Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "Q1. What algebraic property of a finite constraint language does the proved dichotomy use to separate tractable CSPs from NP-complete ones?",
+      "answer": "The existence of a weak near-unanimity operation preserving the language: CSP(Γ) is in P if some WNU preserves Γ, and NP-complete otherwise (equivalently one may assume an idempotent WNU on a core language).",
+      "evidence": [
+        "s0005",
+        "s0061",
+        "s0066",
+        "s0078"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "Q2. Which half of the WNU dichotomy was still unproved when this paper appeared, and which half had already been established?",
+      "answer": "The tractability half remained: an algorithm showing CSP(Γ) ∈ P whenever a WNU preserves Γ. The hardness half (no WNU ⇒ NP-complete) already followed from earlier work of McKenzie and Maróti.",
+      "evidence": [
+        "s0006",
+        "s0069",
+        "s0072",
+        "s0075"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "Q3. The paper's informal outline says the algorithm rests on three ingredients; what are they?",
+      "answer": "(i) Every domain has either one of three kinds of proper strong subset (absorbing, central, polynomially complete) or a proper congruence modulo which it is a product of prime fields; (ii) if cycle-consistency plus irreducibility is enforced, reducing a domain to a strong subset cannot destroy all solutions; (iii) when no such reduction is possible, the instance is affine (all relations are affine subspaces) and is solved by Gaussian elimination plus equation learning.",
+      "evidence": [
+        "s0097",
+        "s0098",
+        "s0099",
+        "s0100",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "Q4. What four structural alternatives does every finite algebra with a special weak near-unanimity operation of arity m satisfy on its universe, according to the theorem the algorithm branches on?",
+      "answer": "One of: a nontrivial binary absorbing subuniverse; a nontrivial center; a proper congruence σ with (A;w)/σ polynomially complete; or a proper congruence σ with (A;w)/σ isomorphic to (Z_p; x_1+...+x_m).",
+      "evidence": [
+        "s0536",
+        "s0537",
+        "s0538",
+        "s0539"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "Q5. Before the algorithm is allowed to shrink a variable's domain, which two consistency properties must the instance have, and what do they guarantee?",
+      "answer": "Cycle-consistency (every cycle through a variable connects a value with itself) together with irreducibility; with both, a solution of the original instance restricts to a solution when the domain is reduced to a binary absorbing subuniverse, a center, or an equivalence class of a congruence whose quotient is polynomially complete.",
+      "evidence": [
+        "s0099",
+        "s0191",
+        "s0193",
+        "s0629",
+        "s0632"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "Q6. In the linear case the true solution set A sits inside the affine space B computed by Gaussian elimination; how many membership queries does it take to learn the new equation that shrinks B, and why is only one equation needed?",
+      "answer": "At most p·h+1 queries of the form \"(a_1,…,a_h) ∈ A?\": first find one tuple outside the space by testing the all-zeros tuple and the h tuples with a single 1, then vary one coordinate over Z_p. Only one equation is needed because the relevant solution set is either empty, full, or an affine subspace of codimension exactly 1.",
+      "evidence": [
+        "s0112",
+        "s0133",
+        "s0384",
+        "s0388",
+        "s0644"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "Q7. What bounds the depth of the algorithm's recursion tree, and what makes each of the two contributing terms appear?",
+      "answer": "Less than |A| + |Γ|. Every recursive call except in CheckWeakerInstance shrinks all domains of size >1 and never enlarges them (giving at most |A| levels), while each call from CheckWeakerInstance makes every constraint relation strictly smaller in a fixed finite language Γ (giving at most |Γ| levels).",
+      "evidence": [
+        "s0571",
+        "s0574",
+        "s0582",
+        "s0583"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "Q8. How does the algorithm in this paper differ in technique and in scope from the algorithm Bulatov announced at the same time?",
+      "answer": "This one only enforces local consistency (cycle-consistency plus irreducibility) and solves linear equations over prime fields, so it is stated for finite constraint languages (though a slight modification extends it to infinite ones); Bulatov's uses full strength of the few-subpowers algorithm and Maróti's tree trick on top of Mal'tsev, and already handles infinite constraint languages.",
+      "evidence": [
+        "s0079",
+        "s0081",
+        "s0082",
+        "s0083"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "numbers",
+      "question": "What upper bound does the paper prove on the depth of the recursion tree used by the CSP algorithm, and what two quantities is it expressed in terms of?",
+      "answer": "The depth is less than |A| + |Γ|, i.e. the size of the domain plus the number of relations in the constraint language; dropping the WeakenEveryConstraint step would reduce this to |A|.",
+      "evidence": [
+        "s0572",
+        "s0583",
+        "s3191"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "numbers",
+      "question": "How many membership queries of the form \"(a₁,…,a_k) ∈ V?\" does the linear-case routine need in order to learn (up to a multiplicative constant) the coefficients of a single linear equation defining V?",
+      "answer": "(p·k + 1) queries, where p is the size of the prime field and k the dimension; the paper's informal description states this as (p·h + 1) queries for h coefficients.",
+      "evidence": [
+        "s0112",
+        "s0113",
+        "s0386",
+        "s0387"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "numbers",
+      "question": "How many queries are needed, in the worst case, to find one tuple that lies outside the affine solution set V before its defining equation can be recovered?",
+      "answer": "At most (k + 1) queries: all tuples consisting of zeros with at most one entry equal to 1 are tested.",
+      "evidence": [
+        "s0388",
+        "s0389",
+        "s0390"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "numbers",
+      "question": "Rosenberg's classification of maximal clones on a finite set is the backbone of the algorithm's structural theorem; how many maximal clones does the paper's case analysis have to consider?",
+      "answer": "Six: monotone, autodual, an equivalence relation, quasi-linear, a central relation, and an h-regularly generated (h-universal) relation.",
+      "evidence": [
+        "s0544",
+        "s0545",
+        "s0546",
+        "s0547",
+        "s0548"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "numbers",
+      "question": "Theorem 5.1 says that every finite algebra with a special weak near-unanimity operation must contain one of how many structurally different features, and what are they?",
+      "answer": "Four: a nontrivial binary absorbing subuniverse, a nontrivial center, a proper congruence whose quotient is polynomially complete, and a proper congruence whose quotient is a linear algebra isomorphic to (Z_p; x₁+…+x_m).",
+      "evidence": [
+        "s0098",
+        "s0536",
+        "s0537",
+        "s0538",
+        "s0539",
+        "s0540"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "numbers",
+      "question": "Lemma 7.9 bounds the arity s of a C-essential relation when C is a nontrivial center of the algebra; what is that bound in terms of the WNU and the domain?",
+      "answer": "s < m·|A|, where m is the arity of the special weak near-unanimity operation and |A| the size of the universe.",
+      "evidence": [
+        "s0908",
+        "s0910",
+        "s0926"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "numbers",
+      "question": "In the linear case, Theorem 5.7 restricts how the true solution set A sits inside the Gaussian-elimination solution set B; what dimension drop does it guarantee for each new equation discovered?",
+      "answer": "A drop of exactly one: A is either empty, or full, or an affine subspace of codimension 1, i.e. defined by a single linear equation, so the algorithm needs only one new equation per round.",
+      "evidence": [
+        "s0133",
+        "s0644",
+        "s0645",
+        "s0646"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "numbers",
+      "question": "Before this dichotomy theorem was proved, for what sizes of domain had the CSP dichotomy already been established by Schaefer and by Bulatov?",
+      "answer": "Schaefer classified two-element domains and Bulatov generalized to three-element domains (his version formulated in terms of a G-set); the present paper settles all finite domains.",
+      "evidence": [
+        "s0056",
+        "s0057",
+        "s0058",
+        "s0078"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "prior_work",
+      "question": "Before this paper supplied a general proof, for which sizes of domain had the CSP dichotomy (polynomial vs. NP-complete) already been established?",
+      "answer": "For two-element domains (Schaefer's classification) and for three-element domains (Bulatov's generalization).",
+      "evidence": [
+        "s0056",
+        "s0057"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "prior_work",
+      "question": "In what algebraic terms was the three-element-domain version of the CSP dichotomy theorem stated?",
+      "answer": "In terms of a G-set.",
+      "evidence": [
+        "s0058"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "prior_work",
+      "question": "What extra condition can be imposed on the weak near-unanimity operation without loss of generality, and what earlier fact justifies this?",
+      "answer": "It can be assumed to be \"special\", i.e. satisfying x•(x•y) = x•y where x•y = w(x,…,x,y), because any idempotent WNU on a finite set generates a clone containing a special WNU.",
+      "evidence": [
+        "s0158",
+        "s0159",
+        "s0160"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "prior_work",
+      "question": "How does the polynomial-time algorithm given in this paper differ computationally from the algorithm Bulatov announced independently?",
+      "answer": "Bulatov's algorithm uses the full strength of the few-subpowers algorithm together with Maróti's tree trick on top of Mal'tsev terms, while this paper's algorithm only enforces local consistency (cycle-consistency and irreducibility) and solves linear equations over prime fields.",
+      "evidence": [
+        "s0081"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "prior_work",
+      "question": "Which of the two contemporaneous proofs of the CSP dichotomy conjecture handles infinite constraint languages as stated, and what does this paper say about its own algorithm in that respect?",
+      "answer": "Bulatov's algorithm works for infinite constraint languages as stated; the algorithm in this paper is restricted to finite languages, though a slight modification of it works for infinite ones.",
+      "evidence": [
+        "s0082",
+        "s0083"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "prior_work",
+      "question": "Which six maximal clone types on a finite set (from Rosenberg's classification) must be considered when proving that an algebra with a special WNU has one of the four useful structures?",
+      "answer": "Monotone, autodual, an equivalence relation, quasi-linear, a central relation, and an h-regularly generated (h-universal) relation.",
+      "evidence": [
+        "s0544",
+        "s0545",
+        "s0546",
+        "s0547",
+        "s0548",
+        "s0549"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "prior_work",
+      "question": "The paper introduces the notion of a \"bridge\" between congruences; to which two notions of Tame Congruence Theory does it say this notion closely corresponds?",
+      "answer": "Similarity and centralizers.",
+      "evidence": [
+        "s0801"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "prior_work",
+      "question": "The notion of a \"center\" of an algebra in this paper was modelled on which earlier concept?",
+      "answer": "On central relations that define the maximal clones on a finite set.",
+      "evidence": [
+        "s0184"
+      ],
+      "reviewed": false
+    }
+  ]
+}

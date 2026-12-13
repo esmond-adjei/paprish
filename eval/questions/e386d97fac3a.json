@@ -1,0 +1,411 @@
+{
+  "paper_id": "e386d97fac3a",
+  "title": "Diffusion Policy: Visuomotor Policy Learning via Action Diffusion",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-13T02:48:35.658049Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "method",
+      "question": "In Diffusion Policy's action-sequence prediction scheme, what action execution horizon (T_a) was found to work best for most tested tasks, and what trade-off does that horizon value reflect?",
+      "answer": "An action horizon of 8 steps was found optimal for most tasks; it balances temporal action consistency (from predicting a sequence) against responsiveness, since a horizon that is too long slows reaction to new observations.",
+      "evidence": [
+        "s0072",
+        "s0215",
+        "s0216"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "method",
+      "question": "Why does Diffusion Policy model the conditional action distribution p(A_t|O_t) instead of the joint distribution p(A_t, O_t) used by diffusion planners?",
+      "answer": "Because it lets the policy predict actions directly from observations without inferring future observation states, which speeds up the diffusion process, improves the accuracy of generated actions, and makes the diffusion output small enough for real-time control (and feasible end-to-end training of the vision encoder).",
+      "evidence": [
+        "s0075",
+        "s0076",
+        "s0079",
+        "s0080"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "method",
+      "question": "In the time-series diffusion transformer, how is the diffusion timestep communicated to the network, and how are action tokens prevented from seeing future actions?",
+      "answer": "A sinusoidal embedding of the diffusion iteration k is prepended to the sequence as the first token, and each noisy action is a token that attends only to itself and previous action embeddings, enforced with a causal attention mask.",
+      "evidence": [
+        "s0058",
+        "s0059",
+        "s0095"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "method",
+      "question": "On which kinds of tasks does the CNN-based diffusion policy perform poorly, and what is the stated reason for this weakness?",
+      "answer": "It performs poorly when the desired action sequence changes quickly and sharply over time, e.g. with a velocity-command action space, because temporal convolutions have an inductive bias toward low-frequency signals (over-smoothing); the time-series diffusion transformer was proposed to fix this.",
+      "evidence": [
+        "s0031",
+        "s0093",
+        "s0094",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "method",
+      "question": "What two modifications are made to the standard ResNet-18 used as Diffusion Policy's visual encoder, and why is the second one needed?",
+      "answer": "Global average pooling is replaced with spatial softmax pooling to retain spatial information, and BatchNorm is replaced with GroupNorm; the latter is needed for stable training when normalization layers are combined with Exponential Moving Average, which is commonly used in DDPMs.",
+      "evidence": [
+        "s0106",
+        "s0107",
+        "s0108"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "method",
+      "question": "Why does Diffusion Policy min-max normalize each action dimension independently into [-1, 1] rather than using zero-mean unit-variance normalization?",
+      "answer": "Because the DDPM clips its prediction to [-1, 1] at every denoising iteration for stability, so zero-mean unit-variance normalization would push part of the action space outside that range and make it inaccessible.",
+      "evidence": [
+        "s0405",
+        "s0406"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "method",
+      "question": "What explains Diffusion Policy's markedly more stable training behavior compared with the implicit energy-based policy IBC?",
+      "answer": "IBC must estimate an intractable normalization constant with negative samples in an InfoNCE-style loss, and that negative sampling is inaccurate and destabilizing; Diffusion Policy instead learns the score function (gradient of the energy), which sidesteps estimating the normalization constant altogether while keeping distributional expressivity.",
+      "evidence": [
+        "s0020",
+        "s0021",
+        "s0150",
+        "s0152",
+        "s0153",
+        "s0154",
+        "s0155"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "method",
+      "question": "How is the denoising step count decoupled between training and inference to make real-time robot control feasible, and what latency does this achieve?",
+      "answer": "The DDIM sampler is used: training uses 100 diffusion iterations while inference uses far fewer (e.g. 10), giving about 0.1 s inference latency on an Nvidia 3080 GPU.",
+      "evidence": [
+        "s0112",
+        "s0113",
+        "s0114"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "numbers",
+      "question": "Across the simulation benchmarks (robomimic, Push-T, Block Push, Franka Kitchen), how much does Diffusion Policy improve success rate on average over the best prior baseline methods?",
+      "answer": "About 46.9% average improvement in success rate over the state-of-the-art baselines.",
+      "evidence": [
+        "s0002",
+        "s0034",
+        "s0169",
+        "s0203",
+        "s0439"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "numbers",
+      "question": "What action horizon (number of action steps predicted at once and executed before replanning) did the authors find best for most simulated tasks, given the trade-off between temporal consistency and responsiveness?",
+      "answer": "An action horizon of 8 steps was optimal for most tested tasks.",
+      "evidence": [
+        "s0141",
+        "s0215",
+        "s0216"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "numbers",
+      "question": "How many steps of deliberately injected latency can Diffusion Policy with position control absorb while still maintaining peak performance?",
+      "answer": "Up to 4 steps of latency.",
+      "evidence": [
+        "s0142",
+        "s0220",
+        "s0221"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "numbers",
+      "question": "In the real-world Push-T experiment, what success rate did Diffusion Policy achieve, and how did the best IBC and LSTM-GMM baselines do on the same initial conditions?",
+      "answer": "Diffusion Policy reached 95% success with an average IoU of 0.8, versus 0% for IBC and 20% for LSTM-GMM (human performance was 100% success, IoU 0.84).",
+      "evidence": [
+        "s0240",
+        "s0263",
+        "s0264"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "numbers",
+      "question": "How much real robot demonstration data was used to train the real-world Push-T policy, and how long was training run for each compared method?",
+      "answer": "136 demonstrations were collected, and each method was trained for a fixed 12 hours.",
+      "evidence": [
+        "s0440",
+        "s0443"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "numbers",
+      "question": "For the three bimanual real-world tasks, how many demonstrations were used to train each Diffusion Policy?",
+      "answer": "Egg Beater used 210 demonstrations, Mat Unrolling used 162, and Shirt Folding used 284.",
+      "evidence": [
+        "s0342",
+        "s0349",
+        "s0357"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "numbers",
+      "question": "In the real-world experiments, how many denoising iterations were used at training and at inference, and what inference latency did that yield on the hardware?",
+      "answer": "100 diffusion iterations during training and only 10 at inference (via DDIM), giving 0.1 s inference latency on an Nvidia 3080 GPU.",
+      "evidence": [
+        "s0114",
+        "s0428"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "numbers",
+      "question": "In the vision-encoder ablation on the robomimic square (proficient-human) task, which backbone and pretraining regime gave the best result, and how quickly did it get there?",
+      "answer": "The CLIP-pretrained ViT-B/16 finetuned with a 10x smaller learning rate than the policy network performed best, reaching 98% success after only 50 epochs of training.",
+      "evidence": [
+        "s0231",
+        "s0233",
+        "s0234"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "limits",
+      "question": "What limitation of behavior cloning does Diffusion Policy inherit, and what alternative training paradigm do the authors point to as a way around it?",
+      "answer": "It still performs poorly when the demonstration data is inadequate; the authors suggest coupling diffusion policies with reinforcement learning so that suboptimal and negative data can be exploited.",
+      "evidence": [
+        "s0390",
+        "s0391"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "limits",
+      "question": "Beyond inheriting behavior cloning's data limits, what runtime cost does Diffusion Policy carry relative to a simple policy such as LSTM-GMM, and which classes of future diffusion techniques do the authors propose to attack it?",
+      "answer": "It has higher computational cost and inference latency (action-sequence prediction only partly mitigates this and may not suffice for high-rate control tasks), and the authors propose using newer noise schedules, faster inference solvers, and consistency models to cut the number of inference steps.",
+      "evidence": [
+        "s0392",
+        "s0393",
+        "s0394"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "limits",
+      "question": "What kind of task causes the CNN-based Diffusion Policy backbone to perform badly, and what property of temporal convolutions is blamed for this?",
+      "answer": "Tasks whose desired action sequence changes quickly and sharply over time, such as velocity-command action spaces; temporal convolutions have an inductive bias toward low-frequency signals, i.e. oversmoothing.",
+      "evidence": [
+        "s0093",
+        "s0094",
+        "s0102"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "limits",
+      "question": "What does a user give up by choosing the time-series diffusion transformer backbone instead of the CNN one in Diffusion Policy?",
+      "answer": "Ease of use: the transformer is more sensitive to hyperparameters, its optimal attention dropout and weight decay vary greatly across tasks, and adding more layers can sometimes hurt performance, so it requires extra tuning for potential gains.",
+      "evidence": [
+        "s0099",
+        "s0102",
+        "s0419",
+        "s0421"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "limits",
+      "question": "What action horizon value did the paper find best for most tasks, and what trade-off fixes that value?",
+      "answer": "Eight steps: longer horizons improve temporal action consistency and compensate for idle portions of demonstrations, but too long a horizon slows reaction time and reduces performance.",
+      "evidence": [
+        "s0138",
+        "s0215",
+        "s0216"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "limits",
+      "question": "How much deliberately injected latency could Diffusion Policy absorb before losing peak performance, and which action space degrades more under latency?",
+      "answer": "It kept peak performance with latency up to 4 steps; velocity control is affected more than position control, likely because of compounding error effects.",
+      "evidence": [
+        "s0124",
+        "s0220",
+        "s0221"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "limits",
+      "question": "What did the vision-encoder ablation show about freezing a pre-trained encoder, and which training scheme ended up best?",
+      "answer": "Frozen pre-trained encoders gave poor success rates, indicating diffusion policy wants a visual representation different from popular pre-training objectives; fine-tuning the pre-trained encoder with a 10x smaller learning rate was best overall, while training a ViT from scratch was hardest (only 22% success).",
+      "evidence": [
+        "s0231",
+        "s0232",
+        "s0233",
+        "s0234"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "limits",
+      "question": "Why did the expert operator fail every bimanual egg-beater demonstration when teleoperating without haptic feedback, and how did those ten failures break down?",
+      "answer": "Without haptics the operator managed 0 of 10 successes: 5 failures came from the robot pulling the crank handle off the beater, 3 from losing its grasp of the handle, and 2 from triggering a torque limit; with haptic feedback the same operator succeeded 10 out of 10 times.",
+      "evidence": [
+        "s0338",
+        "s0339",
+        "s0340"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "prior_work",
+      "question": "Prior diffusion-based planning work (Janner et al.) models a joint distribution over actions and observations. How does Diffusion Policy's formulation differ, and what two practical benefits does the paper attribute to that difference?",
+      "answer": "Diffusion Policy models only the conditional distribution p(A_t|O_t) instead of the joint p(A_t, O_t), so observations are never part of the denoised output; this avoids inferring future states, speeds up the diffusion process / inference, and improves action accuracy for real-time control.",
+      "evidence": [
+        "s0075",
+        "s0076",
+        "s0077",
+        "s0079",
+        "s0080"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "prior_work",
+      "question": "Why do implicit, energy-based visuomotor policies such as IBC train unstably?",
+      "answer": "They are trained with an InfoNCE-style loss that needs a set of negative samples to estimate the intractable normalization constant Z of the energy-based action distribution, and the inaccuracy of negative sampling causes training instability (loss spikes, oscillating evaluation success).",
+      "evidence": [
+        "s0020",
+        "s0145",
+        "s0150",
+        "s0151",
+        "s0152",
+        "s0153",
+        "s0154"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "prior_work",
+      "question": "What three modifications does the paper make to the 1D temporal CNN backbone it takes from Janner et al. (2022b) to build its CNN-based diffusion policy?",
+      "answer": "It (1) models only the conditional distribution p(A_t|O_t) by conditioning the action denoising on observation features via FiLM (plus the diffusion iteration k), (2) predicts only the action trajectory instead of a concatenated observation-action trajectory, and (3) removes inpainting-based goal-state conditioning because it is incompatible with the receding prediction horizon.",
+      "evidence": [
+        "s0088",
+        "s0089",
+        "s0090",
+        "s0091"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "prior_work",
+      "question": "On what kind of tasks does the CNN-based diffusion policy perform poorly, and what cause does the paper propose?",
+      "answer": "It performs poorly when the desired action sequence changes quickly and sharply over time, e.g. velocity-command action spaces, which the paper attributes to the inductive bias of temporal convolutions toward low-frequency signals.",
+      "evidence": [
+        "s0031",
+        "s0093"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "prior_work",
+      "question": "Which transformer architecture does the paper's time-series diffusion transformer adopt, and from which earlier robot-learning method does that architecture come?",
+      "answer": "It adopts the minGPT transformer architecture, which was used by BET (Shafiullah et al., 2022); the diffusion iteration embedding is prepended as the first token and the observation is fed in as decoder features / cross-attention conditioning.",
+      "evidence": [
+        "s0058",
+        "s0094",
+        "s0095",
+        "s0096"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "prior_work",
+      "question": "Which noise schedule did the authors find best for their robot control tasks, where it came from, and what does the noise schedule govern?",
+      "answer": "The square cosine schedule proposed with iDDPM (Nichol and Dhariwal); the schedule (sigma, alpha, gamma, added noise as a function of iteration k) controls how much of the high- versus low-frequency content of the action signal the policy captures, and can be read as learning-rate scheduling in the implied gradient-descent process.",
+      "evidence": [
+        "s0054",
+        "s0109",
+        "s0110",
+        "s0111"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "prior_work",
+      "question": "Most prior robot-learning papers report velocity-control action spaces; what did the authors find when comparing action spaces for Diffusion Policy, and what two reasons do they speculate explain it?",
+      "answer": "Diffusion Policy with position control consistently outperforms its velocity-control version; they speculate this is because action multimodality is more pronounced under position control (so a policy that expresses multimodality well is less hurt by that mode of the action space) and because position control suffers less from compounding error, making it better suited to predicting action sequences.",
+      "evidence": [
+        "s0122",
+        "s0123",
+        "s0124",
+        "s0214",
+        "s0520"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "prior_work",
+      "question": "Why did the authors keep idle (paused) actions in the real-world Push-T training data, contrary to common behavior-cloning practice?",
+      "answer": "The real-world task requires them — the policy must make fine adjustments and self-terminate — and Diffusion Policy's action-sequence prediction handles the pausing, whereas single-step policies such as IBC and LSTM-GMM overfit to it and get stuck.",
+      "evidence": [
+        "s0135",
+        "s0136",
+        "s0137",
+        "s0138",
+        "s0255",
+        "s0268"
+      ],
+      "reviewed": false
+    }
+  ]
+}

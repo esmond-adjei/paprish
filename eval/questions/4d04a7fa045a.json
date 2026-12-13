@@ -1,0 +1,289 @@
+{
+  "paper_id": "4d04a7fa045a",
+  "title": "Exploring the Limits of Language Modeling",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-13T01:52:48.897860Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "numbers",
+      "question": "What test perplexity does the paper's best single-model result reach on the 1B Word Benchmark, and what was the previously published best single-model perplexity on that task?",
+      "answer": "30.0 perplexity, improving on the previous best single-model perplexity of 51.3.",
+      "evidence": [
+        "s0004",
+        "s0026",
+        "s0158"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "numbers",
+      "question": "What test perplexity did the paper reach by averaging an ensemble of its best language models on the 1B Word Benchmark, and how large was the gain over previous work?",
+      "answer": "23.7 perplexity, which is more than a 40% improvement over previous work.",
+      "evidence": [
+        "s0004",
+        "s0027",
+        "s0202"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "numbers",
+      "question": "How large is the 1B Word Benchmark training data and vocabulary, and how often does the benchmark hit out-of-vocabulary words?",
+      "answer": "About 0.8B training words with a vocabulary of 793,471 words, and roughly 0.3% of words are out of vocabulary (marked with a UNK token).",
+      "evidence": [
+        "s0120",
+        "s0122"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "numbers",
+      "question": "What was the architecture and recurrent-state size of the largest language model the paper trained, and what limited its size?",
+      "answer": "A 2-layer LSTM with 8192+1024-dimensional recurrent state in each layer; the size was limited by what could fit into GPU memory.",
+      "evidence": [
+        "s0162",
+        "s0163"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "numbers",
+      "question": "How many noise (negative) samples did the importance-sampling loss draw per training step, and what computational saving did that produce?",
+      "answer": "8192 noise samples were drawn per step and shared across all 2560 target words in the batch, giving about a 100-fold reduction in computation versus a full Softmax.",
+      "evidence": [
+        "s0153",
+        "s0154"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "numbers",
+      "question": "How long did training the best model take, and on what hardware were all the models trained?",
+      "answer": "About 3 weeks of training (roughly 5 days to reach 35 perplexity and 10 days to 32.5), using 32 Tesla K40 GPUs.",
+      "evidence": [
+        "s0197",
+        "s0199",
+        "s0200"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "numbers",
+      "question": "What dropout probabilities did the paper use for its LSTM language models, and how did it depend on model size?",
+      "answer": "10% dropout for models with 4096 or fewer LSTM units, and 25% for the larger models, where it was significantly better.",
+      "evidence": [
+        "s0170",
+        "s0171"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "numbers",
+      "question": "How much did the character-CNN embedding shrink the input layer of the best model relative to a learned word-embedding matrix, in parameters and weights?",
+      "answer": "It cut input-layer parameters by a factor of 11, so the best model's embedding used 72M weights instead of 820M.",
+      "evidence": [
+        "s0179",
+        "s0181"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "limits",
+      "question": "Why did the authors decide not to pursue Hierarchical Softmax for their language model, despite it being a known way to scale to large vocabularies?",
+      "answer": "Because a good hierarchy has to be chosen carefully to get good results, and the sampling-based losses already worked well for their setup.",
+      "evidence": [
+        "s0070",
+        "s0071"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "limits",
+      "question": "What problem arose when the character CNN was used to generate Softmax word embeddings alongside an importance sampling loss, and what partially fixed it?",
+      "answer": "All the logits became tied because the character-to-embedding function is very smooth, so a much smaller learning rate was needed and the model could not distinguish words that are spelled similarly but mean different things; the authors added a small learned per-word correction factor to fix part of the gap.",
+      "evidence": [
+        "s0096",
+        "s0098",
+        "s0099",
+        "s0100",
+        "s0101",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "limits",
+      "question": "What perplexity-versus-size trade-off did the per-word \"correction\" embedding give on top of the CNN Softmax?",
+      "answer": "Adding roughly 100M parameters through a 128-dimensional bottleneck embedding improved perplexity from 39.8 to 35.8, letting the authors trade model size against perplexity.",
+      "evidence": [
+        "s0186",
+        "s0188",
+        "s0189"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "limits",
+      "question": "How well did the model that predicts the target word one character at a time perform compared to the best model, and why do the authors think such character-level models generally underperform?",
+      "answer": "It reached only 49.0 perplexity (47.9 with expensive marginalization over the vocabulary), far worse than the best model; the authors attribute the weakness of character LSTMs to sequences becoming much longer when the input is read character by character instead of word by word.",
+      "evidence": [
+        "s0112",
+        "s0113",
+        "s0192",
+        "s0194"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "limits",
+      "question": "What did the authors find about overfitting on the 1B Word Benchmark, even for comparatively small recurrent models?",
+      "answer": "A single-layer LSTM of 2048 units projected to 512 dimensions can still overfit if trained long enough, eventually degrading holdout perplexity; dropout on non-recurrent connections removes the need for early stopping, though training perplexity can still run about 6 points below test.",
+      "evidence": [
+        "s0167",
+        "s0168",
+        "s0169",
+        "s0172"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "limits",
+      "question": "What conclusion did the authors draw from restricting the vocabulary to the 100,000 most frequent words?",
+      "answer": "The train-test difference shrank, which suggests too much model capacity had been given to rare words; this is less of a problem with character CNN embeddings because they are shared across words.",
+      "evidence": [
+        "s0173",
+        "s0174"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "limits",
+      "question": "What practical constraint determined how large the authors' best model could be?",
+      "answer": "It was simply the largest model that fit into GPU memory — a 2-layer LSTM with 8192+1024 dimensional recurrent state per layer; growing the embedding and projection sizes also helps but adds parameters much less desirably.",
+      "evidence": [
+        "s0162",
+        "s0163",
+        "s0164"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "limits",
+      "question": "What directions does the authors' future work amount to regarding character-based representations and model scaling?",
+      "answer": "They hope further research will let character-level models replace fixed-vocabulary ones while staying computationally attractive, that the vocabulary- and language-agnostic parameterization will enable parallel training across datasets and languages, and that the field will focus on reasonably sized datasets as Imagenet did for vision.",
+      "evidence": [
+        "s0106",
+        "s0107",
+        "s0117",
+        "s0225"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "prior_work",
+      "question": "Why did most previous work on the One Billion Word Benchmark have to combine its recurrent model with an N-gram model?",
+      "answer": "Because those RNN language models used only a limited output vocabulary of a few thousand words, so the N-gram was needed to cover the rest (some also fed N-gram features as extra input).",
+      "evidence": [
+        "s0204"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "prior_work",
+      "question": "What does the word-by-word-frequency comparison between the paper's best LSTM and a Kneser-Ney smoothed 5-gram show?",
+      "answer": "The LSTM has higher log probabilities in every frequency bucket and beats the 5-gram decisively on rare words.",
+      "evidence": [
+        "s0206",
+        "s0207"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "prior_work",
+      "question": "According to the derivation given in the paper, what is the essential difference between importance sampling and Noise Contrastive Estimation?",
+      "answer": "NCE sets up a binary true-versus-noise classification with a logistic loss, while importance sampling sets up a multiclass classification problem with a softmax and cross-entropy loss.",
+      "evidence": [
+        "s0085",
+        "s0088"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "prior_work",
+      "question": "Which approximation to the full softmax over the million-word vocabulary did the paper settle on, and why was the hierarchical softmax alternative not pursued?",
+      "answer": "It used importance sampling, which it found quite effective, and did not explore hierarchical softmax because the sampling methods already worked well for their setup (and because choosing a good hierarchy is important).",
+      "evidence": [
+        "s0065",
+        "s0066",
+        "s0070",
+        "s0071"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "prior_work",
+      "question": "How does the paper's use of character CNNs extend the character-CNN embedding of Kim et al. (2015)?",
+      "answer": "Instead of using the character CNN only for the input word embeddings, the paper also generates the softmax output word embeddings as e_w = CNN(chars_w), replacing the |V| × |h| embedding matrix.",
+      "evidence": [
+        "s0090",
+        "s0091",
+        "s0093"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "prior_work",
+      "question": "What reason does the paper give for character-level LSTMs that emit one character at a time being hard to train and apparently weaker even on small tasks?",
+      "answer": "The sequences become much longer on average, since the LSTM must read character by character instead of word by word.",
+      "evidence": [
+        "s0112",
+        "s0113"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "prior_work",
+      "question": "Why does the paper argue that results on the One Billion Word Benchmark are more informative than results on the Penn Treebank?",
+      "answer": "On PTB the main limitation is overfitting, which is not the main limitation in language modeling; many ideas work on small data sets but fail to improve on larger ones.",
+      "evidence": [
+        "s0016",
+        "s0017"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "prior_work",
+      "question": "What technique borrowed from Sak et al. (2014) let the paper keep a large-memory model cheap to train?",
+      "answer": "Projecting a relatively large recurrent state down through a bottleneck (projection layer) so the matrices stay small while memory capacity stays high.",
+      "evidence": [
+        "s0049",
+        "s0135"
+      ],
+      "reviewed": false
+    }
+  ]
+}

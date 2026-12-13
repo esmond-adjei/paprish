@@ -24,7 +24,7 @@ import { createSlots, SlotsContext, useSetHeaderSlot } from "@/components/PanelH
 import { IconButton } from "@/components/ui/IconButton";
 import { usePresence } from "@/components/ui/Presence";
 
-export type PanelId = "map" | "pdf" | "details" | "outline" | "chat";
+export type PanelId = "map" | "pdf" | "details" | "outline" | "chat" | "cards";
 export type Preset = "map" | "split" | "read";
 
 export const PANEL_TITLE: Record<PanelId, string> = {
@@ -33,9 +33,15 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   details: "Topic details",
   outline: "Outline",
   chat: "Ask",
+  cards: "Cards",
 };
-const ORDER: PanelId[] = ["map", "pdf", "details", "outline", "chat"];
-const WIDTH: Partial<Record<PanelId, number>> = { chat: 400, details: 380, outline: 280 };
+const ORDER: PanelId[] = ["map", "pdf", "details", "outline", "chat", "cards"];
+const WIDTH: Partial<Record<PanelId, number>> = {
+  chat: 400,
+  cards: 380,
+  details: 380,
+  outline: 280,
+};
 const SAVED = "paprish.dock.v1";
 const OLD_PRESET = "paprish.layout";
 

@@ -12,6 +12,7 @@ import { Inspector } from "@/features/map/panels/Inspector";
 import { Outline } from "@/features/map/panels/Outline";
 import { useMap } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
+import { Study } from "@/features/study/Study";
 import { isBusy } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
@@ -130,12 +131,18 @@ export function AskPanel(_: IDockviewPanelProps) {
   );
 }
 
+export function CardsPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  return <Study paperId={p.paper.id} index={p.index} onOpenSource={p.onOpenSource} />;
+}
+
 export const COMPONENTS = {
   map: MapPanel,
   pdf: PdfPanel,
   details: DetailsPanel,
   outline: OutlinePanel,
   chat: AskPanel,
+  cards: CardsPanel,
 };
 
 export const Reader = dynamic(() => import("@/features/reader/Reader").then((m) => m.Reader), {

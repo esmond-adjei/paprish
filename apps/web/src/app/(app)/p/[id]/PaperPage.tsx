@@ -6,6 +6,7 @@ import {
   Columns2,
   Download,
   ExternalLink,
+  GalleryVerticalEnd,
   Headphones,
   MessagesSquare,
   Network,
@@ -67,7 +68,14 @@ const seen = new Map<
 >();
 const indexes = new WeakMap<PaperGraph, GraphIndex>();
 
-const ALL_PANELS: ReadonlySet<PanelId> = new Set(["map", "pdf", "details", "outline", "chat"]);
+const ALL_PANELS: ReadonlySet<PanelId> = new Set([
+  "map",
+  "pdf",
+  "details",
+  "outline",
+  "chat",
+  "cards",
+]);
 
 export function PaperPage({ id }: { id: string }) {
   const router = useRouter();
@@ -271,6 +279,12 @@ export function PaperPage({ id }: { id: string }) {
               }
             />
           )}
+          <IconButton
+            icon={GalleryVerticalEnd}
+            label="Test yourself with cards"
+            pressed={present.has("cards")}
+            onClick={() => dock && togglePanel(dock, "cards")}
+          />
           <IconButton
             icon={MessagesSquare}
             label="Ask about the paper"

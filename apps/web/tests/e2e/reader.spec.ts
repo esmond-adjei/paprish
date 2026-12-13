@@ -339,7 +339,7 @@ test.describe("asking about the paper", () => {
 
     const answer = chat(page).getByTestId("answer");
     await expect(answer).toContainText("It sorts quickly");
-    await expect(answer).toContainText("local:small");
+    await expect(answer).toContainText("small");
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await answer.hover();
     await answer.getByRole("button", { name: "Copy answer" }).click();
@@ -386,22 +386,30 @@ test.describe("asking about the paper", () => {
     await chat(page).getByRole("button", { name: "Model that answers: small" }).click();
     const menu = page.getByRole("dialog", { name: "Model that answers" });
     await expect(menu.getByRole("searchbox", { name: "Find a model" })).toBeFocused();
-    await expect(menu.getByRole("region", { name: "Local" }).getByRole("button")).toHaveText([
-      "small",
-      "large",
-    ]);
+    await expect(
+      menu.getByRole("region", { name: "Local" }).locator("button:not([aria-expanded])"),
+    ).toHaveText(["small", "large"]);
     await expect(menu.getByRole("region", { name: "OpenAI" })).toContainText("GPT-6");
+    const local = menu.getByRole("region", { name: "Local" });
+    await local.getByRole("button", { expanded: true }).click();
+    await expect(local.getByRole("button", { name: "small" })).toHaveCount(0);
+    await local.getByRole("button", { expanded: false }).click();
+    await expect(local.getByRole("button", { name: "small" })).toBeVisible();
     const agent = menu.getByRole("region", { name: "OpenCode" });
-    await expect(agent.getByRole("button", { name: /^Its own default/ })).toContainText(
-      "OpenCode / Free",
-    );
-    await agent.getByRole("button", { name: "Ollama / Qwen3 VL" }).click();
+    await expect(agent.getByRole("button", { name: /^Its own default/ })).toHaveCount(0);
+    await agent.getByRole("button", { expanded: false }).click();
+    await expect(agent.getByRole("button", { name: /^Its own default/ })).toContainText("Free");
+    await agent.getByRole("button", { name: "Qwen3 VL" }).click();
     await expect(menu).toBeHidden();
     expect(api.status.chat_model).toBe("opencode:ollama/qwen3vl:latest");
     const button = chat(page).getByRole("button", { name: /^Model that answers/ });
-    await expect(button).toHaveText("OpenCode · Ollama / Qwen3 VL");
+    await expect(button).toHaveText("OpenCode · Qwen3 VL");
 
     await button.click();
+    await expect(agent.getByRole("button", { expanded: true })).toBeVisible();
+    await agent.getByRole("button", { expanded: true }).click();
+    await menu.getByRole("searchbox", { name: "Find a model" }).fill("qwen");
+    await expect(agent.getByRole("button", { name: "Qwen3 VL" })).toBeVisible();
     await menu.getByRole("searchbox", { name: "Find a model" }).fill("gpt");
     await expect(menu.getByRole("region")).toHaveCount(1);
     await menu.getByRole("button", { name: "GPT-6" }).click();

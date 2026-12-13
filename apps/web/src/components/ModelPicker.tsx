@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, ChevronDown, RotateCw } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, RotateCw } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
-import { ProviderLogo } from "@/components/ProviderLogo";
+import { ProviderLogo, withoutMaker } from "@/components/ProviderLogo";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
@@ -24,6 +24,8 @@ export function ModelPicker() {
   const [agents, setAgents] = useState<Record<string, Listed>>({});
   const [query, setQuery] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  // Groups the reader folded or opened; the rest follow `foldedAtFirst`.
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     api.status().then(setStatus, () => {});
@@ -68,7 +70,8 @@ export function ModelPicker() {
       listed && typeof listed === "object" && "options" in listed
         ? listed.options.find((o) => o.value === value)
         : undefined;
-    return found?.name ?? value ?? null;
+    if (found) return withoutMaker(found.name);
+    return value ? value.slice(value.indexOf("/") + 1) : null;
   };
   const nameOf = (ref: string | null): string => {
     if (!status) return "Model";
@@ -98,6 +101,13 @@ export function ModelPicker() {
   };
 
   const q = query.trim().toLowerCase();
+  /** An agent's long list starts folded unless the current choice is in it; a search opens everything. */
+  const foldedAtFirst = (key: string, agent: boolean) =>
+    agent && provider(current ?? status?.model ?? "") !== key;
+  const fold = (key: string, agent: boolean) => ({
+    folded: !q && (folds[key] ?? foldedAtFirst(key, agent)),
+    onFold: () => setFolds((f) => ({ ...f, [key]: !(f[key] ?? foldedAtFirst(key, agent)) })),
+  });
   const hit = (...texts: (string | null | undefined)[]) =>
     !q || texts.some((t) => t?.toLowerCase().includes(q));
 
@@ -170,7 +180,12 @@ export function ModelPicker() {
                   />
                 )}
                 {[...groups].map(([name, list]) => (
-                  <Group key={name} title={name === "local" ? "Local" : name}>
+                  <Group
+                    key={name}
+                    title={name === "local" ? "Local" : name}
+                    count={list.length}
+                    {...fold(name, false)}
+                  >
                     {list.map((c) => (
                       <Row
                         key={c.ref}
@@ -195,6 +210,8 @@ export function ModelPicker() {
                       key={c.ref}
                       title={agentLabel(aid)}
                       logo={aid}
+                      count={models ? (q ? shown.length : models.options.length) : undefined}
+                      {...fold(aid, true)}
                       action={
                         <IconButton
                           icon={RotateCw}
@@ -226,7 +243,7 @@ export function ModelPicker() {
                           <Row
                             key={ref}
                             logo={o.value}
-                            label={o.name}
+                            label={withoutMaker(o.name)}
                             on={current === ref}
                             onPick={() => void pick(ref)}
                           />
@@ -251,22 +268,41 @@ export function ModelPicker() {
 function Group({
   title,
   logo,
+  count,
+  folded,
+  onFold,
   action,
   children,
 }: {
   title: string;
   logo?: string;
+  count?: number;
+  folded: boolean;
+  onFold: () => void;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section aria-label={title} className="mt-1 border-t border-line pt-1 first:mt-0">
-      <div className="flex min-h-control-sm items-center gap-2 pr-1 pl-3">
-        {logo && <ProviderLogo id={logo} name={title} />}
-        <span className="eyebrow flex-1 truncate">{title}</span>
+      <div className="flex min-h-control-sm items-center pr-1">
+        <button
+          type="button"
+          aria-expanded={!folded}
+          className="flex min-h-control-sm min-w-0 flex-1 items-center gap-2 pr-2 pl-1.5 text-left hover:bg-hover"
+          onClick={onFold}
+        >
+          <ChevronRight
+            className={`size-3.5 shrink-0 text-icon transition-transform ${folded ? "" : "rotate-90"}`}
+            strokeWidth={1.75}
+            aria-hidden
+          />
+          {logo && <ProviderLogo id={logo} name={title} />}
+          <span className="eyebrow min-w-0 flex-1 truncate">{title}</span>
+          {count !== undefined && <span className="text-caption text-muted">{count}</span>}
+        </button>
         {action}
       </div>
-      {children}
+      {!folded && children}
     </section>
   );
 }

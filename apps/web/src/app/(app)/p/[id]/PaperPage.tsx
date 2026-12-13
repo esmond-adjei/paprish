@@ -1,12 +1,23 @@
 "use client";
 
 import type { DockviewApi } from "dockview-react";
-import { BookOpen, Columns2, Download, ExternalLink, MessagesSquare, Network } from "lucide-react";
+import {
+  BookOpen,
+  Columns2,
+  Download,
+  ExternalLink,
+  Headphones,
+  MessagesSquare,
+  Network,
+  Square,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useVoiceReady } from "whisper-live-client/react";
 import { useStore } from "zustand";
 import { Menu } from "@/components/Menu";
+import { SpeechControls } from "@/components/SpeechControls";
 import { TabActions, useTabActive } from "@/components/TabActions";
 import { buttonClass } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -14,6 +25,7 @@ import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
+import { briefOf } from "@/features/map/brief";
 import { showGraph } from "@/features/map/MapPane";
 import { MapTools } from "@/features/map/panels/MapTools";
 import { createMapStore, MapStoreProvider } from "@/features/map/store";
@@ -25,6 +37,7 @@ import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
 import { useJump } from "@/stores/jump";
 import { useTabs } from "@/stores/tabs";
+import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { PaperRecord } from "@/types/library";
 import type { PaperGraph, SourceSpan } from "@/types/papergraph";
@@ -149,6 +162,28 @@ export function PaperPage({ id }: { id: string }) {
     if (boxes.length) setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
   }, [picked, index, showMap, showPdf]);
 
+  const voice = useVoiceReady(SPEECH_URL);
+  const briefKey = `brief:${id}`;
+  const brief = useMemo(() => (index ? briefOf(index) : []), [index]);
+  const briefing = useVoice((s) => s.reading === briefKey);
+  const briefPiece = useVoice((s) => (s.reading === briefKey ? s.piece : -1));
+  // Each part of the brief shows its topic, opening the branches above it.
+  useEffect(() => {
+    const topic = brief[briefPiece]?.id;
+    if (!topic || !index) return;
+    const above: string[] = [];
+    for (let at = index.parent.get(topic); at; at = index.parent.get(at)) above.push(at);
+    map.getState().expand(above);
+    map.getState().select(topic, { fly: true });
+  }, [briefPiece, brief, index, map]);
+  useEffect(
+    () => () => {
+      const voice = useVoice.getState();
+      if (voice.reading === briefKey) voice.stop();
+    },
+    [briefKey],
+  );
+
   const reveal = (id: PanelId) => {
     if (dock) revealPanel(dock, id);
   };
@@ -220,6 +255,21 @@ export function PaperPage({ id }: { id: string }) {
             onChange={(key) => dock && applyPreset(dock, key)}
             options={LAYOUTS}
           />
+          {voice && brief.length > 1 && (
+            <IconButton
+              icon={briefing ? Square : Headphones}
+              label={briefing ? "Stop the brief" : "Listen to a brief of the paper"}
+              pressed={briefing}
+              onClick={() =>
+                briefing
+                  ? useVoice.getState().stop()
+                  : useVoice.getState().read(
+                      briefKey,
+                      brief.map((b) => b.text),
+                    )
+              }
+            />
+          )}
           <IconButton
             icon={MessagesSquare}
             label="Ask about the paper"
@@ -287,6 +337,9 @@ export function PaperPage({ id }: { id: string }) {
         </div>
         {actions.dialog}
       </div>
+      {briefing && (
+        <SpeechControls className="fixed bottom-4 left-1/2 z-(--layer-popover) -translate-x-1/2 shadow-overlay" />
+      )}
     </MapStoreProvider>
   );
 }

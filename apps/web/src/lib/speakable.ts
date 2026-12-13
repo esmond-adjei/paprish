@@ -97,6 +97,9 @@ const SYMBOLS: [RegExp, string][] = [
   [/[×·]/g, " times "],
   [/→/g, " to "],
   [/(\d)\s*%/g, "$1 percent"],
+  [/\bO\(([^()]*)\)/g, "order $1"],
+  [/²/g, " squared"],
+  [/³/g, " cubed"],
 ];
 
 const ABBREVIATIONS: [RegExp, string][] = [

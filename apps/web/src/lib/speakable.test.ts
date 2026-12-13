@@ -54,4 +54,10 @@ describe("speakable", () => {
       "Sorting was studied before at length, and since.",
     );
   });
+
+  it("says big-O costs and superscripts", () => {
+    expect(speakable("Self-attention costs O(n² · d) per layer.")).toBe(
+      "Self-attention costs order n squared times d per layer.",
+    );
+  });
 });

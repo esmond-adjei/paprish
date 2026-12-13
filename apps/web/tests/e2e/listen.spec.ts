@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { DocModel } from "@/types/docmodel";
 import { fakeApi, paper } from "./fakeApi";
-import { fakeSpeech } from "./helpers";
+import { fakeSpeech, probe } from "./helpers";
 
 // Matches the lines of the fake PDF: 12 pt text on a 14 pt grid.
 const line = (n: number, page = 1) => ({ page, x0: 72, y0: 81 + 14 * n, x1: 330, y1: 95 + 14 * n });
@@ -101,4 +101,23 @@ test("there is nothing to press while the voice is not ready", async ({ page }) 
   await open(page, false);
   await expect(tools(page).getByRole("button", { name: "Find in the PDF" })).toBeVisible();
   await expect(tools(page).getByRole("button", { name: /Read aloud/ })).toHaveCount(0);
+});
+
+test("a brief of the paper is read from its map, showing each topic as it is heard", async ({
+  page,
+}) => {
+  const { read } = await open(page);
+  await page.waitForFunction(() => "__paprish" in window);
+  await page.getByRole("button", { name: "Listen to a brief of the paper" }).click();
+  await expect
+    .poll(() => read[0])
+    .toMatch(/^Attention Is All You Need by .+ and colleagues, 2017\.$/);
+  await expect.poll(async () => (await probe(page)).selected).toEqual(["g0"]);
+  const player = page.getByRole("toolbar", { name: "Reading aloud" });
+  await player.getByRole("button", { name: "Next sentence" }).click();
+  await player.getByRole("button", { name: "Next sentence" }).click();
+  await expect.poll(() => read.some((r) => r.startsWith("The question it asks."))).toBe(true);
+  await expect.poll(async () => (await probe(page)).selected).toEqual(["q1"]);
+  await page.getByRole("button", { name: "Stop the brief" }).click();
+  await expect(player).toHaveCount(0);
 });

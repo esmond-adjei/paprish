@@ -61,7 +61,7 @@ function Option<T extends string>({
   );
 }
 
-/** One choice from a few, built on native radios: Tab enters it, arrow keys move the choice. */
+/** One choice from a few, on native radios; unframed so it lines up with buttons beside it. */
 export function SegmentedControl<T extends string>({
   label,
   options,
@@ -71,7 +71,7 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const name = useId();
   return (
-    <fieldset className="inline-flex shrink-0 rounded-md border border-line-strong bg-surface p-0.5">
+    <fieldset className="inline-flex shrink-0 items-center gap-0.5">
       <legend className="sr-only">{label}</legend>
       {options.map((o) => (
         <Option

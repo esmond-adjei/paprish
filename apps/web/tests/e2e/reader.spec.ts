@@ -273,9 +273,39 @@ test.describe("panels", () => {
   const checked = (page: Page) =>
     page.getByRole("group", { name: "Layout" }).getByRole("radio", { checked: true });
 
+  test("a panel moves by dragging its title, and every title shows after a reload", async ({
+    page,
+  }) => {
+    const pdf = await page.getByTestId("reader").boundingBox();
+    if (!pdf) throw new Error("no PDF panel");
+    const dragMap = (x: number) =>
+      page
+        .locator(".dv-tab", { hasText: "Map" })
+        .dragTo(page.getByTestId("reader"), { targetPosition: { x, y: pdf.height / 2 } });
+    await dragMap(pdf.width - 12);
+    await expect.poll(() => left(page, "Map")).toBeGreaterThan(await left(page, "PDF"));
+
+    await page.evaluate(() => {
+      const hide = (node: unknown): number => {
+        if (!node || typeof node !== "object") return 0;
+        const own = "views" in node;
+        if (own) Object.assign(node, { hideHeader: true });
+        return Number(own) + Object.values(node).reduce((n: number, v) => n + hide(v), 0);
+      };
+      const layout = JSON.parse(localStorage.getItem("paprish.dock.v1") ?? "{}");
+      if (hide(layout) < 2) throw new Error("no saved groups to hide");
+      localStorage.setItem("paprish.dock.v1", JSON.stringify(layout));
+    });
+    await page.reload();
+    await expect(page.locator(".dv-tab:visible")).toHaveText(["PDF", "Map"]);
+
+    await dragMap(12);
+    await expect.poll(() => left(page, "Map")).toBeLessThan(await left(page, "PDF"));
+  });
+
   test("topic details open as their own panel and the layout is remembered", async ({ page }) => {
     expect(await shown(page)).toEqual(["Map", "PDF"]);
-    await expect(page.locator(".dv-tab:visible")).toHaveCount(0);
+    await expect(page.locator(".dv-tab:visible")).toHaveText(["Map", "PDF"]);
     await page.getByRole("button", { name: "Panels" }).click();
     await page.getByTestId("panels-menu").getByLabel("Topic details").check();
     await page.keyboard.press("Escape");

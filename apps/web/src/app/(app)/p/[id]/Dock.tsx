@@ -2,9 +2,11 @@
 
 import {
   type DockviewApi,
+  DockviewDefaultTab,
   DockviewReact,
   type DockviewReadyEvent,
   type DockviewTheme,
+  type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
@@ -29,6 +31,9 @@ const SAVED = "paprish.dock.v1";
 const OLD_PRESET = "paprish.layout";
 
 const theme: DockviewTheme = { name: "paprish", className: "dockview-theme-paprish", gap: 0 };
+
+// No close button inside the title: a button in a tab is a control inside a control. Panels close from the menu.
+const Title = (props: IDockviewPanelHeaderProps) => <DockviewDefaultTab {...props} hideClose />;
 
 type Edge = "left" | "right" | "top" | "bottom";
 const EDGES: { edge: Edge; label: string; Icon: typeof ArrowLeft }[] = [
@@ -107,7 +112,7 @@ export interface DockProps {
   onPanels: (present: ReadonlySet<PanelId>) => void;
 }
 
-/** The paper page's panels: drag a tab to split or join, drag a divider to resize; remembered for every paper. */
+/** The paper page's panels: drag a title to any edge or onto another title, drag a divider to resize; remembered. */
 export function Dock({ components, onReady, onPanels }: DockProps) {
   const ready = (e: DockviewReadyEvent) => {
     const { api } = e;
@@ -126,8 +131,8 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
       applyPreset(api, old === "map" || old === "read" ? old : "split");
     }
     const report = () => {
-      // A lone panel needs no tab: each pane already has its own header.
-      for (const group of api.groups) group.header.hidden = group.panels.length < 2;
+      // Layouts saved while lone panels hid their titles bring that back; every title is a drag handle now.
+      for (const group of api.groups) group.header.hidden = false;
       onPanels(new Set(api.panels.map((p) => p.id as PanelId)));
     };
     api.onDidLayoutChange(() => {
@@ -144,6 +149,7 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
       onReady={ready}
       theme={theme}
       defaultRenderer="always"
+      defaultTabComponent={Title}
       disableFloatingGroups
     />
   );

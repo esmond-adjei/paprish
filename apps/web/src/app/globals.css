@@ -619,8 +619,8 @@ dialog.overlay[open]::backdrop {
 .dockview-theme-paprish {
   --dv-group-view-background-color: var(--g1);
   --dv-tabs-and-actions-container-background-color: var(--g2);
-  --dv-tabs-and-actions-container-height: 32px;
-  --dv-tabs-and-actions-container-font-size: 13px;
+  --dv-tabs-and-actions-container-height: 26px;
+  --dv-tabs-and-actions-container-font-size: 12px;
   --dv-activegroup-visiblepanel-tab-background-color: var(--g1);
   --dv-activegroup-hiddenpanel-tab-background-color: var(--g2);
   --dv-inactivegroup-visiblepanel-tab-background-color: var(--g1);
@@ -660,6 +660,12 @@ dialog.overlay[open]::backdrop {
   border-bottom: 1px solid var(--g5);
 }
 
+/* Every panel shows its title, which is also the handle to drag it anywhere in the dock. */
 .dockview-theme-paprish .dv-tab {
   padding: 0 10px;
+  cursor: grab;
+}
+
+.dockview-theme-paprish .dv-tab:active {
+  cursor: grabbing;
 }

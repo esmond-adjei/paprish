@@ -27,6 +27,7 @@ import {
 import { useVoiceReady } from "whisper-live-client/react";
 import type { Point } from "@/components/Floating";
 import { PanelHeader } from "@/components/PanelHeader";
+import { SpeechControls } from "@/components/SpeechControls";
 import { IconButton } from "@/components/ui/IconButton";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
@@ -777,6 +778,9 @@ export function Reader({
           onLeave={() => setHover(null)}
           onShow={() => showTerm(hover.term)}
         />
+      )}
+      {listening && (
+        <SpeechControls className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-overlay" />
       )}
     </section>
   );

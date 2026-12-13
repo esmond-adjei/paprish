@@ -116,15 +116,18 @@ function silence(seconds = 3, rate = 24000) {
   return wav;
 }
 
-/** A speech service that hears when `ready` and speaks when `voice`; returns what it was asked to read. */
-export async function fakeSpeech(page: Page, ready = true, voice = false): Promise<string[]> {
+/** A speech service that hears when `ready` and speaks when `voice`; records what it was asked to read. */
+export async function fakeSpeech(page: Page, ready = true, voice = false) {
   const read: string[] = [];
+  const speeds: (number | undefined)[] = [];
   await page.route("**/localhost:8100/health", (r) =>
     ready ? r.fulfill({ json: { ready, status: "ok", speech: { ready: voice } } }) : r.abort(),
   );
   await page.route("**/localhost:8100/v1/audio/speech", (r) => {
-    read.push(r.request().postDataJSON().input);
+    const body = r.request().postDataJSON();
+    read.push(body.input);
+    speeds.push(body.speed);
     return r.fulfill({ body: silence(), contentType: "audio/wav" });
   });
-  return read;
+  return { read, speeds };
 }

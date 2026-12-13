@@ -7,6 +7,7 @@ import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
 import { PanelEmpty } from "@/components/PanelEmpty";
 import { PanelHeader } from "@/components/PanelHeader";
+import { SpeechControls } from "@/components/SpeechControls";
 import { useTabActive } from "@/components/TabActions";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -59,6 +60,9 @@ export function ChatPanel({
   // Whether the question in the box was dictated; its answer is then read aloud.
   const spoken = useRef(false);
   const voice = useVoiceReady(SPEECH_URL);
+  const readingHere = useVoice(
+    (s) => s.reading !== null && (messages ?? []).some((m) => m.id === s.reading),
+  );
   const voiceNow = useRef(voice);
   useEffect(() => {
     voiceNow.current = voice;
@@ -375,6 +379,7 @@ export function ChatPanel({
 
       <form onSubmit={submit} className="border-t border-line p-3">
         <div className={READING}>
+          {readingHere && <SpeechControls className="mx-auto mb-2 w-fit" />}
           {problem && (
             <p role="alert" className="mb-2 text-caption text-ink">
               {problem}

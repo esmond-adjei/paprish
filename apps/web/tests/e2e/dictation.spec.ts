@@ -22,7 +22,7 @@ async function chat(page: Page, ready = true, voice = false) {
     };
   });
   await fakeApi(page, [paper({ graph_version: 2 })]);
-  const read = await fakeSpeech(page, ready, voice);
+  const { read } = await fakeSpeech(page, ready, voice);
   let opened: (ws: WebSocketRoute) => void = () => {};
   const recording = new Promise<WebSocketRoute>((resolve) => {
     opened = resolve;
@@ -102,9 +102,11 @@ test.describe("reading answers aloud", () => {
     const stop = answer(page).getByRole("button", { name: "Stop reading aloud" });
     await expect(stop).toBeVisible();
     expect(hear.read).toEqual(["It sorts quickly."]);
+    await expect(page.getByRole("toolbar", { name: "Reading aloud" })).toBeVisible();
     await page.mouse.move(0, 0);
     await expect(stop).toBeVisible();
     await stop.click();
+    await expect(page.getByRole("toolbar", { name: "Reading aloud" })).toHaveCount(0);
     await answer(page).hover();
     await expect(answer(page).getByRole("button", { name: "Listen" })).toBeVisible();
   });

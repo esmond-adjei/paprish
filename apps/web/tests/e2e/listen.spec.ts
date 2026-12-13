@@ -27,10 +27,10 @@ const doc: DocModel = {
 async function open(page: Page, voice = true) {
   await fakeApi(page, [paper({ graph_version: 2 })]);
   await page.route("http://localhost:8000/papers/p1/document", (r) => r.fulfill({ json: doc }));
-  const read = await fakeSpeech(page, true, voice);
+  const speech = await fakeSpeech(page, true, voice);
   await page.goto("/p/p1");
   await expect(page.locator(".textLayer").first()).toContainText("faster sorting");
-  return read;
+  return speech;
 }
 
 const tools = (page: Page) => page.getByRole("toolbar", { name: "PDF tools" });
@@ -38,7 +38,7 @@ const tools = (page: Page) => page.getByRole("toolbar", { name: "PDF tools" });
 test("the paper is read aloud from the top, sentence by sentence, without citations or references", async ({
   page,
 }) => {
-  const read = await open(page);
+  const { read } = await open(page);
   await tools(page).getByRole("button", { name: "Read aloud from here" }).click();
   const stop = tools(page).getByRole("button", { name: "Stop reading aloud" });
   await expect(stop).toBeVisible();
@@ -54,8 +54,39 @@ test("the paper is read aloud from the top, sentence by sentence, without citati
   await expect(tools(page).getByRole("button", { name: "Read aloud from here" })).toBeVisible();
 });
 
+test("the player steps, pauses and changes speed, and the speed is kept", async ({ page }) => {
+  const { read, speeds } = await open(page);
+  await tools(page).getByRole("button", { name: "Read aloud from here" }).click();
+  const player = page.getByRole("toolbar", { name: "Reading aloud" });
+  const spoken = page.locator(".mark-spoken");
+  await expect(spoken).toHaveCount(1);
+  const first = await spoken.boundingBox();
+
+  await player.getByRole("button", { name: "Next sentence" }).click();
+  await expect.poll(() => read).toContain("Plain words for the reader to select.");
+  await expect.poll(async () => (await spoken.boundingBox())?.y).toBeGreaterThan(first?.y ?? 0);
+  await player.getByRole("button", { name: "Previous sentence" }).click();
+  await expect.poll(async () => (await spoken.boundingBox())?.y).toBe(first?.y);
+
+  await player.getByRole("button", { name: "Pause reading" }).click();
+  await expect(player.getByRole("button", { name: "Go on reading" })).toBeVisible();
+  await player.getByRole("button", { name: "Go on reading" }).click();
+  await expect(player.getByRole("button", { name: "Pause reading" })).toBeVisible();
+
+  await player.getByRole("combobox", { name: "Reading speed" }).selectOption("1.5");
+  await expect.poll(() => speeds.at(-1)).toBe(1.5);
+  await player.getByRole("button", { name: "Stop reading aloud" }).click();
+  await expect(player).toHaveCount(0);
+  await expect(spoken).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator(".textLayer").first()).toContainText("faster sorting");
+  await tools(page).getByRole("button", { name: "Read aloud from here" }).click();
+  await expect(player.getByRole("combobox", { name: "Reading speed" })).toHaveValue("1.5");
+});
+
 test("selected text is read aloud from its sentence", async ({ page }) => {
-  const read = await open(page);
+  const { read } = await open(page);
   const words = page.locator(".textLayer span", { hasText: "Plain words" }).first();
   await words.dblclick();
   await page

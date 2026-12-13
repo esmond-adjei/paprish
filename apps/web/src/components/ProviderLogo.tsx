@@ -34,6 +34,27 @@ const LOGOS: Record<string, Logo> = {
 export const providerOf = (ref: string) =>
   (ref.split(/[:/]/, 1)[0] ?? "").toLowerCase().replace(/-\d+$/, "");
 
+/** A model's own name, without the "Maker / " its logo already shows. */
+export const withoutMaker = (name: string) => {
+  const cut = name.indexOf(" / ");
+  return cut < 0 ? name : name.slice(cut + 3);
+};
+
+/** The model a saved answer names, as "provider:model", reduced to the model; its logo shows the maker. */
+export const shortModel = (ref: string) => {
+  const cut = ref.indexOf(":");
+  if (cut < 0) return ref;
+  const model = ref.slice(cut + 1);
+  if (model === "agent") return ref.slice(0, cut);
+  return model.slice(model.indexOf("/") + 1);
+};
+
+/** Whose logo a saved answer shows: the maker of an agent's chosen model, else the provider. */
+export const answerLogo = (ref: string) => {
+  const model = ref.slice(ref.indexOf(":") + 1);
+  return model.includes("/") ? model : ref;
+};
+
 export function ProviderLogo({ id, name }: { id: string; name: string }) {
   const logo = LOGOS[providerOf(id)];
   if (!logo) {

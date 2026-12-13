@@ -1,5 +1,6 @@
-from paprish_llm.catalog import PRESETS, ModelInfo, Preset, list_models
+from paprish_llm.catalog import AGENTS, PRESETS, AgentPreset, ModelInfo, Preset, list_models
 from paprish_llm.config import LLMSettings, ProviderConfig, StageConfig
+from paprish_llm.providers.acp import AgentInfo, check_agent
 from paprish_llm.selector import ModelSelector, ProviderInfo
 from paprish_llm.types import (
     ChatRequest,
@@ -19,7 +20,10 @@ from paprish_llm.types import (
 )
 
 __all__ = [
+    "AGENTS",
     "PRESETS",
+    "AgentInfo",
+    "AgentPreset",
     "ChatRequest",
     "ChatTurn",
     "Effort",
@@ -41,5 +45,6 @@ __all__ = [
     "StructuredRequest",
     "Thought",
     "Usage",
+    "check_agent",
     "list_models",
 ]

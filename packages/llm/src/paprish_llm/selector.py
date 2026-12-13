@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from paprish_llm.config import LLMSettings, ProviderConfig
+from paprish_llm.providers.acp import AcpProvider
 from paprish_llm.providers.anthropic import AnthropicProvider
 from paprish_llm.providers.openai_compat import OpenAICompatibleProvider
 from paprish_llm.types import ModelRef, Provider, Stage, StageSpec
@@ -17,6 +18,8 @@ class ProviderInfo:
 def _build(name: str, config: ProviderConfig) -> Provider:
     if config.kind == "anthropic":
         return AnthropicProvider(name, config)
+    if config.kind == "acp":
+        return AcpProvider(name, config)
     return OpenAICompatibleProvider(name, config)
 
 

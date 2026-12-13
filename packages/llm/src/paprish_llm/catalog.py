@@ -232,3 +232,28 @@ async def list_models(
         async with httpx2.AsyncClient(timeout=15) as own:
             found = await lister(own, config)
     return sorted({m.id: m for m in found}.values(), key=lambda m: m.name.lower())
+
+
+@dataclass(frozen=True)
+class AgentPreset:
+    """An agent harness that speaks the Agent Client Protocol, and how to run it."""
+
+    id: str
+    label: str
+    command: str
+    install: str | None = None
+
+
+AGENTS: dict[str, AgentPreset] = {
+    a.id: a
+    for a in (
+        AgentPreset(
+            "claude-code", "Claude Code", "claude-agent-acp", "npm install -g @agentclientprotocol/claude-agent-acp"
+        ),
+        AgentPreset("codex", "Codex", "codex-acp", "npm install -g @agentclientprotocol/codex-acp"),
+        AgentPreset("opencode", "OpenCode", "opencode acp"),
+        AgentPreset("gemini", "Gemini CLI", "gemini --acp"),
+        AgentPreset("copilot", "GitHub Copilot CLI", "copilot --acp --stdio"),
+        AgentPreset("custom", "Another ACP agent", ""),
+    )
+}

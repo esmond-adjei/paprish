@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from paprish_llm.types import Effort, ModelRef, Stage
 
-ProviderKind = Literal["anthropic", "openai_compatible"]
+ProviderKind = Literal["anthropic", "openai_compatible", "acp"]
 
 
 class ProviderConfig(BaseModel):
@@ -15,6 +15,8 @@ class ProviderConfig(BaseModel):
     api_key_env: str | None = Field(default=None, description="Name of the env var holding the key, never the key")
     api_key: SecretStr | None = Field(default=None, description="A key entered in Settings; wins over api_key_env")
     reasoning_effort: bool = Field(default=False, description="Send effort as OpenAI reasoning_effort")
+    command: list[str] | None = Field(default=None, description="An ACP agent's program and arguments")
+    label: str | None = Field(default=None, description="The name people know the provider by")
     timeout: float | None = Field(
         default=None, description="Seconds to wait for one request; the SDK's default if unset"
     )

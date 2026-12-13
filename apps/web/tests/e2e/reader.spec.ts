@@ -389,6 +389,18 @@ test.describe("asking about the paper", () => {
 
     await box.fill("line\n".repeat(4));
     expect(await height()).toBeGreaterThan(one + 50);
+    await box.fill("");
+    await box.evaluate((el) => {
+      const pasted = new DataTransfer();
+      pasted.setData("text/plain", "a long pasted sentence without breaks ".repeat(12));
+      el.focus();
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: pasted, bubbles: true }));
+    });
+    await page.keyboard.insertText("a long pasted sentence without breaks ".repeat(12));
+    const pasted = await height();
+    expect(pasted).toBeGreaterThan(one + 40);
+    expect(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(await box.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
     await box.fill("line\n".repeat(80));
     const capped = await height();
     expect(capped).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) * 0.4 + 1);
@@ -399,7 +411,12 @@ test.describe("asking about the paper", () => {
     await grip.focus();
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
-    expect(await height()).toBeGreaterThan(one + 40);
+    const dragged = await height();
+    expect(dragged).toBeGreaterThan(one + 40);
+    await box.fill("line\n".repeat(10));
+    expect(await height()).toBeGreaterThan(dragged + 40);
+    await box.fill("");
+    expect(await height()).toBeGreaterThan(dragged - 2);
     await grip.dblclick();
     expect(await height()).toBeLessThan(one + 2);
   });

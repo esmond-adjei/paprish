@@ -28,7 +28,7 @@ export function Composer({
   onStop: () => void;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
-  // A height the reader dragged to; null fits the text.
+  // The least height the reader dragged to; the box still grows with the text past it.
   const [height, setHeight] = useState<number | null>(null);
   const drag = useRef<{ y: number; from: number } | null>(null);
 
@@ -56,7 +56,7 @@ export function Composer({
         aria-label="Resize the question box"
         aria-valuenow={Math.round(now())}
         tabIndex={0}
-        title="Drag to resize, double-click to fit the text"
+        title="Drag to resize, double-click to reset"
         className="group/grip absolute -top-2 left-1/2 z-1 flex h-4 w-12 -translate-x-1/2 cursor-ns-resize touch-none items-center justify-center outline-none"
         onPointerDown={start}
         onPointerMove={move}
@@ -84,7 +84,9 @@ export function Composer({
         rows={1}
         aria-label="Your question"
         placeholder={placeholder}
-        style={height === null ? undefined : { height, maxHeight: "none" }}
+        style={
+          height === null ? undefined : { minHeight: height, maxHeight: `max(${height}px, 40vh)` }
+        }
         className="field-sizing-content max-h-[40vh] min-h-[calc(var(--control)+12px)] flex-1 resize-none bg-transparent px-3 py-2.5 text-reading text-ink outline-none placeholder:text-muted"
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

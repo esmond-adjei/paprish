@@ -5,7 +5,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
 import { MathText } from "@/components/MathText";
 import { IconButton } from "@/components/ui/IconButton";
-import { Spinner } from "@/components/ui/Loading";
+import { Dots, Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import type { LibraryAnswer, LibraryCitation } from "@/types/library";
 
@@ -102,7 +102,7 @@ export function AskLibrary({
             {asked}
           </p>
         )}
-        {busy && !written && <Spinner label="Searching the library" />}
+        {busy && !written && <Working label="Searching the library" />}
         {problem && (
           <p role="alert" className="text-ui text-ink">
             {problem}
@@ -130,6 +130,7 @@ export function AskLibrary({
               )
             : written && <MathText text={written.replace(RAW_MARKER, "")} />}
         </div>
+        {busy && written && !answer && <Dots className="mt-3 text-muted" />}
         {answer && (
           <div className="mt-4 text-caption text-muted">
             <p>

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
 import { MathText } from "@/components/MathText";
 import { IconButton } from "@/components/ui/IconButton";
+import { Dots } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { useAsk } from "@/stores/ask";
 import type { DocModel } from "@/types/docmodel";
@@ -152,6 +153,7 @@ export function Answer({
           </p>
         );
       })}
+      {live && text && <Dots className="mb-3 text-muted" />}
       {saved !== undefined && (
         <div className="flex min-h-control-sm items-center gap-2 text-caption text-muted">
           {kept && <span role="status">{kept}</span>}
@@ -211,9 +213,14 @@ export function Thinking({ text, live }: { text: string; live: boolean }) {
           className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`}
           strokeWidth={2}
         />
-        <span className={live ? "animate-pulse" : undefined}>
-          {live ? "Thinking" : "Thought before answering"}
-        </span>
+        {live ? (
+          <span className="flex items-center gap-2">
+            <Dots />
+            <span className="shimmer">Thinking</span>
+          </span>
+        ) : (
+          "Thought before answering"
+        )}
       </button>
       {open && (
         <div

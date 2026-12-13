@@ -6,6 +6,7 @@ import { PanelEmpty } from "@/components/PanelEmpty";
 import { useTabActive } from "@/components/TabActions";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
 import type { DocModel } from "@/types/docmodel";
@@ -348,9 +349,7 @@ export function ChatPanel({
                 onOpenSource={onOpenSource}
               />
             ) : (
-              <p className="mb-5 text-ui text-muted" aria-live="polite">
-                Reading the paper
-              </p>
+              <Working label="Reading the paper" className="mb-5" />
             ))}
         </div>
       </div>

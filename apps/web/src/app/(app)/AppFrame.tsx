@@ -4,6 +4,7 @@ import { FileText, Library, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { Wordmark } from "@/components/Logo";
 import { TabActionsSlot, TabActive } from "@/components/TabActions";
 import { ThemeButton } from "@/components/ThemeButton";
 import { IconButton } from "@/components/ui/IconButton";
@@ -78,9 +79,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <header className="relative z-(--layer-bar) flex h-10 shrink-0 items-stretch border-b border-line bg-subtle">
         <Link
           href="/"
-          className="flex items-center px-4 font-mono text-reading text-ink no-underline hover:text-accent"
+          className="flex items-center px-3.5 text-reading text-ink no-underline hover:opacity-80"
         >
-          paprish
+          <Wordmark />
         </Link>
         <TabBar
           label="Open tabs"

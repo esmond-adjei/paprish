@@ -2,6 +2,7 @@
 
 import { FileText, Library } from "lucide-react";
 import { useState } from "react";
+import { Wordmark } from "@/components/Logo";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { TabBar, type TabItem } from "@/components/ui/TabBar";
 import { LibraryView } from "./library/LibraryView";
@@ -48,7 +49,9 @@ export function AppMock({ initial }: { initial: "library" | "paper" }) {
     >
       <div className="flex h-full flex-col">
         <div className="flex h-10 shrink-0 items-stretch border-b border-line bg-subtle">
-          <span className="flex items-center px-4 font-mono text-reading text-ink">paprish</span>
+          <span className="flex items-center px-3.5 text-reading text-ink">
+            <Wordmark />
+          </span>
           <TabBar
             label="Open tabs"
             tabs={tabs}

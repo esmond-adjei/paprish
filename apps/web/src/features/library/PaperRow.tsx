@@ -157,14 +157,16 @@ export function ReadBar({ read }: { read: ReadTo }) {
         aria-valuemin={1}
         aria-valuemax={read.of}
         aria-valuenow={read.page}
-        className="block h-1 w-12 overflow-hidden rounded-full bg-line"
+        className="block h-1 w-10 overflow-hidden rounded-full bg-line"
       >
         <span
           className="block h-full rounded-full bg-accent"
           style={{ width: `${Math.round((read.page / read.of) * 100)}%` }}
         />
       </span>
-      <span className="font-mono tabular-nums">{done ? "read" : `p. ${read.page}`}</span>
+      <span className="font-mono whitespace-nowrap tabular-nums">
+        {done ? "read" : `p. ${read.page}`}
+      </span>
     </span>
   );
 }

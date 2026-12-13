@@ -17,6 +17,10 @@
   --g10: #3a3a3a;
   --g11: #161616;
   --accent: #1240e0;
+  --logo-ink: #08129a;
+  --logo-fold: #555ade;
+  --logo-lines: #b1b5ea;
+  --logo-check: #ffffff;
   --accent-pale: #eef2ff;
   --on-accent: #ffffff;
   --accent-hover: #0e33b8;
@@ -60,6 +64,10 @@
     --g10: #dbdbdb;
     --g11: #fafafa;
     --accent: #7d97ff;
+    --logo-ink: #e4e6ff;
+    --logo-fold: #7b7ff0;
+    --logo-lines: #6d72c9;
+    --logo-check: #0c0c0c;
     --accent-pale: #141b38;
     --on-accent: #0c0c0c;
     --accent-hover: #9aaeff;

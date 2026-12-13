@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Wordmark } from "@/components/Logo";
 import { paperMeta } from "@/lib/describe";
 import { ThemeButton } from "./ThemeButton";
 
@@ -18,10 +19,10 @@ export function TopBar({ paper, start, children }: TopBarProps) {
       {start}
       <Link
         href="/"
-        className="px-1 font-mono text-reading text-ink no-underline hover:text-accent"
+        className="px-1 text-reading text-ink no-underline hover:opacity-80"
         title="Back to your library"
       >
-        paprish
+        <Wordmark />
       </Link>
       <span className="h-5 w-px bg-line" aria-hidden />
       <div className="min-w-0 flex-1">

@@ -79,6 +79,10 @@ Some work needs no language model. Key terms the paper defines are found by rule
 
 See [docs/decisions/004-model-selection.md](docs/decisions/004-model-selection.md), [docs/decisions/022-your-own-providers.md](docs/decisions/022-your-own-providers.md), [docs/decisions/023-agents-over-acp.md](docs/decisions/023-agents-over-acp.md) and [docs/decisions/024-less-model-more-rules.md](docs/decisions/024-less-model-more-rules.md).
 
+## Dictation
+
+The microphone in the question box writes what you say as you say it, in English. Press Enter to send, or the microphone again to stop. Speech is turned into text on this machine by whisper-live, a separate project that serves every app from one Docker container on port 8100: run `make up` there once and it comes back after a reboot. The microphone is hidden while it is not running. Set `NEXT_PUBLIC_SPEECH_URL` if it lives elsewhere. See [docs/decisions/025-dictation.md](docs/decisions/025-dictation.md).
+
 ## Layout
 
 ```

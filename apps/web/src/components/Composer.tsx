@@ -2,6 +2,7 @@
 
 import { ArrowUp, Square } from "lucide-react";
 import { type PointerEvent, type RefObject, useRef, useState } from "react";
+import { Dictate } from "@/components/Dictate";
 import { IconButton } from "@/components/ui/IconButton";
 
 const STEP = 24;
@@ -96,6 +97,8 @@ export function Composer({
           }
         }}
       />
+      {/* Focus goes back to the box, so Enter sends what was said. */}
+      <Dictate value={value} onChange={onChange} onToggle={() => box.current?.focus()} />
       {busy ? (
         <IconButton
           icon={Square}

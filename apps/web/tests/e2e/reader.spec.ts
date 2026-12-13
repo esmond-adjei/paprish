@@ -437,8 +437,8 @@ test.describe("asking about the paper", () => {
     ];
     await page.getByRole("button", { name: "Ask about the paper" }).click();
 
-    await chat(page).getByRole("button", { name: "Model that answers: small" }).click();
-    const menu = page.getByRole("dialog", { name: "Model that answers" });
+    await chat(page).getByRole("button", { name: "Chat model: small" }).click();
+    const menu = page.getByRole("dialog", { name: "Chat model" });
     await expect(menu.getByRole("searchbox", { name: "Find a model" })).toBeFocused();
     await expect(menu.getByText("The model that builds maps")).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "small", exact: true })).toHaveAttribute(
@@ -461,7 +461,7 @@ test.describe("asking about the paper", () => {
     await agent.getByRole("button", { name: "Qwen3 VL" }).click();
     await expect(menu).toBeHidden();
     expect(api.status.chat_model).toBe("opencode:ollama/qwen3vl:latest");
-    const button = chat(page).getByRole("button", { name: /^Model that answers/ });
+    const button = chat(page).getByRole("button", { name: /^Chat model/ });
     await expect(button).toHaveText("OpenCode · Qwen3 VL");
 
     await button.click();

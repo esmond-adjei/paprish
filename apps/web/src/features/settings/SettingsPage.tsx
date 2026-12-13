@@ -131,7 +131,7 @@ export function SettingsPage() {
           </p>
         )}
 
-        <h2 className="eyebrow mt-10 mb-2">Model that builds maps</h2>
+        <h2 className="eyebrow mt-10 mb-2">Mapping model</h2>
         {status.data && (
           <Models status={status.data} model={picked ?? status.data.model} onPick={pick} />
         )}
@@ -144,16 +144,16 @@ export function SettingsPage() {
               onChange={(e) => toggleAutoMap(e.target.checked)}
             />
             <span>
-              Build the map as soon as a paper is added
+              Map new papers automatically
               <span className="block text-caption text-muted">
-                Off: a paper is ready to read in seconds, and you build its map when you want one.
-                Leave it off when adding many papers at once.
+                Off: papers open in seconds and you map them when you like. Best off when adding
+                many at once.
               </span>
             </span>
           </label>
         )}
 
-        <h2 className="eyebrow mt-10 mb-2">Model that answers questions</h2>
+        <h2 className="eyebrow mt-10 mb-2">Chat model</h2>
         {status.data && (
           <Answerers
             status={status.data}
@@ -163,11 +163,10 @@ export function SettingsPage() {
         )}
 
         <h2 id="providers" className="eyebrow mt-10 mb-2 scroll-mt-6">
-          Your own providers
+          Providers
         </h2>
         <p className="mb-3 text-ui text-muted">
-          Connect a provider with your own API key, then choose which of its models join the list
-          above.
+          Use your own API key, then pick which of its models to list above.
         </p>
         <Providers onChange={changed} />
 
@@ -175,8 +174,7 @@ export function SettingsPage() {
           Agents
         </h2>
         <p className="mb-3 text-ui text-muted">
-          Connect a coding agent such as Claude Code, Codex or OpenCode through the Agent Client
-          Protocol, then choose it above to answer questions about your papers.
+          Claude Code, Codex, OpenCode and other ACP agents can chat with their own models.
         </p>
         <Agents onChange={changed} />
 
@@ -210,7 +208,7 @@ export function SettingsPage() {
           ))}
         </div>
 
-        <h2 className="eyebrow mt-10 mb-2">What is running</h2>
+        <h2 className="eyebrow mt-10 mb-2">Status</h2>
         {status.data && (
           <ul className="divide-y divide-line border-y border-line">
             <Service
@@ -250,7 +248,7 @@ function Models({
     <>
       <div
         role="radiogroup"
-        aria-label="Model that builds maps"
+        aria-label="Mapping model"
         className="divide-y divide-line border-y border-line"
       >
         {!listed && (
@@ -263,7 +261,7 @@ function Models({
             logo={c.ref}
             label={c.name}
             note={[
-              c.local ? "Your own server, free" : `${c.provider}, costs money per paper`,
+              c.local ? "Local, free" : `${c.provider}, paid`,
               c.context_window ? `${tokens(c.context_window)} context` : null,
             ]
               .filter(Boolean)
@@ -274,7 +272,7 @@ function Models({
         ))}
       </div>
       <p className="mt-2.5 text-caption text-muted">
-        Used for new papers and new maps. Maps you already have stay as they are.
+        Applies to new maps. Existing maps stay as they are.
       </p>
     </>
   );
@@ -282,9 +280,9 @@ function Models({
 
 const noteFor = (c: AppStatus["choices"][number]) =>
   c.agent
-    ? "Agent, answers with its own model and account"
+    ? "Agent, uses its own account"
     : [
-        c.local ? "Your own server, free" : `${c.provider}, costs money per question`,
+        c.local ? "Local, free" : `${c.provider}, paid`,
         c.context_window ? `${tokens(c.context_window)} context` : null,
       ]
         .filter(Boolean)
@@ -308,13 +306,13 @@ function Answerers({
     <>
       <div
         role="radiogroup"
-        aria-label="Model that answers questions"
+        aria-label="Chat model"
         className="divide-y divide-line border-y border-line"
       >
         <Choice
           group="chat-model"
           logo={status.model}
-          label="The model that builds maps"
+          label="Same as mapping model"
           checked={model === null}
           onPick={() => onPick(null)}
         />
@@ -334,8 +332,8 @@ function Answerers({
         ))}
       </div>
       <p className="mt-2.5 text-caption text-muted">
-        Used in the paper chat and for questions across the library. Choose an agent's own models
-        from the model menu under the question box.
+        Used in paper chats and library questions. Pick an agent's own models from the chat's model
+        menu.
       </p>
     </>
   );

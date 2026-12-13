@@ -144,13 +144,13 @@ test("the library recovers by itself when the server comes back", async ({ page 
 test("settings choose the model and say what is not running", async ({ page }) => {
   const api = await fakeApi(page, []);
   await page.goto("/settings");
-  const maps = page.getByRole("radiogroup", { name: "Model that builds maps" });
+  const maps = page.getByRole("radiogroup", { name: "Mapping model" });
   await expect(maps.getByLabel(/small/)).toBeChecked();
   await maps.getByLabel(/large/).check();
   expect(api.status.model).toBe("local:large");
   await expect(page.getByText("without sections or references")).toBeVisible();
 
-  const auto = page.getByLabel("Build the map as soon as a paper is added");
+  const auto = page.getByLabel("Map new papers automatically");
   await expect(auto).not.toBeChecked();
   await auto.check();
   await expect.poll(() => api.status.auto_map).toBe(true);
@@ -428,10 +428,10 @@ test("a provider connects with a key, offers its models with their context, and 
   await expect(connected).toContainText("key ending 1234");
   await expect(connected).toContainText("1 model");
   await expect(page.getByText("sk-ant-1234")).toHaveCount(0);
-  const maps = page.getByRole("radiogroup", { name: "Model that builds maps" });
+  const maps = page.getByRole("radiogroup", { name: "Mapping model" });
   const opus = maps.getByLabel(/^Claude Opus 5.5/);
   await expect(opus).toBeVisible();
-  await expect(maps.getByText("Anthropic, costs money per paper · 1M context")).toBeVisible();
+  await expect(maps.getByText("Anthropic, paid · 1M context")).toBeVisible();
   await opus.check();
   expect(api.status.model).toBe("anthropic:claude-opus-5-5");
 
@@ -479,16 +479,16 @@ test("an agent connects after a check and answers questions, but never builds ma
 
   const connected = page.getByRole("list", { name: "Connected agents" });
   await expect(connected).toContainText("opencode acp");
-  const answers = page.getByRole("radiogroup", { name: "Model that answers questions" });
-  const maps = page.getByRole("radiogroup", { name: "Model that builds maps" });
-  await expect(answers.getByLabel("The model that builds maps")).toBeChecked();
+  const answers = page.getByRole("radiogroup", { name: "Chat model" });
+  const maps = page.getByRole("radiogroup", { name: "Mapping model" });
+  await expect(answers.getByLabel("Same as mapping model")).toBeChecked();
   await expect(maps.getByLabel(/^OpenCode/)).toHaveCount(0);
   await answers.getByLabel(/^OpenCode/).check();
   await expect.poll(() => api.status.chat_model).toBe("opencode:agent");
-  await expect(answers.getByText("Agent, answers with its own model and account")).toBeVisible();
+  await expect(answers.getByText("Agent, uses its own account")).toBeVisible();
 
   await connected.getByRole("button", { name: "Remove OpenCode" }).click();
   await connected.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(answers.getByLabel("The model that builds maps")).toBeChecked();
+  await expect(answers.getByLabel("Same as mapping model")).toBeChecked();
   expect(api.status.chat_model).toBeNull();
 });

@@ -129,7 +129,7 @@ export function ModelPicker() {
         type="button"
         popoverTarget={id}
         aria-haspopup="dialog"
-        aria-label={`Model that answers: ${nameOf(current)}`}
+        aria-label={`Chat model: ${nameOf(current)}`}
         className="tooltip-anchor flex h-control-sm max-w-full min-w-0 items-center gap-1 px-1.5 text-caption text-muted hover:bg-hover hover:text-ink"
         style={anchor}
       >
@@ -142,7 +142,7 @@ export function ModelPicker() {
         id={id}
         popover="auto"
         role="dialog"
-        aria-label="Model that answers"
+        aria-label="Chat model"
         data-align="start"
         style={anchor}
         className="anchored w-80 border border-line-strong bg-surface"

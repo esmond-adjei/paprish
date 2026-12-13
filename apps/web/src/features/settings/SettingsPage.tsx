@@ -7,6 +7,7 @@ import { api, explain } from "@/lib/api";
 import { type Density, useDensity } from "@/stores/density";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
 import type { AppStatus } from "@/types/library";
+import { Agents } from "./Agents";
 import { tokens } from "./format";
 import { Providers } from "./Providers";
 import { ZoteroImport } from "./ZoteroImport";
@@ -67,6 +68,7 @@ export function SettingsPage() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const [picked, setPicked] = useState<string | null>(null);
+  const [chatPicked, setChatPicked] = useState<string | null | undefined>(undefined);
   const [autoMap, setAutoMap] = useState<boolean | null>(null);
 
   const toggleAutoMap = async (on: boolean) => {
@@ -88,6 +90,25 @@ export function SettingsPage() {
       await api.setModel(model);
     } catch (e) {
       setPicked(null);
+      setProblem(explain(e));
+    }
+    status.refresh();
+  };
+
+  // A connection removed may take the chosen model with it, so the server's choice wins again.
+  const changed = () => {
+    setPicked(null);
+    setChatPicked(undefined);
+    status.refresh();
+  };
+
+  const pickChat = async (model: string | null) => {
+    setProblem(null);
+    setChatPicked(model);
+    try {
+      await api.setChatModel(model);
+    } catch (e) {
+      setChatPicked(undefined);
       setProblem(explain(e));
     }
     status.refresh();
@@ -128,6 +149,15 @@ export function SettingsPage() {
           </label>
         )}
 
+        <h2 className="eyebrow mt-10 mb-2">Model that answers questions</h2>
+        {status.data && (
+          <Answerers
+            status={status.data}
+            model={chatPicked === undefined ? (status.data.chat_model ?? null) : chatPicked}
+            onPick={pickChat}
+          />
+        )}
+
         <h2 id="providers" className="eyebrow mt-10 mb-2 scroll-mt-6">
           Your own providers
         </h2>
@@ -135,7 +165,16 @@ export function SettingsPage() {
           Connect a provider with your own API key, then choose which of its models join the list
           above.
         </p>
-        <Providers onChange={status.refresh} />
+        <Providers onChange={changed} />
+
+        <h2 id="agents" className="eyebrow mt-10 mb-2 scroll-mt-6">
+          Agents
+        </h2>
+        <p className="mb-3 text-ui text-muted">
+          Connect a coding agent such as Claude Code, Codex or OpenCode through the Agent Client
+          Protocol, then choose it above to answer questions about your papers.
+        </p>
+        <Agents onChange={changed} />
 
         <h2 id="zotero" className="eyebrow mt-10 mb-2 scroll-mt-6">
           Zotero
@@ -201,14 +240,19 @@ function Models({
   model: string;
   onPick: (ref: string) => void;
 }) {
-  const listed = status.choices.some((c) => c.ref === model);
+  const models = status.choices.filter((c) => !c.agent);
+  const listed = models.some((c) => c.ref === model);
   return (
     <>
-      <div className="divide-y divide-line border-y border-line">
+      <div
+        role="radiogroup"
+        aria-label="Model that builds maps"
+        className="divide-y divide-line border-y border-line"
+      >
         {!listed && (
           <Choice group="model" label={model} note="Not answering" checked onPick={() => {}} />
         )}
-        {status.choices.map((c) => (
+        {models.map((c) => (
           <Choice
             key={c.ref}
             group="model"
@@ -226,6 +270,60 @@ function Models({
       </div>
       <p className="mt-2.5 text-caption text-muted">
         Used for new papers and new maps. Maps you already have stay as they are.
+      </p>
+    </>
+  );
+}
+
+const noteFor = (c: AppStatus["choices"][number]) =>
+  c.agent
+    ? "Agent, answers with its own model and account"
+    : [
+        c.local ? "Your own server, free" : `${c.provider}, costs money per question`,
+        c.context_window ? `${tokens(c.context_window)} context` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+function Answerers({
+  status,
+  model,
+  onPick,
+}: {
+  status: AppStatus;
+  model: string | null;
+  onPick: (ref: string | null) => void;
+}) {
+  const listed = model === null || status.choices.some((c) => c.ref === model);
+  return (
+    <>
+      <div
+        role="radiogroup"
+        aria-label="Model that answers questions"
+        className="divide-y divide-line border-y border-line"
+      >
+        <Choice
+          group="chat-model"
+          label="The model that builds maps"
+          checked={model === null}
+          onPick={() => onPick(null)}
+        />
+        {!listed && model && (
+          <Choice group="chat-model" label={model} note="Not answering" checked onPick={() => {}} />
+        )}
+        {status.choices.map((c) => (
+          <Choice
+            key={c.ref}
+            group="chat-model"
+            label={c.name}
+            note={noteFor(c)}
+            checked={c.ref === model}
+            onPick={() => onPick(c.ref)}
+          />
+        ))}
+      </div>
+      <p className="mt-2.5 text-caption text-muted">
+        Used in the paper chat and for questions across the library.
       </p>
     </>
   );

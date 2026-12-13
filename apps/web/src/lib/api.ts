@@ -1,5 +1,8 @@
 import type { DocModel } from "@/types/docmodel";
 import type {
+  AgentFound,
+  AgentIn,
+  AgentsOut,
   Annotation,
   AnnotationIn,
   AnnotationPatch,
@@ -135,6 +138,18 @@ export const api = {
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),
+  setChatModel: (model: string | null) =>
+    call<AppStatus>("/settings/chat-model", json("PUT", { model })),
+  agents: () => call<AgentsOut>("/settings/agents"),
+  checkAgent: (command: string) =>
+    call<AgentFound>("/settings/agents/check", json("POST", { command })),
+  saveAgent: (id: string | null, body: AgentIn) =>
+    call<AgentsOut>(
+      id ? `/settings/agents/${encodeURIComponent(id)}` : "/settings/agents",
+      json(id ? "PUT" : "POST", body),
+    ),
+  removeAgent: (id: string) =>
+    call<void>(`/settings/agents/${encodeURIComponent(id)}`, { method: "DELETE" }),
   providers: () => call<ProvidersOut>("/settings/providers"),
   findModels: (probe: ProviderProbe) =>
     call<ProviderModels>("/settings/providers/models", json("POST", probe)),

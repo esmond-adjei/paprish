@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
 import type { DocModel } from "@/types/docmodel";
 import type {
+  AgentConnection,
   Annotation,
   AppStatus,
   ChatMessage,
@@ -141,6 +142,7 @@ export interface FakeApi {
   thinking: string;
   asked: unknown[];
   connections: ProviderConnection[];
+  agents: AgentConnection[];
   /** Keys sent to find models or connect, in order. */
   keys: (string | null)[];
   /** Makes every call fail as if the server had stopped. */
@@ -184,6 +186,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     thinking: "",
     asked: [],
     connections: [],
+    agents: [],
     keys: [],
     down: false,
     calls: [],
@@ -207,6 +210,66 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     if (pathname === "/settings/model") {
       api.status.model = req.postDataJSON().model;
       return json(api.status);
+    }
+    if (pathname === "/settings/chat-model") {
+      const model = req.postDataJSON().model;
+      if (model && !api.status.choices.some((c) => c.ref === model))
+        return json({ detail: "unknown provider" }, 422);
+      api.status.chat_model = model;
+      return json(api.status);
+    }
+    if (pathname.startsWith("/settings/agents")) {
+      const presets = [
+        {
+          id: "claude-code",
+          label: "Claude Code",
+          command: "claude-agent-acp",
+          install: "npm install -g claude-agent-acp",
+        },
+        { id: "opencode", label: "OpenCode", command: "opencode acp" },
+        { id: "custom", label: "Another ACP agent", command: "" },
+      ];
+      const listed = (): void => {
+        api.status.choices = [
+          ...api.status.choices.filter((c) => !c.agent),
+          ...api.agents.map((a) => ({
+            ref: `${a.id}:agent`,
+            name: a.label,
+            provider: "Agent",
+            local: true,
+            agent: true,
+          })),
+        ];
+        if (
+          api.status.chat_model &&
+          !api.status.choices.some((c) => c.ref === api.status.chat_model)
+        )
+          api.status.chat_model = null;
+      };
+      const id = pathname.split("/")[3];
+      if (id === "check") {
+        const command: string = req.postDataJSON().command;
+        if (command.startsWith("missing"))
+          return json({ detail: "Could not start missing: it is not installed" }, 502);
+        return json({ name: "OpenCode", version: "1.4.0" });
+      }
+      if (method === "DELETE") {
+        api.agents = api.agents.filter((a) => a.id !== id);
+        listed();
+        return route.fulfill({ status: 204 });
+      }
+      if (method === "POST" || method === "PUT") {
+        const body = req.postDataJSON();
+        const agent = {
+          id: id ?? body.preset,
+          preset: body.preset,
+          label: body.label || (presets.find((p) => p.id === body.preset)?.label ?? body.preset),
+          command: body.command,
+        };
+        api.agents = [...api.agents.filter((a) => a.id !== agent.id), agent];
+        listed();
+      }
+      return json({ presets, agents: api.agents });
     }
     if (pathname === "/settings/auto-map") {
       api.status.auto_map = req.postDataJSON().auto_map;

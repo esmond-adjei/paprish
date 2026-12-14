@@ -102,10 +102,27 @@ def test_same_file_is_added_once(client: TestClient) -> None:
     assert (again["paper"]["id"], again["job_id"]) == (pid, None)
 
 
+def test_thumbnail_is_the_first_page_as_a_png(client: TestClient) -> None:
+    pid = add(client)
+    first = client.get(f"/papers/{pid}/thumbnail")
+    assert (first.status_code, first.headers["content-type"]) == (200, "image/png")
+    assert first.content.startswith(b"\x89PNG")
+    assert client.get(f"/papers/{pid}/thumbnail").content == first.content
+
+
+def test_any_page_can_be_previewed_and_one_past_the_end_is_refused(client: TestClient) -> None:
+    pid = add(client)
+    page = client.get(f"/papers/{pid}/pages/1")
+    assert (page.status_code, page.headers["content-type"]) == (200, "image/png")
+    assert len(page.content) > len(client.get(f"/papers/{pid}/thumbnail").content)
+    assert client.get(f"/papers/{pid}/pages/9").status_code == 422
+    assert client.get(f"/papers/{pid}/pages/0").status_code == 422
+
+
 def test_bad_input_is_rejected(client: TestClient) -> None:
     assert upload(client, b"not a pdf").status_code == 422
     assert client.post("/papers/arxiv", json={"url": "https://example.com"}).status_code == 422
-    for path in ("", "/pdf", "/document", "/graph", "/events", "/annotations"):
+    for path in ("", "/pdf", "/thumbnail", "/pages/1", "/document", "/graph", "/events", "/annotations"):
         assert client.get(f"/papers/missing{path}").status_code == 404
     assert client.get("/papers").json() == []
 

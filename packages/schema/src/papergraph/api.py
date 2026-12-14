@@ -326,6 +326,10 @@ class ChatRename(Strict):
     title: str = Field(min_length=1, max_length=200)
 
 
+class ChatSuggestions(Strict):
+    questions: list[str] = Field(description="First questions to offer about this paper; empty when none could be made")
+
+
 class ChatMessage(Strict):
     id: str
     paper_id: str
@@ -429,5 +433,6 @@ class LibraryContract(Strict):
     chat_event: ChatEvent
     chat_thread: ChatThread
     chat_rename: ChatRename
+    chat_suggestions: ChatSuggestions
     library_ask: LibraryAsk
     library_event: LibraryEvent

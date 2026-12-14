@@ -1,8 +1,12 @@
 """Conversations about one paper; answers are written in the background and saved with the paper."""
 
+import asyncio
+import json
+from collections import defaultdict
 from collections.abc import AsyncIterator
 from typing import Annotated
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse
 
@@ -11,6 +15,7 @@ from papergraph import (
     ChatEvent,
     ChatMessage,
     ChatRename,
+    ChatSuggestions,
     ChatThread,
     DocModel,
     LibraryAnswer,
@@ -20,9 +25,15 @@ from papergraph import (
 from paprish_api.chat.turns import ChatTurns, StillAnsweringError, Turn, UnknownChatError
 from paprish_api.deps import Db, Existing, Lib
 from paprish_llm import Thought
+from paprish_pipeline import chat as one_paper
 from paprish_pipeline import library as across
 
+log = structlog.get_logger()
+
 router = APIRouter(tags=["chat"])
+
+# One model call per paper at a time, however many panels ask at once.
+_suggesting: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
 def get_turns(request: Request, library: Lib) -> ChatTurns:
@@ -65,6 +76,30 @@ async def list_chats(db: Db, paper: Existing) -> list[ChatThread]:
     return await db.chat.threads(paper.id)
 
 
+@router.get("/papers/{paper_id}/chat/suggestions")
+async def suggestions(
+    db: Db, turns: Turns, paper: Existing, doc: Annotated[DocModel, Depends(parsed)]
+) -> ChatSuggestions:
+    """First questions about this paper, made once per map and kept beside its PDF."""
+    kept = db.papers.pdf_path(paper.id).with_name("suggestions.json")
+    key = f"map {paper.graph_version or 0}"
+    async with _suggesting[paper.id]:
+        if kept.exists():
+            saved = json.loads(kept.read_text())
+            if saved.get("key") == key:
+                return ChatSuggestions(questions=saved["questions"])
+        graph = await db.maps.get(paper.id) if paper.graph_version else None
+        try:
+            questions = await one_paper.suggest(doc, graph, turns.selector())
+        except Exception:
+            log.warning("could not suggest questions", paper_id=paper.id, exc_info=True)
+            return ChatSuggestions(questions=[])
+        if questions:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_text(json.dumps({"key": key, "questions": questions}))
+        return ChatSuggestions(questions=questions)
+
+
 @router.get("/papers/{paper_id}/chats/{chat_id}")
 async def get_chat(db: Db, chat: Thread) -> list[ChatMessage]:
     return await db.chat.messages(chat.id)
@@ -82,6 +117,15 @@ async def rename_chat(db: Db, paper: Existing, chat: Thread, body: ChatRename) -
 async def delete_chat(db: Db, turns: Turns, chat: Thread) -> None:
     await turns.stop(chat.id)
     await db.chat.remove(chat.id)
+
+
+@router.delete("/papers/{paper_id}/chats/{chat_id}/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def rewind_chat(db: Db, turns: Turns, chat: Thread, message_id: str) -> None:
+    """Takes back a question and all that followed, to ask it again or ask something else."""
+    if turns.running_in(chat.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Still answering the last question.")
+    if not await db.chat.rewind(chat.id, message_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such message")
 
 
 @router.post("/papers/{paper_id}/chats/{chat_id}/stop", status_code=status.HTTP_204_NO_CONTENT)

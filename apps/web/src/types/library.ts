@@ -45,6 +45,7 @@ export interface LibraryContract {
   chat_event: ChatEvent;
   chat_thread: ChatThread;
   chat_rename: ChatRename;
+  chat_suggestions: ChatSuggestions;
   library_ask: LibraryAsk;
   library_event: LibraryEvent;
 }
@@ -704,6 +705,16 @@ export interface ChatThread {
  */
 export interface ChatRename {
   title: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatSuggestions".
+ */
+export interface ChatSuggestions {
+  /**
+   * First questions to offer about this paper; empty when none could be made
+   */
+  questions: string[];
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

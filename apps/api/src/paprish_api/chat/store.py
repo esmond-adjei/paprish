@@ -104,6 +104,16 @@ class ChatStore:
         )
         return ChatMessage.model_validate(dict(row)) if row else None
 
+    async def rewind(self, chat_id: str, message_id: str) -> bool:
+        """Deletes a message and everything said after it; false if it is not in this conversation."""
+        at = await self.pool.fetchval(
+            "select created_at from chat_messages where id = $1 and chat_id = $2", message_id, chat_id
+        )
+        if at is None:
+            return False
+        await self.pool.execute("delete from chat_messages where chat_id = $1 and created_at >= $2", chat_id, at)
+        return True
+
     async def delete(self, *message_ids: str) -> None:
         await self.pool.execute("delete from chat_messages where id = any($1::text[])", list(message_ids))
 

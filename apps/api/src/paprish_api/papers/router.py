@@ -1,9 +1,12 @@
 """Adding, reading, renaming and removing papers, and following their jobs."""
 
+import asyncio
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import Path as FastPath
 from fastapi.responses import FileResponse
 from fastapi.sse import EventSourceResponse
 
@@ -11,12 +14,15 @@ from papergraph import ArxivRequest, DocModel, Glossary, JobEvent, PaperCreated,
 from paprish_api.deps import Db, Existing, Lib, paper_or_404
 from paprish_api.folders.paths import clean
 from paprish_llm import LLMError
-from paprish_pipeline.parse.pdf import PdfError
+from paprish_pipeline.parse.pdf import PdfError, page_png
 from paprish_pipeline.sources.arxiv import ArxivError
 
 router = APIRouter(tags=["papers"])
 
 MAX_UPLOAD = 100 * 1024 * 1024
+# Twice a gallery card's width, for sharp previews on dense screens.
+THUMB_WIDTH = 480
+PAGE_WIDTH = 900
 
 
 @router.get("/papers")
@@ -82,6 +88,46 @@ async def get_pdf(db: Db, paper: Existing) -> FileResponse:
     if not path.exists():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The PDF is not downloaded yet")
     return FileResponse(path, media_type="application/pdf", headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _draw(pdf: Path, kept: Path, page: int, width: int) -> None:
+    """Draws a page to a PNG once, again only when the PDF changes."""
+    if kept.exists() and kept.stat().st_mtime >= pdf.stat().st_mtime:
+        return
+    png = page_png(pdf.read_bytes(), width, page)
+    kept.parent.mkdir(exist_ok=True)
+    part = kept.with_suffix(".part")
+    part.write_bytes(png)
+    part.replace(kept)
+
+
+async def _drawn(pdf: Path, kept: Path, page: int, width: int) -> FileResponse:
+    try:
+        await asyncio.to_thread(_draw, pdf, kept, page, width)
+    except PdfError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return FileResponse(kept, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _pdf(db: Db, paper: PaperRecord) -> Path:
+    pdf = db.papers.pdf_path(paper.id)
+    if not pdf.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The PDF is not downloaded yet")
+    return pdf
+
+
+@router.get("/papers/{paper_id}/thumbnail", response_class=FileResponse)
+async def get_thumbnail(db: Db, paper: Existing) -> FileResponse:
+    """The first page, small, for the gallery."""
+    pdf = _pdf(db, paper)
+    return await _drawn(pdf, pdf.with_name("thumbnail.png"), 0, THUMB_WIDTH)
+
+
+@router.get("/papers/{paper_id}/pages/{page}", response_class=FileResponse)
+async def get_page(db: Db, paper: Existing, page: Annotated[int, FastPath(ge=1)]) -> FileResponse:
+    """One page, counted from 1, sharp enough for the details pane's preview."""
+    pdf = _pdf(db, paper)
+    return await _drawn(pdf, pdf.parent / "pages" / f"{page}.png", page - 1, PAGE_WIDTH)
 
 
 @router.get("/papers/{paper_id}/document")

@@ -1,7 +1,9 @@
 """Page geometry and a GROBID-free fallback parse, with pypdfium2 (Apache/BSD; PyMuPDF is AGPL)."""
 
 import re
+import struct
 import threading
+import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -40,6 +42,30 @@ def open_pdf(data: bytes) -> Iterator[pdfium.PdfDocument]:
 def page_info(data: bytes) -> list[PageInfo]:
     with open_pdf(data) as pdf:
         return [PageInfo(n=i + 1, width=pdf[i].get_width(), height=pdf[i].get_height()) for i in range(len(pdf))]
+
+
+def page_png(data: bytes, width: int, page: int = 0) -> bytes:
+    """One page, counted from 0, drawn `width` pixels wide, for library previews."""
+    with open_pdf(data) as pdf:
+        if not 0 <= page < len(pdf):
+            raise PdfError(f"the PDF has no page {page + 1}")
+        drawn = pdf[page]
+        bitmap = drawn.render(scale=width / drawn.get_width(), rev_byteorder=True)
+        w, h, stride, channels = bitmap.width, bitmap.height, bitmap.stride, bitmap.n_channels
+        raw = bytes(bitmap.buffer)
+    return _png(raw, w, h, stride, channels)
+
+
+def _png(raw: bytes, width: int, height: int, stride: int, channels: int) -> bytes:
+    """A minimal PNG encoder, so previews need no imaging library."""
+    rows = b"".join(b"\0" + raw[y * stride : y * stride + width * channels] for y in range(height))
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    colour = 6 if channels == 4 else 2
+    header = struct.pack(">IIBBBBB", width, height, 8, colour, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b"")
 
 
 @dataclass

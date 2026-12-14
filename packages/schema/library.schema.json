@@ -879,6 +879,24 @@
       "title": "ChatRename",
       "type": "object"
     },
+    "ChatSuggestions": {
+      "additionalProperties": false,
+      "properties": {
+        "questions": {
+          "description": "First questions to offer about this paper; empty when none could be made",
+          "items": {
+            "type": "string"
+          },
+          "title": "Questions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "questions"
+      ],
+      "title": "ChatSuggestions",
+      "type": "object"
+    },
     "ChatThread": {
       "additionalProperties": false,
       "description": "One conversation about a paper; a paper can have several.",
@@ -2179,6 +2197,9 @@
     "chat_rename": {
       "$ref": "#/$defs/ChatRename"
     },
+    "chat_suggestions": {
+      "$ref": "#/$defs/ChatSuggestions"
+    },
     "library_ask": {
       "$ref": "#/$defs/LibraryAsk"
     },
@@ -2222,6 +2243,7 @@
     "chat_event",
     "chat_thread",
     "chat_rename",
+    "chat_suggestions",
     "library_ask",
     "library_event"
   ],

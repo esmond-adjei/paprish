@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import AsyncIterator
+from typing import Any
 
 from papergraph import ChatCitation, DocModel
 from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage, Thought
@@ -55,3 +56,34 @@ def ask(
     turns = [*history[-HISTORY:], ChatTurn("user", question, (image,) if image else ())]
     request = ChatRequest(turns=turns, document=render_document(doc), system=system)
     return str(spec.ref), provider.chat(request, spec)
+
+
+SUGGESTIONS = 3
+LONGEST_SUGGESTION = 90
+BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s*")
+
+
+def outline(doc: DocModel, graph: dict[str, Any] | None) -> str:
+    """A short sketch of the paper: enough to ask good first questions, cheap enough to send on opening it."""
+    lines = [f"Title: {doc.title or 'unknown'}"]
+    abstract = next((s for s in doc.sections if "abstract" in s.title.lower()), None)
+    ids = set(abstract.sentence_ids) if abstract else {s.id for s in doc.sentences[:10]}
+    lines.append("Opening: " + " ".join(s.text for s in doc.sentences if s.id in ids))
+    heads = [s.title for s in doc.sections if s.level == 1 and "abstract" not in s.title.lower()]
+    if heads:
+        lines.append("Sections: " + "; ".join(heads[:20]))
+    nodes = [n for n in (graph or {}).get("nodes", []) if n.get("label")]
+    if nodes:
+        top = sorted(nodes, key=lambda n: -float(n.get("importance") or 0))[:30]
+        lines.append("Map topics:\n" + "\n".join(f"- ({n.get('type')}) {n['label']}" for n in top))
+    return "\n\n".join(lines)
+
+
+async def suggest(doc: DocModel, graph: dict[str, Any] | None, selector: ModelSelector) -> list[str]:
+    """A few first questions a newcomer would ask about this particular paper."""
+    # Asked as a chat, so an agent that only converses can write them too.
+    provider, spec = selector.for_stage(Stage.CHAT)
+    request = ChatRequest(turns=[ChatTurn("user", prompt("suggest"))], document=outline(doc, graph))
+    written = "".join([p async for p in provider.chat(request, spec) if isinstance(p, str)])
+    found = (" ".join(BULLET.sub("", line).split()) for line in written.splitlines())
+    return [q for q in found if q.endswith("?") and 8 <= len(q) <= LONGEST_SUGGESTION][:SUGGESTIONS]

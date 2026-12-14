@@ -213,3 +213,36 @@ def test_only_png_or_jpeg_pictures_are_taken(client: TestClient) -> None:
     pid = add(client, build=False)
     body = {"question": "Hi?", "context_kind": "picture", "image": "data:image/svg+xml;base64,PHN2Zz4="}
     assert client.post(f"/papers/{pid}/chat", json=body).status_code == 422
+
+
+def test_suggested_questions_are_made_once_per_map_and_drop_what_is_unusable(client: TestClient) -> None:
+    pid = add(client)
+    answers = _answers(client)
+    answers["chat"] = LLMError("down")
+    assert client.get(f"/papers/{pid}/chat/suggestions").json() == {"questions": []}
+
+    answers["chat"] = "1. Why is the faster sort faster?\n-  How much   memory does it use?\nA note, not a question\n?"
+    answers["chat_requests"] = []
+    first = client.get(f"/papers/{pid}/chat/suggestions").json()
+    assert first == {"questions": ["Why is the faster sort faster?", "How much memory does it use?"]}
+    assert client.get(f"/papers/{pid}/chat/suggestions").json() == first
+    assert len(answers["chat_requests"]) == 1
+    assert "Map topics:" in (answers["chat_requests"][0].document or "")
+
+
+def test_a_question_can_be_taken_back_with_all_that_followed(client: TestClient) -> None:
+    pid = add(client, build=False)
+    _answers(client)["chat"] = "It sorts quickly [s0005]."
+    first = _events(client.post(f"/papers/{pid}/chat", json={"question": "How fast is it?"}).text)
+    cid = first[0]["message"]["chat_id"]
+    second = _events(client.post(f"/papers/{pid}/chat", json={"question": "Any cost?", "chat_id": cid}).text)
+    asked = second[0]["message"]["id"]
+
+    assert client.delete(f"/papers/{pid}/chats/{cid}/messages/nope").status_code == 404
+    assert client.delete(f"/papers/{pid}/chats/{cid}/messages/{asked}").status_code == 204
+    saved = client.get(f"/papers/{pid}/chats/{cid}").json()
+    assert [m["content"] for m in saved if m["role"] == "user"] == ["How fast is it?"]
+    assert len(saved) == 2
+
+    again = _events(client.post(f"/papers/{pid}/chat", json={"question": "What does it cost?", "chat_id": cid}).text)
+    assert again[-1]["kind"] == "answer"

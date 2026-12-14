@@ -47,8 +47,8 @@ def _pooled(results: list[PaperResult]) -> float | None:
 
 
 def _noise(questions: float, text_accuracy: float) -> float:
-    """Smallest fall worth naming: one question graded differently moves coverage by about this much."""
-    return max(DROP, 1 / max(1.0, questions * text_accuracy))
+    """Smallest fall worth naming: the local judge regrades one or two questions between identical runs."""
+    return max(DROP, 2 / max(1.0, questions * text_accuracy))
 
 
 def drops(results: list[PaperResult], previous: list[PaperResult]) -> list[str]:

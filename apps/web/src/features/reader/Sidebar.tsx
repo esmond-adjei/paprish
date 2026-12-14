@@ -56,7 +56,7 @@ export function Sidebar(props: SidebarProps) {
   const { tab, pdf, doc, page, onGo } = props;
   const termTools = tab === "terms" && Boolean(props.terms?.length);
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" data-search-scope>
       <div className="flex h-control shrink-0 items-center gap-0.5 pr-1.5 pl-3">
         <h2 className="flex-1 text-caption font-medium text-muted">
           {TABS.find(([key]) => key === tab)?.[1]}

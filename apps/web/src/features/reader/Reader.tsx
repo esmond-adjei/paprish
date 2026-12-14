@@ -1,6 +1,6 @@
 "use client";
 
-import { useTabActive } from "@/components/TabActions";
+import { SEARCH_KEY, useSearchKey } from "@/lib/searchKey";
 import "pdfjs-dist/web/pdf_viewer.css";
 import {
   ChevronDown,
@@ -106,7 +106,6 @@ export function Reader({
   picked,
   hideFailed,
 }: ReaderProps) {
-  const tabActive = useTabActive();
   const router = useRouter();
   const container = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<PdfView | null>(null);
@@ -348,17 +347,8 @@ export function Reader({
     setFinding(false);
   };
 
-  useEffect(() => {
-    if (!tabActive) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        openFind();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openFind, tabActive]);
+  const root = useRef<HTMLElement>(null);
+  useSearchKey(root, openFind, 1);
 
   const fail = (e: unknown) => setProblem(`That was not saved. ${explain(e)}`);
 
@@ -501,6 +491,7 @@ export function Reader({
 
   return (
     <section
+      ref={root}
       className="relative flex size-full flex-col bg-page"
       aria-label="PDF"
       data-testid="reader"
@@ -574,7 +565,7 @@ export function Reader({
         <IconButton
           icon={Search}
           label="Find in the PDF"
-          shortcut="Ctrl F"
+          shortcut={SEARCH_KEY}
           pressed={finding}
           onClick={() => (finding ? closeFind() : openFind())}
         />

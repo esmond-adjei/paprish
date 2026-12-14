@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
-import { type ComponentProps, type InputHTMLAttributes, useId } from "react";
+import { type ComponentProps, type InputHTMLAttributes, useCallback, useId, useRef } from "react";
+import { SEARCH_KEY, useSearchKey } from "@/lib/searchKey";
 import { Kbd } from "./Kbd";
 
 const INPUT =
@@ -36,13 +37,20 @@ export function TextField({ label, hideLabel, hint, className = "", ...rest }: T
 
 export interface SearchFieldProps extends ComponentProps<"input"> {
   label: string;
-  shortcut?: string;
+  /** Hides the shortcut where the field is too narrow to show it. */
+  plain?: boolean;
 }
 
-/** A search box with its icon and, when it has one, the shortcut that focuses it. */
-export function SearchField({ label, shortcut, className = "", ...rest }: SearchFieldProps) {
+/** A search box that Ctrl K focuses while the reader is in the nearest `data-search-scope` around it. */
+export function SearchField({ label, plain, className = "", ref, ...rest }: SearchFieldProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const region = useCallback(
+    () => box.current?.closest("[data-search-scope]") ?? document.body,
+    [],
+  );
+  useSearchKey(region, () => box.current?.querySelector("input")?.select());
   return (
-    <div className={`relative ${className}`}>
+    <div ref={box} className={`relative ${className}`}>
       <Search
         className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-icon"
         strokeWidth={1.75}
@@ -52,12 +60,14 @@ export function SearchField({ label, shortcut, className = "", ...rest }: Search
         type="search"
         aria-label={label}
         placeholder={label}
-        className={`${INPUT} pl-8 ${shortcut ? "pr-14" : ""}`}
+        aria-keyshortcuts="Control+K Meta+K"
+        className={`${INPUT} pl-8 ${plain ? "" : "pr-14"}`}
+        ref={ref}
         {...rest}
       />
-      {shortcut && (
+      {!plain && (
         <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">
-          <Kbd>{shortcut}</Kbd>
+          <Kbd>{SEARCH_KEY}</Kbd>
         </span>
       )}
     </div>

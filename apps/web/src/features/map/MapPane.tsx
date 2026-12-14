@@ -32,6 +32,7 @@ import { type Laid, VIEWS, type ViewId } from "@/features/map/views/types";
 import { announce } from "@/lib/describe";
 import { ancestors, type GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
+import { useSearchKey } from "@/lib/searchKey";
 import type { SourceSpan } from "@/types/papergraph";
 import { Breadcrumbs } from "./panels/Breadcrumbs";
 import { HoverCard } from "./panels/HoverCard";
@@ -259,11 +260,6 @@ export function MapPane({
     if (!active) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       const store = map.getState();
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        store.setPanel(store.panel === "search" ? null : "search");
-        return;
-      }
       if (typing(e.target)) return;
       const chosen = VIEWS.find((v) => v.key === e.key);
       const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
@@ -345,6 +341,8 @@ export function MapPane({
         return api.current?.fit();
     }
   };
+
+  useSearchKey(pane, () => map.getState().setPanel("search"), 2);
 
   return (
     <MapApiContext value={api}>

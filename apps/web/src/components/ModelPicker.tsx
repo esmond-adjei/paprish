@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
+import { useSearchKey } from "@/lib/searchKey";
 import type { AgentModels, AppStatus, ModelChoice } from "@/types/library";
 
 type Listed = AgentModels | { error: string } | "loading";
@@ -23,6 +24,8 @@ export function ModelPicker() {
   const router = useRouter();
   const pop = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useSearchKey(list, () => search.current?.select());
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [agents, setAgents] = useState<Record<string, Listed>>({});
   const [query, setQuery] = useState("");
@@ -170,7 +173,7 @@ export function ModelPicker() {
         }}
       >
         {/* Layout lives inside: a display class on the popover itself would keep it shown when closed. */}
-        <div className="flex max-h-[min(28rem,70vh)] flex-col">
+        <div ref={list} className="flex max-h-[min(28rem,70vh)] flex-col">
           <input
             ref={search}
             type="search"

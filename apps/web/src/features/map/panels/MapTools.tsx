@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 import { Kbd } from "@/components/ui/Kbd";
+import { SEARCH_KEY } from "@/lib/searchKey";
 import { useMap, useMapStore } from "../store";
 
 /** Search, for the tab bar while a map is on screen. */
@@ -19,7 +20,7 @@ export function MapTools() {
       <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
       <span className="flex-1 truncate">Search the map</span>
       <span aria-hidden>
-        <Kbd>Ctrl K</Kbd>
+        <Kbd>{SEARCH_KEY}</Kbd>
       </span>
     </button>
   );

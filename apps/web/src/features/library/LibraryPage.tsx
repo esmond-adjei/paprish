@@ -234,10 +234,6 @@ export function LibraryPage() {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && selecting) setChosen(new Set());
-      if (e.key === "k" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        search.current?.focus();
-      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -302,7 +298,6 @@ export function LibraryPage() {
           <SearchField
             ref={search}
             label="Find a paper"
-            shortcut="Ctrl K"
             className="ml-auto w-full max-w-xs"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

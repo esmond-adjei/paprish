@@ -335,7 +335,7 @@ export function Catalogue() {
           <div className="flex flex-wrap items-center gap-6">
             <div className="flex items-center gap-2">
               <IconButton icon={Search} label="Search the paper" shortcut="Ctrl K" size="sm" />
-              <IconButton icon={Search} label="Search the paper" shortcut="Ctrl K" />
+              <IconButton icon={Search} label="Search the paper" />
               <IconButton icon={Search} label="Search the paper" shortcut="Ctrl K" size="lg" />
             </div>
             <IconButton
@@ -366,7 +366,7 @@ export function Catalogue() {
             />
             <div className="grid content-start gap-1.5">
               <Label>Search</Label>
-              <SearchField label="Find a paper" shortcut="Ctrl K" />
+              <SearchField label="Find a paper" />
             </div>
             <div className="grid content-start gap-2">
               <Label>Checkbox</Label>

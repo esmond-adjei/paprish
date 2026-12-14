@@ -51,6 +51,8 @@ test("papers can be found, renamed, stopped, retried and deleted", async ({ page
     paper({ id: "p3", title: "Broken", has_document: false, status: "failed", error: "Stopped" }),
   ]);
   await page.goto("/");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByLabel("Find a paper")).toBeFocused();
   await page.getByLabel("Find a paper").fill("hopper");
   await expect(rows(page)).toHaveCount(1);
   await page.getByLabel("Find a paper").fill("");

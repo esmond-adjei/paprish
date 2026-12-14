@@ -650,11 +650,7 @@ export function LibraryView({
         <div className="flex h-14 shrink-0 items-center gap-3 px-gutter">
           <h1 className="font-sans text-title font-medium text-ink">{folder}</h1>
           <span className="font-mono text-caption text-muted">{shown.length}</span>
-          <SearchField
-            label="Search these papers"
-            shortcut="Ctrl K"
-            className="ml-auto w-full max-w-xs"
-          />
+          <SearchField label="Search these papers" className="ml-auto w-full max-w-xs" />
           <SegmentedControl
             label="Layout"
             size="sm"

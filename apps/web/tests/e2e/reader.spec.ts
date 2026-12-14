@@ -174,6 +174,10 @@ test.describe("reader", () => {
     await page.getByRole("button", { name: "Find key terms" }).click();
     const underline = page.locator(".term-line");
     await expect(underline).toHaveCount(1);
+    const side = page.getByRole("complementary", { name: "Reader panel" });
+    await side.getByRole("heading").click();
+    await page.keyboard.press("Control+k");
+    await expect(side.getByLabel("Find a term")).toBeFocused();
 
     const r = await underline.boundingBox();
     if (!r) throw new Error("no underline");
@@ -232,6 +236,10 @@ test.describe("reader", () => {
   });
 
   test("find, outline and filters", async ({ page }) => {
+    await line(page, "faster sorting").click();
+    await page.keyboard.press("Control+k");
+    await expect(page.getByLabel("Find in the PDF text")).toBeFocused();
+    await page.getByRole("button", { name: "Close find" }).click();
     await page.keyboard.press("Control+f");
     await page.getByLabel("Find in the PDF text").fill("second page");
     await expect(page.getByTestId("found")).toHaveText("1 of 1");

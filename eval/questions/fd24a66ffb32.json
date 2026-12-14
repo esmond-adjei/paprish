@@ -1,0 +1,514 @@
+{
+  "paper_id": "fd24a66ffb32",
+  "title": "Guarded deep reinforcement learning for SLA latency and energy aware task scheduling in IoT edge cloud environments",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T09:51:26.879973Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "TriSchedRL is presented as combining three mechanisms in a single reinforcement-learning scheduling loop. What are those three mechanisms?",
+      "answer": "(1) lightweight context prediction modules that estimate future latency, energy consumption and SLA-violation risk and append them to the state; (2) a guard layer that filters and validates the DQN's candidate action before execution; and (3) an adaptive tri-objective reward mechanism that dynamically re-weights SLA compliance, latency and energy.",
+      "evidence": [
+        "s0004",
+        "s0030",
+        "s0799"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "What scheduling performance does TriSchedRL report under the 10,000-task workload in terms of SLA violations, latency and energy?",
+      "answer": "A 3.0% SLA violation rate, an average latency of 45.6 ms, a P95 latency of 71.9 ms, and energy consumption of 6.0 J per task.",
+      "evidence": [
+        "s0007",
+        "s0038",
+        "s0802"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "What shortcoming of fixed (static) reward formulations in DRL-based schedulers motivates TriSchedRL's adaptive weighting mechanism?",
+      "answer": "Fixed reward coefficients must be chosen a priori, so they cannot reflect shifting operational priorities: they cannot react to changing workload characteristics, congestion, or varying energy budgets, which makes scheduling suboptimal and unstable under non-stationary IoT workloads.",
+      "evidence": [
+        "s0022",
+        "s0025",
+        "s0072",
+        "s0073",
+        "s0352"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "What does TriSchedRL's guard layer check before a task is dispatched, and what happens if the DQN's chosen resource fails those checks?",
+      "answer": "It tests the candidate action against resource-capacity, deadline-feasibility, queue and energy constraints; if the DQN's action is infeasible it first substitutes another feasible resource, and only if no directly feasible DQN action exists does it fall back to a predefined safe heuristic (e.g., earliest-finish-time or least-energy placement).",
+      "evidence": [
+        "s0253",
+        "s0313",
+        "s0314",
+        "s0315",
+        "s0318"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "Why did the authors make the reward-weight meta-controller of TriSchedRL rule-based rather than a learned neural module?",
+      "answer": "For transparency, very low inference overhead and stable real-time adaptation; in the ablation, the rule-based controller beat all other weighting variants while the neural meta-controller raised computational complexity, training overhead and inference latency.",
+      "evidence": [
+        "s0339",
+        "s0340",
+        "s0643",
+        "s0652"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "What do the action-feasibility ratios reported for TriSchedRL and an unguarded DRL scheduler indicate about the effect of guarded action validation?",
+      "answer": "The unguarded DRL baseline achieved a feasibility ratio of 0.71, meaning about 29% of its selected actions breached capacity, SLA or energy constraints, while TriSchedRL reached 0.92, showing that proactive validation keeps the agent out of infeasible scheduling decisions.",
+      "evidence": [
+        "s0579",
+        "s0581",
+        "s0588",
+        "s0589"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "What do the runtime profiling results say about whether TriSchedRL can meet real-time scheduling requirements on edge hardware?",
+      "answer": "A full scheduling decision costs about 0.261 ms and the framework uses under 18.8 MB of memory (rising only to about 0.35 ms per decision at 20,000 tasks), so the overhead is small enough for real-time edge-cloud IoT scheduling, even though very constrained gateways would still need pruning or quantisation.",
+      "evidence": [
+        "s0683",
+        "s0684",
+        "s0686",
+        "s0688",
+        "s0694",
+        "s0778"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What limitations do the authors acknowledge about how TriSchedRL was evaluated and configured?",
+      "answer": "The evaluation is simulation-only and so omits real uncertainties such as hardware failures, mobility and topology change; training remains computationally intensive for highly constrained edge devices; and the reward-coefficient configuration is domain-specific, likely needing retuning for other IoT applications with different SLA or energy requirements.",
+      "evidence": [
+        "s0791",
+        "s0792",
+        "s0793",
+        "s0794",
+        "s0795"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "What three quantities does TriSchedRL's context-prediction module estimate, and how are those estimates used inside the scheduler?",
+      "answer": "It estimates predicted latency, predicted energy consumption, and predicted SLA-risk for candidate executions; these three values are concatenated with the observed system state to form the augmented state vector that the Q-network sees.",
+      "evidence": [
+        "s0266",
+        "s0267",
+        "s0268",
+        "s0270",
+        "s0274",
+        "s0286"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "Which constraints does TriSchedRL's guard layer check on a candidate scheduling action before it is executed?",
+      "answer": "The guard checks resource-capacity, deadline-feasibility, queue, and energy constraints, i.e. whether the task's deadline is still met and whether the node has enough capacity and energy budget.",
+      "evidence": [
+        "s0313",
+        "s0314",
+        "s0396"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "In TriSchedRL, what happens when the guard layer finds that the DQN's candidate action is infeasible?",
+      "answer": "The guard first tries to repair the decision by selecting another resource from the feasible candidate set (the one with the lowest weighted scheduling cost); only if no directly feasible DQN action exists does it fall back to a predefined safe heuristic such as earliest-finish-time or least-energy placement.",
+      "evidence": [
+        "s0316",
+        "s0317",
+        "s0318",
+        "s0398",
+        "s0399"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "Why does TriSchedRL implement its reward-weight meta-controller as a rule-based mapping function rather than a learned neural module?",
+      "answer": "It was chosen for transparency, low inference overhead, and stable real-time adaptation.",
+      "evidence": [
+        "s0339",
+        "s0340"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "How are the latency and energy terms normalised before they enter TriSchedRL's adaptive reward, and why are the same bounds reused?",
+      "answer": "They use min-max normalisation with clipping to [0, 1] against scenario-level bounds (L_min, L_max, E_min, E_max), and those same bounds are reused by the latency- and energy-pressure signals fed to the meta-controller so scaling stays consistent throughout reward computation.",
+      "evidence": [
+        "s0205",
+        "s0206",
+        "s0207",
+        "s0231"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "How are TriSchedRL's latency, energy, and SLA-risk predictors trained, and what happens to them once RL training begins?",
+      "answer": "They are trained offline by supervised learning on historical scheduling traces using the Adam optimiser, mean squared error loss and a learning rate of 0.001; after training their parameters are fixed and they are used only as fixed state-augmentation estimators during policy learning.",
+      "evidence": [
+        "s0296",
+        "s0297",
+        "s0298",
+        "s0299",
+        "s0300"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "What training mechanisms does TriSchedRL's guarded DQN use to stabilise learning and to balance exploration against exploitation?",
+      "answer": "It uses a decaying ε-greedy exploration schedule, an experience replay buffer of up to 10^5 transitions with mini-batches of 64–256 samples, and a periodically synchronised target Q-network, with updates driven by temporal-difference learning and the Adam optimiser.",
+      "evidence": [
+        "s0304",
+        "s0305",
+        "s0322",
+        "s0323",
+        "s0429",
+        "s0430"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "What information drives the updates of TriSchedRL's adaptive reward weights, and with what settings?",
+      "answer": "A moving-window (size 20 scheduling intervals) average of recent SLA violations, latency and energy consumption drives the weights, with an adaptation sensitivity parameter η of 2.0, so that weights rise for the objective under current pressure.",
+      "evidence": [
+        "s0341",
+        "s0342",
+        "s0343",
+        "s0431",
+        "s0449"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "What SLA violation rate did TriSchedRL report in the 10,000-task workload scenario?",
+      "answer": "3.0%",
+      "evidence": [
+        "s0007",
+        "s0802"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "Under the 10,000-task workload, what average latency and energy consumption per task did TriSchedRL achieve?",
+      "answer": "An average latency of 45.6 ms and energy consumption of 6.0 J per task (with a P95 latency of 71.9 ms).",
+      "evidence": [
+        "s0007",
+        "s0038",
+        "s0802"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "How much per-decision scheduling overhead and how much memory does the complete TriSchedRL pipeline require at runtime?",
+      "answer": "0.261 ms per scheduling decision and 18.8 MB of memory; even at 20,000 tasks the overhead stays under 0.35 ms.",
+      "evidence": [
+        "s0039",
+        "s0683",
+        "s0688",
+        "s0689",
+        "s0805"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "How does the guarded-action feasibility ratio of TriSchedRL compare with that of an unguarded DQN baseline scheduler, in percentage terms?",
+      "answer": "TriSchedRL reaches a feasibility ratio of 0.92, versus 0.71 for the unguarded baseline (i.e., about 29% of the baseline's chosen actions are infeasible).",
+      "evidence": [
+        "s0578",
+        "s0588",
+        "s0589"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "How much better was TriSchedRL's rule-based adaptive reward meta-controller than a fixed equal-weight reward formulation in SLA violation rate and average latency?",
+      "answer": "It cut SLA violations by 39.4% and average latency by 14.9% (also P95 latency by 18.3%, energy by 13.9%, and convergence about 28.0% faster).",
+      "evidence": [
+        "s0645",
+        "s0646"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "How accurate were TriSchedRL's three context prediction modules, in terms of RMSE and coefficient of determination?",
+      "answer": "The latency predictor had RMSE 3.07 ms and R² 0.94; the energy predictor RMSE 0.27 J and R² 0.92; the SLA-risk predictor RMSE 0.046 and R² 0.91.",
+      "evidence": [
+        "s0497",
+        "s0498",
+        "s0499"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "In the 10,000-task scenario, how did TriSchedRL's SLA violation rate, average latency and P95 latency compare with the best constrained-RL competitor, SafeRL?",
+      "answer": "TriSchedRL was better on all three: 3.0% vs 5.9% SLA violations, 45.6 ms vs 50.8 ms average latency, and 71.9 ms vs 81.4 ms P95 latency.",
+      "evidence": [
+        "s0547",
+        "s0548",
+        "s0549"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "Which TriSchedRL component costs the largest share of the 0.261 ms scheduling decision, and what share does each main stage take?",
+      "answer": "The three prediction modules together account for 44.1% of the overhead (about 0.115 ms), followed by DQN inference at 21.8% and guard-layer validation at 18.8%, with the rule-based meta-controller costing only 0.016 ms.",
+      "evidence": [
+        "s0684",
+        "s0685",
+        "s0686",
+        "s0691",
+        "s0692",
+        "s0693"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "What is the main limitation the authors acknowledge about the edge-cloud environment TriSchedRL was tested in, as opposed to a physical deployment?",
+      "answer": "The evaluation is simulation-based only, so it cannot represent real-world uncertainties such as hardware malfunctions, random mobility behaviour, or dynamic topology changes.",
+      "evidence": [
+        "s0792",
+        "s0793"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "Apart from the simulation setting, what two practical constraints do the authors name as limits on deploying TriSchedRL in highly resource-constrained edge scenarios?",
+      "answer": "Training remains computationally intensive, and the reward coefficient configuration is domain-specific, so it may need tuning for other IoT applications with different SLA or energy requirements.",
+      "evidence": [
+        "s0793",
+        "s0794",
+        "s0795"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "Why did the authors use a rule-based adaptive meta-controller for the reward weights rather than a learned, neural meta-controller, even though the neural variant gave better scheduling quality?",
+      "answer": "The neural meta-controller added computational complexity, training overhead, and inference latency, whereas the rule-based mapping was chosen for transparency, very low inference overhead (0.016 ms per decision), and stable real-time adaptation.",
+      "evidence": [
+        "s0340",
+        "s0643",
+        "s0646"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "What conflicting trade-off between latency and energy does the paper describe when a scheduler chooses among candidate edge-cloud resources?",
+      "answer": "Selecting the fastest resource completes tasks sooner but drives up energy use on high-performance hardware, while energy-efficient resources save power but lengthen completion time and risk missing deadlines or SLA commitments.",
+      "evidence": [
+        "s0185",
+        "s0186",
+        "s0187"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "What failure behaviour does TriSchedRL show when the adaptive meta-controller is removed and fixed reward weights are used?",
+      "answer": "With fixed weights the scheduler becomes suboptimal as workload intensity grows, because it cannot raise the emphasis on SLA compliance when violation risk, queuing pressure, or energy-budget limits change.",
+      "evidence": [
+        "s0610",
+        "s0626"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "What did the feasibility measurement reveal about a conventional DQN scheduler that has no guard layer, relative to TriSchedRL?",
+      "answer": "The unguarded DQN achieved a feasibility ratio of 0.71, meaning about 29% of its selected scheduling actions breached a resource-capacity, SLA, or energy constraint, whereas TriSchedRL's guard layer reached 0.92.",
+      "evidence": [
+        "s0584",
+        "s0588",
+        "s0589"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "Which model-compression and inference strategies do the authors propose for pushing TriSchedRL onto extremely resource-constrained edge gateways?",
+      "answer": "Network pruning, post-training quantisation, and knowledge distillation into a smaller student network, combined with distributed inference that runs the context predictors on workload-generating nodes and policy inference on nearby fog nodes.",
+      "evidence": [
+        "s0779",
+        "s0781",
+        "s0782",
+        "s0784",
+        "s0786",
+        "s0809"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "Which directions beyond simulation and model compression do the authors leave open for making TriSchedRL generalise across domains and remain explainable?",
+      "answer": "Realistic edge-cloud testbed evaluation with online adaptive learning, distributed edge-fog inference, federated reinforcement learning, transfer learning, and adding explainable scheduling mechanisms plus hardware-level energy feedback.",
+      "evidence": [
+        "s0808",
+        "s0810",
+        "s0811"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "TriSchedRL's problem statement identifies three specific gaps in existing task-scheduling research. What are they?",
+      "answer": "Traditional/heuristic schedulers include no safety mechanism to block infeasible resource allocations; static reward formulations stop the RL agent adapting to workload and priority changes; and most frameworks use only current observations, with no prediction of future latency, energy use, or SLA-violation risk.",
+      "evidence": [
+        "s0024",
+        "s0025",
+        "s0026"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "How do federated-learning and blockchain-based security-aware scheduling schemes handle protection differently from TriSchedRL's guard layer?",
+      "answer": "They treat protection as an external service sitting outside the scheduling policy, so the scheduler cannot preemptively reject inconsistent, infeasible or unsafe decisions; TriSchedRL instead validates actions inside the scheduling loop before dispatch.",
+      "evidence": [
+        "s0084",
+        "s0089",
+        "s0090"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "Which classical heuristic scheduling algorithms were used as non-learning baselines in TriSchedRL's evaluation?",
+      "answer": "Earliest-Finish-Time (EFT), Shortest-Queue-First (SQF), Least-Energy, Min-Min and Max-Min, alongside a weighted-sum multi-objective scheduler and an NSGA-II evolutionary optimiser.",
+      "evidence": [
+        "s0434",
+        "s0438"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "How do the constrained RL baselines C-PPO and SafeRL enforce their safety objectives, and how does this contrast with TriSchedRL's guard layer?",
+      "answer": "C-PPO uses Lagrangian-based constraint optimisation and SafeRL applies constraint penalties during training, i.e. safety is expressed only through penalty-based rewards; TriSchedRL instead checks each candidate action against capacity, deadline and energy constraints before it is executed, and the paper argues explicit validation beats penalty-based safety.",
+      "evidence": [
+        "s0062",
+        "s0437",
+        "s0550"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "At the 10,000-task workload, how much better was TriSchedRL than the strongest constrained-RL baseline, SafeRL?",
+      "answer": "TriSchedRL reduced the SLA violation rate from 5.9% to 3.0%, average latency from 50.8 ms to 45.6 ms, and P95 latency from 81.4 ms to 71.9 ms.",
+      "evidence": [
+        "s0547",
+        "s0548",
+        "s0549"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "In the qualitative comparison with recent DRL schedulers, what weakness is attributed to multi-objective DRL (MO-DRL) approaches?",
+      "answer": "MO-DRL balances multiple objectives using a static strategy and provides no proactive mechanism for estimating SLA-violation risk, unlike TriSchedRL's adaptive weights and SLA-risk predictor.",
+      "evidence": [
+        "s0560",
+        "s0562"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "Why did the authors choose a rule-based meta-controller rather than a neural network to set the reward weights?",
+      "answer": "For transparency, low inference overhead and stable real-time adaptation; the neural meta-controller variant did improve scheduling quality but at higher computational complexity, training overhead and inference latency, while the rule-based version achieved comparable or better results with only 0.19 ms per decision.",
+      "evidence": [
+        "s0339",
+        "s0340",
+        "s0643",
+        "s0646",
+        "s0652"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "What feasibility-ratio evidence is given for the benefit of the guard layer during learning?",
+      "answer": "A baseline DRL scheduler without a guard achieved a feasibility ratio of only 0.71, meaning about 29% of its selected actions breached a constraint, whereas TriSchedRL reached 0.92 thanks to proactive validation.",
+      "evidence": [
+        "s0588",
+        "s0589"
+      ],
+      "reviewed": false
+    }
+  ]
+}

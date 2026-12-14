@@ -1,0 +1,490 @@
+{
+  "paper_id": "760cb2a78839",
+  "title": "Beyond the Edge: An Advanced Exploration of Reinforcement Learning for Mobile Edge Computing, its Applications, and Future Research Trajectories",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:26:20.290770Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "Across its whole review of RL for MEC, the paper groups resource-management problems into three categories. Name them.",
+      "answer": "Task offloading, content caching, and wireless communication resource scheduling (spectrum access/allocation and power control).",
+      "evidence": [
+        "s0034",
+        "s0587"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "Why does the paper argue that dynamic programming and stochastic optimization fail to deliver real-time decisions in intelligent MEC networks, while RL does?",
+      "answer": "Those classical methods use value recursion that is computationally intensive and memory-consuming, and dynamic programming needs exact knowledge of the whole environment by retrospecting every possible state, whereas RL algorithms obtain sequential decisions solely from the current state, giving fast inference suitable for stringent latency.",
+      "evidence": [
+        "s0073",
+        "s0074",
+        "s0075",
+        "s0077",
+        "s0078"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "According to the paper, what advantage does reinforcement learning have over supervised learning for handling MEC applications with stringent latency requirements?",
+      "answer": "RL does not need a labeled dataset covering all possible latency scenarios, which is usually infeasible to collect, yet it still learns policies that minimize latency by interacting with the environment.",
+      "evidence": [
+        "s0531",
+        "s0532",
+        "s0533"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "In the paper's treatment of offloading scheduling, what property of a problem determines whether a value-based method such as DQN/DDQN or a policy-gradient/actor-critic method should be used?",
+      "answer": "The action space: value-based methods suit discrete action spaces such as binary offloading decisions (e.g., choosing a server), while policy-gradient and actor-critic methods are needed for the continuous action spaces of partial offloading and power allocation.",
+      "evidence": [
+        "s0649",
+        "s0650",
+        "s0660",
+        "s0661",
+        "s1243",
+        "s1244",
+        "s1245"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "Which quantity does the paper identify as the key performance metric in mobile edge caching problems, and how is it defined?",
+      "answer": "Hit probability (hit rate) — the ratio of cached files actually requested by edge users to the total number of files cached.",
+      "evidence": [
+        "s0779",
+        "s0821",
+        "s0822"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "What difficulty does partial observation create for distributed MEC agents, and what technique do surveyed works use to overcome it?",
+      "answer": "Partial observation destroys the Markov property of the problem, since each agent sees only a subset of the global state; surveyed works compensate by adding recurrent memory (e.g., an LSTM layer) that aggregates observations over time to estimate the global information, or by supplying other agents' actions as part of the observation.",
+      "evidence": [
+        "s0655",
+        "s0656",
+        "s1129",
+        "s1130",
+        "s1131",
+        "s1164",
+        "s1165",
+        "s1287"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "What is the sim-to-real gap as the paper defines it, and which techniques does it propose for closing it?",
+      "answer": "It is the disparity between the simulated training environment and the complex, dynamic real MEC conditions, which can make a trained policy underperform or fail and generalize poorly; the paper proposes causal inference, domain adaptation, domain randomization, knowledge distillation, and meta-learning (plus better collaborative simulation data).",
+      "evidence": [
+        "s1568",
+        "s1574",
+        "s1576",
+        "s1584",
+        "s1612"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What does the paper claim distinguishes this survey from earlier surveys of ML/RL in MEC, IoT and wireless networks?",
+      "answer": "Instead of only describing challenges and future opportunities, it proposes specific RL techniques for open issues (software/hardware platforms, representation, robustness, safe RL, large-scale scheduling, generalization, security and privacy) and aims to bridge the gap between simulation and reality in deploying RL in MEC.",
+      "evidence": [
+        "s0088",
+        "s0153",
+        "s0154",
+        "s0155",
+        "s0156"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "In a deep Q-network, what problem does the experience replay buffer solve?",
+      "answer": "It alleviates non-stationary distributions and correlated data by smoothing the training distribution over past behaviours.",
+      "evidence": [
+        "s0394"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "In the RL-cache content placement scheme of Kirilin et al., why were Q-learning and temporal-difference methods rejected in favour of Direct Policy Search?",
+      "answer": "The instantaneous reward only registers when the next request matches the previous one, so the reward is noisy and Q-learning/TD cannot estimate state-action values precisely; Direct Policy Search instead records sequence-long returns and searches for a good policy among high-return trajectories.",
+      "evidence": [
+        "s0845",
+        "s0846",
+        "s0847",
+        "s0848"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "How does the fractional Q-learning method for joint task updating and offloading convert an average-AoI (fractional) objective into a form that standard RL can maximise?",
+      "answer": "It applies Dinkelbach's reformulation, introducing a quotient coefficient that turns the fractional objective into an equivalent summation-form reward.",
+      "evidence": [
+        "s0746",
+        "s0748"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "What network design does the fractional Q-learning approach use to deal with an action space that is simultaneously continuous and discrete?",
+      "answer": "Two separate deep reinforcement learning networks: DDPG for the continuous waiting-time decision and D3QN for the discrete choice of edge node.",
+      "evidence": [
+        "s0749"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "When independent offloading agents have partial observation and limited communication among edge servers, what component is added to the dueling DDQN to recover global information?",
+      "answer": "An LSTM network, which supplements the missing global information from past observations so that independent users can form a usable policy.",
+      "evidence": [
+        "s0655",
+        "s0656",
+        "s1131"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "In the UAV-assisted dense cellular content delivery scheme that uses clip-PPO, how is exploration of the UAVs encouraged?",
+      "answer": "The UAVs are given an intrinsic reward whenever the agent visits regions beyond those already explored.",
+      "evidence": [
+        "s0861"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "Why does the joint content recommendation and pushing scheme use a dueling DDQN rather than an actor-critic or PPO architecture?",
+      "answer": "Because the desirable recommendation/caching policy is deterministic, while AC and PPO produce stochastic policies that are less efficient in that setting.",
+      "evidence": [
+        "s0896",
+        "s0981"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "Which techniques does the paper propose for closing the sim-to-real gap when a trained RL policy is moved from a simulator into a real MEC network?",
+      "answer": "Causal inference, domain adaptation, domain randomization, knowledge distillation and meta-learning are embedded in the DRL model to reduce environmental bias and improve generalization.",
+      "evidence": [
+        "s1584"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "What end-to-end latency figure does the paper give as the requirement for tactile internet applications?",
+      "answer": "1 ms of latency is required for tactile internet applications.",
+      "evidence": [
+        "s1552"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "What is the stated minimum reliability requirement for massive ultra-reliable low-latency communication (URLLC) in MEC networks, in terms of success probability, packet size and transmission time?",
+      "answer": "A success probability of 1 − 10⁻⁷ when a 32-byte packet is transmitted within 1 ms.",
+      "evidence": [
+        "s0549"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "For massive machine-type communication in MEC, what connection density and traffic-capacity figures does the paper cite as expected requirements?",
+      "answer": "Connection density far exceeding 10⁶ devices per square kilometer, with a minimal traffic capacity requirement of 1 Gbps/m².",
+      "evidence": [
+        "s0546",
+        "s0547"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "What maximum mobility speeds must be supported for high-speed train scenarios in 5G versus commercial airline systems, according to the paper?",
+      "answer": "500 km/h for high-speed trains, and up to 1000 km/h for commercial airline systems.",
+      "evidence": [
+        "s0563",
+        "s0564"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "By how much did the fractional Q-learning method reduce the average age of information compared with other baselines in the joint task-updating and offloading study?",
+      "answer": "It reduced the average AoI by up to 57.6%.",
+      "evidence": [
+        "s0750"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "How much improvement in accumulated reward did the DQN-based multi-channel spectrum access scheme achieve over traditional approaches such as myopic and Whittle index policies?",
+      "answer": "A 37.5% increase in accumulated reward.",
+      "evidence": [
+        "s1036"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "How much did the MARL-based caching approach for vehicular networks improve the hit rate relative to independent RL, and relative to simple rules like LRU or LFU?",
+      "answer": "A 19% hit-rate improvement over independent RL, and at least 36% better than LRU or LFU.",
+      "evidence": [
+        "s0910"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "What latency reduction did the RL-based computation offloading scheme for healthcare systems achieve relative to cloud-based schemes?",
+      "answer": "A 45% decrease in latency, with near-equal energy consumption.",
+      "evidence": [
+        "s1537"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "What specific defect of DQN does the double DQN variant correct, and how?",
+      "answer": "DQN can overestimate action values because it uses the same value to select and to evaluate actions; DDQN fixes this by decoupling the selection stage from the evaluation stage with two Q-networks.",
+      "evidence": [
+        "s0396",
+        "s0397",
+        "s0652",
+        "s0653"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "Which two performance problems does the paper attribute to policy-gradient methods, and what is the stated cause?",
+      "answer": "Poor robustness and low data efficiency, caused by the high variance of the gradient estimates (learned policy quality can degrade as the step size grows).",
+      "evidence": [
+        "s0408"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "According to the comparison of online and offline learning, what limitation makes offline RL unsuitable for changing MEC environments?",
+      "answer": "Offline RL depends on a fixed pre-collected dataset, so it struggles to adapt to changes in the environment or system dynamics, and the quality of the policy it learns is limited by the dataset's diversity and relevance.",
+      "evidence": [
+        "s0364",
+        "s0365",
+        "s0366"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "Aside from longer training and decision times, what two risks do fully centralized learning MARL schemes carry in MEC networks?",
+      "answer": "Scalability problems as agents or environment complexity grow, and vulnerability to centralized failure, where the whole system is at risk if the central entity malfunctions.",
+      "evidence": [
+        "s0455",
+        "s0456",
+        "s0457"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "In the MADDPG-based collaborative offloading scheme among small base stations, what cost did the federated-DRL alternative avoid?",
+      "answer": "Privacy overhead: MADDPG required agents to exchange local information, whereas the federated variant trained local DDPG models and only uploaded aggregated models, cutting communication overhead.",
+      "evidence": [
+        "s0703",
+        "s0704",
+        "s0705",
+        "s0706",
+        "s0707"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "Why did the paper say a DQN-based power control scheme yielded only a slight gain over an expert baseline?",
+      "answer": "Because the optimal policy in that setting is deterministic and the randomness in the system is slight, so the RL method's improvement is very limited.",
+      "evidence": [
+        "s1046",
+        "s1047"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "What burden does coded caching impose on the edge user, and what must therefore be balanced?",
+      "answer": "Significant processing overhead when decoding the coded packets, which forces a trade-off between the number/size of encoded messages and the user's processing time.",
+      "evidence": [
+        "s0930",
+        "s0931"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "What do the authors leave open about advanced network structures such as the transformer when used inside DRL for MEC?",
+      "answer": "That their effectiveness in MEC remains to be validated in future research; they note only that attention mechanisms already help reduce computational complexity for sequential data.",
+      "evidence": [
+        "s1354",
+        "s1355",
+        "s1356",
+        "s1357"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "What limitation does the paper identify in the existing survey that offered a detailed taxonomy of machine-learning-based computation offloading strategies for MEC?",
+      "answer": "It concentrated mainly on task-offloading challenges, so the range of applications and prospective research directions it covered was narrow.",
+      "evidence": [
+        "s0090",
+        "s0091"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "In what respect do the surveys of multi-agent RL for complex MEC systems concentrate, according to the paper's comparison of existing surveys?",
+      "answer": "Their central focus is the RL strategies themselves (cooperative MARL and game-theory/online methods) rather than a comprehensive examination of MEC applications.",
+      "evidence": [
+        "s0105",
+        "s0107"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "How does this survey's treatment of open issues and future directions differ from that of most prior studies on RL in MEC and IoT?",
+      "answer": "Prior studies mainly described communication-related challenges and opportunities without proposing remedies, whereas this paper introduces extra open issues (platforms, representation, robustness, safe RL, large-scale scheduling, generalization, security and privacy) and proposes specific RL techniques for each, aiming to close the sim-to-real gap.",
+      "evidence": [
+        "s0007",
+        "s0153",
+        "s0154",
+        "s0155",
+        "s0156"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "Why does the paper argue RL is preferable to classical black-box optimizers such as genetic algorithms or simulated annealing for MEC resource allocation?",
+      "answer": "RL can handle the complex, dynamic and uncertain environments typical of MEC networks and learns from experience to adapt to changing conditions, while methods like genetic algorithms suffer from computational complexity and poor adaptability to dynamic environments.",
+      "evidence": [
+        "s0061",
+        "s0064",
+        "s0079",
+        "s0716",
+        "s0717"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "How does MADDPG differ from the value-function factorization methods VDN and QMIX in terms of the environments they can handle?",
+      "answer": "VDN and QMIX are essentially limited to cooperative scenarios, whereas MADDPG learns each agent's policy from local information and works in cooperative, adversarial and mixed environments without assuming differentiable dynamics or any particular communication structure.",
+      "evidence": [
+        "s0488",
+        "s0489",
+        "s0490",
+        "s0491",
+        "s0515"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "Why did the caching work surveyed for content placement use direct policy search instead of Q-learning or temporal-difference methods?",
+      "answer": "Because the hit-rate reward was noisy — it was only obtained when the next request matched the previous one — so Q-value estimates of state-action pairs were imprecise; direct policy search instead recorded sequence-long returns and searched among high-return trajectories.",
+      "evidence": [
+        "s0845",
+        "s0846",
+        "s0847",
+        "s0848"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "What lesson does the paper draw from the proactive caching and content-recommendation results comparing dueling DDQN with A2C and PPO?",
+      "answer": "The choice of RL algorithm should match the structure of the optimal solution: where a deterministic policy is desirable, dueling DDQN converged faster and gave better policies, whereas actor-critic and policy-gradient methods produce stochastic policies.",
+      "evidence": [
+        "s0896",
+        "s0897",
+        "s0981",
+        "s0982"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "What practical advantage does centralized training with distributed execution have over fully centralized learning in an MEC network?",
+      "answer": "CTDE lets agents coordinate during training through a shared global critic while executing their own policies on local information, giving scalability during execution, whereas fully centralized learning incurs high computational cost, scalability problems and a single point of failure.",
+      "evidence": [
+        "s0209",
+        "s0210",
+        "s0452",
+        "s0455",
+        "s0456",
+        "s0457",
+        "s0499",
+        "s0502"
+      ],
+      "reviewed": false
+    }
+  ]
+}

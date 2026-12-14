@@ -1,0 +1,398 @@
+{
+  "paper_id": "5a94bf034aa4",
+  "title": "Perpetual edge intelligence: adaptive hybrid energy harvesting and reinforcement-learning-based TinyML for autonomous IoT sensors",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:34:42.473145Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What deployment cost issue makes long-term IoT sensor networks hard to scale?",
+      "answer": "Battery replacement, periodic maintenance, and environmental burden can dominate total cost of ownership.",
+      "evidence": [
+        "s0002",
+        "s0012",
+        "s0013"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "What does the proposed framework combine to support energy-neutral TinyML inference?",
+      "answer": "Hybrid photovoltaic and RF energy harvesting, supercapacitor buffering, and reinforcement-learning-based inference scheduling.",
+      "evidence": [
+        "s0003",
+        "s0005",
+        "s0007",
+        "s0076"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "What condition defines energy-neutral operation for an IoT node?",
+      "answer": "The node’s long-term average energy consumption does not exceed its long-term harvested energy.",
+      "evidence": [
+        "s0048"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "What information does the Q-learning scheduler use as its state?",
+      "answer": "Supercapacitor or buffer voltage plus recent moving averages of harvested power and load power.",
+      "evidence": [
+        "s0007",
+        "s0218",
+        "s0219",
+        "s0220",
+        "s0221",
+        "s0222"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "What two actions can the inference scheduling policy take at each decision step?",
+      "answer": "Trigger a TinyML inference or wait.",
+      "evidence": [
+        "s0223",
+        "s0224",
+        "s0225",
+        "s0241"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "Under the stated conditions of a 25 cm² PV tile at 500 lx plus −10 dBm ambient RF, what mean harvested power is reported?",
+      "answer": "Approximately 1.2 mW.",
+      "evidence": [
+        "s0008",
+        "s0366"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "What accuracy-versus-energy trade-off do the three TinyML models show?",
+      "answer": "Decision Tree achieves 85.7% at 5 mJ, Random Forest 90.9% at 7 mJ, and Tiny Neural Network 92.2% at 9 mJ per inference.",
+      "evidence": [
+        "s0006"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "Why does the paper say this co-design matters for IoT sensors?",
+      "answer": "It enables self-sustaining, battery-less intelligent nodes capable of continuous operation and more sustainable autonomous environmental sensing networks.",
+      "evidence": [
+        "s0010",
+        "s0365",
+        "s0383"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "Which two ambient energy sources does the proposed hybrid harvesting node combine, and what storage element buffers their output before it reaches the microcontroller?",
+      "answer": "It combines indoor photovoltaic (PV) harvesting with ambient radio-frequency (RF) harvesting, buffered in a supercapacitor (100 mF at 3.3 V) before regulation to the MCU.",
+      "evidence": [
+        "s0017",
+        "s0150",
+        "s0190"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "What quantities make up the state observed by the reinforcement-learning scheduler at each decision slot?",
+      "answer": "The state consists of the supercapacitor voltage V_cap at the start of the slot plus moving averages of harvested power and of load power over the preceding m slots, giving a compact view of buffer level and recent power trend.",
+      "evidence": [
+        "s0216",
+        "s0217",
+        "s0219",
+        "s0220",
+        "s0221"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "What actions can the RL scheduler choose from at each scheduling epoch in this system?",
+      "answer": "Two actions: \"infer\", which triggers a TinyML inference and consumes E_inf from the buffer, and \"wait\", where the node only idles or performs low-power sensing.",
+      "evidence": [
+        "s0223",
+        "s0224"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "How is the reward for the inference-scheduling agent weighted, and what design priority do those weights express?",
+      "answer": "The coefficients are set to β_acc = 10, β_e = 5 and β_fail = 20, so avoiding brown-out failures is penalised most heavily, ahead of conserving energy and gaining classification accuracy.",
+      "evidence": [
+        "s0227",
+        "s0228",
+        "s0229",
+        "s0231"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "How was the tabular Q-learning problem made small enough to converge, and how was exploration controlled during training?",
+      "answer": "Capacitor voltage was quantised into about 10 bins and the harvested-power trend into 5 discrete levels, with 2 actions, and ε-greedy exploration was used with ε annealed from 1.0 to 0.1 over 400 episodes.",
+      "evidence": [
+        "s0232",
+        "s0234",
+        "s0235"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "What data and features were used to build and label the TinyML air-quality classifier benchmarked in this work?",
+      "answer": "The UCI Air Quality dataset (hourly responses from five metal-oxide chemical sensors, 9,358 instances) was used, with four input features — CO, NO2, temperature and relative humidity — and labels mapped to three categories: Good, Moderate and Unhealthy.",
+      "evidence": [
+        "s0193",
+        "s0194",
+        "s0195",
+        "s0196"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "What reasoning in the paper motivates pairing an indoor photovoltaic harvester with an ambient RF harvester rather than using either source alone?",
+      "answer": "PV supplies high instantaneous power under illumination, allowing fast buffer recharge for energy-intensive bursts, while ambient RF gives a low but persistent microwatt-level baseline that covers dark or low-light periods; combining them stabilises the effective supply and reduces deep discharge and brown-out risk.",
+      "evidence": [
+        "s0058",
+        "s0059",
+        "s0060",
+        "s0061",
+        "s0104"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "Which alternative inference-scheduling strategies were simulated alongside the Q-learning policy for comparison?",
+      "answer": "Three comparators were used: a fixed-interval policy that infers every T seconds, a voltage-threshold policy that infers only when V_cap exceeds V_th, and an always-infer baseline.",
+      "evidence": [
+        "s0254",
+        "s0268"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "How many instances does the UCI Air Quality Dataset, used to train the TinyML classifiers in this work, contain?",
+      "answer": "It contains 9,358 instances (drawn from hourly sensor readings collected over March 2004 – February 2005).",
+      "evidence": [
+        "s0194"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "What energy cost per inference and classification accuracy does the Tiny Neural Network achieve on the air-quality task, relative to the cheaper Decision Tree baseline?",
+      "answer": "The Tiny Neural Network costs 9 mJ per inference and reaches 92.2% accuracy, versus 5 mJ and 85.7% for the Decision Tree.",
+      "evidence": [
+        "s0006",
+        "s0252",
+        "s0286"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "What mean harvested power does the paper report for a 25 cm² indoor PV tile under 500 lx illumination supplemented by ambient RF at −10 dBm?",
+      "answer": "Approximately 1.2 mW of mean harvested power.",
+      "evidence": [
+        "s0008",
+        "s0366"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "What supercapacitor value is simulated for the energy buffer, and between what minimum and maximum voltages must the buffer be kept?",
+      "answer": "A 100 mF supercapacitor is used, held within a safe window of 2.5 V (brown-out limit) to 3.3 V, with 2.8 V acting as the inference-enabling threshold.",
+      "evidence": [
+        "s0171",
+        "s0172",
+        "s0175",
+        "s0190",
+        "s0251"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "How was the Monte Carlo robustness study of the Q-learning scheduler configured in terms of run count and environmental perturbation?",
+      "answer": "It used 100 runs, perturbing illumination amplitude by ±20% and ambient RF level by ±2 dBm.",
+      "evidence": [
+        "s0293"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "Roughly how many inferences does the Q-learning scheduling policy execute over the 12-hour simulation, and how does that compare with the fixed-interval and voltage-threshold policies?",
+      "answer": "About 2,400 inferences, compared with roughly 800 for the fixed-interval policy and 600 for the voltage-threshold policy.",
+      "evidence": [
+        "s0272",
+        "s0296"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "Above roughly what photovoltaic area do all three TinyML models reach near-continuous (~95–97%) uptime even when ambient RF is as low as −20 dBm?",
+      "answer": "About 25 cm² or larger of PV area.",
+      "evidence": [
+        "s0008",
+        "s0281"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "What energy-neutral probability does the Always-Infer baseline achieve in the policy comparison, and what does the Q-learning policy achieve?",
+      "answer": "The Always-Infer baseline achieves only about 40% energy-neutral probability, whereas Q-learning achieves roughly 100%.",
+      "evidence": [
+        "s0271"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "prior_work",
+      "question": "Before MCU-class deep learning became practical, what was the dominant design pattern for embedded machine learning on resource-constrained sensor nodes?",
+      "answer": "Feature extraction plus a shallow classifier: hand-crafted, domain-specific features computed by efficient DSP routines were fed to low-complexity non-neural models (thresholds, decision trees, linear classifiers, SVMs), because deep learning exceeded typical MCU compute and memory.",
+      "evidence": [
+        "s0021",
+        "s0022",
+        "s0024",
+        "s0025"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "prior_work",
+      "question": "In what way does evaluating a TinyML deployment differ from evaluating conventional edge AI, according to the paper?",
+      "answer": "TinyML performance is judged by a multi-objective envelope rather than accuracy alone: energy per inference, latency, memory footprint and reliability under variable operating conditions must all be considered, since TinyML devices have much richer compute and energy headroom only in conventional edge AI.",
+      "evidence": [
+        "s0029",
+        "s0030",
+        "s0031"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "prior_work",
+      "question": "What did the recent review of energy-harvesting IoT protocols find about true energy-neutral operation, and what design lesson was drawn from it?",
+      "answer": "Only about 23% of proposed harvesting protocols achieved energy-neutral operation in a rigorous sense, while roughly 48% relied on hybrid sources; this shows single-source harvesting is usually insufficient for robust autonomy, motivating hybrid architectures.",
+      "evidence": [
+        "s0054",
+        "s0055",
+        "s0056"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "prior_work",
+      "question": "In the hybrid indoor harvester, what distinct contribution does ambient RF energy make that photovoltaic harvesting cannot provide?",
+      "answer": "RF supplies a low (microwatt-range) but persistent baseline power that sustains the node during darkness or low-light periods, reducing deep-discharge and brown-out risk, whereas PV provides the high instantaneous power needed for bursts such as inference and radio transmission.",
+      "evidence": [
+        "s0057",
+        "s0058",
+        "s0059",
+        "s0060",
+        "s0061",
+        "s0149",
+        "s0158"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "prior_work",
+      "question": "What limitation of prior work that demonstrated energy-neutral classification under single-source PV harvesting does the reinforcement-learning scheduler in this paper address?",
+      "answer": "That work relied on fixed or heuristic inference scheduling, which does not adapt to rapid fluctuations in harvested power; here inference timing is a learned action chosen from buffer voltage and recent harvested-power trends.",
+      "evidence": [
+        "s0067",
+        "s0069",
+        "s0072",
+        "s0075",
+        "s0076"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "prior_work",
+      "question": "How does this paper's treatment of PV + RF hybrid harvesting go beyond the earlier PV + RF architecture it compares itself against?",
+      "answer": "The earlier architecture emphasised power-management hardware design only; this paper additionally couples the harvested-energy dynamics to the computational workload, deciding when to run inference and how often, and adds an explicit end-to-end power-flow model linking harvesting, storage and workload.",
+      "evidence": [
+        "s0068",
+        "s0074",
+        "s0076",
+        "s0077",
+        "s0080"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "prior_work",
+      "question": "How is energy-neutral operation, the condition this framework is designed to achieve, defined?",
+      "answer": "A node is energy-neutral when its long-term average energy consumption does not exceed its long-term harvested energy, so it accrues no energy debt and avoids premature shutdown.",
+      "evidence": [
+        "s0048",
+        "s0167",
+        "s0168"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "prior_work",
+      "question": "What failure modes does the paper say naive or fixed duty-cycled inference scheduling causes in capacitor-only, harvesting-powered nodes?",
+      "answer": "It can trigger buffer-voltage collapse (brown-out) or incomplete computations, because non-stationary, bursty harvested power is not coordinated with the node's energy state.",
+      "evidence": [
+        "s0071",
+        "s0072",
+        "s0073"
+      ],
+      "reviewed": false
+    }
+  ]
+}

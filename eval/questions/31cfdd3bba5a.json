@@ -1,0 +1,473 @@
+{
+  "paper_id": "31cfdd3bba5a",
+  "title": "No Free Lunch: Balancing Learning and Exploitation at the Network Edge",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:50:06.237676Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What does the paper conclude would happen if one evaluates a DRL-based network optimization scheme while assuming that learning/training is free?",
+      "answer": "It significantly overestimates the real performance of the system; accounting for the cost of learning shows that training can consume enough communication and computational resources to become critical at the network edge.",
+      "evidence": [
+        "s0004",
+        "s0013",
+        "s0020"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "Why does the paper argue that the DRL agent cannot simply be trained offline on a fixed dataset before it is deployed?",
+      "answer": "Because the environment dynamics are assumed to change over time, so the data collected under a pre-determined policy becomes stale and the agent must train online (e.g., via continual learning) at the edge.",
+      "evidence": [
+        "s0008",
+        "s0009",
+        "s0032",
+        "s0034"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "In the cost-of-learning model, what trade-off is created by splitting each episode into an exploitation phase of T_π slots and an update phase of T_ρ slots?",
+      "answer": "A larger T_ρ feeds more experience samples to the agent and speeds convergence (raising later rewards), but it shortens the exploitation phases in which the suboptimal policy ρ subtracts resources from the users, lowering immediate reward.",
+      "evidence": [
+        "s0043",
+        "s0044",
+        "s0048",
+        "s0049",
+        "s0050",
+        "s0051"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "How do the two learning strategies proposed for setting the update-phase length T_ρ differ?",
+      "answer": "The first treats T_ρ as a constant chosen once over the coherence period, while the second lets T_ρ be adapted over time based on the agent's convergence speed, dropping it to zero once the optimal policy is found.",
+      "evidence": [
+        "s0056",
+        "s0057",
+        "s0060",
+        "s0061",
+        "s0063"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "In the adaptive T_ρ scheme, what does the agent do after it discovers the optimal policy, and why does this suggest the optimal T_ρ will be larger than in the constant-duration scheme?",
+      "answer": "It sets T_ρ to zero so all system resources go to users; since faster convergence lets training end sooner and free the whole resource budget, a larger T_ρ (faster learning) can pay off.",
+      "evidence": [
+        "s0062",
+        "s0063",
+        "s0064"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "What heuristic did the authors use in their simulations to decide that the DRL agent had converged to the optimal policy?",
+      "answer": "They stopped learning when the average reward measured over a rolling window of K_avg = 4000 episodes ceased to increase.",
+      "evidence": [
+        "s0171",
+        "s0175"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "Which update-phase length performed best overall in the network-slicing experiments, and what happened when a larger value was used?",
+      "answer": "T_ρ = 4 outperformed every other strategy over the whole coherence period; T_ρ = 5 was too aggressive, so the convergence heuristic stopped training too early and gave suboptimal results.",
+      "evidence": [
+        "s0178",
+        "s0179",
+        "s0180"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "How is the cost of learning actually paid by the users in the simulated network-slicing use case during the update phase?",
+      "answer": "No application data is transmitted at all — all slices get zero resource blocks and the entire backhaul link capacity is used to forward training samples to the cloud training network.",
+      "evidence": [
+        "s0120",
+        "s0121",
+        "s0144",
+        "s0149",
+        "s0151"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "In the cost-of-learning framework proposed for DRL-based network optimization, how is each episode of T slots structured, and what governs the agent's behaviour in each part?",
+      "answer": "Each episode is split into two consecutive phases: a first exploitation phase of T_π slots in which actions come from the learned policy π, followed by an update phase of T_ρ = T − T_π slots in which the agent follows a predetermined policy ρ that frees up system resources for training.",
+      "evidence": [
+        "s0043",
+        "s0044",
+        "s0046",
+        "s0048"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "In the network-slicing use case, what happens to user traffic while the DRL agent is in its training (update) phase?",
+      "answer": "No application data are transmitted at all: every slice gets zero resource blocks (N_σ(t) = 0), so the entire backhaul link capacity is used to forward training data to the core network.",
+      "evidence": [
+        "s0149"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "Why does the resource-allocation agent in the simulated backhaul slicing system take a new action only every 10 slots (i.e., every 100 ms) rather than reacting at every slot?",
+      "answer": "Because 100 ms is closer to the granularity of real schedulers, and holding the allocation avoids the reward tampering phenomenon.",
+      "evidence": [
+        "s0132",
+        "s0133"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "What three quantities make up the state vector that the DRL agent observes at each slot in the backhaul network-slicing scenario?",
+      "answer": "For each slice: the average remaining time before the packets already in that slice's buffer exceed their maximum allowed delay Δ_u, the minimum remaining time among the packets in that buffer, and the number of packets that would be delivered in the current slot if the allocation were left unchanged.",
+      "evidence": [
+        "s0095",
+        "s0096",
+        "s0100",
+        "s0101",
+        "s0102"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "How is the action space of the resource-allocation DRL agent defined, and what constraint does every action respect?",
+      "answer": "It contains 1 + |Σ|·(|Σ|−1) actions: action 0 leaves the allocation unchanged (N_σ(t) = N_σ(t−1)), while each other action (i,j) with i ≠ j moves one resource block from slice σ_i to slice σ_j; allocations always stay non-negative and the total allocated blocks remain N.",
+      "evidence": [
+        "s0104",
+        "s0105",
+        "s0106"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "Which RL algorithm and which optimisation settings are used to train the agent in the network-slicing experiments?",
+      "answer": "On-policy SARSA with a softmax exploration policy, a discount factor γ = 0.95, and the Adam optimiser for the neural-network weights with a maximum learning rate of 10^−5.",
+      "evidence": [
+        "s0154",
+        "s0155"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "In the distributed implementation of the learning system for backhaul slicing, where do the inference and training networks run, and how is knowledge transferred from training to exploitation?",
+      "answer": "The inference network sits on the Base Station and allocates resources during each episode's exploitation phase, while the training network is updated on a Cloud server; every 10 learning steps a copy of the trained network is sent back to the BS, replacing the inference network and improving the current policy.",
+      "evidence": [
+        "s0144",
+        "s0152"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "How does the adaptive-update-duration scheme decide to stop training, and what does the paper predict about the resulting optimal T_ρ compared with the constant-duration scheme?",
+      "answer": "A simple heuristic declares convergence when the average reward over a rolling window of K_avg episodes stops increasing, after which the agent sets T_ρ to zero and gives the whole link capacity to users; because faster convergence lets training end earlier, the optimal T_ρ is expected to be higher than in the constant-duration case.",
+      "evidence": [
+        "s0061",
+        "s0062",
+        "s0063",
+        "s0064",
+        "s0171"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "In the network slicing test case, how much total backhaul capacity is available and how is it split among the slices?",
+      "answer": "The backhaul link has a capacity of 1 Mb/s, divided into N = 10 resource blocks, each of which delivers exactly 1 kb per slot.",
+      "evidence": [
+        "s0077",
+        "s0130",
+        "s0131"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "How long is one time slot in the simulated system, and how often does the DRL agent actually change its resource allocation?",
+      "answer": "A slot is τ = 10 ms long, but the agent holds each allocation for 10 slots, so it takes a new action only every 100 ms.",
+      "evidence": [
+        "s0130",
+        "s0132"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "What packet size and what per-slice buffer limit are assumed at the base station?",
+      "answer": "All packets have length L = 512 b, and each slice has a FIFO buffer holding at most Q = 100 packets, i.e. about 64 kB.",
+      "evidence": [
+        "s0134"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "How many users are simulated, and how are they mapped onto the network slices?",
+      "answer": "There are 5 users; at the beginning of each episode each user randomly picks one of the 4 applications, two critical (slice σ_C) and two non-critical (slice σ_NC).",
+      "evidence": [
+        "s0135",
+        "s0136",
+        "s0137"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "Over what horizon is a single learning experiment run, in episodes and slots?",
+      "answer": "The coherence period is K = 10000 episodes and each episode lasts T = 1000 slots.",
+      "evidence": [
+        "s0156"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "What is the traffic cost of one experience sample and of one full neural-network model in the simulated cloud-based training?",
+      "answer": "Each experience sample is encoded in L_tr = 704 b, while the full network has size L_NN = 92256 b, so a model copy costs over 100 times a single transition.",
+      "evidence": [
+        "s0150",
+        "s0152"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "In the adaptive update-duration experiments, which value of T_ρ gave the best performance, and what heuristic was used to declare convergence?",
+      "answer": "T_ρ = 4 performed best over the whole coherence period; convergence was declared when the average reward over a rolling window of K_avg = 4000 episodes stopped increasing, after which T_ρ was set to zero.",
+      "evidence": [
+        "s0171",
+        "s0175",
+        "s0179"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "Which learning hyperparameters were used for the agent, and how many independent runs back the reported mean curves?",
+      "answer": "The discount factor was γ = 0.95 with Adam optimising the weights at a maximum learning rate of 10⁻⁵, and the averaged performance curves aggregate 100 independent simulations.",
+      "evidence": [
+        "s0155",
+        "s0163"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "Why does the paper claim the DRL agent cannot simply be trained offline on a static dataset before it is deployed?",
+      "answer": "Because the environment dynamics are non-stationary: the transition and reward functions are stochastic processes that change over time, shifting in a step-wise manner after each coherence period of K episodes.",
+      "evidence": [
+        "s0032",
+        "s0034"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "Which technique that could speed up learning across coherence periods is explicitly excluded from the paper's scope?",
+      "answer": "Transfer learning, i.e., reusing previous experience instead of restarting the learning process from scratch at every coherence period.",
+      "evidence": [
+        "s0036",
+        "s0037"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "What failure does the smallest training budget (T_ρ = 1) exhibit in the fixed-update-duration experiments?",
+      "answer": "It learns too slowly and never reaches convergence within the coherence period, requiring more than K episodes, so it is always outperformed by the other configurations.",
+      "evidence": [
+        "s0164",
+        "s0169"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "Why does the aggressive training budget (T_ρ = 5) give suboptimal results in the adaptive-update-duration experiments?",
+      "answer": "The convergence heuristic stops the learning process too soon, so training is halted before the agent has really found the optimal policy.",
+      "evidence": [
+        "s0178"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "What criterion does the adaptive scheme use to declare that the agent has converged and to shut training off (set T_ρ to zero)?",
+      "answer": "The average reward over a rolling window of K_avg = 4000 episodes stops increasing.",
+      "evidence": [
+        "s0171",
+        "s0175"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "In the fixed-update-duration case, why do the configurations with large T_ρ converge faster yet end up with lower performance after convergence?",
+      "answer": "Because T_ρ stays fixed, so they keep dedicating the same share of link resources to training even once the policy is good, permanently shortening the exploitation phases and capping the achievable reward.",
+      "evidence": [
+        "s0051",
+        "s0165"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "What did the authors expect about the optimal update duration in the adaptive scheme relative to the constant scheme, and for what reason?",
+      "answer": "They expected T*_ρ to be higher, because faster convergence lets the agent terminate training and devote all system resources to the users.",
+      "evidence": [
+        "s0064"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "What directions do the authors leave as future work for making cost-aware learning more general?",
+      "answer": "More general solutions based on hierarchical DRL or other meta-learning tools that apply to different problems where cost of learning is a real concern, including solving the still-critical problem of inferring agent convergence in fast-varying continual-learning scenarios.",
+      "evidence": [
+        "s0185",
+        "s0186"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "Q1. According to this paper, how does most of the networking literature treat the communication and computational resources consumed by collecting and processing learning data?",
+      "answer": "It disregards them: training is treated as a free action, and the learning process is kept separate from the resource optimization even in online applications, which can lead to significantly overestimating achievable performance.",
+      "evidence": [
+        "s0002",
+        "s0004",
+        "s0013",
+        "s0017"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "Q2. What benefit does the paper attribute to the Federated Learning approach in reducing the burden of learning on resource-constrained edge devices?",
+      "answer": "It reduces the computational load of learning systems by performing the training of the target algorithms in a distributed fashion.",
+      "evidence": [
+        "s0015"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "Q3. Which technique would let the DRL agent reuse previous experience instead of restarting learning from scratch at every coherence period, and does the paper implement it?",
+      "answer": "Transfer learning; the authors explicitly leave its implementation out of the scope of the work.",
+      "evidence": [
+        "s0036",
+        "s0037"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "Q4. What assumption defines the \"ideal\" system that the paper uses as a benchmark for its cost-aware training schemes?",
+      "answer": "That every learning transition is transmitted instantaneously over a side channel and used to update the inference network without affecting the users, so it forms an upper bound on practically achievable performance.",
+      "evidence": [
+        "s0160",
+        "s0161"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "Q5. What assumption about the environment's dynamics does the paper make that rules out exploring the environment offline and training on a static dataset before deployment?",
+      "answer": "That the transition function and reward function are stochastic processes that change over time in a step-wise manner, once every coherence period of K episodes, so the agent must learn online and is reinitialized at the end of each coherence period.",
+      "evidence": [
+        "s0032",
+        "s0034",
+        "s0035"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "Q6. Although the paper frames its agent in terms of Deep Q-Networks, which algorithm does it actually use to update the network weights during the update phase, and with what exploration scheme?",
+      "answer": "The on-policy SARSA algorithm with a softmax exploration policy (discount factor 0.95, Adam optimizer with a maximum learning rate of 10^-5).",
+      "evidence": [
+        "s0109",
+        "s0154",
+        "s0155"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "Q7. Why does the simulated agent change the backhaul resource allocation only every 10 slots instead of at every slot?",
+      "answer": "Because that value is closer to the granularity of actual schedulers, and holding the allocation constant avoids the reward tampering phenomenon.",
+      "evidence": [
+        "s0132",
+        "s0133"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "Q8. For the adaptive update-duration problem, how is the optimal training length expected to differ from the constant-update case, and why?",
+      "answer": "It is expected to be higher, because quicker convergence to the optimal policy lets the agent set the training duration to zero and fully dedicate the system resources to the users.",
+      "evidence": [
+        "s0062",
+        "s0064"
+      ],
+      "reviewed": false
+    }
+  ]
+}

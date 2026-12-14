@@ -1,0 +1,471 @@
+{
+  "paper_id": "f46e68d9352e",
+  "title": "Hierarchical adaptive control for real-time dynamic inference at the edge",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:04:59.583743Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What assumption about the data used to tune a dynamic inference policy does the paper identify as the main obstacle to real deployment?",
+      "answer": "That the calibration/validation dataset matches the test-time distribution; when class distributions drift instead, the tuned policy becomes suboptimal and can even perform worse than a static model.",
+      "evidence": [
+        "s0003",
+        "s0015",
+        "s0016",
+        "s0017"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "What are the two control tiers in the proposed architecture, and how do they differ in operating rate?",
+      "answer": "A fast Local Controller (LC) that runs on the device and adapts the active cascade at inference-time granularity, and a slower Global Controller (GC) that computes and deploys budget-feasible configurations and can add new SPs.",
+      "evidence": [
+        "s0004",
+        "s0074",
+        "s0076"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "What two kinds of models does the global scheduler deploy on each edge node to form a dynamic inference cascade?",
+      "answer": "A set of inexpensive one-vs-rest binary classifiers (specialized predictors, one per class of interest) together with the original multiclass model used as a fallback.",
+      "evidence": [
+        "s0005",
+        "s0020",
+        "s0079",
+        "s0080",
+        "s0084"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "Why does adding more specialized predictors to a cascade in this work make the worst-case inference latency worse?",
+      "answer": "Because a real-time system must treat a full invocation of the whole pipeline (all deployed SPs plus the fallback model) as the upper bound, so that bound grows with the number of predictors.",
+      "evidence": [
+        "s0054",
+        "s0093",
+        "s0097"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "What three runtime actions can the local controller take using the exponential moving average of predicted classes?",
+      "answer": "It disables an SP whose class frequency drops below a threshold, re-enables a locally stored SP whose class frequency rises above that threshold, and re-sorts the enabled SPs according to the class frequencies.",
+      "evidence": [
+        "s0118",
+        "s0119",
+        "s0120",
+        "s0121",
+        "s0122",
+        "s0128"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "Why does the paper argue that adapting at the granularity of whole models, rather than only tuning confidence thresholds, is needed?",
+      "answer": "Because on unseen data a lowered threshold does not necessarily preserve a hard worst-case latency constraint, whereas enabling or disabling SPs does control the cascade depth directly.",
+      "evidence": [
+        "s0071",
+        "s0072",
+        "s0102"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "What efficiency and accuracy gains does the paper report on the two vision datasets relative to static baseline models?",
+      "answer": "Average per-inference latency reductions of up to 2.45x and energy reductions of up to 2.86x, with less than a 4% accuracy drop.",
+      "evidence": [
+        "s0008",
+        "s0028",
+        "s0161",
+        "s0163"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What practical benefit does the hierarchical split between local and global control give a battery-powered edge node?",
+      "answer": "The node can run for longer without being forced into a global redeployment step, and it still executes efficiently when the remote global controller is unreachable.",
+      "evidence": [
+        "s0007",
+        "s0024",
+        "s0076",
+        "s0115"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "How does the proposed dynamic inference scheme restructure a multiclass classification task before anything is deployed on a node?",
+      "answer": "It decomposes the multiclass problem into N binary one-vs-rest specialized predictors (SPs), one per class, which are trained independently and are much smaller in memory and compute than the original multiclass fallback model.",
+      "evidence": [
+        "s0020",
+        "s0078",
+        "s0079",
+        "s0080",
+        "s0081"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "When an input is 'undecided' by the deployed specialized predictors (probabilities near 0.5), the cascade skips the remaining SPs and runs the fallback model; what is the stated justification for that design choice?",
+      "answer": "Because if a predictor is near-random, the remaining SPs in the pipeline are unlikely to produce highly confident and correct probabilities either, so executing them would be suboptimal.",
+      "evidence": [
+        "s0091",
+        "s0092"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "What quantity does the global controller try to minimize when ranking candidate SP cascades, and what must a candidate satisfy to remain feasible?",
+      "answer": "It minimizes the expected number of MACs per inference estimated on the validation set (beam search keeps few high-quality orders per depth), and a candidate is kept only if it meets the node's memory budget and the task's worst-case latency constraint and does not exceed a user-defined accuracy drop w.r.t. the fallback model.",
+      "evidence": [
+        "s0107",
+        "s0108",
+        "s0109"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "What three actions can the local controller take on the active set of specialized predictors at runtime?",
+      "answer": "It disables an SP whose class frequency drops below a threshold, re-enables a locally stored SP whose class frequency rises above that threshold, and re-sorts the enabled SPs according to the exponential moving average of predicted class frequencies.",
+      "evidence": [
+        "s0119",
+        "s0120",
+        "s0121",
+        "s0122"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "How does the local controller prevent its own reconfiguration from causing a deadline miss?",
+      "answer": "It reserves a fixed latency budget for LC actuation and, whenever an observed end-to-end latency exceeds the task's deadline, it trims the active cascade (disabling the last enabled SPs) until the worst case of the active configuration fits within the deadline.",
+      "evidence": [
+        "s0124",
+        "s0125",
+        "s0126",
+        "s0127"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "What information does the global controller collect from each edge node after deployment, and what does it do with a class whose frequency grows far beyond the validation set?",
+      "answer": "It collects hardware signals (temperature, battery lifetime) and task-level predicted class frequencies; for a class whose frequency has grown, it adds the corresponding SP (checking feasibility against memory and latency constraints) and transmits that model to the node, where it is stored for possible use.",
+      "evidence": [
+        "s0023",
+        "s0110",
+        "s0112",
+        "s0113",
+        "s0114"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "Which model architectures serve as the specialized predictors and as the fallbacks in the on-device experiments, and where is each stage (training vs. inference) executed?",
+      "answer": "The SPs are LeNet binary classifiers and the fallbacks are MobileNetV2 (width 0.5 for the soil dataset, width 1 for CIFAR-10); all models are trained with PyTorch on the NUC-class machine and executed with ONNX Runtime on the Raspberry Pi 4B.",
+      "evidence": [
+        "s0131",
+        "s0137",
+        "s0139"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "Why does this adaptive cascade change the number of active SPs instead of merely lowering stopping thresholds like prior runtime adaptation approaches do?",
+      "answer": "Because on unseen data lowering a threshold does not necessarily preserve a hard worst-case latency constraint, whereas enabling/disabling whole (very small) models lets the cascade be shrunk or grown to absorb changes in available resources and class drift.",
+      "evidence": [
+        "s0072",
+        "s0102"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "What per-inference latency constraint is enforced for each of the two evaluation tasks?",
+      "answer": "0.05 s for the Soil Classification task and 0.1 s for CIFAR-10.",
+      "evidence": [
+        "s0136"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "How large is the Soil Classification Dataset used in the experiments, and how is it split for training, validation, and testing?",
+      "answer": "5097 images in 7 imbalanced classes, split 80/10/10% into train/validation/test.",
+      "evidence": [
+        "s0134"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "Compared with the static MobileNetV2 baseline on the Raspberry Pi, what average latency and energy savings does the hierarchical adaptive approach achieve, and what accuracy cost does it accept?",
+      "answer": "Up to 2.45x lower latency and 2.86x lower energy per inference, with less than a 4% accuracy drop.",
+      "evidence": [
+        "s0008",
+        "s0153",
+        "s0161",
+        "s0163"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "How does the per-inference compute cost of a specialized binary classifier compare with the MobileNetV2 fallback used for the Soil Classification task?",
+      "answer": "An SP costs 0.65 M MACs and 61.24 K parameters, versus 31.64 M MACs and 696.65 K parameters for the width-0.5 MobileNetV2 fallback (roughly 50x fewer MACs).",
+      "evidence": [
+        "s0137",
+        "s0144"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "Under the single CPU core budget used for the on-device experiments, how long does one specialized binary classifier take on the Raspberry Pi 4B?",
+      "answer": "0.44 ms per SP inference.",
+      "evidence": [
+        "s0156",
+        "s0157"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "On CIFAR-10, how much MAC reduction does the global scheduler's selection achieve as the tolerated accuracy drop grows?",
+      "answer": "45.66% MAC reduction at a 2.78% accuracy drop, rising to 98.28% at a 6.44% drop, relative to the fallback model.",
+      "evidence": [
+        "s0152"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "By what factor are test samples amplified to create the mismatch scenarios in the on-device evaluation?",
+      "answer": "A factor of five: Mismatch Minor multiplies the samples of the class matching the last SP in the deployed cascade, and Mismatch Major replicates by the same factor a class not in the deployed order (class 0 for SCD).",
+      "evidence": [
+        "s0171",
+        "s0178"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "In the Soil Classification Mismatch Major scenario, how much total energy does the Raspberry Pi save relative to a static run and to a non-adaptive dynamic cascade?",
+      "answer": "58% less than the static solution and 39% less than the Dynamic baseline.",
+      "evidence": [
+        "s0194"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "In the cascade of one-vs-rest specialized predictors, which design decision do the authors explicitly defer to future work?",
+      "answer": "They use one identical architecture for all specialized predictors of a task; giving each specialized predictor a sub-task-specific architecture is left as future work.",
+      "evidence": [
+        "s0081",
+        "s0082"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "What is left unresolved in the paper regarding the accept/reject thresholds used by each specialized predictor in the cascade?",
+      "answer": "The thresholds thr- and thr+ are chosen empirically per task, with heuristic threshold-selection methods treated as orthogonal to this work.",
+      "evidence": [
+        "s0071",
+        "s0099"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "Why do the authors adapt dynamic inference at the granularity of whole models (enabling/disabling specialized predictors) rather than only tuning cascade thresholds?",
+      "answer": "Because on unseen data, lowering a threshold does not necessarily preserve a hard worst-case latency constraint.",
+      "evidence": [
+        "s0072"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "What cost grows as more specialized predictors are added to a cascade, and what causes that growth?",
+      "answer": "Worst-case latency increases with the number of deployed specialized predictors, because a real-time system must take a full invocation of the whole inference pipeline as the upper bound.",
+      "evidence": [
+        "s0054",
+        "s0097"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "What trade-off does the discrimination policy of a dynamic inference system face when it decides whether to run further models?",
+      "answer": "A conservative decision improves accuracy but costs more energy and latency, while underestimating input complexity leads to misclassification and degraded prediction quality.",
+      "evidence": [
+        "s0044",
+        "s0045",
+        "s0046"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "In the Soil Classification experiments, why does the runtime reconfiguration bring essentially nothing to the base scenario?",
+      "answer": "The deployed cascade order already contains the three most frequent classes in decreasing order, so it is already optimal for the label distribution and needs no runtime change.",
+      "evidence": [
+        "s0168",
+        "s0169"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "How does the non-adaptive dynamic inference cascade behave over time in the SCD major distribution-shift scenario?",
+      "answer": "It produces sharp inference-latency peaks and by about 600 samples its latency has risen back to that of the static baseline.",
+      "evidence": [
+        "s0188",
+        "s0189"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "What mainly accounts for the residual runtime overhead that the Local and Global Controllers add on the Raspberry Pi?",
+      "answer": "The controllers are written in Python, whereas inference itself runs on the optimized ONNX Runtime, so the control logic dominates the remaining overhead.",
+      "evidence": [
+        "s0139",
+        "s0170"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "What signal does BranchyNet use as its confidence estimate to decide whether a sample should exit the network early?",
+      "answer": "It uses the entropy of the softmax output as a confidence estimate to decide whether to stop early.",
+      "evidence": [
+        "s0061"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "What is the fundamental limitation of static model optimization techniques such as quantization and pruning?",
+      "answer": "They are fixed once the model is produced, so they cannot adapt to changing external conditions such as low battery or thermal throttling.",
+      "evidence": [
+        "s0039",
+        "s0040"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "What drawback do early-exit networks have compared with running cascades of independently trained classifiers?",
+      "answer": "Reusing intermediate activations to cut computation may lead to sharper accuracy drops.",
+      "evidence": [
+        "s0060"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "What decision rule does the standard Big-Little dynamic inference scheme apply to decide whether the expensive model must also be run?",
+      "answer": "It uses a Max policy that compares the largest probability produced by the little model with a user-defined threshold τ: the big model runs only when that maximum is below the threshold.",
+      "evidence": [
+        "s0049",
+        "s0052"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "What assumption must be true for the cascade configuration and thresholds tuned on a calibration dataset to be optimal at test time?",
+      "answer": "The calibration dataset must match the test-time distribution and the compute budget must remain stable, an assumption that rarely holds in real deployments.",
+      "evidence": [
+        "s0003",
+        "s0015"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "Why does the paper adapt at the granularity of whole models (enabling or disabling specialized predictors) rather than by only tuning thresholds?",
+      "answer": "Because on unseen data, lowering a threshold does not necessarily preserve a hard worst-case latency constraint.",
+      "evidence": [
+        "s0072"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "In what two ways does the paper's cascade differ from the cascades of increasingly complex classifiers studied in earlier cascade work?",
+      "answer": "It is not fixed after deployment — it can be reconfigured and reordered dynamically as conditions change — and its specialized predictors are trained independently with no architectural modification for parameter sharing, so training complexity is unchanged.",
+      "evidence": [
+        "s0069",
+        "s0070"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "Why is the memory overhead of storing several specialized predictors generally negligible relative to a fixed cascade of heavyweight multiclass models?",
+      "answer": "The one-vs-rest binary specialized predictors are orders of magnitude smaller than the multiclass fallback model.",
+      "evidence": [
+        "s0098",
+        "s0102"
+      ],
+      "reviewed": false
+    }
+  ]
+}

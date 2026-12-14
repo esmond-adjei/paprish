@@ -1,0 +1,487 @@
+{
+  "paper_id": "16128e135109",
+  "title": "Ekya: Continuous Learning of Video Analytics Models on Edge Compute Servers",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T09:48:31.446417Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What phenomenon causes deployed edge video-analytics models to lose accuracy in the field, and roughly how large is the loss the authors measure?",
+      "answer": "Data drift: the live video data diverges from the data the model was trained on; the authors measure about a 22% accuracy drop for edge DNNs.",
+      "evidence": [
+        "s0002",
+        "s0013",
+        "s0016"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "Why are the compressed DNNs used at the edge especially vulnerable to data drift compared with large general models?",
+      "answer": "Because they have far fewer weights and shallower architectures, they can only memorize a limited amount of object appearances, object classes, and scenes, so they trade generality for compute efficiency.",
+      "evidence": [
+        "s0017",
+        "s0076",
+        "s0081",
+        "s0082"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "What quantity does Ekya try to maximize over a retraining window, and what constraint must its decisions satisfy?",
+      "answer": "It maximizes the inference accuracy averaged across the whole retraining window (aggregating accuracy during and after retraining), subject to keeping instantaneous inference accuracy from falling below a minimum value.",
+      "evidence": [
+        "s0033",
+        "s0034",
+        "s0035",
+        "s0061"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "What three things does Ekya's scheduler decide for each video stream in every retraining window?",
+      "answer": "Which edge models to retrain (or not retrain), how many GPUs to allocate to retraining versus inference jobs, and which configurations to use for the retraining and inference jobs.",
+      "evidence": [
+        "s0032",
+        "s0042",
+        "s0174"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "How does Ekya's micro-profiler estimate what a retraining configuration would achieve without actually running it to convergence?",
+      "answer": "It trains each candidate configuration on only a small fraction (about 5–10%) of the window's training data for only a handful of epochs, fits the accuracy-versus-epoch points to a non-linear curve model, and extrapolates to the accuracy that full data with many epochs would yield; configurations historically far from the Pareto frontier are pruned away.",
+      "evidence": [
+        "s0050",
+        "s0051",
+        "s0228",
+        "s0230",
+        "s0233",
+        "s0234",
+        "s0237"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "Why does the baseline scheduler that always picks the retraining configuration with the highest accuracy end up with lower average inference accuracy than Ekya's scheduler?",
+      "answer": "Because those high-accuracy configurations are expensive, so retraining consumes most of the window and inference accuracy suffers while it runs, leaving too little time to enjoy the improved model; Ekya instead chooses configurations by accuracy improvement per unit of GPU cost.",
+      "evidence": [
+        "s0147",
+        "s0150",
+        "s0151",
+        "s0155",
+        "s0156"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "By how much does Ekya improve accuracy over competing baselines, and what does that imply about the resources a baseline would need to match it?",
+      "answer": "Ekya is up to 29% more accurate than the baselines, and a baseline would need roughly 4× more GPU resources on the edge to reach the same accuracy.",
+      "evidence": [
+        "s0006",
+        "s0058",
+        "s0059",
+        "s0274"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What are the reasons the paper gives for doing both inference and retraining at the edge rather than uploading video to the cloud for retraining?",
+      "answer": "Network cost, outages/robustness, and video privacy (many cities legally require on-premise processing); on realistic edge links the upload/download of video and models takes longer than the retraining window itself, so cloud retraining yields lower accuracy, whereas Ekya sends no data off the edge.",
+      "evidence": [
+        "s0009",
+        "s0072",
+        "s0333",
+        "s0336",
+        "s0341"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "What quantity does Ekya's resource scheduler try to maximize when it makes its per-window decisions, and under what constraint on the live video?",
+      "answer": "It maximizes the inference accuracy averaged over the retraining window (accuracy both during and after retraining), while constraining instantaneous inference accuracy to never fall below a minimum value.",
+      "evidence": [
+        "s0033",
+        "s0034"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "What three decisions does Ekya make for each video stream at the start of a retraining window?",
+      "answer": "It chooses whether/how to retrain (which retraining configuration, or none), which inference configuration to use, and how many GPUs to give the retraining job versus the inference job.",
+      "evidence": [
+        "s0032",
+        "s0174"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "How does Ekya's micro-profiler predict the accuracy a retraining configuration would reach if it were trained on the full dataset for many more epochs?",
+      "answer": "It trains the configuration on a small data sample for only a handful of epochs (e.g., 5), records the validation accuracy at each epoch, fits those accuracy-epoch points to a non-linear curve model using a non-negative least squares solver, and extrapolates that curve to larger data and epoch counts.",
+      "evidence": [
+        "s0230",
+        "s0231",
+        "s0232",
+        "s0233",
+        "s0234"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "Why does Ekya use uniform random sampling rather than weighted sampling when picking the small subset of training data for micro-profiling?",
+      "answer": "Because uniform random sampling preserves all of the data distributions and variations, which made it the most indicative of how the configuration would perform on the full training data.",
+      "evidence": [
+        "s0229"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "Where do the labels used for retraining the compressed edge models come from?",
+      "answer": "From an expensive but highly accurate \"golden model\" (e.g., ResNeXt101 for classification, YOLOv3 for detection) that labels only a small fraction of the videos — essentially teacher-student style knowledge distillation.",
+      "evidence": [
+        "s0092",
+        "s0093",
+        "s0257"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "Which incremental learning algorithm does Ekya adapt in order to onboard new object classes and adapt to changing existing classes?",
+      "answer": "A modified version of iCaRL.",
+      "evidence": [
+        "s0091"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "How does Ekya estimate how long a retraining configuration will take when the number of epochs, GPU allocation, or amount of training data differs from what was actually measured?",
+      "answer": "It measures the GPU-time per epoch at 100% GPU allocation, then scales that linearly for epoch count and data size, and uses an offline-computed model-throughput profile to scale for GPU allocation (accounting for sub-linear scaling).",
+      "evidence": [
+        "s0054",
+        "s0218",
+        "s0220",
+        "s0221"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "How does the pool of candidate retraining configurations that Ekya profiles change as retraining windows progress?",
+      "answer": "All configurations are evaluated in the first window, and then after every two windows a fixed fraction of the historically worst (off-Pareto) configurations is dropped, so the search space shrinks over time.",
+      "evidence": [
+        "s0236",
+        "s0237",
+        "s0238",
+        "s0239",
+        "s0240"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "How many hours of labeled video does Ekya's released dataset contain?",
+      "answer": "135 hours of videos, with corresponding labels.",
+      "evidence": [
+        "s0064"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "What retraining window length do Ekya's experiments use?",
+      "answer": "200 seconds; each video is split into 200-second segments that serve as retraining windows.",
+      "evidence": [
+        "s0097",
+        "s0254"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "By how much do compressed edge DNNs lose accuracy because of data drift, motivating continuous learning?",
+      "answer": "About a 22% accuracy drop (and continuous retraining beats the alternatives by up to 22%).",
+      "evidence": [
+        "s0016",
+        "s0109"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "What median absolute error do Ekya's micro-profiler accuracy estimates have?",
+      "answer": "5.8% median absolute error, with estimates that are largely unbiased.",
+      "evidence": [
+        "s0053",
+        "s0327"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "When micro-profiling a retraining configuration, what fraction of the window's training data and how many training epochs does Ekya use?",
+      "answer": "A small fraction (about 5%–10%) of the training data, and only about 5 epochs per configuration, before extrapolating.",
+      "evidence": [
+        "s0228",
+        "s0230"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "How long does Ekya's thief scheduler take to make its allocation and configuration decisions for 10 video streams on 8 GPUs with 18 retraining configurations per model?",
+      "answer": "9.4 seconds, which is only about 4.7% of a 200-second retraining window.",
+      "evidence": [
+        "s0277",
+        "s0320",
+        "s0321"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "How much extra GPU resource would the uniform baseline scheduler need in order to reach Ekya's inference accuracy?",
+      "answer": "4× more GPUs (e.g., the baselines need 16 GPUs to match Ekya's accuracy at 4 GPUs).",
+      "evidence": [
+        "s0059",
+        "s0274",
+        "s0304"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "For a cloud-based retraining alternative over cellular/satellite edge links, how much additional bandwidth would be required to match Ekya's accuracy?",
+      "answer": "5×–10× more uplink capacity and 2×–4× more downlink capacity than the already expensive links provide.",
+      "evidence": [
+        "s0340"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "Ekya's thief scheduler is claimed to generalize beyond computer vision workloads. What property must the model's resource-accuracy relationship have for that claim to hold?",
+      "answer": "The resource-accuracy function must be strictly increasing: giving more resources to training must yield higher accuracy. When that property does not hold, extra work is needed to stop the micro-profiler from making erroneous estimates and the scheduler from making sub-optimal allocations.",
+      "evidence": [
+        "s0365",
+        "s0366",
+        "s0367"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "The paper notes that real deployments use a hierarchy of edge devices (e.g., 5G tower and core network). Which two extensions to Ekya does it say such a hierarchy requires?",
+      "answer": "Ekya would need (a) multi-resource allocation that covers both compute and network bandwidth across the edge hierarchy, and (b) support for heterogeneous edge hardware (different GPUs, Intel VPUs, CPUs).",
+      "evidence": [
+        "s0357",
+        "s0359",
+        "s0360"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "What open problem does the paper identify about Ekya's training once retraining spans edge clusters that the enterprise does not own?",
+      "answer": "It has to be decided which portions of the retraining may run on devices not owned by the enterprise; balancing video privacy against resource efficiency is left as future work.",
+      "evidence": [
+        "s0363",
+        "s0364"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "Why do the cached-model selection heuristics based on time-of-day, object count, and location lose accuracy compared with Ekya's continuous retraining?",
+      "answer": "These heuristics are agnostic to the class distributions of the cached models' training data, so the cached model they pick sometimes fails to cover all the classes present in the current window.",
+      "evidence": [
+        "s0350",
+        "s0351",
+        "s0354"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "When Ekya is given a very short retraining window of 10 seconds, what does its accuracy amount to, and why?",
+      "answer": "Its accuracy is no better than doing no retraining at all, because there is insufficient time and resources to actually retrain the model.",
+      "evidence": [
+        "s0316"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "Why does Ekya's accuracy degrade moderately as the retraining window is made very large?",
+      "answer": "Because the compressed edge models have an inherent capacity limit — few weights and a shallow architecture — so they cannot keep improving as more data is accumulated per window.",
+      "evidence": [
+        "s0112",
+        "s0318"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "What trade-off does the resource allocation quantum Δ in Ekya's thief scheduler create?",
+      "answer": "Making Δ finer (e.g., 1.0 down to 0.1 GPU) substantially increases accuracy (about 8% for 10 streams) but also lengthens the scheduler's runtime, which grows to roughly 9.5 seconds.",
+      "evidence": [
+        "s0319",
+        "s0320"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "Under what network condition does the paper concede that retraining the models in the cloud could be a better choice than Ekya's edge-only retraining?",
+      "answer": "When the edge-to-cloud link has sufficient bandwidth, for example an enterprise provisioned with a private leased connection.",
+      "evidence": [
+        "s0336",
+        "s0342"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "Prior video analytics systems such as VideoStorm and NoScope tune only the instantaneous inference accuracy. What optimization target does Ekya adopt instead?",
+      "answer": "Ekya maximizes the inference accuracy averaged over the whole retraining window, i.e., aggregating accuracy during and after each retraining, subject to a minimum instantaneous inference accuracy.",
+      "evidence": [
+        "s0033",
+        "s0035",
+        "s0061",
+        "s0380"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "What scheduling policy does Ekya use as its comparison baseline, and how does that policy make its decisions?",
+      "answer": "The 'uniform scheduler': it evenly splits the GPUs among video streams and halves each stream's share between retraining and inference, and it uses a fixed pre-determined retraining configuration (chosen from the Pareto frontier as a 'high' or 'low' resource option) for every retraining window.",
+      "evidence": [
+        "s0146",
+        "s0147",
+        "s0268",
+        "s0270"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "In what two ways does Ekya's micro-profiling differ from conventional hyperparameter optimization approaches such as Bayesian optimization?",
+      "answer": "First, Ekya needs performance estimates for a broad set of candidate configurations (because configurations are jointly chosen across many jobs), not just the single best one; second, its profiling runs on the same edge server and must share compute with the live retraining and inference jobs.",
+      "evidence": [
+        "s0214",
+        "s0215",
+        "s0386",
+        "s0387"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "Since manual labeling is infeasible on the edge, where does Ekya get the labels it uses for retraining, and what limits their use?",
+      "answer": "A 'golden model' — an expensive, highly accurate model (ResNeXt-101 for classification, YOLOv3 for detection) acts as teacher — and it can only label a small fraction of the videos in each retraining window because it cannot keep up with inference on the live streams.",
+      "evidence": [
+        "s0092",
+        "s0093",
+        "s0257"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "How does Ekya's continuous retraining differ in focus from the LiveNAS system, which also performs continuous retraining for video?",
+      "answer": "LiveNAS concentrates on allocating client-server bandwidth to different subsamples of a single video stream (upscaling models), whereas Ekya allocates GPUs across many video streams in order to maximize retrained-model accuracy.",
+      "evidence": [
+        "s0381",
+        "s0382"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "Against the alternative of uploading video to the cloud for retraining, what does Ekya's edge-only design achieve, and what would the cloud option have to be provisioned with to compete?",
+      "answer": "Ekya gets higher accuracy while sending no data off the edge (so network cost and video privacy are preserved); the cloud alternative would need about 5x-10x more uplink and 2x-4x more downlink capacity to match Ekya's accuracy, since even transfer time alone can exceed the retraining window.",
+      "evidence": [
+        "s0336",
+        "s0340",
+        "s0341"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "Why does re-using cached pretrained models selected by heuristics (time of day, object count, location, class distribution) give lower accuracy than Ekya's continuous retraining?",
+      "answer": "The heuristics are often agnostic to class distribution, so cached models can miss classes present in the current window, and even class-matched cached models miss appearance differences such as pose, occlusion and lighting; retraining on the latest data gives Ekya up to 26% higher mean accuracy.",
+      "evidence": [
+        "s0350",
+        "s0351",
+        "s0352",
+        "s0354"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "Why does the paper argue that Ekya's joint inference/retraining scheduling problem is harder than the multi-armed bandit problem?",
+      "answer": "Because the cost of each trial varies widely — so the optimal solution may pick cheaper but less rewarding configurations — and because evaluating a trial to get its reward requires ground-truth labels from the expensive golden model, which can only be used sparingly on resource-scarce edges.",
+      "evidence": [
+        "s0402",
+        "s0403",
+        "s0404"
+      ],
+      "reviewed": false
+    }
+  ]
+}

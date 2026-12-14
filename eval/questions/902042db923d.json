@@ -1,0 +1,495 @@
+{
+  "paper_id": "902042db923d",
+  "title": "Edge Intelligence: Paving the Last Mile of Artificial Intelligence With Edge Computing",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T09:58:23.080129Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What limitation does the paper identify in the common definition of edge intelligence as running AI algorithms locally on an end device?",
+      "answer": "It greatly narrows the solution scope: running computation-intensive DNN models locally demands high-end processors, which raises cost and is unfriendly to legacy devices with limited computing capacity, so the authors argue EI should span end devices, edge nodes and cloud datacenters collaboratively.",
+      "evidence": [
+        "s0162",
+        "s0163",
+        "s0164",
+        "s0170",
+        "s0171"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "Why does the paper reject both of the obvious ways to analyze IoT data — shipping it to the cloud, and processing it only on the device?",
+      "answer": "Moving large data volumes over the WAN makes monetary cost and transmission delay prohibitively high and risks privacy leakage, while on-device analytics performs poorly in both performance and energy efficiency because many AI applications need far more computational power than resource- and energy-constrained IoT devices provide.",
+      "evidence": [
+        "s0018",
+        "s0019",
+        "s0020"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "Which characteristic of edge nodes does the paper call the most crucial one, and what advantages does it bring over traditional cloud-based computing?",
+      "answer": "Physical proximity to the information-generation sources; this proximity yields low latency, energy efficiency, privacy protection, reduced bandwidth consumption, on-premises operation, and context awareness.",
+      "evidence": [
+        "s0023",
+        "s0024"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "As the level of edge intelligence rises in the paper's rating scheme, which costs go down and which go up, and what conclusion do the authors draw from that?",
+      "answer": "Offloaded data volume and path length shrink, so transmission latency, privacy and WAN bandwidth cost improve, but computational latency and energy consumption increase; therefore there is no universally best level, and the best level is application-dependent on latency, energy, privacy and bandwidth tradeoffs.",
+      "evidence": [
+        "s0184",
+        "s0185",
+        "s0186",
+        "s0187"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "What privacy and bandwidth problem does the paper cite when comparing edge-based DNN training with cloud-based DNN training?",
+      "answer": "Cloud-based training transmits large amounts of raw client-side data across the long WAN, which creates hidden dangers of user privacy leakage and consumes huge bandwidth resources.",
+      "evidence": [
+        "s0169",
+        "s0343"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "What is the basic mechanism of federated learning, and what two problems does the paper say must be overcome in it?",
+      "answer": "Instead of aggregating raw data in a central datacenter, federated learning keeps the raw data distributed on clients (e.g., mobile devices) and trains a shared model on the server by aggregating locally computed updates; the two main challenges are optimization (combining distributed gradient updates) and communication efficiency.",
+      "evidence": [
+        "s0225",
+        "s0226"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "What observation about distributed SGD motivated gradient compression techniques, and how much compression did deep gradient compression achieve?",
+      "answer": "Lin et al. observed that 99.9% of the gradient exchange in distributed SGD is redundant, and their deep gradient compression (DGC) compresses gradients by 270–600× across a wide range of CNNs and RNNs.",
+      "evidence": [
+        "s0266",
+        "s0267"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "Which application does the paper describe as the killer application of edge computing, and which requirements make edge computing the only viable way to serve it?",
+      "answer": "Real-time video analytics, which continuously pulls high-definition video from surveillance cameras and demands high computation, high bandwidth, high privacy, and low latency — requirements that only edge computing can meet.",
+      "evidence": [
+        "s0146",
+        "s0147",
+        "s0148"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "In the standard deep neural network training procedure, how do the weights start out, how is the model's correctness measured, and when does training stop?",
+      "answer": "Weights are assigned randomly at the start; a loss function computes the error rate (e.g., root-mean-squared error) between the last layer's output and the true label, and SGD with backpropagation updates the weights until the error rate falls below a predefined threshold.",
+      "evidence": [
+        "s0071",
+        "s0072",
+        "s0073",
+        "s0074",
+        "s0075"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "How does pipeline parallelism (as used in PipeDream) improve on plain model parallelism for parallel DNN training?",
+      "answer": "It injects multiple minibatches into the system at once so that computation resources are used efficiently and concurrently, and PipeDream additionally determines automatically how to split the model across available computing nodes.",
+      "evidence": [
+        "s0299",
+        "s0300",
+        "s0301"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "What does the term \"iterative model averaging\" mean in McMahan et al.'s FedAvg federated learning method?",
+      "answer": "Each client updates the shared model locally with one step of SGD, and then the server averages the resulting local models using weights.",
+      "evidence": [
+        "s0234",
+        "s0235"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "How do the structured update and sketched update schemes differ in what they send to the aggregating server in federated learning?",
+      "answer": "A structured update has the model learn directly from a restricted space parameterized by fewer variables (e.g., low-rank or a random mask), while a sketched update first learns a full model update and then compresses it with quantization, random rotations, and subsampling before transmission.",
+      "evidence": [
+        "s0242",
+        "s0243",
+        "s0244"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "What two mechanisms does edge SGD (eSGD) use to improve stochastic first-order optimization at the edge?",
+      "answer": "It determines which gradient coordinates are important and transmits only those, and it uses momentum residual accumulation to track out-of-date residual gradient coordinates so that sparse updates do not cause a low convergence rate.",
+      "evidence": [
+        "s0269",
+        "s0270"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "How does Neurosurgeon decide where to partition a DNN model between a mobile device and a server?",
+      "answer": "It uses a regression-based method to estimate the latency of each layer and returns an optimal partition point at which inference meets the latency or energy requirement.",
+      "evidence": [
+        "s0430",
+        "s0431",
+        "s0432"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "What is the key structural difference between a model early-exit design and a model selection design for DNN inference?",
+      "answer": "In model early exit, the exit points share part of the layers with the main DNN branch, whereas in model selection the candidate models are completely independent of one another.",
+      "evidence": [
+        "s0527",
+        "s0528"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "How does NoScope decide which frames of a video stream should actually be run through the full DNN inference model?",
+      "answer": "It implements a difference detector, built from lightweight binary classifiers, that highlights temporal differences across frames so that only frames with meaningful change (e.g., frames containing cars) are processed by the DNN.",
+      "evidence": [
+        "s0508",
+        "s0509",
+        "s0510"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "1. According to the Cisco figures the paper uses to motivate edge AI, how much data is projected to be generated at the network edge by 2021, and how much of that comes from global datacenters?",
+      "answer": "Nearly 850 ZB is projected at the network edge by 2021, in sharp contrast with only 20.6 ZB of global datacenter traffic.",
+      "evidence": [
+        "s0013",
+        "s0014"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "2. What does the Gartner forecast cited in the paper predict about the share of enterprise IoT projects that will contain an AI component by 2022, relative to today's share?",
+      "answer": "More than 80% of enterprise IoT projects will include an AI component by 2022, up from only 10% today.",
+      "evidence": [
+        "s0122"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "3. How large are AlexNet and VGG-16 in terms of number of weights and multiply-add computations for classifying a single image, and at what image sizes?",
+      "answer": "AlexNet needs 61 million weights and 724 million MACs for a 227 x 227 image, while VGG-16 needs 138 million weights and 15.5G MACs for a 224 x 224 image.",
+      "evidence": [
+        "s0082",
+        "s0083"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "4. What redundancy did Lin et al. find in the gradient exchange of distributed SGD, and how much compression does their deep gradient compression (DGC) scheme achieve?",
+      "answer": "They found that 99.9% of the gradient exchange in distributed SGD is redundant, and DGC compresses gradients by 270-600x across a wide range of CNNs and RNNs.",
+      "evidence": [
+        "s0266",
+        "s0267"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "5. By what factor can magnitude-based weight pruning shrink AlexNet and VGG-16 while still keeping full accuracy on ImageNet?",
+      "answer": "It reduces the number of weights by 9x for AlexNet and by 13x for VGG-16 with no loss of accuracy on ImageNet.",
+      "evidence": [
+        "s0405"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "6. How much faster does MoDNN run DNN model inference when several WiFi-enabled mobile devices form a cluster, and how many worker nodes does that require?",
+      "answer": "MoDNN accelerates DNN inference by 2.17-4.28x using two to four worker nodes (with the task-owning device acting as group owner).",
+      "evidence": [
+        "s0443",
+        "s0444",
+        "s0446"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "7. What responsiveness or latency speedups do the semantic caching systems for DNN inference report, i.e., Cachier, Precog, and Shadow Puppets?",
+      "answer": "Cachier increases responsiveness by 3x or more, Precog reaches about a 5x speedup, and Shadow Puppets achieves a 5-10x latency improvement.",
+      "evidence": [
+        "s0494",
+        "s0497",
+        "s0501"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "8. For cross-camera video analytics, how much does ReXCam cut the computation workload, and by how much does it raise DNN inference accuracy?",
+      "answer": "ReXCam reduces the computation workload by 4.6x and improves DNN model inference accuracy by 27%.",
+      "evidence": [
+        "s0522",
+        "s0524"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "Q1. In the paper's six-level rating of edge intelligence, what does a system gain as the level rises from all-cloud toward all-on-device, and what must it pay for in return?",
+      "answer": "Gains: less and shorter data offloading, so lower transmission latency, stronger privacy, and reduced WAN bandwidth cost. Cost: higher computational latency and greater energy consumption, so there is no universally best level.",
+      "evidence": [
+        "s0184",
+        "s0185",
+        "s0186",
+        "s0187"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "Q2. Why do the authors argue that the commonly used definition of edge AI — running AI models locally on the end device — is too narrow?",
+      "answer": "Because running computation-intensive DNNs locally is very resource-intensive and demands high-end processors, which raises the cost of edge AI and is incompatible/unfriendly to legacy end devices with limited computing capacity; edge-cloud collaborative execution can also cut both end-to-end latency and energy versus local-only execution.",
+      "evidence": [
+        "s0162",
+        "s0163",
+        "s0164",
+        "s0166"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "Q3. Why does reducing the number of weights by magnitude-based pruning not necessarily translate into significant energy savings on energy-constrained end devices?",
+      "answer": "Because in DNNs such as AlexNet the convolutional layers dominate the total energy cost, while the fully connected layers account for most of the weights, so weight count is a poor proxy for energy; pruning must instead be energy-aware (as in EAP, built on an energy estimation tool).",
+      "evidence": [
+        "s0407",
+        "s0408",
+        "s0409"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "Q4. What limitation makes the Gaia system's approximate synchronous parallel (ASP) control of aggregation frequency not generally applicable to edge computing nodes?",
+      "answer": "Gaia targets geodistributed datacenters that are capacity-unlimited, whereas edge computing nodes have highly constrained capacity.",
+      "evidence": [
+        "s0254",
+        "s0255",
+        "s0256"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "Q5. According to the paper, what problems appear when trivially designed gossip algorithms are deployed on large-scale deep learning training systems?",
+      "answer": "They cause communication imbalance, poor convergence, and heavy communication overhead, which is why GossipGraD reduces communication complexity from Θ(log p) to O(1) via diffusion, partner rotation, and asynchronous sample shuffling.",
+      "evidence": [
+        "s0327",
+        "s0328",
+        "s0329"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "Q6. What configuration difficulty do the authors say emerges once many inference optimization techniques are combined cooperatively inside a single edge intelligence system?",
+      "answer": "A high-dimensional configuration problem: many performance-critical parameters (e.g., video frame rate, resolution, model selection, model early exit) must be decided in real time, and because they combine combinatorially the search space becomes huge and very challenging to tackle.",
+      "evidence": [
+        "s0568",
+        "s0569",
+        "s0570"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "Q7. What shortcoming do the authors identify in today's commercial edge platforms such as Amazon Greengrass, Microsoft Azure IoT Edge, and Google Cloud IoT Edge, and how does their envisioned \"EI as a service\" differ from cloud ML as a service?",
+      "answer": "Those platforms currently act mainly as relays connecting devices to powerful cloud datacenters; MLaaS belongs to cloud intelligence and focuses on choosing server configurations and training frameworks in the cloud cost-efficiently, whereas EIaaS concerns performing model training and inference in resource-constrained and privacy-sensitive edge environments.",
+      "evidence": [
+        "s0575",
+        "s0576",
+        "s0578",
+        "s0579"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "Q8. Besides compressing existing resource-intensive models, what approach do the authors propose as a future direction for making AI models inherently resource-friendly for edge deployment?",
+      "answer": "Resource-aware edge AI model design: using AutoML and neural architecture search (with methods such as reinforcement learning, genetic algorithms, or Bayesian optimization) to search over model components and their connections while accounting for hardware constraints such as CPU and memory, and the resulting execution latency and energy overhead.",
+      "evidence": [
+        "s0590",
+        "s0591",
+        "s0592",
+        "s0593"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "Before edge computing was proposed for AI, what was the conventional approach for handling IoT data, and what problems does the paper say it causes?",
+      "answer": "The conventional approach was to ship the bulk IoT data across the WAN to cloud datacenters for analysis; this brings prohibitively high monetary cost and transmission delay, and raises privacy leakage concerns.",
+      "evidence": [
+        "s0017",
+        "s0018"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "How does the definition of edge intelligence adopted in this paper differ from the definition currently used by most organizations and presses?",
+      "answer": "Most organizations and presses treat EI narrowly as running AI algorithms locally on an end device over device-generated data, whereas this paper argues EI should exploit all available data and resources across end devices, edge nodes, and cloud datacenters, covering training as well as inference in a coordinated way (rated in levels by how much data is offloaded).",
+      "evidence": [
+        "s0161",
+        "s0162",
+        "s0165",
+        "s0170",
+        "s0171",
+        "s0172"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "What limitation of the Gaia system's approximate synchronous parallel model does the paper point out when considering edge computing environments?",
+      "answer": "Gaia was designed for geodistributed datacenters that are capacity-unlimited, so it is not generally applicable to edge nodes whose capacity is highly constrained.",
+      "evidence": [
+        "s0253",
+        "s0255",
+        "s0256",
+        "s0257"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "Why does the paper warn that magnitude-based weight pruning may not bring significant energy savings on energy-constrained end devices?",
+      "answer": "Because in DNNs such as AlexNet the convolutional layers dominate total energy cost, while the fully connected layers contribute most of the weights, so cutting the weight count does not track energy; pruning should be made directly energy-aware.",
+      "evidence": [
+        "s0403",
+        "s0404",
+        "s0405",
+        "s0407",
+        "s0408",
+        "s0409"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "How does pipeline parallelism, as used by PipeDream, improve on the two standard forms of parallel DNN training?",
+      "answer": "Data parallelism incurs heavy communication overhead and model parallelism leaves computation resources underused; pipeline parallelism injects multiple minibatches into the system at once so computation resources are used efficiently and concurrently.",
+      "evidence": [
+        "s0297",
+        "s0298",
+        "s0299",
+        "s0300",
+        "s0301"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "What distinguishes the model selection mechanism from the model early-exit mechanism in EI inference?",
+      "answer": "Early-exit's exit points share part of the DNN layers with the main-branch model, whereas the set of candidate models trained offline for online selection are independent of one another.",
+      "evidence": [
+        "s0526",
+        "s0527",
+        "s0528"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "How does edge AI as a service (EIaaS) differ from machine learning as a service (MLaaS) offered by public clouds?",
+      "answer": "MLaaS belongs to cloud intelligence and focuses on choosing server configuration and ML framework to train models in the cloud cost-efficiently, while EIaaS concerns how to perform model training and inference in resource-constrained, privacy-sensitive edge environments.",
+      "evidence": [
+        "s0577",
+        "s0578",
+        "s0579"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "In what respect does ReXCam's input filtering go beyond what NoScope and FFS-VA do for video analytics?",
+      "answer": "NoScope and FFS-VA filter uninteresting frames within a single camera's video stream, while ReXCam accelerates cross-camera analytics using a learned spatiotemporal model to filter video frames.",
+      "evidence": [
+        "s0508",
+        "s0509",
+        "s0513",
+        "s0514",
+        "s0521",
+        "s0522",
+        "s0523",
+        "s0524"
+      ],
+      "reviewed": false
+    }
+  ]
+}

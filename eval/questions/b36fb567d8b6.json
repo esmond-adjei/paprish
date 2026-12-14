@@ -1,0 +1,550 @@
+{
+  "paper_id": "b36fb567d8b6",
+  "title": "Scaling Configuration of Energy Harvesting Sensors with Reinforcement Learning",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:47:00.635117Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "Which single sensor parameter does the reinforcement learning agent in this work configure?",
+      "answer": "The sensing/sampling rate of an indoor solar-powered energy harvesting node (discretized into four performance states, e.g. action 2 means one sample per minute).",
+      "evidence": [
+        "s0006",
+        "s0017",
+        "s0020",
+        "s0096",
+        "s0098"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "What trade-off does the reward function for the sampling-rate agent capture?",
+      "answer": "It rewards higher sensing performance states (more data sent) but imposes a -300 penalty when the energy storage reaches zero, i.e. it maximizes collected samples subject to never depleting stored energy.",
+      "evidence": [
+        "s0020",
+        "s0103",
+        "s0104",
+        "s0105",
+        "s0107",
+        "s0108"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "Why does the paper argue that current practice of configuring energy harvesting sensors does not scale?",
+      "answer": "Configuration is done manually or by heuristics, which needs valuable domain expertise and becomes infeasible once a deployment grows toward thousands of nodes.",
+      "evidence": [
+        "s0003",
+        "s0014",
+        "s0015",
+        "s0159"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "Why is the indoor lighting setting that this paper targets harder to configure than the outdoor setting used in earlier reinforcement-learning work on energy harvesting sensor networks?",
+      "answer": "Indoor light availability is not a clean sunrise-to-sunset pattern; it is poorly defined and driven by human occupancy and room usage, so lighting patterns vary by day, season, weekday/weekend and room type.",
+      "evidence": [
+        "s0061",
+        "s0062",
+        "s0065",
+        "s0066",
+        "s0067"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "How does the paper's adaptive (dynamic) policy training interval decide when to retrain the Q-table?",
+      "answer": "It starts retraining hourly after deployment, doubles the retraining interval whenever a new Q-table yields reward equal to or better than the previous one, and halves it (down to a 1-hour minimum) whenever the new Q-table performs worse, so retraining becomes infrequent once learning stabilizes.",
+      "evidence": [
+        "s0055",
+        "s0149",
+        "s0152",
+        "s0153",
+        "s0154",
+        "s0155",
+        "s0191",
+        "s0192"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "How much did the adaptive retraining interval cut the number of on-policy training runs compared with retraining once a day?",
+      "answer": "By up to 81% in the Conference Room case, with about 53% saved in the worst case (Middle of Office), while also eliminating all the days of negative reward seen in the day-by-day baseline.",
+      "evidence": [
+        "s0194",
+        "s0195",
+        "s0196",
+        "s0197",
+        "s0223"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "How quickly can a deployed node be usefully operating, and which technique achieves the fastest time-to-operational?",
+      "answer": "Within the first day after deployment, using transfer learning (starting from a pre-trained Q-table built from general lighting data); training from scratch averages about 2.6 days to become operational.",
+      "evidence": [
+        "s0009",
+        "s0035",
+        "s0189",
+        "s0216",
+        "s0218",
+        "s0224"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What did the experiment comparing a shared Q-table across 1000 simulated nodes with Q-tables built per cluster of similarly-lit nodes show?",
+      "answer": "The clustered Q-tables outperformed the single global Q-table — up to 235% more reward in the Middle of Office case — showing that one policy per group of nodes with similar lighting conditions works better than one policy for everything.",
+      "evidence": [
+        "s0161",
+        "s0163",
+        "s0205",
+        "s0206",
+        "s0207",
+        "s0210",
+        "s0211",
+        "s0212"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "In the Pible energy-harvesting sensor, what quantity does the RL agent control, and how many discrete values does it take?",
+      "answer": "The agent controls the sensing/sampling rate (how often the node samples and sends data), discretised into four performance states (e.g. choosing action 2 means sending data every minute).",
+      "evidence": [
+        "s0095",
+        "s0096",
+        "s0097",
+        "s0098"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "What information forms the state that the Q-learning agent uses to choose a sampling-rate action?",
+      "answer": "Three components: light intensity level, energy-storage (supercapacitor voltage) level, and a weekend/weekday flag; light and storage are each discretised into 10 levels (0 = no light / 2.1 V, 10 = 2000 lux / 5.5 V).",
+      "evidence": [
+        "s0101",
+        "s0102",
+        "s0174",
+        "s0175",
+        "s0176",
+        "s0177",
+        "s0178"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "How is the reward defined for the sensor node, and why was the value -300 chosen for the energy-depletion penalty?",
+      "answer": "The reward equals the current performance state (0–3) for sending data, and -300 is given when the energy storage reaches zero (node dies); -300 was chosen because with a 24-hour horizon and an action every 15 minutes the rewards accumulated by sensing rapidly cannot exceed that death penalty, so keeping the node alive always pays.",
+      "evidence": [
+        "s0103",
+        "s0104",
+        "s0106",
+        "s0107",
+        "s0108",
+        "s0109"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "At what time granularity does the RL agent observe state transitions and choose actions, and how long is one training episode?",
+      "answer": "The agent observes state transitions and issues a sampling-rate command every 15 minutes, and one episode spans 24 hours.",
+      "evidence": [
+        "s0110",
+        "s0119",
+        "s0128"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "Describe the rule that decides when the on-policy Q-learning training interval is shortened or lengthened in the adaptive training-interval approach.",
+      "answer": "Training starts with a 1-hour on-policy interval from an empty Q-table; once the Q-table converges, the interval is doubled if the new Q-table gives equal or better total reward than the old one, and halved (down to a minimum of 1 hour) if it gives less reward, so the interval shrinks while the agent is still exploring and grows once learning stabilises.",
+      "evidence": [
+        "s0149",
+        "s0150",
+        "s0151",
+        "s0152",
+        "s0153",
+        "s0154",
+        "s0155",
+        "s0156"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "Instead of one RL policy per sensor node, what policy-sharing scheme is proposed for large deployments, and what did the simulation show about it versus a single policy for all nodes?",
+      "answer": "Nodes are clustered by similar energy availability/lighting data and each cluster gets one shared Q-table; this clustered policy outperformed one general Q-table built from all 1000 simulated nodes (e.g. up to 235% more reward in the Middle of Office case), whereas a single global policy made performance drop sharply because the nodes faced very different light conditions.",
+      "evidence": [
+        "s0158",
+        "s0159",
+        "s0160",
+        "s0161",
+        "s0162",
+        "s0163",
+        "s0204",
+        "s0205",
+        "s0206",
+        "s0210",
+        "s0211",
+        "s0213"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "How does the transfer-learning experiment give the sensor nodes a head start over learning from scratch?",
+      "answer": "A general Q-table is first trained on the first week of light data collected across all five lighting conditions; after convergence that pre-learned Q-table is used as the starting point of the day-by-day learning run instead of an empty table, so nodes obtain positive reward (and avoid storage depletion) from the very first days.",
+      "evidence": [
+        "s0164",
+        "s0165",
+        "s0215",
+        "s0216",
+        "s0218",
+        "s0219",
+        "s0220"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "How were the 1000 virtual sensor nodes' light traces produced for the clustering experiment?",
+      "answer": "The five real traces (window, door, middle of office, conference room, stair access) were each expanded into 200 synthetic traces by randomly adjusting light intensity by ±30% and shifting the sampling time by ±3 hours.",
+      "evidence": [
+        "s0198",
+        "s0199",
+        "s0200",
+        "s0201"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "real measured data behind the RL simulations — how long was the collection period and how many physical sensor nodes produced it?",
+      "answer": "Three months of data collected from five sensor nodes placed in different indoor lighting conditions (Door, Conference Room, Window, Middle of Office, Stair Access).",
+      "evidence": [
+        "s0007",
+        "s0029",
+        "s0172",
+        "s0181"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "What penalty value does the reward function assign when a solar-powered node's energy storage drops to zero, and on what basis was that penalty value chosen?",
+      "answer": "A reward of -300 is given when energy storage reaches 0; the value was chosen assuming a 24-hour horizon with one action every 15 minutes, so accumulated sampling rewards over a day can never exceed the death penalty.",
+      "evidence": [
+        "s0107",
+        "s0108",
+        "s0110"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "Under the day-by-day learning baseline that retrains a Q-table once per day, how soon did the deployed nodes become operational on average?",
+      "answer": "On average within the first 2.6 days of deployment when training starts from scratch.",
+      "evidence": [
+        "s0189"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "How much did the adaptive on-policy training interval reduce the number of on-policy trainings compared with the daily-training baseline, and which placements saw the largest and smallest reduction?",
+      "answer": "Up to 81% fewer on-policy trainings in the Conference Room case, and up to 53% in the worst case (Middle of Office); the adaptive scheme also eliminated the negative-reward days.",
+      "evidence": [
+        "s0195",
+        "s0196",
+        "s0197",
+        "s0223"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "In the shared-policy (clustering) experiment, how many simulated sensor nodes were created, and how were they synthesised from the five real light traces?",
+      "answer": "Up to 1000 simulated nodes: 200 synthetic traces per each of the 5 real traces, generated by perturbing light intensity by ±30% and shifting the sampling time by ±3 hours.",
+      "evidence": [
+        "s0198",
+        "s0199",
+        "s0200",
+        "s0203"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "How much better was a Q-table built after clustering the 1000 light traces than a single Q-table trained on all 1000 traces, for the hardest placement?",
+      "answer": "The clustered Q-table achieved up to 235% more reward than the 1000-node Q-table in the Middle of an Office case.",
+      "evidence": [
+        "s0207",
+        "s0210",
+        "s0211"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "What energy-storage component did the Pible node use after the hardware improvements, and how long can it run without light?",
+      "answer": "A 1 F supercapacitor with 5.5 V nominal rating (plus a 10 MOhm voltage divider to limit leakage); this gives up to one week of operation without light while sensing every 10 minutes.",
+      "evidence": [
+        "s0136",
+        "s0137",
+        "s0138",
+        "s0139"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "How large is the Q-learning state-action space for the sampling-rate configuration — how many actions and how many discretised state dimensions/levels?",
+      "answer": "Four discrete actions (sampling-rate performance states), and three state dimensions: light intensity discretised into 10 levels (10 = 2000 lux), energy-storage voltage discretised into 10 levels (2.1 V to 5.5 V), and a binary weekday/weekend flag.",
+      "evidence": [
+        "s0096",
+        "s0098",
+        "s0101",
+        "s0102",
+        "s0174",
+        "s0175",
+        "s0176",
+        "s0177"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "In the energy-harvesting sensor system described, the Q-learning agent runs at the base station rather than on the mote. What weakness does the paper acknowledge about this arrangement, and what remedy does it offer?",
+      "answer": "The arrangement is not robust to communication failures between the base station and the sensor nodes; the authors note that the Q-learning policy can instead be executed inside the node, since the Q-table needs little memory and compute.",
+      "evidence": [
+        "s0111",
+        "s0112",
+        "s0113"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "In the day-by-day learning simulations over five indoor placements, which placements kept producing negative (energy-depletion) rewards even after reinforcement learning had begun, and what property of their lighting causes this?",
+      "answer": "The Conference Room and the Middle of an Office placement, because their light availability is human-dependent (the conference room has no windows and its lights come on only when people enter), unlike the stable patterns at the Window, Door and Stair Access placements.",
+      "evidence": [
+        "s0184",
+        "s0185",
+        "s0186",
+        "s0187"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "Why do the authors argue that a fixed Q-learning 'calibration' period, such as the fixed 12 hours assumed in prior work, is inadequate for sensor configuration?",
+      "answer": "Because a single fixed training time cannot accommodate all kinds of environmental change: faster-changing environments would need a longer calibration time, while slowly changing environments could get by with less.",
+      "evidence": [
+        "s0053",
+        "s0054"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "The dynamic on-policy training interval method grows and shrinks its interval by halving and doubling. What do the authors concede about this adaptation rule itself?",
+      "answer": "They concede it is itself a heuristic (with a floor of one hour for the interval), and that it could be generalized with meta-learning methods.",
+      "evidence": [
+        "s0155",
+        "s0156",
+        "s0157"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "What happens when a single RL policy is shared by all sensor nodes, and what sharing rule do the authors propose instead of that?",
+      "answer": "Node performance drops significantly because the environmental conditions each sensor sees are vastly different; the authors therefore share one policy only among nodes that have similar energy availability, clustered from their collected lighting data.",
+      "evidence": [
+        "s0160",
+        "s0161",
+        "s0162"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "What practical constraint on the infrastructure that hosts the RL training motivates the authors to avoid training one policy per sensor node?",
+      "answer": "As deployments reach thousands of nodes, training a separate policy for each node becomes infeasible on the embedded computers, such as a Raspberry Pi, that are typically used as the base station.",
+      "evidence": [
+        "s0158",
+        "s0159"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "How was the claimed 1000-node deployment actually produced in the policy-sharing experiment, and what caveat does that place on the result?",
+      "answer": "It was produced purely in simulation: the five real lighting traces were replicated 200 times each into 1000 synthetic traces by randomly perturbing light intensity by ±30% and shifting sampling time by ±3 hours, so the scalability result is a simulation-based proof of concept rather than a measured deployment.",
+      "evidence": [
+        "s0198",
+        "s0199",
+        "s0200",
+        "s0221",
+        "s0227"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "Which two pieces of unfinished work do the authors explicitly leave for future work?",
+      "answer": "Running real-hardware experiments (the current evaluation is simulation only) and an automated method for clustering nodes by their lighting characteristics so that clusters can share an RL policy.",
+      "evidence": [
+        "s0163",
+        "s0214",
+        "s0227"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "In the simulation of Dias et al. that optimized energy efficiency for sensor sampling, what fixed assumption about Q-learning was made, and why does the present paper consider that assumption a problem?",
+      "answer": "They assumed a fixed 12-hour period for Q-learning to calibrate the action-value function for the rest of the experiment; a fixed calibration time cannot match varying environmental change rates — fast-changing conditions may need more calibration time and slow-changing ones less.",
+      "evidence": [
+        "s0053",
+        "s0054",
+        "s0055"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "How does the lighting environment studied in this paper differ from the one in which Hsu et al. applied reinforcement learning to energy harvesting wireless sensor nodes?",
+      "answer": "Hsu et al. worked outdoors, where sunlight patterns are consistent from sunrise to sunset, whereas this paper targets indoor sensing, where daylight patterns are less well defined and light availability also depends on human occupancy.",
+      "evidence": [
+        "s0060",
+        "s0061",
+        "s0062"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "What criticism does the paper make of Yue et al.'s dynamic power management work for mobile phones, even though that work used realistic battery models?",
+      "answer": "It simulated with Linux network trace data, which does not capture the environmental conditions of the target application.",
+      "evidence": [
+        "s0057",
+        "s0058"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "Compared with the adaptive duty-cycling schemes of earlier work that adjust sampling from predicted energy, what is the key difference in how decisions are produced in this paper?",
+      "answer": "The policy itself is learned automatically by the RL agent so that it converges to the optimal solution, rather than being hand-designed by a domain expert as in prediction-based duty cycling.",
+      "evidence": [
+        "s0041",
+        "s0042",
+        "s0043"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "Why does this paper reject simply running one common RL policy across every node in a large deployment, and what does it propose instead?",
+      "answer": "A single policy for all nodes degrades performance badly because the environmental conditions each sensor sees differ widely, so the paper instead shares one policy among nodes that have similar energy availability, clustering them by lighting data.",
+      "evidence": [
+        "s0160",
+        "s0161",
+        "s0162"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "How much real deployment data did the authors use to build their simulator, and how does that compare with the data behind Dias et al.'s simulation results?",
+      "answer": "Three months of data from five sensor nodes under different lighting conditions, versus the five days from five nodes used by Dias et al., which the paper judges too short to capture the range of real environmental change.",
+      "evidence": [
+        "s0007",
+        "s0029",
+        "s0051",
+        "s0052"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "How does the adaptive on-policy training interval proposed in this paper decide when to lengthen or shorten the gap between on-policy training runs?",
+      "answer": "It starts with hourly on-policy training from an empty Q-table; when a newly learned Q-table yields total reward equal to or better than the previous one the training interval is doubled, and when the reward is worse the interval is halved down to a one-hour minimum.",
+      "evidence": [
+        "s0149",
+        "s0152",
+        "s0154",
+        "s0155"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "What transfer-learning shortcut does the paper use for a node's initial Q-table, and what effect did it have on daily rewards compared with the day-by-day learning baseline?",
+      "answer": "Instead of starting from an empty Q-table, it seeds learning with a general Q-table pre-trained on the first week of light data across the different lighting conditions; with that seed all five nodes collected positive rewards from the very first days, whereas day-by-day learning gave several nodes negative rewards for the first days.",
+      "evidence": [
+        "s0164",
+        "s0184",
+        "s0215",
+        "s0216",
+        "s0218",
+        "s0219"
+      ],
+      "reviewed": false
+    }
+  ]
+}

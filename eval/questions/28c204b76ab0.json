@@ -1,0 +1,403 @@
+{
+  "paper_id": "28c204b76ab0",
+  "title": "Learning-Assisted Schedulability Analysis: Opportunities and Limitations",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:38:33.973290Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "method",
+      "question": "In the enhanced framework proposed for safety-critical DL-based schedulability analysis, what must happen before a task system is actually accepted as schedulable?",
+      "answer": "When the learning-enabled component classifies a system as schedulable it must also emit a certificate, and a separate verification algorithm based on traditional (non-DL) techniques must confirm that certificate; only if the verification agrees is the system deemed schedulable.",
+      "evidence": [
+        "s0092",
+        "s0094",
+        "s0095"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "method",
+      "question": "What does the network predict in order to serve as the certificate for Deadline-Monotonic/fixed-priority schedulability, and how is that certificate checked?",
+      "answer": "It predicts a response time R_i for each task (regression, rather than a binary label); the verifier checks that each predicted R_i satisfies the response-time recurrence and is no larger than that task's deadline D_i.",
+      "evidence": [
+        "s0102",
+        "s0103",
+        "s0107",
+        "s0170"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "method",
+      "question": "Why could the certificate-generating framework not be instantiated for EDF-schedulability analysis of constrained-deadline sporadic task systems?",
+      "answer": "An EDF certificate would have to enumerate the testing set, whose size can be exponential in the representation of the task system, making verification exponential; this matches the fact that EDF-schedulability analysis is coNP-complete, so a polynomial-time verifier is unlikely to exist.",
+      "evidence": [
+        "s0113",
+        "s0114",
+        "s0134"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "method",
+      "question": "What property must a schedulability-analysis problem have for the certificate-based framework to be usable, and what requirement forces this?",
+      "answer": "The problem must belong to the complexity class NP, because the framework requires the certificate to be checkable by a verification algorithm running no worse than (low-order) polynomial time in the size of the task system.",
+      "evidence": [
+        "s0122",
+        "s0123",
+        "s0124",
+        "s0125"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "method",
+      "question": "Why were task deadlines left out of the input vector of the multilayer perceptron trained to predict response times?",
+      "answer": "Because the response-time recurrence being learned does not depend on a task's deadline, so supplying deadlines would add only irrelevant inputs.",
+      "evidence": [
+        "s0174",
+        "s0175",
+        "s0176"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "method",
+      "question": "Why did the schedulability classifiers additionally receive the reciprocal of each task's period, 1/T_i, as an input?",
+      "answer": "Because both the demand bound function used in processor demand analysis and the response-time recurrence place the task period in the denominator of a term, so giving the network 1/T_i makes the relevant computation easier.",
+      "evidence": [
+        "s0154",
+        "s0155"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "method",
+      "question": "What was the purpose of the extra weighting term in the loss function used to train the response-time-predicting networks, and which value was finally used?",
+      "answer": "The weight w is applied to negative error values, i.e. predictions that fall below the true response time, penalising undershoots more heavily since too small a prediction can never satisfy the recurrence; w = 100 performed best among the log-uniform range 1–1000 tested on 3-task systems.",
+      "evidence": [
+        "s0177",
+        "s0179",
+        "s0181",
+        "s0183",
+        "s0184",
+        "s0188",
+        "s0190"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "method",
+      "question": "How were the synthetic task systems used to train and test the fixed-priority schedulability classifiers generated?",
+      "answer": "For each system size a million sets were generated: utilizations from 0.1 to 1.0 in steps of 0.1, per-task utilizations assigned by UUniSort, periods drawn uniformly from 1–1000, workloads set as C_i = U_i·T_i, and constrained deadlines drawn uniformly from [C_i, T_i] with tasks sorted by increasing deadline; ground-truth labels came from response-time analysis (schedulable iff R_i ≤ D_i for all tasks).",
+      "evidence": [
+        "s0140",
+        "s0141",
+        "s0142",
+        "s0143",
+        "s0144",
+        "s0145",
+        "s0146"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "numbers",
+      "question": "For each task-system size studied (2 to 20 tasks), how many synthetic task sets were generated as test data to evaluate the models?",
+      "answer": "One million additional synthetic task sets per task-system size, generated with the same methodology as the training data but a different random seed.",
+      "evidence": [
+        "s0140",
+        "s0149"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "numbers",
+      "question": "What network architecture did the proof-of-concept binary schedulable/unschedulable classifier for deadline-monotonic FP schedulability use?",
+      "answer": "A multilayer perceptron with two fully-connected hidden layers of 15 ReLU neurons each, plus a single sigmoid output node.",
+      "evidence": [
+        "s0075",
+        "s0156",
+        "s0157"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "numbers",
+      "question": "How large was the MLP used in the certified framework that predicts response-time values R_i instead of producing a binary label?",
+      "answer": "Four fully-connected hidden layers of 30 neurons each (larger than the 2-by-15 binary classifier).",
+      "evidence": [
+        "s0105",
+        "s0173"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "numbers",
+      "question": "Before any certificate was checked, what fraction of the generated 4-task systems were wrongly declared schedulable by the unverified classifiers?",
+      "answer": "1.8% for deadline-monotonic FP and 2.1% for EDF.",
+      "evidence": [
+        "s0091"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "numbers",
+      "question": "After the predicted response times are verified, what predictive accuracy does the framework still achieve for task systems of 20 tasks?",
+      "answer": "Above 72.1%, with all unsafe false positives eliminated.",
+      "evidence": [
+        "s0004",
+        "s0201"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "numbers",
+      "question": "On the Raspberry Pi 4, what were the mean execution times for inference and for verification per task set under the learning-assisted framework?",
+      "answer": "Under 345 microseconds for inference and under 4.2 microseconds for verification, on average.",
+      "evidence": [
+        "s0227"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "numbers",
+      "question": "What total execution time did the FPGA (AMD Xilinx XC7K325T) implementation achieve, including the transfers of task parameters to the chip and response times back to the host?",
+      "answer": "Under 4 microseconds, for task sets of up to 20 tasks.",
+      "evidence": [
+        "s0240",
+        "s0251"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "numbers",
+      "question": "When the trained model was tested on 4-task sets generated with different parameters (utilizations 0.05–0.95 and log-uniformly distributed periods), what overall accuracy was obtained after verification?",
+      "answer": "66.1%, which is 0.80 times the verified accuracy on test data drawn from the same distribution as the training data.",
+      "evidence": [
+        "s0208",
+        "s0209",
+        "s0211",
+        "s0212"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "limits",
+      "question": "q1",
+      "answer": "Deadline-monotonic (FP) schedulability analysis is NP-complete, so it has a polynomial-time-verifiable certificate; EDF schedulability analysis is coNP-complete and therefore (assuming NP ≠ coNP) has no such certificate, so the authors could not instantiate the framework for EDF.",
+      "evidence": [
+        "s0115",
+        "s0116",
+        "s0133",
+        "s0134",
+        "s0271"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "limits",
+      "question": "q2",
+      "answer": "Because the testing set T(Γ) for EDF can contain exponentially many values of t in the representation of the task system, so checking an enumerated certificate would take exponential time and defeat the purpose of using a learning component to speed up analysis.",
+      "evidence": [
+        "s0064",
+        "s0113"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "limits",
+      "question": "q3",
+      "answer": "Partitioned fixed-priority scheduling of constrained-deadline periodic task systems, because its complexity lies at or above the second level of the Polynomial Hierarchy and hence is unlikely to be in NP; by contrast the sporadic-task version is in NP and does fit the framework.",
+      "evidence": [
+        "s0276"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "limits",
+      "question": "q4",
+      "answer": "Predictive accuracy drops when the predicted response times are checked against the response-time recurrence (e.g. from 85.1% to 82.7% for 4-task systems, and still above 72.1% for systems of up to 20 tasks), but unsafe false positives fall to zero.",
+      "evidence": [
+        "s0109",
+        "s0201"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "limits",
+      "question": "q5",
+      "answer": "Because the error is asymmetric in usefulness: a predicted response time that is too small can never satisfy the response-time recurrence, whereas one that is too large may still satisfy it and still be within the task's deadline — so the loss weights negative errors more heavily (w = 100 worked best).",
+      "evidence": [
+        "s0177",
+        "s0178",
+        "s0179",
+        "s0180",
+        "s0181",
+        "s0183",
+        "s0190"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "limits",
+      "question": "q6",
+      "answer": "Lookup-table usage exceeds 50% and multiply-accumulate DSP slices are already 89% utilised for 20-task systems (even though BRAM and flip-flop use stays low), leaving little room to co-locate other logic on the same FPGA.",
+      "evidence": [
+        "s0265",
+        "s0266"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "limits",
+      "question": "q7",
+      "answer": "That machine-learning models often fail to generalise beyond their training distribution, and that real-world task sets do not display the uniform properties of the synthetic training data; to probe this the authors retrained/retested with log-uniform periods and different utilizations, seeing verified accuracy fall to 66.1% (0.80× the matched-parameter result).",
+      "evidence": [
+        "s0205",
+        "s0206",
+        "s0207",
+        "s0208",
+        "s0209",
+        "s0211",
+        "s0212"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "limits",
+      "question": "q8",
+      "answer": "Designing and training the best neural-network architectures for the problems the framework admits — e.g. replacing the MLPs with Graph Attention Networks for partitioned constrained-deadline scheduling — which the authors say requires collaboration with machine-learning experts and is left to future work.",
+      "evidence": [
+        "s0026",
+        "s0027",
+        "s0281",
+        "s0282",
+        "s0283",
+        "s0284"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "prior_work",
+      "question": "What property of a schedulability-analysis problem does the paper establish as necessary and sufficient for that problem to be checkable by its certificate-generating framework?",
+      "answer": "Membership in the complexity class NP: the certificate must be checkable by a polynomial-time algorithm, so a schedulability condition can be handled only if the problem lies in NP.",
+      "evidence": [
+        "s0123",
+        "s0124",
+        "s0125"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "prior_work",
+      "question": "Why is the paper's certificate-based framework not usable for EDF-schedulability analysis of constrained-deadline sporadic task systems?",
+      "answer": "Because EDF-schedulability analysis is coNP-complete and hence (assuming NP ≠ coNP) not in NP; moreover a certificate enumerating the testing set T(Γ) could contain exponentially many values, making verification exponential and defeating the point of using DL.",
+      "evidence": [
+        "s0113",
+        "s0134",
+        "s0271"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "prior_work",
+      "question": "What safety guarantee does the paper's framework provide that earlier DL-based schedulability-analysis work did not?",
+      "answer": "It guarantees zero false positives — an unschedulable system is never declared schedulable — because every positive decision must carry a certificate that a traditional (non-DL) verification algorithm must confirm; earlier DL-based schedulability work offered no such guarantee.",
+      "evidence": [
+        "s0010",
+        "s0011",
+        "s0029",
+        "s0280"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "prior_work",
+      "question": "For Deadline-Monotonic fixed-priority scheduling, what must the learned component produce for a task system it calls schedulable, and what does the verification algorithm check?",
+      "answer": "It must produce a response-time value for each task (rather than just a schedulable/unschedulable label); the verifier, using purely algorithmic techniques, checks that every predicted value actually satisfies the response-time recurrence and does not exceed that task's deadline.",
+      "evidence": [
+        "s0094",
+        "s0102",
+        "s0104",
+        "s0170"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "prior_work",
+      "question": "What did Baruah et al. prove about how large the testing set for EDF-schedulability can be, and under what extra assumption does a smaller one exist?",
+      "answer": "Its cardinality can be exponential in the representation of the task system; for bounded-utilization systems (total utilization at most some constant below 1) a testing set of pseudo-polynomial size can be identified instead.",
+      "evidence": [
+        "s0059",
+        "s0064"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "prior_work",
+      "question": "In the authors' execution-time measurements, how did the verifiable DL framework compare with Audsley et al.'s exact response-time analysis algorithm?",
+      "answer": "The DL framework was sub-millisecond and highly predictable (mean under 620 μs on the Atom / 345 μs on the Pi 4, with maxima at most about 1.8× the mean), whereas exact response-time analysis reached roughly 70 ms on the Atom and 25 ms on the Pi 4 in the worst case — over 1000× slower than its own mean.",
+      "evidence": [
+        "s0219",
+        "s0226",
+        "s0227",
+        "s0229",
+        "s0230",
+        "s0231"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "prior_work",
+      "question": "Between the two partitioned fixed-priority schedulability problems the paper discusses, which one fits inside the framework and which one probably does not, and why?",
+      "answer": "Partitioned FP analysis of constrained-deadline sporadic task systems is in NP and so fits the framework, while the periodic-task version lies at or above the second level of the Polynomial Hierarchy and hence is unlikely to be in NP.",
+      "evidence": [
+        "s0276"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "prior_work",
+      "question": "What class of task systems did the recent graph-attention-network work on multiprocessor FP partitioning address, and what extension do the authors say they plan?",
+      "answer": "That work handled only implicit-deadline sporadic task systems (where every Dᴇ equals Tᴇ); the authors plan to extend the approach to constrained-deadline task systems, replacing their MLP with a graph attention network while still guaranteeing no false positives.",
+      "evidence": [
+        "s0283",
+        "s0284"
+      ],
+      "reviewed": false
+    }
+  ]
+}

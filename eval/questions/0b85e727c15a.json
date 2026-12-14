@@ -1,0 +1,421 @@
+{
+  "paper_id": "0b85e727c15a",
+  "title": "Metareasoning for Planning Under Uncertainty",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:43:01.898262Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What assumption of conventional online planning does this paper reject as unrealistic?",
+      "answer": "The assumption that an agent can stop and plan for free — i.e., that planning time costs nothing. In real settings the world keeps changing while the agent thinks (a hovering drone must pay to fight gravity, a rover risks being caught by a sandstorm), so planning has a real cost that must be traded off against expected policy improvement.",
+      "evidence": [
+        "s0001",
+        "s0002",
+        "s0003",
+        "s0013",
+        "s0021"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "What does the paper prove about how much harder optimal metareasoning is than the underlying planning problem?",
+      "answer": "It is at most polynomially harder: the metareasoning MDP's complexity is bounded by a polynomial in the time complexity of running the base MDP solver (and metareasoning for SSP MDPs is P-complete under NC-reduction).",
+      "evidence": [
+        "s0006",
+        "s0026",
+        "s0097",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "Besides the polynomial complexity bound, what argument does the paper give for why optimal general metareasoning is impractical?",
+      "answer": "It creates an infinite regress: allocating computation to metareasoning itself raises a meta-metareasoning problem and so on without bound, and building the metareasoning MDP by running the solver may require solving the base MDP to convergence, defeating the purpose of metareasoning.",
+      "evidence": [
+        "s0107",
+        "s0108",
+        "s0109",
+        "s0110",
+        "s0111",
+        "s0112"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "What implicit knowledge about the base planner do the complexity theorems for metareasoning assume, and what does the problem become without it?",
+      "answer": "They assume the solver's transitions (its configuration sequence) on the base MDP are known in advance; without that knowledge metareasoning turns into a reinforcement learning problem, further increasing complexity and requiring simulation of the solver.",
+      "evidence": [
+        "s0113",
+        "s0114",
+        "s0115"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "What simplifying assumption do the proposed approximate metareasoning algorithms make about the agent's future thinking, and what is the acknowledged cost of it?",
+      "answer": "The meta-myopic assumption: at each meta-MDP state the agent is assumed never to choose NOP again after the current step and hence never to change its policy. The cost is that later opportunities for policy improvement are overlooked, so the value of computation is only estimated for the current thinking opportunity.",
+      "evidence": [
+        "s0130",
+        "s0131",
+        "s0132",
+        "s0133",
+        "s0134",
+        "s0294"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "Why is Bounded RTDP used as the base planner for these metareasoning algorithms?",
+      "answer": "Because it maintains both a lower and an upper bound on the optimal value function (the upper bound decreasing monotonically when initialized with a monotone heuristic) and returns a policy greedy with respect to the upper bound, which supplies anytime policy-value approximations that let the metareasoner estimate the value of computation without training data, precomputation, or domain-specific prior information.",
+      "evidence": [
+        "s0031",
+        "s0138",
+        "s0139",
+        "s0140",
+        "s0141",
+        "s0143",
+        "s0146",
+        "s0147"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "What is the 'metareasoning gap' the paper introduces, and how is it computed in the experiments?",
+      "answer": "It quantifies how much optimal metareasoning could improve on the initial heuristic-implied policy: the ratio of the heuristic policy's expected cost to the optimal metareasoning policy's expected cost at the start state. Since the latter is infeasible to compute, the experiments substitute the cost of the optimal base-MDP policy as an upper bound on the gap.",
+      "evidence": [
+        "s0242",
+        "s0243",
+        "s0244",
+        "s0245",
+        "s0246"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What practical advantage do the paper's metareasoning algorithms have over the fixed-schedule and probabilistic planning baselines?",
+      "answer": "They need no parameter tuning: the baselines' performance depends on choosing values of the number of thinking steps and the planning probability, whose best settings vary across domains, whereas the metareasoners adapt automatically and beat even the best-tuned baseline in every setting tested (with gains that are largest when the metareasoning gap is large).",
+      "evidence": [
+        "s0033",
+        "s0254",
+        "s0261",
+        "s0262",
+        "s0264"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "numbers",
+      "question": "How large are the grid worlds used for the metareasoning experiments, and how many such domains are tested?",
+      "answer": "All four test domains are built on 100×100 grid worlds.",
+      "evidence": [
+        "s0205",
+        "s0207"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "numbers",
+      "question": "How many runs does each metareasoning algorithm make per experimental condition to average out stochasticity?",
+      "answer": "Each algorithm is run until it reaches the goal 1000 times per condition, and the results are averaged.",
+      "evidence": [
+        "s0257"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "numbers",
+      "question": "How long is each BRTDP trajectory (rollout) used in the metareasoning experiments?",
+      "answer": "Each BRTDP trajectory is 50 actions long.",
+      "evidence": [
+        "s0258"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "numbers",
+      "question": "In the Stochastic domain, how far can the agent move per time step, and how many cells does the wind push it?",
+      "answer": "The agent can move 11 cells at a time, and the wind has a pushing power of 10 cells.",
+      "evidence": [
+        "s0212"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "numbers",
+      "question": "With what probability does the wind in the Stochastic domain blow in its prevailing direction, and how is the remaining probability distributed?",
+      "answer": "The prevailing wind direction holds with 60% probability; the other 40% is split evenly between the orthogonal directions (20% easterly, 20% westerly).",
+      "evidence": [
+        "s0217"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "numbers",
+      "question": "In the Traps domain, what cost is imposed on thinking and acting in the agent's initial state, and how does it compare with the costs in other states?",
+      "answer": "Thinking and acting in the initial state cost 100, about 10 times the cost elsewhere, where thinking costs 10 and acting costs 11.",
+      "evidence": [
+        "s0223",
+        "s0224",
+        "s0225"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "numbers",
+      "question": "How does the paper's theoretical analysis bound the cost of solving the metareasoning MDP relative to running the base solver on the base MDP, and what complexity class does metareasoning for SSP MDPs fall in?",
+      "answer": "Meta_B(M) is at most polynomial in the runtime of B on M, and metareasoning for SSP MDPs is P-complete under NC-reduction.",
+      "evidence": [
+        "s0097",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "numbers",
+      "question": "What is the time complexity of the proposed approximate metareasoning algorithms per visited world state, and what was the complexity of the earlier, less-restricted computation?",
+      "answer": "The algorithms cost only O(K|A|) per visited state (linear in the number of actions), reduced from O(K|A|²) when probabilities and expectations were computed for every action in a state.",
+      "evidence": [
+        "s0178",
+        "s0192",
+        "s0202"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "limits",
+      "question": "The paper proves that the metareasoning problem is only polynomially harder than the base planning problem, but the construction used in that proof is troubling in practice. Why?",
+      "answer": "Meta_B(M) is built by running the solver B on the base MDP until it halts and recording every configuration it enters, which may require completely solving the base MDP before the meta-MDP is even fully formulated — defeating the purpose of metareasoning. [s0099-s0101], [s0110-s0112]",
+      "evidence": [
+        "s0099",
+        "s0100",
+        "s0101",
+        "s0110",
+        "s0111",
+        "s0112"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "limits",
+      "question": "The complexity results for metareasoning SSP MDPs depend on an implicit assumption about the solver B. What is it, and what does metareasoning degrade into when that assumption fails?",
+      "answer": "They assume the transitions of solver B on the base MDP are known in advance; without that knowledge metareasoning becomes a reinforcement learning problem, further increasing complexity and the need to simulate B on M. [s0113-s0115]",
+      "evidence": [
+        "s0113",
+        "s0114",
+        "s0115"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "limits",
+      "question": "Because metareasoning itself consumes time, what unbounded nesting of problems do the authors say the agent faces?",
+      "answer": "The agent must divide computational time between metareasoning and planning for the base problem, and deciding that allocation is itself a meta-metareasoning problem, producing an infinite regress of ever-costlier reasoning problems. [s0107-s0109], [s0028]",
+      "evidence": [
+        "s0028",
+        "s0107",
+        "s0108",
+        "s0109"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "limits",
+      "question": "What does the meta-myopic assumption cause the value-of-computation computation to leave out?",
+      "answer": "It assumes the agent will never choose NOP again after the current step, so the estimate only considers the current thinking opportunity and overlooks opportunities for subsequent policy improvement. [s0131-s0134]",
+      "evidence": [
+        "s0131",
+        "s0132",
+        "s0133",
+        "s0134"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "limits",
+      "question": "What error does the UnCorr Metareasoner's assumption that different actions' bound changes are independent introduce, and how does the correlated variant of the algorithm address it?",
+      "answer": "Treating actions independently overestimates the uncertainty of the upper bounds at the next thinking step, so VOC is overestimated; the correlated variant assumes all actions' bound drops shrink at perfectly correlated rates, with future drop ratios equal to the ratios of the last observed drops. [s0179-s0184]",
+      "evidence": [
+        "s0179",
+        "s0180",
+        "s0181",
+        "s0182",
+        "s0183",
+        "s0184"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "limits",
+      "question": "Why do the approximate metareasoning algorithms gain comparatively little in the DynamicNOP-1 domain?",
+      "answer": "Because thinking there physically pushes the agent away from the goal, so it can be shoved into never-before-encountered states where no bound-change history exists and it must think again, occasionally getting stuck; the optimal policy in that domain involves thinking very little, making a small fixed amount of thinking near-optimal. [s0272-s0280]",
+      "evidence": [
+        "s0272",
+        "s0273",
+        "s0274",
+        "s0276",
+        "s0277",
+        "s0278",
+        "s0279",
+        "s0280"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "limits",
+      "question": "What did the DynamicNOP-2 domain reveal about using the metareasoning gap at the initial state as a measure of improvement potential?",
+      "answer": "Adding the easterly jetstream lowered the metareasoning gap at the initial state while raising it in many other states, so the initial-state gap is not the most suitable way to characterize the potential for metareasoning in all domains. [s0285-s0286]",
+      "evidence": [
+        "s0285",
+        "s0286"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "limits",
+      "question": "What generalization of the model would let the agent use computation time left over while an action is being executed?",
+      "answer": "Allowing varying amounts of thinking as part of any action, rather than restricting thinking to NOP — actions that do not consume all available CPU resources could allocate the remainder to planning. [s0290-s0292]",
+      "evidence": [
+        "s0290",
+        "s0291",
+        "s0292"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "prior_work",
+      "question": "Before this paper addressed metareasoning for planning, which kinds of problems had metareasoning research concentrated on?",
+      "answer": "Metareasoning had been applied to time-critical probabilistic inference and decision making, theorem proving, handling streams of problems, and search — with little work on generalized approaches to metareasoning for planning under uncertainty.",
+      "evidence": [
+        "s0022",
+        "s0023",
+        "s0035",
+        "s0036"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "prior_work",
+      "question": "How does this paper's metareasoning model relate the cost of thinking to the costs of the base MDP, in contrast to planners that maximize reward under real-world time constraints?",
+      "answer": "Its model is unconstrained: computational cost and base-MDP cost are measured in the same 'currency', whereas real-time planners with a computational budget have no 'conversion rate' between computation time and base-task reward.",
+      "evidence": [
+        "s0039",
+        "s0040"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "prior_work",
+      "question": "What must be supplied to the paper's approximate metareasoning procedures that earlier metareasoning approaches based on offline learning had to provide?",
+      "answer": "Nothing — the paper's methods need no training data, no precomputation, and no prior information about the target domain, and they avoid exploiting problem-space or utility structure.",
+      "evidence": [
+        "s0031",
+        "s0034",
+        "s0036",
+        "s0037"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "prior_work",
+      "question": "What assumption about the agent's future thinking does this paper take over from earlier metareasoning studies, and what does that assumption cost the value-of-computation estimate?",
+      "answer": "The meta-myopic assumption: that after the current step the agent will never again choose NOP and never change its policy. It reduces value-of-computation estimation to predicting the improvement from a single thinking step, so it overlooks opportunities for later policy improvement.",
+      "evidence": [
+        "s0130",
+        "s0131",
+        "s0132",
+        "s0133",
+        "s0134"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "prior_work",
+      "question": "What property of Bounded RTDP, beyond what RTDP offers, do the paper's metareasoning algorithms exploit to estimate the value of computation?",
+      "answer": "BRTDP maintains an upper bound as well as a lower bound on the optimal value function; when initialized with a monotone upper-bound heuristic that bound decreases monotonically, and if the algorithm is stopped early it returns an action greedy w.r.t. the upper bound, guaranteeing the returned policy's expected cost is no worse than that bound.",
+      "evidence": [
+        "s0142",
+        "s0143",
+        "s0144",
+        "s0146",
+        "s0147",
+        "s0148"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "prior_work",
+      "question": "What limitation do the Think*Act and Prob baselines share that the paper's metareasoning algorithms avoid?",
+      "answer": "Their performance is sensitive to their tuning parameters (the number of thinking cycles n and the planning probability p), and the best settings differ across domains, whereas the metareasoners require no parameter tuning and beat even the best baseline.",
+      "evidence": [
+        "s0054",
+        "s0260",
+        "s0261",
+        "s0262"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "prior_work",
+      "question": "What do the experiments comparing the proposed metareasoners against the NoInfoThink baseline demonstrate?",
+      "answer": "That Metareasoner outperforms NoInfoThink (which simply keeps thinking whenever it lacks information about how the upper bounds change), showing the benefit of explicitly modeling how the Q-value upper bounds are expected to change rather than just thinking by default.",
+      "evidence": [
+        "s0055",
+        "s0056",
+        "s0256",
+        "s0265"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "prior_work",
+      "question": "How does the value-of-computation quantity this paper estimates differ in scope from the value-of-computation formulations used in earlier metareasoning work?",
+      "answer": "Earlier work formulated value of computation for single actions or one-shot decision-making problems, whereas this paper formulates it for online planning: the difference between the Q-value of executing the current base-policy action and the Q-value of taking NOP and thinking one more cycle.",
+      "evidence": [
+        "s0122",
+        "s0123",
+        "s0124",
+        "s0125"
+      ],
+      "reviewed": false
+    }
+  ]
+}

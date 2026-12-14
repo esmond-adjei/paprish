@@ -1,0 +1,502 @@
+{
+  "paper_id": "ae05bfe9dfd8",
+  "title": "Learning Robot Metareasoning: Adaptive Computation Budgets for Real-Time Control",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:01:29.752503Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What quantity do existing real-time robot controllers commit to before deployment, and what does committing to more of it buy the robot?",
+      "answer": "They fix the action commitment length (the chunk length h / the solver's computation budget). A longer commitment buys a better, deeper-optimised plan, but at the cost of executing open-loop for longer, so feedback about disturbances comes less often.",
+      "evidence": [
+        "s0002",
+        "s0003",
+        "s0027",
+        "s0071",
+        "s0075"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "Why does the paper claim that a single, offline-tuned computation budget cannot be the right choice for a robot?",
+      "answer": "Because the optimal budget is state-dependent: it is set by the unmodelled dynamics, the proximity to state-space constraints, and the marginal optimality gained from extra solver iterations, and because a budget choice propagates its consequences to later states and outcomes in the episode. A static h therefore forces a rigid compromise between optimality and robustness.",
+      "evidence": [
+        "s0004",
+        "s0030",
+        "s0031",
+        "s0085"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "What formal object does the paper use to model the choice of computation budget, and what does one such decision simultaneously determine?",
+      "answer": "A semi-Markov decision process over decision epochs. A single decision emits a budget h_k that fixes both the open-loop execution horizon (next epoch at t_k + h_k) and, since solver time is proportional to h, the computation time allotted to the solver.",
+      "evidence": [
+        "s0005",
+        "s0038",
+        "s0039",
+        "s0043",
+        "s0091"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "How does the 'physical value of computation' the paper introduces differ from the classical 'economic value of computation' in how deliberation is charged for?",
+      "answer": "The economic view assumes a frozen world and requires a designer-supplied penalty function for thinking time. In the embodied setting the robot and environment evolve while the planner runs, so no explicit timing penalty is needed: the physical dynamics penalise delay through unmitigated state drift, which reduces reactivity and safety margins.",
+      "evidence": [
+        "s0013",
+        "s0014",
+        "s0015",
+        "s0016",
+        "s0020",
+        "s0058"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "What three pieces of information make up the planner-statistics summary that the budget policy receives in addition to the state and the chunk?",
+      "answer": "The effective sample size of the softmax weights over the sampled rollouts (how concentrated the search is), the time-to-infeasibility (earliest predicted step at which a rollout leaves the feasible set), and the dynamics-model mismatch (mean displacement between predicted and realised rollout positions).",
+      "evidence": [
+        "s0129",
+        "s0131",
+        "s0132",
+        "s0133",
+        "s0134",
+        "s0135"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "What do the navigation ablations show about whether planner statistics are a substitute for, or a complement to, the state as a policy input?",
+      "answer": "They are complementary. The full input (state, previous budget, chunk, planner statistics) performs best; removing planner statistics drops success from 98% to 86%, while planner statistics alone only reach 74% success.",
+      "evidence": [
+        "s0175",
+        "s0176",
+        "s0190",
+        "s0191",
+        "s0192"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "In the cable-suspended-payload quadrotor slalom, how does the learned budget policy compare with the fixed commitments, and what budget pattern does it discover?",
+      "answer": "It succeeds in 80% of trials while every fixed commitment fails, and it achieves the highest return among the fixed strategies. It uses a two-stage pattern: large budgets (h = 8) during stable transit and short commitments (h = 2–3) near each target, where fast feedback matters.",
+      "evidence": [
+        "s0207",
+        "s0223",
+        "s0247",
+        "s0249"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What does the 3D PushT manipulation experiment reveal about when adaptive computation budgets are actually worth adapting?",
+      "answer": "The policy collapses to a constant h = 8 everywhere, merely matching the best fixed baseline. The nominal setting shares exact dynamics with the planner, is fully observed and disturbance-free, and does not reward saving computation or arriving early, so there is little exploitable state-dependent variation — adaptation pays only when such variation exists.",
+      "evidence": [
+        "s0213",
+        "s0214",
+        "s0222",
+        "s0224"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "What inputs form the context that the learned budget policy conditions on when it picks a commitment length?",
+      "answer": "Four things: the environment state at the decision epoch, the previous budget h_{k-1}, the chunk to be executed flattened over its steps (the plan the robot will run open-loop), and the fixed-dimensional planner statistics b_k.",
+      "evidence": [
+        "s0127",
+        "s0128",
+        "s0175"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "Name the three planner statistics collected into the vector b_k and say what each one measures.",
+      "answer": "The effective sample size (ESS) of the softmax weights over the K sampled rollouts, which indicates how concentrated the search is; the time-to-infeasibility, the earliest predicted step at which a rollout leaves the feasible set, measuring the plan's remaining safety margin; and the dynamics-model mismatch, the mean displacement between predicted and realised rollout positions, an online measure of model reliability.",
+      "evidence": [
+        "s0131",
+        "s0132",
+        "s0133",
+        "s0134",
+        "s0135"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "In the semi-MDP formulation of adaptive computation budgets, what does a single decision at a decision epoch determine?",
+      "answer": "It sets the open-loop execution horizon h_k (the action-chunk length), which simultaneously fixes the solver's computation budget and determines when the next decision epoch occurs, at t_{k+1} = t_k + h_k.",
+      "evidence": [
+        "s0005",
+        "s0038",
+        "s0039",
+        "s0091"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "Why does the paper argue that an explicit, hand-chosen penalty for computation time is unnecessary for an embodied robot?",
+      "answer": "Because the robot and its environment keep evolving while the planner runs, the physical dynamics already penalise deliberation: computational delay causes unmitigated state drift, which hinders high-frequency reactivity and erodes safety margins. The paper calls this the physical value of computation.",
+      "evidence": [
+        "s0013",
+        "s0014",
+        "s0015",
+        "s0016",
+        "s0020",
+        "s0021"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "What property must the receding-horizon planner used inside the framework have, and which concrete solvers do the experiments employ?",
+      "answer": "It must be a monotonic-improving optimizer, i.e. one whose solution quality improves as more computation time is allocated to it; the experiments use MPPI and the Cross Entropy Method (CEM), though the formulation admits any such optimizer.",
+      "evidence": [
+        "s0068",
+        "s0069",
+        "s0076",
+        "s0077"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "How is the budget policy trained: what algorithm, what policy architecture, and how are advantages computed?",
+      "answer": "It is trained with PPO over decision epochs, using a two-layer tanh MLP (128 units per layer) with a categorical actor and scalar critic sharing an encoder, and a duration-aware GAE so that both the bootstrap and the eligibility decay follow elapsed environment time rather than epoch count.",
+      "evidence": [
+        "s0137",
+        "s0138",
+        "s0139",
+        "s0140"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "How is the sampling solver's computational effort scaled as a function of the chosen commitment length h?",
+      "answer": "MPPI scales its prediction horizon linearly with h, and scales its number of samples linearly with h for navigation but as √h for the cable-payload flight; CEM in Push-T scales both the horizon and the population linearly.",
+      "evidence": [
+        "s0082",
+        "s0171"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "What constraint does the bounded open-loop deviation result place on the set of admissible commitment lengths?",
+      "answer": "h = 1 is always admissible and gives the most frequent feedback whenever the initial projection error is acceptable, while the largest commitment must satisfy h_max ≤ h(ε, e_0), respecting both the tolerated return degradation ε and the initial prediction error e_0 inherited because the plan was computed while the previous chunk was still executing.",
+      "evidence": [
+        "s0116",
+        "s0123",
+        "s0124",
+        "s0125",
+        "s0126"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "What control period is used for each of the three platforms in the experiments (holonomic ground navigation, cable-payload quadrotor, PushT planar manipulation)?",
+      "answer": "0.1 s for navigation, 0.02 s for the cable-payload flight, and 0.04 s for PushT; a commitment of h therefore corresponds to h·dt seconds of open-loop execution.",
+      "evidence": [
+        "s0167"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "In the navigation ablation, how much does success rate fall when the solver summary is removed from the budget policy's input?",
+      "answer": "Success drops from 98% to 86%, a loss of 12 percentage points.",
+      "evidence": [
+        "s0176",
+        "s0192"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "On the cable-suspended payload quadrotor slalom task, what success rate does the adaptive budget policy reach, and how do the fixed-commitment baselines do?",
+      "answer": "The learned policy succeeds in 80% of trials, while every fixed commitment fails.",
+      "evidence": [
+        "s0207"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "How much experience is the budget policy trained on in terms of PPO updates and transitions per update?",
+      "answer": "2,500 updates with 2,048 transitions per update.",
+      "evidence": [
+        "s0170"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "How large is the learned budget policy network?",
+      "answer": "A two-layer tanh MLP with 128 units per layer, with a categorical actor and a scalar critic.",
+      "evidence": [
+        "s0168"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "How many evaluation episodes back each entry of the navigation comparison between the adaptive policy and the fixed commitments?",
+      "answer": "100 episodes per scenario (barrier, merging lane, highway), pooled to 300 randomised episodes for the aggregate view.",
+      "evidence": [
+        "s0174",
+        "s0198",
+        "s0235"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "In the contact-rich PushT planar manipulation experiment, what commitment does the learned policy settle on, and over how many validation episodes is this measured?",
+      "answer": "It collapses to a constant commitment of h = 8, measured over 16 matched validation episodes.",
+      "evidence": [
+        "s0213",
+        "s0215",
+        "s0216"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "How does the sampling solver scale its number of samples with the commitment length in the navigation versus cable-flight experiments?",
+      "answer": "MPPI scales samples linearly in h for navigation but as √h for cable flight (its prediction horizon scales linearly with h in both); on PushT, CEM scales both horizon and population linearly in h.",
+      "evidence": [
+        "s0171"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "In the contact-rich planar manipulation (Push-T) experiments, why does the learned budget policy collapse to a constant commitment rather than adapting?",
+      "answer": "Because in that nominal setting planning and execution share the exact same dynamics, the system is fully observed and disturbance-free, and the reward does not reward saving computation or arriving earlier — so there is little exploitable state-dependent variation in the useful commitment.",
+      "evidence": [
+        "s0213",
+        "s0214",
+        "s0215",
+        "s0224"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "What directions for future work do the authors of the adaptive-computation-budget paper list?",
+      "answer": "Three: richer, higher-dimensional planner statistics, learned world models, and more expressive planning algorithms.",
+      "evidence": [
+        "s0225"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "What does the navigation ablation reveal about how much the solver statistics contribute relative to the state alone?",
+      "answer": "Removing the planner statistics drops success from 98% to 86%, while feeding in the planner statistics alone reaches only 74% success, showing that state and solver signals are complementary and each is insufficient on its own.",
+      "evidence": [
+        "s0176",
+        "s0190",
+        "s0191",
+        "s0192"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "Why do the navigation results that are averaged only over successful episodes need to be interpreted with caution?",
+      "answer": "Because conditioning on success flatters the low-success baselines: a fixed commitment that succeeds rarely but cleanly can look competitive, so it overstates the value of a fixed budget.",
+      "evidence": [
+        "s0235",
+        "s0237"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "What limits the largest commitment horizon the bounded open-loop deviation analysis permits, and what quantities enter that limit?",
+      "answer": "The horizon must satisfy h_max ≤ h(ε, e_0): it is capped by the acceptable return degradation ε (which must at least cover the reward-Lipschitz-scaled initial error L_ρe_0), the bounded one-step model mismatch δ, and the initial prediction error e_0 that the new chunk inherits from being planned while the previous chunk executed.",
+      "evidence": [
+        "s0116",
+        "s0123",
+        "s0124",
+        "s0125",
+        "s0126",
+        "s0234"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "What property must the receding-horizon optimizer have for a longer open-loop commitment to actually buy a better plan?",
+      "answer": "It must be a monotonic-improving solver, meaning its solution quality improves monotonically as more computation time is allocated; MPPI and CEM are used as examples, and the framework otherwise accepts any monotonic-improving optimizer.",
+      "evidence": [
+        "s0068",
+        "s0069",
+        "s0075",
+        "s0076"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "Which classical metareasoning assumption do the authors reject for embodied agents, and what replaces it as the penalty on thinking?",
+      "answer": "They reject the assumption that the world is frozen while the agent deliberates, which forces a designer-chosen cost on computation time (the 'economic value of computation'); for a robot whose environment evolves concurrently, the physical dynamics themselves penalize delay through unmitigated state drift — the 'physical value of computation'.",
+      "evidence": [
+        "s0013",
+        "s0014",
+        "s0015",
+        "s0016",
+        "s0021",
+        "s0058"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "What does the navigation comparison between the best success-rate commitment and the best return commitment say about picking a single fixed budget?",
+      "answer": "No single fixed h is best on both metrics: h = 1 gives the best total return overall but only 12% success in the barrier scenario, whereas h = 5 gives the best success rate there (0.73) at a much worse return, so a static budget cannot be tuned to optimize both simultaneously.",
+      "evidence": [
+        "s0199",
+        "s0200",
+        "s0238"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "How do event-triggered and self-triggered receding-horizon MPC schemes treat the quality of the underlying optimiser, unlike the adaptive computation budget proposed in this paper?",
+      "answer": "They treat the optimiser as an oracle whose solution quality does not improve when more computation time is given; their replanning triggers exist only to save computation while keeping a baseline feasibility/stability guarantee.",
+      "evidence": [
+        "s0053",
+        "s0054",
+        "s0055"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "Real-time chunking (RTC) and DEFLECT both address the gap that arises while the next chunk of actions is being generated. What limitation do these two schemes share?",
+      "answer": "Both leave the chunk length fixed; only the handling of the transition between chunks differs (RTC conditions the new chunk on the actions still running, DEFLECT trains the policy to tolerate acting on stale observations).",
+      "evidence": [
+        "s0050"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "What assumption about the world during deliberation do traditional metareasoning and value-of-computation frameworks make, and what consequence does it have for how computation is priced?",
+      "answer": "They assume a frozen world state while the agent deliberates, so the cost of thinking must be an explicit penalty chosen by the designer to trade against the expected benefit (the 'economic' value of computation).",
+      "evidence": [
+        "s0012",
+        "s0013",
+        "s0058"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "Why does this paper argue that embodied controllers in continuous time do not need an explicitly designed timing penalty for deliberation?",
+      "answer": "Because the robot and its environment keep evolving while the planner computes, so the physical dynamics already penalise computational delay through unmitigated state drift, reduced reactivity and shrinking safety margins.",
+      "evidence": [
+        "s0014",
+        "s0015",
+        "s0016",
+        "s0020"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "What coupling between the commitment length and the solver is missing from the existing adaptive action-chunking methods the paper cites?",
+      "answer": "None of them ties the execution length to the solver's computation budget, so a longer commitment cannot be used to obtain a better-quality plan; the budget stays fixed independently of how long the robot commits.",
+      "evidence": [
+        "s0050",
+        "s0051",
+        "s0052"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "Relative to the closest prior work that learns how long to deliberate in real time as a semi-MDP, what two restrictions of that setting does the framework in this paper avoid?",
+      "answer": "That prior setting was limited to discrete game examples, so it never exposed the uncontrolled variation of acting in the real world, and it required a separate reflex policy to act during the open-loop phase, which the paper's framework does not need.",
+      "evidence": [
+        "s0059",
+        "s0060",
+        "s0061"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "Although the paper formulates an SMDP over options, how does its high-level action differ from a standard hierarchical-RL option, and what does that difference buy?",
+      "answer": "The high-level action is a duration rather than a behaviour: every budget executes the same chunk produced by the same fixed solver, so there is no option library to discover and no low-level non-stationarity.",
+      "evidence": [
+        "s0106"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "How do the safety-driven adaptive MPC approaches cited by the paper decide how long to execute the current trajectory before replanning?",
+      "answer": "They set the replanning interval as the maximum duration the current trajectory can be executed while a collision-free fallback remains available.",
+      "evidence": [
+        "s0054"
+      ],
+      "reviewed": false
+    }
+  ]
+}

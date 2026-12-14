@@ -1,0 +1,401 @@
+{
+  "paper_id": "a64d937beadb",
+  "title": "Edge Intelligence: Architectures, Challenges, and Applications",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:22:45.486488Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "Q1. What four components does the survey identify as the organising structure for all edge-intelligence literature?",
+      "answer": "Edge caching, edge training, edge inference, and edge offloading.",
+      "evidence": [
+        "s0005",
+        "s0092",
+        "s0123"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "Q2. What distinction does the paper draw between 'edge intelligence' and 'intelligent edge'?",
+      "answer": "Edge intelligence means realising AI applications in an edge environment (edge computing assists the AI, and users' privacy is protected), whereas intelligent edge means using AI to solve problems of edge computing itself, such as resource allocation optimisation.",
+      "evidence": [
+        "s0043",
+        "s0044",
+        "s0045"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "Q3. The paper argues caching works because requests are redundant: what two kinds of redundancy does it distinguish, and what is actually stored in the cache in the computation-redundancy case?",
+      "answer": "Communication (data) redundancy, where the same or partly identical inputs are requested repeatedly, and computation redundancy, where the same computing task is requested; under computation redundancy the cached items are computation results rather than the requested files.",
+      "evidence": [
+        "s0138",
+        "s0139",
+        "s0146",
+        "s0294"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "Q4. What three shortcomings does the paper attribute to purely cloud-based (device-to-cloud) execution of AI applications?",
+      "answer": "Uploading huge volumes of data from devices is the bottleneck and increases users' waiting time; functionality depends on Internet connectivity so applications stop working offline; and uploaded personal data risks privacy leakage or attack while being processed in the cloud.",
+      "evidence": [
+        "s0019",
+        "s0022",
+        "s1291",
+        "s1292"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "Q5. What five approaches does the survey use to classify model compression techniques for running neural networks on edge devices?",
+      "answer": "Low-rank approximation/matrix factorisation, knowledge distillation, compact layer design, parameter quantisation, and network pruning.",
+      "evidence": [
+        "s0201",
+        "s0880"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "Q6. In federated learning, how do data-poisoning and model-poisoning attacks differ, and why is the latter considered more effective when many participants exist?",
+      "answer": "Data-poisoning alters the training set and degrades overall model performance, while model-poisoning changes only the model's behaviour on specific attacker-chosen trigger inputs and leaves other performance untouched; model-poisoning is more effective because arbitrary bad updates from thousands of honest participants get cancelled out by averaging aggregation.",
+      "evidence": [
+        "s0662",
+        "s0663",
+        "s0687",
+        "s0688",
+        "s0690",
+        "s0691"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "Q7. According to the paper, how do hardware and software inference acceleration differ in their effect on model accuracy?",
+      "answer": "Hardware acceleration adds available computing power and usually leaves accuracy unchanged, while software acceleration maximises limited resources for speed and can therefore cause accuracy to drop.",
+      "evidence": [
+        "s1230",
+        "s1231"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "Q8. Why does the paper say an incentive mechanism is needed for collaborative training in public scenarios but not in private ones?",
+      "answer": "In a private setting all devices belong to a single owner, so they are inherently motivated to help build a better model for that owner; in public scenarios the master allocates sub-tasks to unfamiliar participants who consume their own resources and must therefore be rewarded.",
+      "evidence": [
+        "s1557",
+        "s1558",
+        "s1559",
+        "s1560",
+        "s1561",
+        "s1562",
+        "s1563"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "numbers",
+      "question": "What total volume of data generated by mobile users and IoT devices did Cisco forecast would exist by 2021?",
+      "answer": "850 ZB of data.",
+      "evidence": [
+        "s0018"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "numbers",
+      "question": "What fraction of outdoor street-view images crawled from the Google Streetview API were found to be redundant, motivating caching of computation results?",
+      "answer": "About 83% of the images exhibited redundancy.",
+      "evidence": [
+        "s0288"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "numbers",
+      "question": "How much GPU effort does differentiable architecture search (DARTS) need to reach the performance that took 3150 GPU days of evolution for CIFAR-10?",
+      "answer": "Only four GPU days.",
+      "evidence": [
+        "s0773",
+        "s0778"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "numbers",
+      "question": "By what factor does SqueezeNet reduce the number of parameters compared with a complete AlexNet while keeping the same accuracy?",
+      "answer": "A 50× reduction in the number of parameters.",
+      "evidence": [
+        "s0977"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "numbers",
+      "question": "How many poisoned training samples were enough to create a backdoor in a deep learning model, out of a training set of 600,000 samples?",
+      "answer": "Only 5 poisoning samples out of 600,000 were sufficient.",
+      "evidence": [
+        "s0698"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "numbers",
+      "question": "What speedup does XNOR-Net achieve for convolution operations by using XNOR and bit-count instead of multiply-accumulate?",
+      "answer": "A 58× speedup (with about 32× memory saving, at 44.2% ImageNet accuracy).",
+      "evidence": [
+        "s1102",
+        "s1103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "numbers",
+      "question": "When a face recognition application was split across a smartphone and an edge server, what happened to the response latency relative to the cloud-based paradigm?",
+      "answer": "Latency dropped from 900 ms to 169 ms.",
+      "evidence": [
+        "s0047",
+        "s0048"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "numbers",
+      "question": "What reduction in serving cost was reported when multicast transmission is exploited in cache-enabled small-cell networks?",
+      "answer": "Serving cost was reduced by up to 88% compared with unicast transmission.",
+      "evidence": [
+        "s0346",
+        "s0349"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "limits",
+      "question": "When comparing caching placed on end devices with caching placed on small base stations, what trade-off does the stochastic-geometry analysis described in the survey reveal?",
+      "answer": "Device caching always has a lower cache hit probability than SBS caching (because devices have small cache spaces), but it achieves a much higher density of cache-served requests, since many more concurrent D2D links are possible, especially when users are dense.",
+      "evidence": [
+        "s0444",
+        "s0445"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "limits",
+      "question": "Zhao et al. report that FedAvg suffers a significant accuracy reduction when used to train CNNs on highly skewed non-IID data. What underlying effect do they identify as the cause?",
+      "answer": "Weight divergence — the difference between the weights learned in two training processes that start from the same weight initialisation, quantified with the Earth mover's distance between each device's class distribution and the population distribution.",
+      "evidence": [
+        "s0603",
+        "s0604",
+        "s0605"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "limits",
+      "question": "Why does the survey argue that data-poisoning attacks are relatively ineffective against federated learning, whereas model-poisoning attacks are more effective?",
+      "answer": "Because thousands of devices normally take part in training, so arbitrary updates from a few malicious participants are offset by averaging; model poisoning is more effective since the attacker directly corrupts the aggregated global model itself, embedding a backdoor triggered by attacker-chosen inputs.",
+      "evidence": [
+        "s0687",
+        "s0688",
+        "s0689",
+        "s0690",
+        "s0691",
+        "s0692",
+        "s0693"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "limits",
+      "question": "Why has FFT-based convolution seen few practical applications for accelerating deep learning inference on edge devices?",
+      "answer": "It only helps when the convolution kernel is large (e.g., bigger than about 9×9×9), whereas most models in practice use much smaller kernels.",
+      "evidence": [
+        "s1269",
+        "s1270"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "limits",
+      "question": "How do hardware acceleration and software acceleration of inference differ with respect to their impact on model accuracy?",
+      "answer": "Hardware acceleration adds available computing power (CPU, GPU, DSP, FPGA) and usually does not affect accuracy, while software acceleration squeezes limited resources — e.g. via memory access optimisation or caching — and can therefore sacrifice accuracy, such as when accuracy is traded for real-time response.",
+      "evidence": [
+        "s1230",
+        "s1231"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "limits",
+      "question": "Why can partial offloading of inference from a wearable device to its associated smartphone give better performance than complete offloading, even though the phone is more powerful?",
+      "answer": "Complete offloading requires transmitting the entire input data to the associated device, which increases latency; sending only part of the model's sub-tasks avoids that transmission cost.",
+      "evidence": [
+        "s1401",
+        "s1402",
+        "s1406"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "limits",
+      "question": "What two research directions do the authors propose as future work for making models robust to the data inconsistency caused by different sensing environments and heterogeneous sensors?",
+      "answer": "Data augmentation (enriching training data, e.g. with synthetic noise) and representation learning (learning representations that hide the differences between sensors).",
+      "evidence": [
+        "s1507",
+        "s1508",
+        "s1513",
+        "s1515"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "limits",
+      "question": "According to the paper's open challenges, what are the main difficulties in designing an optimal incentive mechanism for collaborative data collection and training at the edge?",
+      "answer": "Quantifying the workload of the different participant roles (data collection, processing, analysis) so rewards match their resource consumption, and jointly optimising the two conflicting objectives: participants want maximum reward while the operator wants the best model accuracy at the lowest cost.",
+      "evidence": [
+        "s1565",
+        "s1566",
+        "s1567",
+        "s1568"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "prior_work",
+      "question": "The paper carefully separates \"edge intelligence\" from the concept of \"intelligent edge.\" What is the emphasis of intelligent edge?",
+      "answer": "Intelligent edge uses AI solutions (e.g., resource-allocation optimisation) to solve problems of edge computing itself, whereas edge intelligence aims to realise intelligent applications in edge environments and protect users' privacy. The paper explicitly excludes intelligent edge from its scope.",
+      "evidence": [
+        "s0042",
+        "s0043",
+        "s0044",
+        "s0045"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "prior_work",
+      "question": "Existing surveys cover federated learning in depth (e.g., Yang et al.'s taxonomy of horizontal, vertical, and federated transfer learning). What does this survey add on federated learning beyond such surveys?",
+      "answer": "It treats federated learning as one collaborative training structure and examines how it is applied specifically in edge environments, with attention to the communication and privacy/security issues that arise there.",
+      "evidence": [
+        "s0060",
+        "s0061",
+        "s0062",
+        "s0063"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "prior_work",
+      "question": "A prior survey examined realising deep-learning training and inference on a single mobile device. What scope does this paper cover that goes beyond that single-device view?",
+      "answer": "It also surveys model design, model compression and model acceleration in depth, plus realising training and inference through collaboration among edge devices and edge servers, even with assistance from the cloud, not just solo on-device training and inference.",
+      "evidence": [
+        "s0064",
+        "s0065",
+        "s0066",
+        "s0067"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "prior_work",
+      "question": "What is the stated weakness of the conventional cache replacement strategies FIFO, LFU and LRU when applied to edge caching?",
+      "answer": "They only consider content request features within a short time window, so they may fail to reach globally optimal replacement decisions; the paper instead formulates replacement as an MDP solved by Q-learning or deep reinforcement learning.",
+      "evidence": [
+        "s0487",
+        "s0488",
+        "s0489",
+        "s0493",
+        "s0499",
+        "s0505"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "prior_work",
+      "question": "How does identifying a user's request differ between caching based on communication redundancy and caching based on computation redundancy?",
+      "answer": "With communication redundancy a unique identifier such as a URI identifies the requested content, whereas with computation redundancy the system must first extract features of the request and then find the best-matching cached computation result — the cached item is the computation result, not the requested file.",
+      "evidence": [
+        "s0292",
+        "s0293",
+        "s0294"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "prior_work",
+      "question": "In the comparison between caching at end devices and caching at small base stations, why does device caching achieve a higher request density despite always having a lower cache hit probability?",
+      "answer": "Because device caching permits many more concurrent links, so the number of coexisting D2D links that can be served grows, especially in dense user scenarios.",
+      "evidence": [
+        "s0442",
+        "s0444",
+        "s0445"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "prior_work",
+      "question": "How do hardware acceleration and software acceleration of edge inference differ in their effect on model accuracy?",
+      "answer": "Hardware acceleration increases the available computing power (CPU, GPU, DSP, FPGA) and usually does not affect accuracy, while software acceleration maximises the performance of already-limited resources and can therefore sacrifice accuracy in some cases.",
+      "evidence": [
+        "s1152",
+        "s1153",
+        "s1154",
+        "s1230",
+        "s1231"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "prior_work",
+      "question": "Which three shortcomings of the device-to-cloud offloading strategy motivate work on device-to-edge offloading?",
+      "answer": "The need to upload enormous volumes of data (making upload the bottleneck and increasing waiting time), dependence on Internet connectivity (applications fail when offline), and the risk that uploaded private data such as personal photos is exposed to attackers.",
+      "evidence": [
+        "s1289",
+        "s1291",
+        "s1292",
+        "s1293",
+        "s1343",
+        "s1348"
+      ],
+      "reviewed": false
+    }
+  ]
+}

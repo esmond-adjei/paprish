@@ -1,0 +1,517 @@
+{
+  "paper_id": "d05ed5ca9ac2",
+  "title": "Edge Intelligence: The Confluence of Edge Computing and Artificial Intelligence",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:12:00.193624Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What two-part division does the paper propose for organizing the field of Edge Intelligence?",
+      "answer": "It divides Edge Intelligence into AI for edge (Intelligence-enabled Edge Computing) and AI on edge (Artificial Intelligence on Edge).",
+      "evidence": [
+        "s0005",
+        "s0041",
+        "s0042",
+        "s0045",
+        "s0047"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "What need gives rise to the idea of Edge Intelligence by making the integration of Edge Computing and AI necessary?",
+      "answer": "The billions of data bytes generated at the network edge create massive demands for data processing, and AI is functionally necessary to quickly analyze huge volumes of data and extract insights.",
+      "evidence": [
+        "s0003",
+        "s0004",
+        "s0025"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "What is meant by the direction the paper calls \"AI for edge\" (Intelligence-enabled Edge Computing)?",
+      "answer": "It is the direction that uses AI technologies to provide better solutions to constrained optimization problems in Edge Computing, endowing the edge with more intelligence and optimality.",
+      "evidence": [
+        "s0042",
+        "s0043",
+        "s0044"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "What is meant by the direction the paper calls \"AI on edge\" (Artificial Intelligence on Edge)?",
+      "answer": "It studies how to run the full process of building AI models — training and inference — on the edge, using device–edge–cloud synergy to extract insights from massive distributed edge data while meeting algorithm performance, cost, privacy, reliability and efficiency needs.",
+      "evidence": [
+        "s0045",
+        "s0046",
+        "s0047"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "What criteria does the paper say Quality of Experience (QoE) should be determined by, and where does QoE sit in the research road-map?",
+      "answer": "QoE should be application-dependent and jointly determined by Performance, Cost, Privacy (Security), Efficiency and Reliability, and it sits at the top of the research road-map as the goal being optimized.",
+      "evidence": [
+        "s0083",
+        "s0084",
+        "s0085"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "How does the paper characterize the relationship between Edge Computing and AI?",
+      "answer": "It is a mutually reinforcing, interactive relationship: AI supplies Edge Computing with technologies and methods for solving its optimization problems, while Edge Computing supplies AI with application scenarios and a heterogeneous platform.",
+      "evidence": [
+        "s0060",
+        "s0061",
+        "s0062",
+        "s0063",
+        "s0070",
+        "s0075"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "Why does the paper argue for going beyond Federated Learning's privacy protection toward thorough decentralization?",
+      "answer": "Because even when private data never leaves the device, the model updates themselves still contain private information, so some trust in the central coordinating server remains required; removing the aggregator avoids leakage and central-server malfunction.",
+      "evidence": [
+        "s0422",
+        "s0423",
+        "s0424"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What compromise do AI-for-edge formulations commonly make about problem constraints, and why is that a challenge?",
+      "answer": "They typically convert constraints into a penalty added to the optimization goal, because the optimization basis of AI methods (SGD/mini-batch gradient descent) and the finite discretized state and action sets needed for MDPs cannot handle the original constrained or infinite search spaces — restricting model establishment and degrading performance.",
+      "evidence": [
+        "s0241",
+        "s0325",
+        "s0326",
+        "s0327",
+        "s0328",
+        "s0330"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "What two categories does the paper use to divide Edge Intelligence, and what does each one cover?",
+      "answer": "\"AI for edge\" (Intelligence-Enabled Edge Computing) uses AI to obtain better solutions to constrained optimization problems in Edge Computing; \"AI on edge\" (Artificial Intelligence on Edge) studies running the whole AI process — model training and inference — on the edge.",
+      "evidence": [
+        "s0005",
+        "s0006",
+        "s0042",
+        "s0045",
+        "s0047"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "The paper places Quality of Experience at the top of its Edge Intelligence road-map. Which five criteria does it say jointly determine QoE?",
+      "answer": "Performance, Cost, Privacy (Security), Efficiency, and Reliability.",
+      "evidence": [
+        "s0083",
+        "s0085"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "According to the recipe the paper gives for attacking an MEC performance-optimization problem with AI, what three steps are carried out, in order?",
+      "answer": "First define the problem (optimization goal, decision variables, constraints); then construct the mathematical model (e.g., via Lyapunov optimization if long-term stability matters); then design the algorithm that solves it (e.g., DQN on an MDP).",
+      "evidence": [
+        "s0231",
+        "s0232",
+        "s0235",
+        "s0236",
+        "s0237",
+        "s0239"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "Why does the paper say that hard constraints must be converted into penalties when a computation-offloading problem is formulated as an MDP solved by DQN?",
+      "answer": "Because AI-based optimization (SGD/MBGD) and MDPs need limited, discretized state and action sets, a constraint cannot appear in the long-term formulation, so constraints are moved into the objective as penalty terms plus added assumptions — a compromise that costs performance.",
+      "evidence": [
+        "s0240",
+        "s0241",
+        "s0324",
+        "s0325",
+        "s0326",
+        "s0327",
+        "s0328",
+        "s0329"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "Describe the training setup of Federated Learning on distributed edge devices: what stays local, what is exchanged, and how is the global model produced?",
+      "answer": "Each client trains a local model on its own private data using SGD; raw data is never aggregated centrally, only the updated gradients are uploaded; a central node averages/optimizes the global model from those uploaded gradients.",
+      "evidence": [
+        "s0178",
+        "s0179",
+        "s0180",
+        "s0181",
+        "s0187",
+        "s0188",
+        "s0189"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "How do data-splitting and model-splitting distributed training frameworks differ, and into what three variants is data splitting further divided?",
+      "answer": "They differ in where training samples come from and how the global model is assembled and aggregated; data splitting is divided into master-device, helper-device and device-device splitting, whereas model splitting separates a network's layers onto different devices and needs sophisticated pipelines.",
+      "evidence": [
+        "s0167",
+        "s0168",
+        "s0169",
+        "s0170",
+        "s0171"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "What does \"conditional computation\" mean as a model-adaptation method for the edge, and which approaches fall under it?",
+      "answer": "It means selectively turning off unimportant computations of a DNN — effectively block-wise dropout — using approaches such as components shutoff, input filtering, early exit, results caching and components sharing.",
+      "evidence": [
+        "s0209",
+        "s0210",
+        "s0211",
+        "s0404",
+        "s0405",
+        "s0406"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "How does the blockchain-based Federated Learning scheme BlockFL eliminate the need for a central aggregation server, and what work do the edge nodes perform?",
+      "answer": "Smart contracts replace the central aggregator; edge nodes act as miners that exchange and verify all local model updates, run Proof-of-Work, and the first miner to finish produces a new block and earns a mining reward, after which every device refreshes its local model from the freshest block.",
+      "evidence": [
+        "s0422",
+        "s0423",
+        "s0424",
+        "s0425",
+        "s0430",
+        "s0431",
+        "s0432",
+        "s0433"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "Q1 — What share of global internet data does Ericsson predict will be generated by IoT devices?",
+      "answer": "45% of the predicted global internet data volume is generated by IoT devices.",
+      "evidence": [
+        "s0011"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "Q2 — What total volume of global internet data does the cited Ericsson prediction refer to?",
+      "answer": "40 ZB (terabytes scale: 40 Zettabytes) of global internet data.",
+      "evidence": [
+        "s0011"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "Q3 — What fraction of participating devices failing to complete the protocol can the communication-efficient secure aggregation protocol for high-dimensional data tolerate?",
+      "answer": "It tolerates up to 33.3% of participating devices failing, making the system robust.",
+      "evidence": [
+        "s0367"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "Q4 — How many levels of Edge Intelligence are defined in the level-based classification that spans from cloud-edge co-inference to fully on-device execution?",
+      "answer": "Six levels, from cloud-edge co-inference (level 1) to all on-device (level 6).",
+      "evidence": [
+        "s0037"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "Q5 — How many criteria does the paper say should be jointly considered to determine an application-dependent Quality of Experience?",
+      "answer": "Five criteria: performance, cost, privacy (security), efficiency and reliability.",
+      "evidence": [
+        "s0085"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "Q6 — How many types of AI accelerator chip does the paper name as being integrated into intelligent mobile devices?",
+      "answer": "Four types: FPGAs, GPUs, TPUs and NPUs.",
+      "evidence": [
+        "s0076"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "Q7 — Into how many variants is data splitting for distributed training frameworks subdivided?",
+      "answer": "Three variants: master-device splitting, helper-device splitting and device-device splitting.",
+      "evidence": [
+        "s0168"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "Q8 — In the Hybrid Matrix Decomposition (HMD) compressed RNN implementation, into how many parts is the matrix of network weights divided?",
+      "answer": "Two parts: an unconstrained upper half and a lower half composed of rank-1 blocks.",
+      "evidence": [
+        "s0379"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "Q1. When AI-for-edge works (e.g., DQN-based offloading) face a problem that would naturally carry hard or long-term constraints, what substitution do they make, and what price do the authors say this substitution exacts?",
+      "answer": "They drop the constraints and rewrite them as a penalty added to the optimization objective; the authors say this greatly restricts how the system model can be established and leads to performance degradation — a compromise made in order to use AI methods.",
+      "evidence": [
+        "s0240",
+        "s0327",
+        "s0328",
+        "s0330"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "Q2. What property of vanilla Federated Learning makes it communication-hungry when it is moved to the edge, and what failure can follow from that?",
+      "answer": "Vanilla Federated Learning requires full local models to be sent back to the central server; as a result, the global-model update may simply not be achieved if one or more local devices are offline or the wireless network is congested.",
+      "evidence": [
+        "s0202",
+        "s0361",
+        "s0416"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "Q3. What tension do the authors flag between solution optimality and system efficiency in AI for edge, and on what should the balance between the two depend?",
+      "answer": "AI can produce optimal solutions, but that optimality–efficiency trade-off cannot be ignored on a resource-constrained edge; the balance should be set according to the characteristics of the dynamically changing QoE requirements and the network resource structure, coupling subscribers' pursuit of superiority with utilization of available resources.",
+      "evidence": [
+        "s0337",
+        "s0338",
+        "s0339"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "Q4. In the importance-aware retransmission protocol proposed for learning-driven radio resource management, which two quantities are traded against each other, and under what fixed requirement?",
+      "answer": "It trades signal-to-noise ratio against data uncertainty, subject to a desired/targeted learning accuracy; doing so gives fast convergence while avoiding learning degradation caused by channel noise.",
+      "evidence": [
+        "s0260",
+        "s0261",
+        "s0264",
+        "s0265"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "Q5. Which practical question about putting the proposed AI-based edge algorithms into operation do the authors call out as an ignored challenge?",
+      "answer": "Which edge device should take responsibility for deploying and running the complicated proposed algorithms; existing works concentrate on their own specific problems and never give the details.",
+      "evidence": [
+        "s0335",
+        "s0336"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "Q6. Why might Model Adaptation techniques not transfer uniformly across an edge deployment, and what do the authors say is urgently required to fix this?",
+      "answer": "Heterogeneous edge devices differ hugely in computing power and communication resources, so the same method can yield different learning results for different clusters of devices; a flexible coordination mechanism between cloud, edge and device (hardware and middleware) and a uniform API interface for edge learning are needed.",
+      "evidence": [
+        "s0441",
+        "s0442",
+        "s0444",
+        "s0445"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "Q7. Why do the authors consider Federated Learning's protection of user data to be only partial?",
+      "answer": "Because the model updates themselves still contain private information, and some trust in the server coordinating training is still required; that is why fully decentralized routes such as blockchain and game-theoretical approaches are pursued.",
+      "evidence": [
+        "s0423",
+        "s0424"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "Q8. Which approach to cutting Federated Learning's communication overhead does the paper explicitly note nobody has yet worked on?",
+      "answer": "Participator selection — choosing the most valuable participants to contribute to the global model update and excluding valueless ones from aggregation; the authors state that, to their knowledge, no work is dedicated to it.",
+      "evidence": [
+        "s0410",
+        "s0411",
+        "s0412",
+        "s0413"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "How do Zhou et al.'s and Zhang et al.'s definitions of Edge Intelligence differ in scope?",
+      "answer": "Zhou et al. argue the scope should not be limited to running AI models only on edge servers or devices but should include edge–cloud collaboration, laying out six levels from cloud–edge co-inference to all on-device; Zhang et al. define Edge Intelligence more narrowly as the capability to enable edges to execute AI algorithms.",
+      "evidence": [
+        "s0036",
+        "s0037",
+        "s0038"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "Instead of the scope-based definitions offered by prior work, what two-part division does this paper propose for Edge Intelligence, and what does each part cover?",
+      "answer": "It divides Edge Intelligence into \"AI for edge\" (Intelligence-enabled Edge Computing), which uses AI to obtain better solutions to constrained optimization problems in Edge Computing, and \"AI on edge\" (Artificial Intelligence on Edge), which studies how to run the whole AI process—model training and inference—on the edge with device–edge–cloud synergy.",
+      "evidence": [
+        "s0005",
+        "s0006",
+        "s0041",
+        "s0042",
+        "s0044",
+        "s0045",
+        "s0046",
+        "s0047"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "How does Broadband Analog Aggregation exploit the multi-access channel differently from Orthogonal Frequency Division Multiple Access when exchanging model updates in Federated Learning?",
+      "answer": "Broadband Analog Aggregation analog-aggregates the simultaneously transmitted model updates by exploiting the waveform-superposition property of the multi-access channel, which dramatically reduces communication latency compared with traditional OFDMA.",
+      "evidence": [
+        "s0253",
+        "s0254"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "What change does the importance-aware automatic repeat-request protocol make to the way radio resources are allocated?",
+      "answer": "Rather than allocating radio resources purely by spectrum-utilization efficiency, it makes resource use importance-aware by trading off signal-to-noise ratio against data uncertainty under a desired learning accuracy, so convergence is fast without learning performance degradation from channel noise.",
+      "evidence": [
+        "s0260",
+        "s0261",
+        "s0264",
+        "s0265"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "How does the Hybrid Matrix Decomposition RNN implementation differ from traditional pruning or quantization, and what advantage does it claim?",
+      "answer": "It splits the network weight matrix into an unconstrained upper half and a lower half made of rank-1 blocks (a \"rich\" and \"barren\" pair of output features), giving faster run-time than pruning while retaining more model accuracy than matrix factorization.",
+      "evidence": [
+        "s0378",
+        "s0379",
+        "s0380",
+        "s0382"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "What problem in GoSGD-style asynchronous gossip training does GossipGraD address, and how?",
+      "answer": "GoSGD trains DNNs asynchronously with randomized gossip algorithms but suffers degraded convergence rate in large-scale edge systems; GossipGraD tackles this by greatly reducing the communication complexity so convergence stays fast.",
+      "evidence": [
+        "s0419",
+        "s0420",
+        "s0421"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "What element of conventional Federated Learning does the BlockFL architecture eliminate, and what replaces it?",
+      "answer": "BlockFL eliminates the central model-aggregating server by using blockchain smart contracts: edge nodes act as miners that exchange and verify each device's local model updates and run Proof-of-Work, and each device then updates its local model from the freshest block.",
+      "evidence": [
+        "s0425",
+        "s0426",
+        "s0430",
+        "s0431",
+        "s0433"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "Why does this paper treat model splitting differently for model training than for model inference?",
+      "answer": "For training, splitting is not among the frameworks used—existing distributed training frameworks are data-splitting or knowledge-distillation based, and model splitting depends on sophisticated pipelines; for inference, splitting/partitioning is a popular and practical framework, e.g., running the computation-intensive part on the edge server and the rest on the mobile device.",
+      "evidence": [
+        "s0167",
+        "s0170",
+        "s0171",
+        "s0194",
+        "s0195",
+        "s0197",
+        "s0198"
+      ],
+      "reviewed": false
+    }
+  ]
+}

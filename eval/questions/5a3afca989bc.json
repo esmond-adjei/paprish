@@ -1,0 +1,535 @@
+{
+  "paper_id": "5a3afca989bc",
+  "title": "To Train or Not to Train: Balancing Efficiency and Training Cost in Deep Reinforcement Learning for Mobile Edge Computing",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:08:22.392890Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "gist",
+      "question": "What key aspect of DRL-based MEC resource allocation does the paper say previous work has overlooked?",
+      "answer": "That learning is itself a computationally demanding task: allocating resources to training is not free, so ignoring the training cost produces idealized simulation results.",
+      "evidence": [
+        "s0003",
+        "s0019",
+        "s0020"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "gist",
+      "question": "In this paper's MEC setting, what exactly counts as the \"cost of learning\"?",
+      "answer": "The computing overhead incurred by allocating part of the MEC server's computational capacity to training jobs used to improve the agent's policy.",
+      "evidence": [
+        "s0024",
+        "s0081",
+        "s0132"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "gist",
+      "question": "Why do the authors reject letting the DRL agent decide whether to train through its own action space?",
+      "answer": "Because as the policy improves, the value of training changes, creating a non-stationary environment that can prevent the policy from converging to an optimal solution.",
+      "evidence": [
+        "s0029",
+        "s0030",
+        "s0031",
+        "s0032"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "gist",
+      "question": "What signal does the Adaptive Training Strategy (ATS) use to decide when a training job should be inserted into the MEC server?",
+      "answer": "The DRL agent's own Q-value estimates: it simulates inserting a training job to get the training state, compares Q-values to compute a cost-of-learning estimate ψ, and trains when ψ exceeds the 99th percentile of recent values.",
+      "evidence": [
+        "s0091",
+        "s0093",
+        "s0095",
+        "s0100",
+        "s0101",
+        "s0102",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "gist",
+      "question": "How does the paper decide when the Q-value estimates are trustworthy enough to switch from periodic training to ATS?",
+      "answer": "It switches to ATS when the TD error of a transition drops below the gap between the maximum Q-value of the training state and the average Q-value over the actions of the current state; when the TD error exceeds that gap it falls back to periodic training.",
+      "evidence": [
+        "s0108",
+        "s0109",
+        "s0112",
+        "s0113",
+        "s0114"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "gist",
+      "question": "What is the trade-off revealed by varying the training period Tℓ under the periodic strategy?",
+      "answer": "Training more often (Tℓ = 10 or 20) builds a better policy but sharply degrades performance after convergence, because each training job consumes all server resources; training very rarely (Tℓ = 400) also suffers, since convergence is slower and a suboptimal policy is used for longer.",
+      "evidence": [
+        "s0087",
+        "s0088",
+        "s0139",
+        "s0140",
+        "s0142",
+        "s0145",
+        "s0147"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "gist",
+      "question": "In the dynamic scenario where load grows from 0.1 to 0.3, what happens to the policy that was pre-trained at fixed load and never retrained?",
+      "answer": "The fixed strategy leads early on, but because it cannot adapt it is overtaken by the continually learning PTS and ATS after roughly 400 episodes, and both clearly beat it in the final evaluation at load 0.3.",
+      "evidence": [
+        "s0160",
+        "s0162",
+        "s0163",
+        "s0164",
+        "s0166",
+        "s0168",
+        "s0170"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "gist",
+      "question": "What property makes ATS generalizable beyond the particular MEC scenario studied here, unlike the authors' earlier heuristic?",
+      "answer": "It needs no application-specific tuning: inserting a training job changes only the system state and not the agent's action space, so the agent's Q-values can be used directly to judge when training is cheap, making ATS usable in any DRL setting with a training cost.",
+      "evidence": [
+        "s0036",
+        "s0039",
+        "s0040",
+        "s0154",
+        "s0155",
+        "s0156",
+        "s0157"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "method",
+      "question": "Which learning algorithm and replay mechanism does the MEC scheduler use, and how are its two networks organised?",
+      "answer": "A Double Deep Q-Network (D-DQN), i.e. conventional Q-learning extended with separate policy and target networks, combined with Prioritized Experience Replay and ε-greedy exploration.",
+      "evidence": [
+        "s0073",
+        "s0074",
+        "s0075",
+        "s0078"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "method",
+      "question": "Why does the paper place the decision to insert training jobs in a separate metascheduler rather than adding it to the DRL agent's own action space?",
+      "answer": "Because if the agent had to allocate resources to its own training, the value of training would change as the policy improved, making the environment non-stationary and possibly preventing convergence to an optimal policy; a separate metascheduler also avoids the infinite regress of a meta-agent that itself needs training.",
+      "evidence": [
+        "s0027",
+        "s0028",
+        "s0029",
+        "s0030",
+        "s0031",
+        "s0032",
+        "s0083"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "method",
+      "question": "What condition must hold before the Adaptive Training Strategy (ATS) actually inserts a training job into the MEC server?",
+      "answer": "The estimated cost of learning ψ computed for the current state must exceed the 99th percentile of the ψ values that ATS has recorded in its dedicated buffer Ψ (i.e. the state must be more favourable for training than 99% of recent states).",
+      "evidence": [
+        "s0101",
+        "s0102",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "method",
+      "question": "What quantity does ATS compute as ψ when it simulates inserting a training job into the current MEC state?",
+      "answer": "ψ measures the effect of the training job on the expected long-term return: it combines the maximum Q-value over the actions of the hypothetical training state s* with the gap between the maximum Q-value of s* and that of the current state s (weighted by the tuning parameter β).",
+      "evidence": [
+        "s0093",
+        "s0094",
+        "s0095",
+        "s0096",
+        "s0097",
+        "s0098",
+        "s0099",
+        "s0100"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "method",
+      "question": "Under what circumstance does the Adaptive Training Strategy give up on its adaptive criterion and fall back on periodic training?",
+      "answer": "When the temporal-difference error δ becomes larger than φ(s), the gap between the maximum Q-value of the training state and the mean Q-value over the actions of the current state; a large TD error signals that Q-values are unreliable, so the state-independent periodic strategy is used instead until the TD error shrinks again.",
+      "evidence": [
+        "s0108",
+        "s0109",
+        "s0112",
+        "s0113",
+        "s0114",
+        "s0115"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "method",
+      "question": "How much of the edge server's capacity does a single training job consume, and what extra system load does this create for the periodic training strategy?",
+      "answer": "Each training job takes c_tr = C, i.e. all of the MEC server's computational resources, for one time slot; with a training period T_ℓ this adds an overhead load of ρ_ℓ = 1/T_ℓ.",
+      "evidence": [
+        "s0084",
+        "s0132",
+        "s0140"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "method",
+      "question": "How is the reward for scheduling a MEC job defined, and how does it treat a job served late?",
+      "answer": "The reward is r(s,a) = e_a·φ(w_a,T_a) − σ·D(s,a) for a valid action (and only −σ·D(s,a) otherwise): a delay-penalty term weighted by the job's execution time, minus a penalty for each job whose deadline would expire; φ gives full utility up to T/2 and then decreases linearly to zero at the deadline, so serving a job right before its deadline yields no positive reward but still avoids the penalty.",
+      "evidence": [
+        "s0066",
+        "s0067",
+        "s0068",
+        "s0069",
+        "s0070",
+        "s0071",
+        "s0072"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "method",
+      "question": "How is the continual-learning experiment with varying demand set up in terms of the load trajectory and the exploration schedule?",
+      "answer": "The average load ramps linearly from ρ = 0.1 to ρ = 0.3 over 1500 training episodes of 1000 slots, and both the periodic and adaptive training strategies keep a constant exploration rate ε = 0.1 while they continue interacting with the environment; the non-learning 'fixed' benchmark is the ideal-DRL policy pre-trained at ρ = 0.1 and then reused without further training.",
+      "evidence": [
+        "s0136",
+        "s0160",
+        "s0161",
+        "s0162",
+        "s0163",
+        "s0164",
+        "s0169"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "numbers",
+      "question": "How much computational capacity does the simulated MEC server make available to user jobs?",
+      "answer": "C = 20 computational resources.",
+      "evidence": [
+        "s0042",
+        "s0120",
+        "s0122"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "numbers",
+      "question": "How many users generate computing jobs at the base station covered by the simulated MEC server?",
+      "answer": "N_user = 1000 users.",
+      "evidence": [
+        "s0043",
+        "s0120"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "numbers",
+      "question": "How many MEC resources does a single training job occupy when it enters the server?",
+      "answer": "It takes all of them, i.e., c_tr = C = 20 resources for one time slot.",
+      "evidence": [
+        "s0084",
+        "s0120",
+        "s0132"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "numbers",
+      "question": "How much training data does the D-DQN agent process each time a training job is scheduled by a metascheduler?",
+      "answer": "B = 10 batches of experience samples (batch size 16).",
+      "evidence": [
+        "s0082",
+        "s0120"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "numbers",
+      "question": "Under the Adaptive Training Strategy, above what threshold of the recorded cost-of-learning values does the system allocate a training job for the current slot?",
+      "answer": "The 99th percentile of the recent ψ values stored in the buffer.",
+      "evidence": [
+        "s0101",
+        "s0103"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "numbers",
+      "question": "How much extra load do training jobs add to the MEC system under the Periodic Training Strategy with training period T_ℓ?",
+      "answer": "ρ_ℓ = 1/T_ℓ, so a shorter period means proportionally more overhead.",
+      "evidence": [
+        "s0140"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "numbers",
+      "question": "How does the average offered load change during training in the dynamic MEC scenario?",
+      "answer": "It increases linearly from ρ = 0.1 to ρ = 0.3 over N_train = 1500 episodes.",
+      "evidence": [
+        "s0120",
+        "s0160"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "numbers",
+      "question": "In the static scenario, how much earlier does the Adaptive Training Strategy overtake the Shortest Job First benchmark compared with the periodic training strategy?",
+      "answer": "About 50 episodes earlier (PTS needs more than 400 episodes to overcome its deficit).",
+      "evidence": [
+        "s0150",
+        "s0151"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q25",
+      "category": "limits",
+      "question": "Why do the authors reject putting the decision of when to train into the DRL agent's own action space?",
+      "answer": "Because as the policy improves, the priority of learning and the reward attached to it keep changing, which makes the environment non-stationary and can stop the policy from converging.",
+      "evidence": [
+        "s0029",
+        "s0030",
+        "s0031",
+        "s0032"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q26",
+      "category": "limits",
+      "question": "What is the main weakness of the Periodic Training Strategy that motivates the Adaptive Training Strategy?",
+      "answer": "It schedules training jobs independently of the current conditions/state of the MEC server, allocating a training job at fixed intervals regardless of whether the system can absorb the cost.",
+      "evidence": [
+        "s0085",
+        "s0086",
+        "s0089",
+        "s0090"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q27",
+      "category": "limits",
+      "question": "What trade-off must be balanced when choosing the training period T_ℓ for periodic training?",
+      "answer": "Shorter periods let the agent learn faster but add extra load (ρ_ℓ = 1/T_ℓ) that takes resources away from users, while very long periods keep a suboptimal policy in use for extended times; the best point depends on the environment and must be tuned per application.",
+      "evidence": [
+        "s0087",
+        "s0140",
+        "s0145",
+        "s0147",
+        "s0148"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q28",
+      "category": "limits",
+      "question": "Which part of the Adaptive Training Strategy still has to be tuned for each problem, despite the claim that no architectural changes are needed?",
+      "answer": "The threshold used to trigger training — the paper's 99th-percentile criterion on the recorded cost-of-learning values ψ — should be adjusted according to how intensive training should be in a given environment.",
+      "evidence": [
+        "s0103",
+        "s0104",
+        "s0105"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q29",
+      "category": "limits",
+      "question": "Under what condition does the Adaptive Training Strategy abandon its adaptive rule and revert to periodic training?",
+      "answer": "When the temporal-difference error exceeds the gap between the maximum Q-value of the training state and the average Q-value over the actions of the current state, indicating that the Q-value estimates are not yet reliable.",
+      "evidence": [
+        "s0112",
+        "s0113",
+        "s0114"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q30",
+      "category": "limits",
+      "question": "Why are the Adaptive Training Strategy's scheduling decisions unreliable during the early stages of learning?",
+      "answer": "Because the Q-values have not yet converged to accurate estimates of state quality, so the adaptive rule selects training moments on the basis of wrong value estimates.",
+      "evidence": [
+        "s0106",
+        "s0107"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q31",
+      "category": "limits",
+      "question": "In the experiment where the load grows from ρ = 0.1 to 0.3, why does the fixed pre-trained strategy lose its advantage over the learning-based policies?",
+      "answer": "It cannot adapt to the changing demand distribution, so once the load grows, continual learning becomes more important and ATS and PTS overtake it after roughly 400 episodes.",
+      "evidence": [
+        "s0160",
+        "s0162",
+        "s0163",
+        "s0166",
+        "s0168",
+        "s0171"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q32",
+      "category": "limits",
+      "question": "What two directions do the authors leave for future work on their cost-of-learning framework?",
+      "answer": "Studying the relation between training and exploration decisions, since training effectiveness depends on how efficiently the environment is explored, and validating the framework in more scenarios using data from real applications.",
+      "evidence": [
+        "s0178",
+        "s0179"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q33",
+      "category": "prior_work",
+      "question": "What was the main drawback of the authors' own earlier cost-of-learning work that the new Adaptive Training Strategy (ATS) is designed to overcome?",
+      "answer": "That earlier heuristic had to be designed ad hoc for one specific application (it exploited features particular to that MEC scenario), whereas ATS uses the DRL agent's own Q-value/reward estimates and is therefore applicable to any problem where training has a cost.",
+      "evidence": [
+        "s0024",
+        "s0036",
+        "s0039",
+        "s0154"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q34",
+      "category": "prior_work",
+      "question": "What two straightforward ways of letting the system handle its own training does the paper consider and reject?",
+      "answer": "It rejects (i) adding a separate meta-agent that decides how resources are split between user and training jobs, because that meta-agent itself needs training and only shifts the problem one level up, and (ii) putting the 'train now' decision into the agent's action space, because the value of training changes as the policy improves, creating a non-stationary environment that can prevent the policy from converging. Instead it manages user and training resources separately with external heuristics.",
+      "evidence": [
+        "s0027",
+        "s0028",
+        "s0029",
+        "s0030",
+        "s0031",
+        "s0032",
+        "s0033"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q35",
+      "category": "prior_work",
+      "question": "What standard assumption of traditional Deep Reinforcement Learning formulations does this paper abandon in order to make training cost realistic?",
+      "answer": "It abandons the assumption that the agent sits outside the environment, so that training and decision-making are instantaneous and do not affect how the environment evolves; here training consumes real MEC resources and is done online.",
+      "evidence": [
+        "s0021",
+        "s0022",
+        "s0175"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q36",
+      "category": "prior_work",
+      "question": "Why do the authors expect a Deep Reinforcement Learning scheduler to outperform the Shortest Job First heuristic for allocating edge computing resources?",
+      "answer": "Because Shortest Job First is a fixed rule that ignores the specific demand patterns of each MEC server, while the DRL agent learns from experience which jobs to admit and adapt to the observed arrival pattern.",
+      "evidence": [
+        "s0015",
+        "s0038",
+        "s0119"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q37",
+      "category": "prior_work",
+      "question": "What is the 'ideal' DRL benchmark in the simulations, and what do the results show about ATS relative to it?",
+      "answer": "It is a DRL agent that trains without any cost of learning, i.e. an upper bound on DRL performance; ATS only lags it by a short delay, converging only slightly later, so it nearly matches the free-training case.",
+      "evidence": [
+        "s0005",
+        "s0119",
+        "s0149",
+        "s0151"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q38",
+      "category": "prior_work",
+      "question": "Why is the DRL-based baseline in the dynamic-load scenario called the 'fixed strategy'?",
+      "answer": "Because it is the policy pre-trained at a constant load of ρ = 0.1 that is then deployed in the changing-load environment without any further training, so it cannot adapt; unlike ATS and PTS it stops learning.",
+      "evidence": [
+        "s0162",
+        "s0163",
+        "s0164"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q39",
+      "category": "prior_work",
+      "question": "What trade-off do the results reveal about choosing the training period Tℓ in the periodic training strategy?",
+      "answer": "Too short a period (e.g. 10–20 slots) adds too much load, since each training job consumes all C resources for a slot (extra load 1/Tℓ), and hurts the converged performance; too long a period (e.g. 400 slots) makes convergence very slow because a suboptimal policy keeps being used, so an intermediate value is best and must be tuned per scenario.",
+      "evidence": [
+        "s0087",
+        "s0088",
+        "s0140",
+        "s0142",
+        "s0145",
+        "s0148"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q40",
+      "category": "prior_work",
+      "question": "When does the Adaptive Training Strategy abandon its Q-value-based decision and revert to periodic training, and why?",
+      "answer": "When the temporal-difference error δ grows larger than the Q-value gap φ(s) between the training state and the current state, the Q-value estimates are considered unreliable or too uncertain, so it falls back on the periodic schedule, which does not depend on those estimates.",
+      "evidence": [
+        "s0112",
+        "s0113",
+        "s0114"
+      ],
+      "reviewed": false
+    }
+  ]
+}

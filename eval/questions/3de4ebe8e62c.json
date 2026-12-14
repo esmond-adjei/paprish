@@ -1,0 +1,296 @@
+{
+  "paper_id": "3de4ebe8e62c",
+  "title": "Serve Now or Improve Later? Scheduling Self-Evolution in Online Agent Systems",
+  "model": "local:qwen4:35b-a3b",
+  "created_at": "2026-12-14T10:31:03.552885Z",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "numbers",
+      "question": "What are the measured mean cold-startup and same-process warm-recovery times for the SGLang serving runtime on one A100, and how large is the gap?",
+      "answer": "Cold startup averages 69.99 s (69.988 s), while same-process warm recovery takes only 0.487 s — roughly a 144× difference that determines how much of an idle window is actually usable for evolution work.",
+      "evidence": [
+        "s0061",
+        "s0194",
+        "s0254"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q02",
+      "category": "numbers",
+      "question": "How many paired finite-model scheduling scenarios does LearnSched's evaluation cover, and what is the win/tie/loss record of one-step rollout against the Costed Window reference?",
+      "answer": "1920 scenarios (a 6×4×5×2×2×4 grid); rollout improves on Costed Window in 91 scenarios, ties in 1829, and never regresses, with a mean DP gap of 0.246 s-eq. versus 5.369 for Costed Window and 40.122 for Window.",
+      "evidence": [
+        "s0007",
+        "s0193",
+        "s0202",
+        "s0206"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q03",
+      "category": "numbers",
+      "question": "In the paired finite-model example where rollout deliberately delays starting construction, how much cost does the delay save, and what happens to the publication time?",
+      "answer": "Publication moves from 325.048 s to 330 s (4.952 s later), but avoids a cold recovery and checkpoint, saving 70.104 s-eq. and losing only 1.238 in benefits for a net gain of 68.866 s-eq.",
+      "evidence": [
+        "s0076",
+        "s0213",
+        "s0214",
+        "s0215"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q04",
+      "category": "numbers",
+      "question": "Under sustained tool demand, what are the measured ratios of token cost and of GPU active time relative to running with no evolution at all?",
+      "answer": "Token-based amortization cuts token cost to 0.2624× the no-evolution level but raises GPU active time to 1.8623×, so counting saved calls or tokens can reverse the true resource-cost ranking.",
+      "evidence": [
+        "s0068",
+        "s0304"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q05",
+      "category": "numbers",
+      "question": "Up to what static background duty share do all four serving configurations stay within the 1% bad-request limit, and what bad-request rate do the 50% duty settings reach?",
+      "answer": "Only shares up to 10% keep bad requests within 1% in every repeat across the four systems; at 50% duty the mean bad-request rate reaches 37.88–84.48%, whereas adaptive (AIMD) allocation gets 2.66–2.91× more background steps than the best feasible static policy with no observed bad requests in 12 runs.",
+      "evidence": [
+        "s0056",
+        "s0218",
+        "s0219",
+        "s0220"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q06",
+      "category": "numbers",
+      "question": "For the guidance artifact study, what use/ready ratios does LearnSched achieve on vLLM and SGLang, and how do they compare with the Eager policy?",
+      "answer": "LearnSched uses 27 of 53 ready opportunities on vLLM (50.9%) and 38 of 89 on SGLang (42.7%), versus Eager's 37.8% and 32.2% — showing that a published artifact is not the same as an actually used one.",
+      "evidence": [
+        "s0286",
+        "s0287",
+        "s0288",
+        "s0289"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q07",
+      "category": "numbers",
+      "question": "Under sustained tool demand, how many tokens does LearnSched spend and how many timely-correct answers does it deliver, compared with the never-evolve policy?",
+      "answer": "LearnSched spends 23,447 tokens for 171/192 timely-correct answers, versus Never's 72,351 tokens for only 53/192 (a 67.59% saving), and only 3.49% fewer tokens than Window, whose extra cost turns out to come almost entirely from the service path rather than from admission decisions.",
+      "evidence": [
+        "s0272",
+        "s0273",
+        "s0396",
+        "s0399",
+        "s0401"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q08",
+      "category": "numbers",
+      "question": "In the two-A100 vLLM burst experiment, what mean burst miss rates and P99 latencies do no scaling, reactive handoff, and advance-notice handoff produce?",
+      "answer": "No scaling gives 65.4% burst misses with 2.94 s P99, reactive handoff gives 44.0% with 3.31 s P99, and advance-notice handoff gives zero misses with 1.38 s P99 — reactive capacity arrives 34.7 s after burst onset while advance-notice capacity is ready 56.3 s before it, at the cost of mean background progress dropping from 579.0 to 32.0 steps.",
+      "evidence": [
+        "s0245",
+        "s0246",
+        "s0248"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q09",
+      "category": "limits",
+      "question": "Beyond faster recovery, what does LearnSched pay for parking an SGLang serving process in a warm (resident) state?",
+      "answer": "Extra memory residency: host PSS rises from about 4.77 to 11.16 GiB, and about 3.7 GiB stays occupied on the GPU instead of being freed for other work.",
+      "evidence": [
+        "s0065",
+        "s0066",
+        "s0256",
+        "s0508"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q10",
+      "category": "limits",
+      "question": "Under what recovery condition does LearnSched's rollout scheduling add no value over the simpler Costed Window policy?",
+      "answer": "When recovery is warm/cheap — in the finite-model evaluation all 960 warm-recovery scenarios tie Costed Window, so waiting never helps.",
+      "evidence": [
+        "s0008",
+        "s0207",
+        "s0310"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q11",
+      "category": "limits",
+      "question": "Why do the sustained-demand tool experiments fail to show that LearnSched selects better investments than the Window policy?",
+      "answer": "Because the two policies made identical historical admission decisions, and 745 of their 847-token cost difference comes from service costs rather than from different investment choices.",
+      "evidence": [
+        "s0273",
+        "s0401",
+        "s0402"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q12",
+      "category": "limits",
+      "question": "What did the future-arrival-aware policy (Cal.*) achieve under sparse demand, and what does that imply for LearnSched?",
+      "answer": "It matched LearnSched's 5/8 timely-correct answers using 2964 tokens instead of 4624, so equal quality at strictly lower cost makes Cal.* preferable at every common value W, and it shows remaining value in future demand information that LearnSched lacks.",
+      "evidence": [
+        "s0280",
+        "s0397",
+        "s0405",
+        "s0406",
+        "s0407"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q13",
+      "category": "limits",
+      "question": "How does the choice of cost metric change the break-even number of uses needed to repay capability construction?",
+      "answer": "Break-even is 2 and 3 uses under token pricing but 5 and 80 under GPU pricing, because construction and the service calls it replaces have different per-token device costs and the ranking can reverse.",
+      "evidence": [
+        "s0068",
+        "s0069",
+        "s0070",
+        "s0302"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q14",
+      "category": "limits",
+      "question": "What do the burst scaling results say about whether advance-notice handoff dominates the alternatives on the mean frontier?",
+      "answer": "It does not: reactive scaling beats no scaling only for value weight w ≥ 0.173 and advance-notice scaling only for w ≤ 0.089, so advance notice is never selected on the mean frontier — it trades a large drop in background progress for zero bad requests.",
+      "evidence": [
+        "s0245",
+        "s0248",
+        "s0249"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q15",
+      "category": "limits",
+      "question": "Why does counting every post-publication request as reuse overestimate a capability's amortization?",
+      "answer": "Because readiness is not use: LearnSched saw only 50.9% (vLLM) and 42.7% (SGLang) of ready opportunities actually used, so use probability and per-use value need separate estimates.",
+      "evidence": [
+        "s0286",
+        "s0287",
+        "s0288",
+        "s0289",
+        "s0290"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q16",
+      "category": "limits",
+      "question": "What about capability investment does this evaluation deliberately leave unevaluated?",
+      "answer": "Capability maintenance and long-term value: version updates, failure detection, and revalidation as task requirements or tool interfaces change, which can make short-term cost savings fail to translate into long-term net value.",
+      "evidence": [
+        "s0313",
+        "s0318",
+        "s0319",
+        "s0320"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q17",
+      "category": "prior_work",
+      "question": "On what basis does Jalapeño decide whether a program should be recompiled?",
+      "answer": "It selects recompilation based on the expected future execution benefits of compiling.",
+      "evidence": [
+        "s0333"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q18",
+      "category": "prior_work",
+      "question": "Beyond expected future execution benefits, what does LearnSched fold into the remaining value of an investment in a capability?",
+      "answer": "It adds qualification of the artifact, its actual use by later requests, and the service-recovery path back to serving.",
+      "evidence": [
+        "s0334"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q19",
+      "category": "prior_work",
+      "question": "On what kind of timing does MetaClaw base its decision that an agent should learn?",
+      "answer": "It learns during periods of inactivity and during calendar windows, rather than from an investment value computed over runtime state.",
+      "evidence": [
+        "s0336"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q20",
+      "category": "prior_work",
+      "question": "How does LearnSched's scope differ from the cost-aware evolution control plane proposed by Yan et al., which instantiates online weight updates through AReaL2.0?",
+      "answer": "LearnSched targets discrete capabilities and concentrates on break-even value, durable progress, and capacity-return timing, comparing plans under identical information and execution mechanisms rather than providing a general multi-action control plane.",
+      "evidence": [
+        "s0337",
+        "s0338"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q21",
+      "category": "prior_work",
+      "question": "What do the GPU cluster schedulers Gandiva, Tiresias, and AntMan optimize that sets them apart from LearnSched?",
+      "answer": "They optimize training-job concerns — time-slicing and migrating training jobs, job completion time, and dynamically sharing spare GPUs — rather than the net investment value of a reusable capability.",
+      "evidence": [
+        "s0338",
+        "s0339"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q22",
+      "category": "prior_work",
+      "question": "What role do Salus and REEF play in LearnSched's problem formulation?",
+      "answer": "They supply runtime mechanisms — fast job switching with memory sharing and microsecond-scale preemption — that inform the cost of lending and returning GPU capacity.",
+      "evidence": [
+        "s0340"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q23",
+      "category": "prior_work",
+      "question": "How does Clockwork's route to meeting inference latency targets differ from that of Orca, Sarathi-Serve, and DistServe?",
+      "answer": "Clockwork relies on predictable execution to hit latency targets, whereas Orca, Sarathi-Serve, and DistServe improve LLM serving by iteration-granularity scheduling, chunked prefills, and prefill/decoding disaggregation.",
+      "evidence": [
+        "s0341",
+        "s0342"
+      ],
+      "reviewed": false
+    },
+    {
+      "id": "q24",
+      "category": "prior_work",
+      "question": "Why does LearnSched evaluate against a fully costed reference policy instead of against a policy that ignores switching costs?",
+      "answer": "Because it makes the added value of the scheduling logic itself measurable: gains from better cost accounting are separated from gains from choosing different actions, so only the incremental scheduling benefit is claimed.",
+      "evidence": [
+        "s0036",
+        "s0044"
+      ],
+      "reviewed": false
+    }
+  ]
+}

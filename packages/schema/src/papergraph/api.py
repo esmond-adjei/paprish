@@ -6,9 +6,10 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from papergraph.base import BBox, Strict
+from papergraph.kinds import PaperKind, guess
 
 
 class PaperStatus(StrEnum):
@@ -36,6 +37,7 @@ class PaperRecord(Strict):
     arxiv_id: str | None = None
     doi: str | None = None
     abstract: str | None = None
+    kind: PaperKind = Field(default="document", description="Zotero's item type when imported, else guessed")
     source: Literal["upload", "arxiv", "sample", "zotero"]
     tags: list[str] = Field(default_factory=list)
     collections: list[str] = Field(default_factory=list, description="Zotero collections, as 'Parent / Child'")
@@ -49,6 +51,13 @@ class PaperRecord(Strict):
     progress: JobEvent | None = None
     created_at: datetime
     updated_at: datetime
+
+    @model_validator(mode="before")
+    @classmethod
+    def _guess_kind(cls, data: object) -> object:
+        if isinstance(data, dict) and not data.get("kind"):
+            return {**data, "kind": guess(data.get("venue"), data.get("arxiv_id"))}
+        return data
 
 
 class PaperCreated(Strict):

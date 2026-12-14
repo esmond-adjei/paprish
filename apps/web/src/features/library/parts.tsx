@@ -1,10 +1,10 @@
 "use client";
 
-import { FileText } from "lucide-react";
 import { Badge, type Tone } from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Loading";
 import { isBusy } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
+import { kindOf } from "./kinds";
 
 /** Still being fetched or parsed, so its title and authors may change. */
 export const isReading = (p: PaperRecord) => isBusy(p) && !p.has_document;
@@ -45,8 +45,12 @@ export function Pick({
   onChange: () => void;
 }) {
   const show = selecting ? "" : "opacity-0 group-hover/pick:opacity-100 focus-visible:opacity-100";
+  const kind = kindOf(paper);
   return (
-    <label className="group/pick relative inline-flex size-control-sm shrink-0 cursor-pointer items-center justify-center">
+    <label
+      title={kind.label}
+      className="group/pick relative inline-flex size-control-sm shrink-0 cursor-pointer items-center justify-center"
+    >
       <input
         type="checkbox"
         aria-label={`Choose ${paper.title}`}
@@ -60,7 +64,7 @@ export function Pick({
           {isReading(paper) ? (
             <Spinner />
           ) : (
-            <FileText className="size-4" strokeWidth={1.75} aria-hidden />
+            <kind.icon className="size-4" strokeWidth={1.75} aria-hidden />
           )}
         </span>
       )}

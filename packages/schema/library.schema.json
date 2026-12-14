@@ -1459,6 +1459,24 @@
           "default": null,
           "title": "Abstract"
         },
+        "kind": {
+          "default": "document",
+          "description": "Zotero's item type when imported, else guessed",
+          "enum": [
+            "journal-article",
+            "conference-paper",
+            "preprint",
+            "thesis",
+            "book",
+            "book-section",
+            "report",
+            "manuscript",
+            "web-page",
+            "document"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
         "source": {
           "enum": [
             "upload",

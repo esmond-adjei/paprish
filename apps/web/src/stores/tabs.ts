@@ -1,8 +1,10 @@
 import { create } from "zustand";
+import type { PaperRecord } from "@/types/library";
 
 export interface PaperTab {
   id: string;
   title: string;
+  kind?: PaperRecord["kind"];
 }
 
 const KEY = "paprish.tabs";

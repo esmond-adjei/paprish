@@ -56,6 +56,7 @@ class ZoteroItem:
     doi: str | None = None
     abstract: str | None = None
     arxiv_id: str | None = None
+    item_type: str | None = None
     tags: list[str] = field(default_factory=list)
     collections: list[str] = field(default_factory=list)
     pdf: Path | None = None
@@ -173,7 +174,7 @@ def read_library(data_dir: Path) -> tuple[list[ZoteroCollection], list[ZoteroIte
         field_names = {r["fieldID"]: r["fieldName"] for r in conn.execute("select * from fields")}
         items: dict[int, ZoteroItem] = {}
         rows = conn.execute(
-            """select i.itemID, i.key from items i join itemTypes t using (itemTypeID)
+            """select i.itemID, i.key, t.typeName from items i join itemTypes t using (itemTypeID)
                where i.libraryID = 1 and t.typeName not in ('attachment', 'note', 'annotation')
                and i.itemID not in (select itemID from deletedItems)
                order by i.dateAdded"""
@@ -205,6 +206,7 @@ def read_library(data_dir: Path) -> tuple[list[ZoteroCollection], list[ZoteroIte
                 doi=fields.get("DOI") or None,
                 abstract=" ".join((fields.get("abstractNote") or "").split()) or None,
                 arxiv_id=_arxiv(fields),
+                item_type=row["typeName"],
                 tags=[
                     t["name"]
                     for t in conn.execute(

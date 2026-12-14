@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Library, Settings } from "lucide-react";
+import { Library, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { ThemeButton } from "@/components/ThemeButton";
 import { IconButton } from "@/components/ui/IconButton";
 import { Notices } from "@/components/ui/Notices";
 import { TabBar, type TabItem } from "@/components/ui/TabBar";
+import { kindOf } from "@/features/library/kinds";
 import { LibraryPage } from "@/features/library/LibraryPage";
 import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
@@ -61,7 +62,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   const tabs: TabItem[] = [
     { id: LIBRARY, label: "Library", icon: Library },
-    ...papers.map((p) => ({ id: `/p/${p.id}`, label: p.title, icon: FileText, closable: true })),
+    ...papers.map((p) => ({
+      id: `/p/${p.id}`,
+      label: p.title,
+      icon: kindOf(p).icon,
+      closable: true,
+    })),
     ...(path === SETTINGS
       ? [{ id: SETTINGS, label: "Settings", icon: Settings, closable: true }]
       : []),

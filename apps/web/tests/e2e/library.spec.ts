@@ -553,3 +553,14 @@ test("a paper opens where it was left, and the library shows how far it was read
   await page.goto("/");
   await expect(page.getByRole("progressbar", { name: "Read to the end" })).toBeVisible();
 });
+
+test("each paper's icon says what kind of work it is", async ({ page }) => {
+  await fakeApi(page, [
+    paper({ kind: "conference-paper" }),
+    paper({ id: "p2", title: "Draft", kind: "preprint" }),
+    paper({ id: "p3", title: "Long work", kind: "thesis" }),
+  ]);
+  await page.goto("/");
+  for (const label of ["Conference paper", "Preprint", "Thesis"])
+    await expect(page.getByTitle(label, { exact: true })).toBeVisible();
+});

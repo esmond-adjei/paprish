@@ -14,6 +14,7 @@ from papergraph import (
     ZoteroImport,
     ZoteroImportResult,
     ZoteroStatus,
+    kinds,
 )
 from paprish_api.config import get_settings
 from paprish_api.papers.library import Library
@@ -107,6 +108,12 @@ def as_folder(raw: str) -> Path:
     return path
 
 
+async def _fill_kinds(library: Library, items: list[z.ZoteroItem]) -> None:
+    found = {i.key: kind for i in items if (kind := kinds.from_zotero(i.item_type))}
+    if found:
+        await library.stores.papers.fill_kinds(found)
+
+
 async def zotero_status(library: Library, zotero_dir: Path) -> ZoteroStatus:
     default = str(default_folder())
     try:
@@ -114,6 +121,7 @@ async def zotero_status(library: Library, zotero_dir: Path) -> ZoteroStatus:
     except z.ZoteroError as exc:
         return ZoteroStatus(found=False, path=str(zotero_dir), default_path=default, error=str(exc))
     known = await library.stores.papers.zotero_keys()
+    await _fill_kinds(library, [i for i in items if i.key in known])
     with_pdf = [i for i in items if i.pdf]
     return ZoteroStatus(
         found=True,
@@ -137,6 +145,7 @@ async def import_items(library: Library, zotero_dir: Path, request: ZoteroImport
         if item.pdf is None:
             continue
         if item.key in known:
+            await _fill_kinds(library, [item])
             skipped += 1
             continue
         try:
@@ -163,6 +172,7 @@ async def import_items(library: Library, zotero_dir: Path, request: ZoteroImport
             zotero_key=item.key,
             tags=item.tags,
             collections=item.collections,
+            kind=kinds.from_zotero(item.item_type),
         )
         library.stores.papers.write_pdf(paper.id, data)
         if request.annotations:

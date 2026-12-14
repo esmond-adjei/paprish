@@ -61,6 +61,20 @@ export interface PaperRecord {
   arxiv_id?: string | null;
   doi?: string | null;
   abstract?: string | null;
+  /**
+   * Zotero's item type when imported, else guessed
+   */
+  kind?:
+    | "journal-article"
+    | "conference-paper"
+    | "preprint"
+    | "thesis"
+    | "book"
+    | "book-section"
+    | "report"
+    | "manuscript"
+    | "web-page"
+    | "document";
   source: "upload" | "arxiv" | "sample" | "zotero";
   tags?: string[];
   /**

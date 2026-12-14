@@ -2,6 +2,7 @@
 
 import re
 import shutil
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +58,7 @@ class PaperStore:
             arxiv_id=row["arxiv_id"],
             doi=row["doi"],
             abstract=row["abstract"],
+            kind=row["kind"],
             source=row["source"],
             tags=row["tags"],
             collections=row["collections"],
@@ -87,11 +89,12 @@ class PaperStore:
         zotero_key: str | None = None,
         tags: list[str] | None = None,
         collections: list[str] | None = None,
+        kind: str | None = None,
     ) -> PaperRecord:
         row = await self.pool.fetchrow(
             """insert into papers (id, title, authors, year, venue, arxiv_id, sha256, source, status,
-                                   zotero_key, tags, collections, doi, abstract)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id""",
+                                   zotero_key, tags, collections, doi, abstract, kind)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id""",
             paper_id or new_id(),
             title,
             authors or [],
@@ -106,9 +109,16 @@ class PaperStore:
             collections or [],
             doi,
             abstract,
+            kind,
         )
         assert row is not None
         return await self.require(row["id"])
+
+    async def fill_kinds(self, kinds: Mapping[str, str]) -> None:
+        """Gives papers imported before kinds were kept, by Zotero key, the type Zotero has for them."""
+        await self.pool.executemany(
+            "update papers set kind = $2 where zotero_key = $1 and kind is null", list(kinds.items())
+        )
 
     async def zotero_keys(self) -> set[str]:
         rows = await self.pool.fetch("select zotero_key from papers where zotero_key is not null")

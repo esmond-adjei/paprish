@@ -110,7 +110,11 @@ export function PaperPage({ id }: { id: string }) {
 
   useEffect(() => {
     const known = useTabs.getState().papers.find((t) => t.id === id);
-    useTabs.getState().open({ id, title: paper?.title ?? known?.title ?? "Opening the paper" });
+    useTabs.getState().open({
+      id,
+      title: paper?.title ?? known?.title ?? "Opening the paper",
+      kind: paper?.kind ?? known?.kind,
+    });
   }, [paper, id]);
 
   useEffect(() => {

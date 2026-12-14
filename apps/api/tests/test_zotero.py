@@ -42,7 +42,12 @@ def test_zotero_import_brings_papers_highlights_and_skips_repeats(
     result = client.post("/zotero/import", json={"collections": [reading]}).json()
     assert result == {"added": 1, "skipped": 0, "without_pdf": 1, "annotations": 1, "failed": []}
     paper = next(p for p in client.get("/papers").json() if p["source"] == "zotero")
-    assert (paper["title"], paper["tags"], paper["collections"]) == ("From Zotero", ["compilers"], ["Reading"])
+    assert (paper["title"], paper["tags"], paper["collections"], paper["kind"]) == (
+        "From Zotero",
+        ["compilers"],
+        ["Reading"],
+        "journal-article",
+    )
     done = finish(client, paper["id"])
     assert (done["status"], done["graph_version"]) == ("ready", None)
 

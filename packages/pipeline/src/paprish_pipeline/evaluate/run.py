@@ -140,13 +140,29 @@ async def grade(selector: ModelSelector, questions: list[Question], answers: dic
 
 
 async def evaluate_paper(
-    doc: DocModel, graph: PaperGraph, qset: QuestionSet, selector: ModelSelector, graph_model: str | None
+    doc: DocModel,
+    graph: PaperGraph,
+    qset: QuestionSet,
+    selector: ModelSelector,
+    graph_model: str | None,
+    text_known: dict[str, Graded] | None = None,
 ) -> PaperResult:
+    """`text_known` holds earlier full-text grades; reused when every question is unchanged, as the text is."""
     qs = qset.questions
-    from_graph, from_text = await asyncio.gather(
-        answer(selector, render_outline(graph), qs), answer(selector, render_document(doc), qs)
-    )
-    graph_scores, text_scores = await asyncio.gather(grade(selector, qs, from_graph), grade(selector, qs, from_text))
+    known = text_known or {}
+    reuse = all(q.id in known and known[q.id].question == q.question and known[q.id].reference == q.answer for q in qs)
+    if reuse:
+        from_graph = await answer(selector, render_outline(graph), qs)
+        graph_scores = await grade(selector, qs, from_graph)
+        from_text = {q.id: known[q.id].text_answer for q in qs}
+        text_scores = {q.id: known[q.id].text_score for q in qs}
+    else:
+        from_graph, from_text = await asyncio.gather(
+            answer(selector, render_outline(graph), qs), answer(selector, render_document(doc), qs)
+        )
+        graph_scores, text_scores = await asyncio.gather(
+            grade(selector, qs, from_graph), grade(selector, qs, from_text)
+        )
     items = [
         Graded(
             id=q.id,

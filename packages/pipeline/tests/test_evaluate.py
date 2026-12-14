@@ -4,7 +4,7 @@ from typing import Any
 from papergraph import PaperGraph, PaperMeta
 from paprish_llm import StructuredRequest
 from paprish_pipeline.evaluate import evaluate_paper, generate_questions, glance_words, render_outline, verified_share
-from paprish_pipeline.evaluate.models import Question, QuestionSet
+from paprish_pipeline.evaluate.models import Graded, Question, QuestionSet
 from paprish_pipeline.extract.run import extract_graph
 from paprish_pipeline.extract.spans import sentence_id
 from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
@@ -147,3 +147,37 @@ async def test_coverage_is_not_a_number_when_the_full_text_scored_nothing() -> N
     selector = FakeSelector({"AnswersOut": {"answers": []}, "GradesOut": {"grades": []}})
     result = await evaluate_paper(small_doc(), graph, qset, selector, "fake")
     assert (result.text_accuracy, result.graph_accuracy, result.coverage) == (0, 0, None)
+
+
+async def test_full_text_grades_are_reused_only_while_every_question_is_unchanged() -> None:
+    graph = await _graph()
+    qs = [Question(id="q01", category="numbers", question="How fast?", answer="2.5 s")]
+    qset = QuestionSet(
+        paper_id="p", title="Small Paper", model="fake", created_at=datetime(2026, 12, 12, tzinfo=UTC), questions=qs
+    )
+    earlier = Graded(
+        id="q01",
+        category="numbers",
+        question="How fast?",
+        reference="2.5 s",
+        graph_answer="Not stated",
+        graph_score=0,
+        text_answer="2.5 seconds",
+        text_score=1,
+    )
+    asked: list[bool] = []
+
+    def answers(request: StructuredRequest[Any]) -> dict[str, Any]:
+        asked.append(request.document is not None and request.document.startswith("TITLE: Small Paper\n\n-"))
+        return {"answers": [{"id": "q01", "answer": "2.5 s"}]}
+
+    grades = {"grades": [{"id": "q01", "score": 1, "reason": "ok"}]}
+    selector = FakeSelector({"AnswersOut": answers, "GradesOut": grades})
+    result = await evaluate_paper(small_doc(), graph, qset, selector, "fake", {"q01": earlier})
+    assert asked == [True]
+    assert (result.items[0].text_answer, result.coverage) == ("2.5 seconds", 1.0)
+
+    edited = earlier.model_copy(update={"reference": "3 s"})
+    asked.clear()
+    await evaluate_paper(small_doc(), graph, qset, selector, "fake", {"q01": edited})
+    assert sorted(asked) == [False, True]

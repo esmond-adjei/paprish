@@ -20,6 +20,8 @@ SPEC section 8 asks for a number behind the product's claim that a map gives mos
 
 Each report is compared with the one before it, paper by paper, on papers whose question set is unchanged. A fall in coverage or verified share of more than 0.02 is named at the top. SPEC section 8 says such a change does not merge; with no CI in a local-first project (decision 005), the report is where that rule is checked.
 
+`make eval ARGS=--fresh` tries a pipeline change before it reaches the library. It builds each map with the working code, scores it, and saves nothing, so the maps in the app stay as they were. It compares the result with the last report on the saved maps. Full-text answers come from that report when the same model wrote them and a paper's questions are unchanged, so only the map side is asked again. Its reports end in `-fresh` and never become the baseline.
+
 ## Choices
 
 - **One model for questions, answers and grades:** the one chosen in Settings, through an `eval` stage, so the evaluation costs nothing on a local model. A stronger judge can be set for the `eval` stage alone if grades look unreliable.

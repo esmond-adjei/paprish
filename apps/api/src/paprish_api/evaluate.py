@@ -1,5 +1,7 @@
 """`make eval`: coverage, faithfulness and glance budget for every map in the library, written to eval/reports.
 
+`make eval ARGS=--fresh`: build each map with the working pipeline instead, unsaved, to try a pipeline change.
+
 `make eval-review`: walk the saved questions a person has not checked yet, to build the golden set."""
 
 import argparse
@@ -9,17 +11,22 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from papergraph import PaperGraph
+from papergraph import DocModel, PaperGraph, PaperMeta, PaperRecord
 from paprish_api import db
 from paprish_api.config import get_settings
 from paprish_api.papers.library import MODEL_SETTING
 from paprish_api.stores import Stores
 from paprish_llm import ModelSelector, Stage
 from paprish_pipeline.evaluate import PaperResult, QuestionSet, evaluate_paper, generate_questions
-from paprish_pipeline.evaluate.models import CATEGORIES, Question
+from paprish_pipeline.evaluate.models import CATEGORIES, Graded, Question
+from paprish_pipeline.extract.run import extract_graph
+from paprish_pipeline.rules.nli import MODEL_FOLDER as NLI_FOLDER
+from paprish_pipeline.rules.nli import load as load_entailment
+from paprish_pipeline.rules.verify import Entail
 
 ROOT = Path("eval")
 HAND_BUILT = "hand-built"
+FRESH = "-fresh"
 # Smaller moves are noise between runs of the same model.
 DROP = 0.02
 
@@ -65,6 +72,7 @@ def report_markdown(
     started: datetime,
     previous: tuple[str, list[PaperResult]] | None = None,
     skipped: list[str] | None = None,
+    fresh: bool = False,
 ) -> str:
     built = [r for r in results if r.graph_model != HAND_BUILT]
     pooled = _pooled(results)
@@ -75,6 +83,15 @@ def report_markdown(
         f"# Evaluation, {started:%d %B %Y %H:%M} UTC",
         "",
         f"Questions, answers and grades by `{judge}`. Coverage is map-only accuracy over full-text accuracy.",
+        *(
+            [
+                "",
+                "Maps built fresh by the working pipeline for this run and not saved. Full-text answers are"
+                " reused from the last report where a paper's questions are unchanged.",
+            ]
+            if fresh
+            else []
+        ),
         "",
         f"**Pipeline maps: coverage {pooled or 0:.2f}** over {len(built)} papers"
         f" (target 0.90). Hand-built maps are listed but not counted.",
@@ -122,16 +139,25 @@ def report_markdown(
     return "\n".join(lines).rstrip() + "\n"
 
 
-def last_report(before: str) -> tuple[str, list[PaperResult]] | None:
-    """The newest report written before `before`, a report file stem."""
-    stems = sorted(p for p in (ROOT / "reports").glob("*.json") if p.stem < before)
-    if not stems:
-        return None
-    data = json.loads(stems[-1].read_text())
-    return stems[-1].stem, [PaperResult.model_validate(r) for r in data["papers"]]
+def last_report(before: str, judge: str | None = None) -> tuple[str, list[PaperResult]] | None:
+    """The newest report on the saved maps written before `before`, a report file stem; by `judge` when given."""
+    for path in sorted((ROOT / "reports").glob("*.json"), reverse=True):
+        if path.stem >= before or path.stem.endswith(FRESH):
+            continue
+        data = json.loads(path.read_text())
+        if judge is None or data.get("judge") == judge:
+            return path.stem, [PaperResult.model_validate(r) for r in data["papers"]]
+    return None
 
 
-async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> Path:
+def full_text_grades(previous: tuple[str, list[PaperResult]] | None, qset: QuestionSet) -> dict[str, Graded]:
+    for r in previous[1] if previous else []:
+        if r.paper_id == qset.paper_id and r.questions_from == qset.created_at:
+            return {i.id: i for i in r.items}
+    return {}
+
+
+async def main(paper_ids: list[str], new_questions: bool, per_category: int, fresh: bool = False) -> Path:
     settings = get_settings()
     pool = await db.connect(settings.database_url)
     stores = Stores.open(pool, settings.data_dir)
@@ -142,6 +168,10 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> 
     started = datetime.now(UTC)
     (ROOT / "questions").mkdir(parents=True, exist_ok=True)
     (ROOT / "reports").mkdir(parents=True, exist_ok=True)
+    stem = ROOT / "reports" / f"{started:%Y-%m-%d-%H%M}{FRESH if fresh else ''}"
+    previous = last_report(stem.name)
+    text_from = last_report(stem.name, judge) if fresh else None
+    entail = await asyncio.to_thread(load_entailment, settings.data_dir / "models" / NLI_FOLDER) if fresh else None
     try:
         papers = [p for p in await stores.papers.search() if p.graph_version and p.has_document]
         if paper_ids:
@@ -155,6 +185,7 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> 
                 continue
             graph = PaperGraph.model_validate(raw)
             versions = await stores.maps.versions(p.id)
+            graph_model = versions[0].model if versions else None
             path = ROOT / "questions" / f"{p.id}.json"
             try:
                 if path.exists() and not new_questions:
@@ -163,8 +194,14 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> 
                     print(f"{p.title}: writing questions", flush=True)
                     qset = await generate_questions(doc, p.id, selector, per_category)
                     path.write_text(qset.model_dump_json(indent=2) + "\n")
+                known: dict[str, Graded] = {}
+                if fresh and graph_model != HAND_BUILT:
+                    print(f"{p.title}: building a fresh map", flush=True)
+                    graph = await fresh_map(p, doc, selector, entail)
+                    graph_model = f"{graph.provenance.model} (fresh)"
+                    known = full_text_grades(text_from, qset)
                 print(f"{p.title}: {len(qset.questions)} questions, answering and grading", flush=True)
-                result = await evaluate_paper(doc, graph, qset, selector, versions[0].model if versions else None)
+                result = await evaluate_paper(doc, graph, qset, selector, graph_model, known)
             # One paper the model cannot handle must not cost the others their results.
             except Exception as e:
                 print(f"{p.title}: skipped, {e}", flush=True)
@@ -175,8 +212,6 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> 
     finally:
         await pool.close()
 
-    stem = ROOT / "reports" / f"{started:%Y-%m-%d-%H%M}"
-    previous = last_report(stem.name)
     stem.with_suffix(".json").write_text(
         json.dumps(
             {"started": started.isoformat(), "judge": judge, "papers": [r.model_dump(mode="json") for r in results]},
@@ -184,8 +219,25 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int) -> 
         )
         + "\n"
     )
-    stem.with_suffix(".md").write_text(report_markdown(results, judge, started, previous, skipped))
+    stem.with_suffix(".md").write_text(report_markdown(results, judge, started, previous, skipped, fresh))
     return stem.with_suffix(".md")
+
+
+async def fresh_map(paper: PaperRecord, doc: DocModel, selector: ModelSelector, entail: Entail | None) -> PaperGraph:
+    meta = PaperMeta(
+        id=paper.id,
+        title=paper.title,
+        authors=paper.authors,
+        year=paper.year,
+        venue=paper.venue,
+        arxiv_id=paper.arxiv_id,
+        page_count=len(doc.pages),
+    )
+
+    async def quiet(stage: str, percent: float, message: str) -> None:
+        pass
+
+    return await extract_graph(doc, meta, selector, quiet, entail)
 
 
 def review_question(q: Question, quotes: list[str], ask: Callable[[str], str] = input) -> Question | None:
@@ -242,11 +294,12 @@ def cli() -> None:
     parser.add_argument("--new-questions", action="store_true", help="write fresh questions over the saved ones")
     parser.add_argument("--per-category", type=int, default=8)
     parser.add_argument("--review", action="store_true", help="review saved questions instead of running")
+    parser.add_argument("--fresh", action="store_true", help="score maps built now by the working pipeline, unsaved")
     args = parser.parse_args()
     if args.review:
         asyncio.run(review(args.papers))
     else:
-        print(asyncio.run(main(args.papers, args.new_questions, args.per_category)))
+        print(asyncio.run(main(args.papers, args.new_questions, args.per_category, args.fresh)))
 
 
 if __name__ == "__main__":

@@ -1,8 +1,13 @@
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
-from paprish_api.evaluate import drops, report_markdown, review_question
+import pytest
+
+from paprish_api import evaluate
+from paprish_api.evaluate import drops, full_text_grades, last_report, report_markdown, review_question
 from paprish_pipeline.evaluate import PaperResult
-from paprish_pipeline.evaluate.models import Graded, Question
+from paprish_pipeline.evaluate.models import Graded, Question, QuestionSet
 
 STARTED = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
 
@@ -79,3 +84,32 @@ def test_reviewing_keeps_edits_or_drops_a_question() -> None:
     skipped = review_question(q, [], lambda _: "s")
     assert skipped is not None
     assert not skipped.reviewed
+
+
+def test_a_fresh_run_compares_with_saved_maps_and_reuses_the_same_judges_full_text_grades(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(evaluate, "ROOT", tmp_path)
+    (tmp_path / "reports").mkdir()
+
+    def write(stem: str, judge: str) -> None:
+        papers = [_result("a", 0.8).model_dump(mode="json")]
+        (tmp_path / "reports" / f"{stem}.json").write_text(json.dumps({"judge": judge, "papers": papers}))
+
+    write("2026-12-12-0900", "local:m")
+    write("2026-12-12-1000", "local:other")
+    write("2026-12-12-1100-fresh", "local:m")
+    newest = last_report("2026-12-12-1200")
+    same_judge = last_report("2026-12-12-1200", "local:m")
+    assert newest is not None
+    assert same_judge is not None
+    assert (newest[0], same_judge[0]) == ("2026-12-12-1000", "2026-12-12-0900")
+
+    question = Question(id="q01", category="numbers", question="How fast?", answer="2.5 s.")
+    qset = QuestionSet(paper_id="a", title="Paper a", model="local:m", created_at=STARTED, questions=[question])
+    assert full_text_grades(same_judge, qset)["q01"].text_answer == "2.5 s"
+    rewritten = qset.model_copy(update={"created_at": datetime(2026, 12, 13, tzinfo=UTC)})
+    assert full_text_grades(same_judge, rewritten) == {}
+
+    md = report_markdown([_result("a", 0.9)], "local:m", STARTED, fresh=True)
+    assert "built fresh by the working pipeline" in md

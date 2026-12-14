@@ -46,6 +46,11 @@ def _pooled(results: list[PaperResult]) -> float | None:
     return g / t if t else None
 
 
+def _noise(questions: float, text_accuracy: float) -> float:
+    """Smallest fall worth naming: one question graded differently moves coverage by about this much."""
+    return max(DROP, 1 / max(1.0, questions * text_accuracy))
+
+
 def drops(results: list[PaperResult], previous: list[PaperResult]) -> list[str]:
     """What fell since the last report, on the same questions: by SPEC section 8, such a change does not merge."""
     was = {r.paper_id: r for r in previous}
@@ -56,10 +61,15 @@ def drops(results: list[PaperResult], previous: list[PaperResult]) -> list[str]:
     ]
     out: list[str] = []
     now, before = _pooled([r for r, _ in pairs]), _pooled([p for _, p in pairs])
-    if now is not None and before is not None and now < before - DROP:
+    answered = sum(r.questions * r.text_accuracy for r, _ in pairs)
+    if now is not None and before is not None and now < before - _noise(answered, 1):
         out.append(f"Pipeline coverage fell from {before:.2f} to {now:.2f}.")
     for r, p in pairs:
-        if r.coverage is not None and p.coverage is not None and r.coverage < p.coverage - DROP:
+        if (
+            r.coverage is not None
+            and p.coverage is not None
+            and r.coverage < p.coverage - _noise(r.questions, r.text_accuracy)
+        ):
             out.append(f"{r.title}: coverage fell from {p.coverage:.2f} to {r.coverage:.2f}.")
         if r.verified_share < p.verified_share - DROP:
             out.append(f"{r.title}: verified fell from {_pct(p.verified_share)} to {_pct(r.verified_share)}.")

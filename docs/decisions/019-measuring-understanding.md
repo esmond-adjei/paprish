@@ -18,7 +18,7 @@ SPEC section 8 asks for a number behind the product's claim that a map gives mos
 
 ## Comparing runs
 
-Each report is compared with the one before it, paper by paper, on papers whose question set is unchanged. A fall in coverage or verified share of more than 0.02 is named at the top. SPEC section 8 says such a change does not merge; with no CI in a local-first project (decision 005), the report is where that rule is checked.
+Each report is compared with the one before it, paper by paper, on papers whose question set is unchanged. A fall in coverage or verified share of more than 0.02 is named at the top. For coverage the bar is never below one question's worth, about 1 / (questions answered from the full text): the local judge changes one or two grades in 24 between runs of an unchanged map, which moves a small paper by 0.05. SPEC section 8 says such a change does not merge; with no CI in a local-first project (decision 005), the report is where that rule is checked.
 
 `make eval ARGS=--fresh` tries a pipeline change before it reaches the library. It builds each map with the working code, scores it, and saves nothing, so the maps in the app stay as they were. It compares the result with the last report on the saved maps. Full-text answers come from that report when the same model wrote them and a paper's questions are unchanged, so only the map side is asked again. Its reports end in `-fresh` and never become the baseline.
 

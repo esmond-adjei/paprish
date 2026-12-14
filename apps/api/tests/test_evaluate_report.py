@@ -52,16 +52,18 @@ def test_a_kind_a_paper_has_no_questions_of_reads_n_a_not_zero() -> None:
 
 def test_falls_since_the_last_report_are_named() -> None:
     before = [_result("a", 0.9, verified=0.95), _result("b", 0.8)]
-    now = [_result("a", 0.8, verified=0.9), _result("b", 0.81)]
+    now = [_result("a", 0.7, verified=0.9), _result("b", 0.81)]
     fell = drops(now, before)
     assert fell == [
-        "Pipeline coverage fell from 0.85 to 0.81.",
-        "Paper a: coverage fell from 0.90 to 0.80.",
+        "Pipeline coverage fell from 0.85 to 0.76.",
+        "Paper a: coverage fell from 0.90 to 0.70.",
         "Paper a: verified fell from 95% to 90%.",
     ]
     md = report_markdown(now, "local:m", STARTED, ("2026-12-11-0900", before))
     assert "Against the last report (2026-12-11-0900)" in md
-    assert "- **Paper a: coverage fell from 0.90 to 0.80.**" in md
+    assert "- **Paper a: coverage fell from 0.90 to 0.70.**" in md
+    # On 10 questions one grade is worth about 0.11, so a 0.05 move is noise.
+    assert drops([_result("b", 0.75)], [_result("b", 0.8)]) == []
     assert "nothing fell" in report_markdown(before, "local:m", STARTED, ("x", before))
     fresh = [r.model_copy(update={"questions_from": datetime(2026, 12, 13, tzinfo=UTC)}) for r in now]
     assert drops(fresh, before) == []

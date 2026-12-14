@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TabActions, useTabActive } from "@/components/TabActions";
+import { useTabActive } from "@/components/TabActions";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
@@ -266,10 +266,6 @@ export function LibraryPage() {
 
   return (
     <div className="relative flex h-full min-h-0" {...drop}>
-      <TabActions>
-        <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
-      </TabActions>
-
       <Pane label="folders" width={navWidth} onWidth={setNavWidth} min={180} max={360} edge="right">
         <div className="flex h-full min-h-0 flex-col bg-page pr-2">
           <Folders
@@ -318,6 +314,7 @@ export function LibraryPage() {
               { value: "table", label: "Table", icon: Table },
             ]}
           />
+          <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
         </div>
 
         {notice && (

@@ -48,7 +48,7 @@ export function AddPapers({
   return (
     <>
       <Button
-        variant="primary"
+        size="sm"
         icon={Plus}
         popoverTarget="add-papers"
         className="tooltip-anchor"

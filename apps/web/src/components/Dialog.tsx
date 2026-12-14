@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef } from "react";
 import { Button } from "./ui/Button";
 
 export const field =
-  "h-control w-full min-w-0 rounded-sm border border-edge bg-surface px-3 text-ui text-ink placeholder:text-muted";
+  "h-control w-full min-w-0 rounded-sm border border-edge bg-surface px-3 text-ui text-ink outline-none placeholder:text-muted focus:border-accent";
 
 export interface DialogProps {
   title: string;

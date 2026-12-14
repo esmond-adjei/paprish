@@ -4,7 +4,7 @@ import { SEARCH_KEY, useSearchKey } from "@/lib/searchKey";
 import { Kbd } from "./Kbd";
 
 const INPUT =
-  "h-control w-full min-w-0 rounded-sm border border-edge bg-surface px-3 text-ui text-ink placeholder:text-muted disabled:opacity-50";
+  "h-control w-full min-w-0 rounded-sm border border-edge bg-surface px-3 text-ui text-ink outline-none placeholder:text-muted focus:border-accent disabled:opacity-50";
 
 export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;

@@ -15,9 +15,9 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  Move,
   PanelsTopLeft,
   RotateCcw,
+  X,
 } from "lucide-react";
 import { type FunctionComponent, useCallback, useEffect, useRef, useState } from "react";
 import { createSlots, SlotsContext, useSetHeaderSlot } from "@/components/PanelHeader";
@@ -47,15 +47,10 @@ const OLD_PRESET = "paprish.layout";
 
 const theme: DockviewTheme = { name: "paprish", className: "dockview-theme-paprish", gap: 0 };
 
-// No close button inside the title: a button in a tab is a control inside a control. Panels close from the menu.
-/** The window's name, which turns into a move sign while the title row is hovered. */
+// No close button inside the title: a button in a tab is a control inside a control. It sits at the row's end.
+/** The window's name, which is also its drag handle. */
 function Title({ api }: IDockviewPanelHeaderProps) {
-  return (
-    <span className="dock-title">
-      <span className="dock-title-name">{api.title}</span>
-      <Move className="dock-title-grip" strokeWidth={1.75} aria-hidden />
-    </span>
-  );
+  return <span className="dock-title">{api.title}</span>;
 }
 
 /** The rest of a window's title row, where the panel showing in it draws its own header. */
@@ -71,6 +66,22 @@ function Slot({ activePanel }: IDockviewHeaderActionsProps) {
     [id, setHeaderSlot],
   );
   return <div ref={ref} className="@container flex h-full min-w-0 flex-1 overflow-hidden" />;
+}
+
+/** Closes the window's showing panel; round on a soft fill so it reads as the window's, not the panel's. */
+function Close({ activePanel, containerApi }: IDockviewHeaderActionsProps) {
+  if (!activePanel) return null;
+  return (
+    <div className="flex h-full items-center pr-2 pl-1">
+      <IconButton
+        icon={X}
+        size="sm"
+        label={`Close ${activePanel.title ?? "window"}`}
+        className="size-5! rounded-full! bg-hover hover:bg-pressed"
+        onClick={() => containerApi.removePanel(activePanel)}
+      />
+    </div>
+  );
 }
 
 type Edge = "left" | "right" | "top" | "bottom";
@@ -191,6 +202,7 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
         defaultRenderer="always"
         defaultTabComponent={Title}
         leftHeaderActionsComponent={Slot}
+        rightHeaderActionsComponent={Close}
         disableFloatingGroups
       />
     </SlotsContext>
@@ -202,10 +214,12 @@ export function PanelsMenu({
   api,
   present,
   available,
+  size = "md",
 }: {
   api: DockviewApi | null;
   present: ReadonlySet<PanelId>;
   available: ReadonlySet<PanelId>;
+  size?: "sm" | "md";
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -247,6 +261,7 @@ export function PanelsMenu({
       <IconButton
         icon={PanelsTopLeft}
         label="Panels"
+        size={size}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       />

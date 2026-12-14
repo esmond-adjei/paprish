@@ -152,7 +152,7 @@ export function ModelPicker() {
         style={anchor}
       >
         {status && <ProviderLogo id={logoOf(current)} name={nameOf(current)} />}
-        <span className="truncate">{shownOf(current)}</span>
+        <span className="fade-end">{shownOf(current)}</span>
         <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
       </button>
       <div
@@ -216,8 +216,10 @@ export function ModelPicker() {
                   const listed = agents[aid];
                   const models =
                     listed && typeof listed === "object" && "options" in listed ? listed : null;
-                  const shown = models?.options.filter((o) => hit(o.name, o.value, c.name)) ?? [];
-                  const ownNote = models?.current ? agentModelName(aid, models.current) : null;
+                  // An agent's "default" is a pointer to one of its models, so only the models are listed.
+                  const shown =
+                    models?.options.filter((o) => !isDefault(o) && hit(o.name, o.value, c.name)) ??
+                    [];
                   if (q && !hit(c.name) && shown.length === 0) return null;
                   return (
                     <Group
@@ -236,13 +238,6 @@ export function ModelPicker() {
                         />
                       }
                     >
-                      <Row
-                        logo={logoOf(c.ref)}
-                        label="Its own default"
-                        note={ownNote}
-                        on={current === c.ref}
-                        onPick={() => void pick(c.ref)}
-                      />
                       {listed === "loading" && (
                         <p className="flex items-center gap-2 px-3 py-1.5 text-caption text-muted">
                           <Spinner className="size-3.5" /> Asking {c.name} for its models
@@ -258,7 +253,9 @@ export function ModelPicker() {
                             key={ref}
                             logo={o.value}
                             label={withoutMaker(o.name)}
-                            on={current === ref}
+                            on={
+                              current === ref || (current === c.ref && models?.current === o.value)
+                            }
                             onPick={() => void pick(ref)}
                           />
                         );
@@ -288,6 +285,9 @@ export function ModelPicker() {
   );
 }
 
+const isDefault = (o: { name: string; value: string }) =>
+  o.value === "default" || /\bdefault\b/i.test(o.name);
+
 function Group({
   title,
   logo,
@@ -306,7 +306,10 @@ function Group({
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={title} className="mt-1 border-t border-line pt-1 first:mt-0">
+    <section
+      aria-label={title}
+      className="mt-1 border-t border-line pt-1 first:mt-0 first:border-t-0 first:pt-0"
+    >
       <div className="flex min-h-control-sm items-center pr-1">
         <button
           type="button"
@@ -320,7 +323,7 @@ function Group({
             aria-hidden
           />
           {logo && <ProviderLogo id={logo} name={title} />}
-          <span className="eyebrow min-w-0 flex-1 truncate">{title}</span>
+          <span className="eyebrow min-w-0 flex-1 fade-end">{title}</span>
           {count !== undefined && <span className="text-caption text-muted">{count}</span>}
         </button>
         {action}
@@ -352,8 +355,8 @@ function Row({
     >
       <ProviderLogo id={logo} name={label} />
       <span className="grid min-w-0 flex-1">
-        <span className="truncate">{label}</span>
-        {note && <span className="truncate text-caption text-muted">{note}</span>}
+        <span className="fade-end">{label}</span>
+        {note && <span className="fade-end text-caption text-muted">{note}</span>}
       </span>
       {on && <Check className="size-4 shrink-0 text-accent" strokeWidth={2} aria-hidden />}
     </button>

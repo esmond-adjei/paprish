@@ -3,6 +3,7 @@
 import { SEARCH_KEY, useSearchKey } from "@/lib/searchKey";
 import "pdfjs-dist/web/pdf_viewer.css";
 import {
+  ArrowUp,
   ChevronDown,
   ChevronUp,
   Highlighter,
@@ -11,7 +12,6 @@ import {
   Plus,
   ScanSearch,
   Search,
-  Square,
   SunMoon,
   Volume2,
   X,
@@ -32,6 +32,8 @@ import { SpeechControls } from "@/components/SpeechControls";
 import { IconButton } from "@/components/ui/IconButton";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
+import { Presence } from "@/components/ui/Presence";
+import { Stop } from "@/components/ui/Stop";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { api, explain } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
@@ -67,6 +69,8 @@ const UNDERLINE_KEY = "paprish.reader.terms";
 const MAIN_KEY = "paprish.reader.main";
 const SIDEBAR_KEY = "paprish.reader.sidebar";
 const MARKS_KEY = "paprish.reader.marks";
+
+// Below this width the title row keeps only page and zoom controls.
 
 export interface GoTo {
   boxes: BBox[];
@@ -145,8 +149,29 @@ export function Reader({
   const voice = useVoiceReady(SPEECH_URL);
   const aloud = `paper:${id}`;
   const listening = useVoice((s) => s.reading === aloud);
+  // The paper's brief plays its controls here too, so they sit over the PDF wherever its window is.
+  const playing = useVoice((s) => s.reading === aloud || s.reading === `brief:${id}`);
   const piece = useVoice((s) => (s.reading === aloud ? s.piece : -1));
   const heard = useRef<Sentence[]>([]);
+  const [deep, setDeep] = useState(false);
+
+  // Offer a way back up once 80% of the way through the paper, and at least a screen down.
+  useEffect(() => {
+    const el = container.current;
+    if (!el) return;
+    const check = () =>
+      setDeep(
+        el.scrollTop > el.clientHeight &&
+          el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight) >= 0.8,
+      );
+    el.addEventListener("scroll", check, { passive: true });
+    return () => el.removeEventListener("scroll", check);
+  }, []);
+  const toTop = () =>
+    container.current?.scrollTo({
+      top: 0,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   const lastSpoken = useRef<BBox[] | null>(null);
 
   useEffect(() => {
@@ -254,8 +279,8 @@ export function Reader({
 
   const placeOf = (t: Term) => doc?.sentences.find((s) => s.id === t.sentence_id)?.bboxes?.[0];
   const showTerm = (t: Term) => {
-    const place = placeOf(t);
-    if (place) view?.goTo(place.page, place.y0);
+    const boxes = doc?.sentences.find((s) => s.id === t.sentence_id)?.bboxes;
+    if (boxes?.length) view?.reveal(boxes);
   };
 
   const marks = useMemo(
@@ -290,10 +315,7 @@ export function Reader({
   }, [view, marks, visible, active, showMarks]);
 
   useEffect(() => {
-    const first = goTo?.boxes[0];
-    if (!view || !first) return;
-    view.goTo(first.page, first.y0);
-    view.focus(goTo.boxes);
+    if (view && goTo?.boxes.length) view.reveal(goTo.boxes);
   }, [view, goTo]);
 
   const listen = (from?: { page: number; y: number }) => {
@@ -488,6 +510,57 @@ export function Reader({
   const note = openNote ? notes.find((a) => a.id === openNote.id) : undefined;
   const node = topic ? index?.byId.get(topic.id) : undefined;
   const pages = view?.doc.numPages ?? paper.page_count ?? 0;
+  const tools = (
+    <>
+      {voice && doc && (
+        <IconButton
+          tooltipSide="left"
+          icon={listening ? Stop : Volume2}
+          label={listening ? "Stop reading aloud" : "Read aloud from here"}
+          pressed={listening}
+          onClick={() => (listening ? useVoice.getState().stop() : listen())}
+        />
+      )}
+      {doc && (
+        <IconButton
+          tooltipSide="left"
+          icon={ScanSearch}
+          label="Ask about a figure or equation"
+          pressed={cutting}
+          onClick={() => setCutting(!cutting)}
+        />
+      )}
+      <IconButton
+        tooltipSide="left"
+        icon={Highlighter}
+        label="Show highlights"
+        pressed={showMarks}
+        onClick={() => {
+          localStorage.setItem(MARKS_KEY, showMarks ? "0" : "1");
+          setShowMarks(!showMarks);
+        }}
+      />
+      <IconButton
+        tooltipSide="left"
+        icon={SunMoon}
+        label={`Page colours: ${theme}`}
+        onClick={() => {
+          const next = PAGE_THEMES[(PAGE_THEMES.indexOf(theme) + 1) % PAGE_THEMES.length];
+          if (!next) return;
+          localStorage.setItem(THEME_KEY, next);
+          setTheme(next);
+        }}
+      />
+      <IconButton
+        tooltipSide="left"
+        icon={Search}
+        label="Find in the PDF"
+        shortcut={SEARCH_KEY}
+        pressed={finding}
+        onClick={() => (finding ? closeFind() : openFind())}
+      />
+    </>
+  );
 
   return (
     <section
@@ -496,7 +569,7 @@ export function Reader({
       aria-label="PDF"
       data-testid="reader"
     >
-      <PanelHeader role="toolbar" aria-label="PDF tools" className="gap-1 px-2 text-caption">
+      <PanelHeader role="toolbar" aria-label="Page and zoom" className="gap-1 px-2 text-caption">
         <form
           className="flex items-center gap-1.5 px-1 text-muted"
           onSubmit={(e) => {
@@ -506,7 +579,7 @@ export function Reader({
           }}
         >
           <input
-            className="h-control-sm w-10 rounded-sm border border-edge bg-surface text-center font-mono text-ink"
+            className="h-control-sm w-10 rounded-sm border border-edge bg-surface text-center font-mono text-ink outline-none focus:border-accent"
             aria-label="Page"
             inputMode="numeric"
             value={typed ?? page}
@@ -527,48 +600,6 @@ export function Reader({
           onClick={() => view?.fit("page-width")}
         />
         <span className="flex-1" />
-        {voice && doc && (
-          <IconButton
-            icon={listening ? Square : Volume2}
-            label={listening ? "Stop reading aloud" : "Read aloud from here"}
-            pressed={listening}
-            onClick={() => (listening ? useVoice.getState().stop() : listen())}
-          />
-        )}
-        {doc && (
-          <IconButton
-            icon={ScanSearch}
-            label="Ask about a figure or equation"
-            pressed={cutting}
-            onClick={() => setCutting(!cutting)}
-          />
-        )}
-        <IconButton
-          icon={Highlighter}
-          label="Show highlights"
-          pressed={showMarks}
-          onClick={() => {
-            localStorage.setItem(MARKS_KEY, showMarks ? "0" : "1");
-            setShowMarks(!showMarks);
-          }}
-        />
-        <IconButton
-          icon={SunMoon}
-          label={`Page colours: ${theme}`}
-          onClick={() => {
-            const next = PAGE_THEMES[(PAGE_THEMES.indexOf(theme) + 1) % PAGE_THEMES.length];
-            if (!next) return;
-            localStorage.setItem(THEME_KEY, next);
-            setTheme(next);
-          }}
-        />
-        <IconButton
-          icon={Search}
-          label="Find in the PDF"
-          shortcut={SEARCH_KEY}
-          pressed={finding}
-          onClick={() => (finding ? closeFind() : openFind())}
-        />
       </PanelHeader>
 
       {finding && (
@@ -578,7 +609,7 @@ export function Reader({
         >
           <input
             ref={findBox}
-            className="h-control min-w-0 flex-1 rounded-sm border border-edge bg-surface px-2.5 text-ui text-ink"
+            className="h-control min-w-0 flex-1 rounded-sm border border-edge bg-surface px-2.5 text-ui text-ink outline-none focus:border-accent"
             aria-label="Find in the PDF text"
             placeholder="Find in the PDF"
             value={query}
@@ -632,22 +663,20 @@ export function Reader({
       )}
 
       <div className="flex min-h-0 flex-1">
-        <Toolbar
-          label="Reader panels"
-          orientation="vertical"
-          className="w-11 shrink-0 items-center border-r border-line py-2"
-        >
-          {TABS.map(([key, label, icon]) => (
-            <IconButton
-              key={key}
-              icon={icon}
-              label={label}
-              tooltipSide="right"
-              pressed={sidebar && tab === key}
-              onClick={() => pickTab(key)}
-            />
-          ))}
-        </Toolbar>
+        <div className="flex w-11 shrink-0 flex-col items-center gap-2 overflow-y-auto border-r border-line py-2">
+          <Toolbar label="Reader panels" orientation="vertical" className="items-center">
+            {TABS.map(([key, label, icon]) => (
+              <IconButton
+                key={key}
+                icon={icon}
+                label={label}
+                tooltipSide="right"
+                pressed={sidebar && tab === key}
+                onClick={() => pickTab(key)}
+              />
+            ))}
+          </Toolbar>
+        </div>
         <Pane
           label="reader panel"
           width={sideWidth}
@@ -680,8 +709,7 @@ export function Reader({
               }
               active={active}
               onMark={(m) => {
-                const first = m.boxes[0];
-                if (first) view?.goTo(first.page, first.y0);
+                view?.reveal(m.boxes);
                 if (m.kind === "map" && besideMap) onTopic(m.id);
               }}
               onGo={(n, y) => (y === undefined ? view?.goToPage(n) : view?.goTo(n, y))}
@@ -711,6 +739,20 @@ export function Reader({
           >
             <div className="pdfViewer" />
           </div>
+          {playing && (
+            <SpeechControls className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-overlay" />
+          )}
+          <Presence show={deep && Boolean(view)} className="absolute right-5 bottom-5 z-10">
+            <button
+              type="button"
+              aria-label="Back to the first page"
+              title="Back to the first page"
+              onClick={toTop}
+              className="grid size-8 place-items-center rounded-full border border-line bg-surface/80 text-icon opacity-70 shadow-[0_1px_3px_rgb(0_0_0/0.15)] backdrop-blur-sm transition-[opacity,color,transform] hover:text-ink hover:opacity-100 focus-visible:opacity-100 active:scale-95"
+            >
+              <ArrowUp className="size-4" strokeWidth={1.75} aria-hidden />
+            </button>
+          </Presence>
           {cutting && view && (
             <Cutter
               scroller={container}
@@ -740,6 +782,11 @@ export function Reader({
                 </Delayed>
               </div>
             ))}
+        </div>
+        <div className="flex w-11 shrink-0 flex-col items-center overflow-y-auto border-l border-line py-2">
+          <Toolbar label="PDF tools" orientation="vertical" className="items-center">
+            {tools}
+          </Toolbar>
         </div>
       </div>
 
@@ -791,10 +838,7 @@ export function Reader({
           onEnter={() => window.clearTimeout(hoverTimer.current)}
           onLeave={() => setHover(null)}
           onAdd={addCited}
-          onShow={(b) => {
-            const first = b.bboxes?.[0];
-            if (first) view?.goTo(first.page, first.y0);
-          }}
+          onShow={(b) => b.bboxes?.length && view?.reveal(b.bboxes)}
         />
       )}
       {hover && !selected && "term" in hover && (
@@ -806,9 +850,6 @@ export function Reader({
           onLeave={() => setHover(null)}
           onShow={() => showTerm(hover.term)}
         />
-      )}
-      {listening && (
-        <SpeechControls className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-overlay" />
       )}
     </section>
   );

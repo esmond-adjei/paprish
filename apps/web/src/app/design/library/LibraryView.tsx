@@ -140,7 +140,7 @@ function NavRow({
         }`}
       >
         <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <span className="min-w-0 flex-1 fade-end">{name}</span>
         <span className="font-mono text-caption text-muted tabular-nums">{count}</span>
       </button>
     </div>
@@ -317,7 +317,7 @@ function ItemPane({ paper, onOpen }: { paper: MockPaper; onOpen: () => void }) {
       <div ref={scroller} className="min-w-0 flex-1 overflow-y-auto">
         <div className="sticky top-0 z-10 grid gap-3 border-b border-line bg-page px-gutter py-4">
           <div className="grid gap-1">
-            <h2 className="line-clamp-3 font-sans text-title font-medium text-ink">
+            <h2 className="fade-lines-3 font-sans text-title font-medium text-ink">
               {paper.title}
             </h2>
             {paper.reading ? (
@@ -345,7 +345,7 @@ function ItemPane({ paper, onOpen }: { paper: MockPaper; onOpen: () => void }) {
           </div>
           <div data-section="abstract">
             <Section title="Abstract" {...section("abstract")}>
-              <p className={`text-reading text-body ${more ? "" : "line-clamp-5"}`}>{ABSTRACT}</p>
+              <p className={`text-reading text-body ${more ? "" : "fade-lines-5"}`}>{ABSTRACT}</p>
               <Button variant="ghost" className="-ml-3 mt-1" onClick={() => setMore(!more)}>
                 {more ? "Show less" : "Show more"}
               </Button>
@@ -760,10 +760,10 @@ export function LibraryView({
                           onKeyDown={(e) => e.key === "Enter" && onOpen(p)}
                           className={`flex h-row w-full min-w-0 items-center text-left ${p.reading ? "text-muted" : "text-ink"}`}
                         >
-                          <span className="truncate">{p.title}</span>
+                          <span className="fade-end">{p.title}</span>
                         </button>
                       </td>
-                      <td className="truncate pr-3 text-body">
+                      <td className="fade-end pr-3 text-body">
                         {p.reading ? <Skeleton className="h-3 w-20" /> : p.authors}
                       </td>
                       <td className="font-mono text-caption text-muted tabular-nums">

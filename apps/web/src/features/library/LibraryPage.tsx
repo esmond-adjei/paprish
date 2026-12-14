@@ -2,9 +2,12 @@
 
 import {
   FileDown,
+  Folder,
   FolderInput,
+  Inbox,
+  LayoutGrid,
+  Library,
   List,
-  MessageSquareText,
   Sparkles,
   Table,
   Trash2,
@@ -23,16 +26,16 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { usePoll } from "@/hooks/usePoll";
 import { api, explain, isBusy, needsMap } from "@/lib/api";
-import { useJump } from "@/stores/jump";
 import { useTrash } from "@/stores/trash";
-import type { LibraryCitation, PaperRecord } from "@/types/library";
+import type { PaperRecord } from "@/types/library";
 import { AddPapers } from "./AddPapers";
-import { AskLibrary } from "./AskLibrary";
 import { Folders } from "./Folders";
 import { ALL, inFolder, movedTo, SEP, UNFILED } from "./folders";
 import { ItemPane } from "./ItemPane";
+import { PaperGallery } from "./PaperGallery";
 import { PaperMenuItems, PaperRow } from "./PaperRow";
-import { PaperTable } from "./PaperTable";
+import { nextSorting, PaperTable, type Sorting, sortPapers } from "./PaperTable";
+import { SortMenu } from "./SortMenu";
 import { usePaperActions } from "./usePaperActions";
 
 const matches = (p: PaperRecord, query: string) => {
@@ -53,9 +56,11 @@ const matches = (p: PaperRecord, query: string) => {
     .every((word) => text.includes(word));
 };
 
-type Listing = "list" | "table";
+type Listing = "list" | "table" | "gallery";
+const LISTINGS: Listing[] = ["list", "table", "gallery"];
 const FOLDER_KEY = "paprish.folder";
 const LISTING_KEY = "paprish.listing";
+const SORT_KEY = "paprish.sort";
 const PENDING = "pending:";
 const SKELETON_ROWS = [52, 69, 41, 58, 75, 47, 64, 44];
 
@@ -102,6 +107,7 @@ export function LibraryPage() {
   const [folder, setFolderState] = useState(ALL);
   const [kept, setKept] = useState<string[]>([]);
   const [listing, setListingState] = useState<Listing>("table");
+  const [sorting, setSortingState] = useState<Sorting>({ sort: "added", desc: true });
   const [pending, setPending] = useState<PaperRecord[]>([]);
   const [dragging, setDragging] = useState(0);
   const [navWidth, setNavWidth] = useStoredWidth("library.nav", 240);
@@ -112,13 +118,24 @@ export function LibraryPage() {
   useEffect(() => {
     document.title = "Paprish";
     setFolderState(localStorage.getItem(FOLDER_KEY) ?? ALL);
-    setListingState(localStorage.getItem(LISTING_KEY) === "list" ? "list" : "table");
+    const stored = localStorage.getItem(LISTING_KEY) as Listing | null;
+    setListingState(stored && LISTINGS.includes(stored) ? stored : "table");
+    try {
+      // The table kept its own sort before every view shared one.
+      const raw = localStorage.getItem(SORT_KEY) ?? localStorage.getItem("paprish.table");
+      const { sort, desc } = raw ? JSON.parse(raw) : {};
+      if (sort) setSortingState({ sort, desc: Boolean(desc) });
+    } catch {}
     api.folders().then(setKept, () => {});
   }, []);
   const setFolder = useCallback((f: string) => {
     setFolderState(f);
     localStorage.setItem(FOLDER_KEY, f);
   }, []);
+  const setSorting = (next: Sorting) => {
+    setSortingState(next);
+    localStorage.setItem(SORT_KEY, JSON.stringify(next));
+  };
   const setListing = (l: Listing) => {
     setListingState(l);
     localStorage.setItem(LISTING_KEY, l);
@@ -140,14 +157,8 @@ export function LibraryPage() {
   }, [papers.data, all]);
 
   const realFolder = folder !== ALL && folder !== UNFILED ? folder : null;
-  const open = (p: PaperRecord) => {
-    if (!p.id.startsWith(PENDING)) router.push(`/p/${p.id}`);
-  };
-
-  const [asking, setAsking] = useState(false);
-  const openAt = (c: LibraryCitation) => {
-    useJump.getState().go(c.paper_id, c.bboxes ?? []);
-    router.push(`/p/${c.paper_id}`);
+  const open = (p: PaperRecord, show?: "pdf" | "map") => {
+    if (!p.id.startsWith(PENDING)) router.push(`/p/${p.id}${show ? `?show=${show}` : ""}`);
   };
 
   const dropPaper = async (id: string, target: string | null) => {
@@ -210,7 +221,10 @@ export function LibraryPage() {
   const known = folder === ALL || folder === UNFILED || folders.includes(folder);
   const arriving = pending.filter((p) => !all.some((a) => a.id === p.id));
   const here = inFolder([...arriving, ...all], known ? folder : ALL);
-  const shown = query.trim() ? here.filter((p) => matches(p, query.trim())) : here;
+  const shown = sortPapers(
+    query.trim() ? here.filter((p) => matches(p, query.trim())) : here,
+    sorting,
+  );
   const notice = papers.error ? explain(papers.error) : (problem ?? actions.error);
   const unmapped = shown.filter(needsMap);
   const picked = all.filter((p) => chosen.has(p.id));
@@ -222,6 +236,7 @@ export function LibraryPage() {
       : realFolder && known
         ? (realFolder.split(SEP).at(-1) ?? realFolder)
         : "All papers";
+  const TitleIcon = folder === UNFILED ? Inbox : realFolder && known ? Folder : Library;
 
   const toggle = (id: string) =>
     setChosen((was) => {
@@ -288,33 +303,37 @@ export function LibraryPage() {
       </Pane>
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
-        <div className="flex h-14 shrink-0 items-center gap-3 px-gutter">
-          <h1 className="truncate font-sans text-title font-medium text-ink">{title}</h1>
-          <span className="font-mono text-caption text-muted tabular-nums">{shown.length}</span>
-          <SearchField
-            ref={search}
-            label="Find a paper"
-            className="ml-auto w-full max-w-xs"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <IconButton
-            icon={MessageSquareText}
-            label="Ask the library"
-            pressed={asking}
-            onClick={() => setAsking((a) => !a)}
-          />
-          <SegmentedControl
-            label="Show papers as"
-            size="sm"
-            value={listing}
-            onChange={setListing}
-            options={[
-              { value: "list", label: "List", icon: List },
-              { value: "table", label: "Table", icon: Table },
-            ]}
-          />
-          <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
+        <div className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(12rem,22rem)_minmax(0,1fr)] items-center gap-3 px-gutter">
+          <div className="flex min-w-0 items-center gap-2">
+            <TitleIcon className="size-4.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
+            <h1 className="fade-end font-sans text-title font-medium text-ink">{title}</h1>
+            <span className="font-mono text-caption text-muted tabular-nums">{shown.length}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-1">
+            <SearchField
+              ref={search}
+              label="Find a paper"
+              plain
+              className="min-w-0 flex-1"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
+          </div>
+          <div className="flex items-center justify-end gap-1">
+            {listing !== "table" && <SortMenu sorting={sorting} onChange={setSorting} />}
+            <SegmentedControl
+              label="Show papers as"
+              size="icon"
+              value={listing}
+              onChange={setListing}
+              options={[
+                { value: "list", label: "List", icon: List },
+                { value: "table", label: "Table", icon: Table },
+                { value: "gallery", label: "Gallery", icon: LayoutGrid },
+              ]}
+            />
+          </div>
         </div>
 
         {notice && (
@@ -378,7 +397,7 @@ export function LibraryPage() {
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div className="no-hscrollbar min-h-0 flex-1 overflow-auto">
           {papers.data === null ? (
             !papers.error && (
               <Delayed>
@@ -412,9 +431,21 @@ export function LibraryPage() {
             >
               {!all.length && !arriving.length && "Drop PDFs here, or use Add papers."}
             </EmptyState>
+          ) : listing === "gallery" ? (
+            <PaperGallery
+              papers={shown}
+              chosen={chosen}
+              onChoose={toggle}
+              selected={selected}
+              onSelect={setSelected}
+              onOpen={open}
+              menu={menu}
+            />
           ) : listing === "table" ? (
             <PaperTable
               papers={shown}
+              sorting={sorting}
+              onSort={(key) => setSorting(nextSorting(sorting, key))}
               chosen={chosen}
               onChoose={toggle}
               onChooseAll={(on) =>
@@ -456,23 +487,19 @@ export function LibraryPage() {
         min={300}
         max={560}
         edge="left"
-        open={asking || Boolean(paper)}
+        open={Boolean(paper)}
       >
-        {asking ? (
-          <AskLibrary onClose={() => setAsking(false)} onOpen={openAt} />
-        ) : (
-          <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
-            {paper && (
-              <ItemPane
-                key={paper.id}
-                paper={paper}
-                actions={actions}
-                onOpen={() => open(paper)}
-                onClose={() => setSelected(null)}
-              />
-            )}
-          </aside>
-        )}
+        <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
+          {paper && (
+            <ItemPane
+              key={paper.id}
+              paper={paper}
+              actions={actions}
+              onOpen={(show) => open(paper, show)}
+              onClose={() => setSelected(null)}
+            />
+          )}
+        </aside>
       </Pane>
 
       <Presence show={dragging > 0} className="pointer-events-none absolute inset-2 z-20">

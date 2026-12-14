@@ -24,8 +24,11 @@
   --accent-pale: #eef2ff;
   --on-accent: #ffffff;
   --accent-hover: #0e33b8;
+  /* A pressed or chosen button: neutral, so the brand colour stays for focus and selection. */
+  --active: #dcdcdc;
   --danger: #b42318;
   --danger-pale: #fdecea;
+  --stop: var(--accent);
   --success: #1d7a3a;
   --success-pale: #e7f4ea;
   --warning: #8a5a00;
@@ -46,6 +49,8 @@
   --b-definition-fill: #8c3a76;
   --b-other-line: #8a8a8a;
   --b-other-fill: #5c5c5c;
+  /* Paper-type icons deepen the branch line towards its fill to keep 3:1 on light rows. */
+  --kind-mix: 70%;
   --b-on: #ffffff;
   color-scheme: light;
 }
@@ -71,8 +76,10 @@
     --accent-pale: #141b38;
     --on-accent: #0c0c0c;
     --accent-hover: #9aaeff;
+    --active: #3a3a3a;
     --danger: #ff8a7a;
     --danger-pale: #3a1512;
+    --stop: currentColor;
     --success: #6fd08c;
     --success-pale: #10301a;
     --warning: #f0c060;
@@ -92,6 +99,7 @@
     --b-definition-fill: #f0b2de;
     --b-other-line: #8f8f8f;
     --b-other-fill: #cfcfcf;
+    --kind-mix: 100%;
     --b-on: #0c0c0c;
     color-scheme: dark;
   }
@@ -117,8 +125,10 @@
   --accent-pale: #141b38;
   --on-accent: #0c0c0c;
   --accent-hover: #9aaeff;
+  --active: #3a3a3a;
   --danger: #ff8a7a;
   --danger-pale: #3a1512;
+  --stop: currentColor;
   --success: #6fd08c;
   --success-pale: #10301a;
   --warning: #f0c060;
@@ -138,6 +148,7 @@
   --b-definition-fill: #f0b2de;
   --b-other-line: #8f8f8f;
   --b-other-fill: #cfcfcf;
+  --kind-mix: 100%;
   --b-on: #0c0c0c;
   color-scheme: dark;
 }
@@ -160,6 +171,7 @@
   --color-on-accent: var(--on-accent);
   --color-accent-hover: var(--accent-hover);
   --color-pressed: var(--g5);
+  --color-active: var(--active);
   --color-selected: var(--accent-pale);
   --color-edge: var(--g5);
   --color-danger: var(--danger);
@@ -363,6 +375,11 @@ dialog.overlay[open]::backdrop {
   position-try-fallbacks: flip-inline;
 }
 
+.tooltip[data-side="left"] {
+  position-area: inline-start;
+  position-try-fallbacks: flip-inline;
+}
+
 .anchored {
   position: fixed;
   inset: auto;
@@ -377,6 +394,13 @@ dialog.overlay[open]::backdrop {
 
 .anchored[data-align="start"] {
   position-area: block-end span-inline-end;
+}
+
+/* A submenu opens beside its item, towards the middle of the screen. */
+.anchored[data-side="start"] {
+  margin: 0 4px;
+  position-area: inline-start span-block-end;
+  position-try-fallbacks: flip-inline;
 }
 
 .page-enter {
@@ -447,6 +471,110 @@ dialog.overlay[open]::backdrop {
   text-transform: uppercase;
   color: var(--g8);
   font-feature-settings: "calt" 0;
+}
+
+/* Clipped text fades out instead of ending in an ellipsis. A scroll timeline on the element itself
+   is live only while its text overflows, so text that fits is never faded. */
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-when-clipped {
+  from,
+  to {
+    --fade-end: 1.5rem;
+  }
+}
+
+@utility fade-end {
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, black calc(100% - var(--fade-end)), transparent);
+  animation: fade-when-clipped linear both;
+  animation-timeline: scroll(self inline);
+  @supports not (animation-timeline: scroll()) {
+    text-overflow: ellipsis;
+  }
+}
+
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-edges {
+  0% {
+    --fade-start: 0px;
+    --fade-end: 1.5rem;
+  }
+  12% {
+    --fade-start: 1.5rem;
+  }
+  88% {
+    --fade-end: 1.5rem;
+  }
+  100% {
+    --fade-start: 1.5rem;
+    --fade-end: 0px;
+  }
+}
+
+/* A sideways-scrolling row: whichever end has more out of sight fades, as if it were coming into view. */
+@utility fade-edges-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
+    transparent
+  );
+  animation: fade-edges linear both;
+  animation-timeline: scroll(self inline);
+}
+
+/* At most N lines; the last one fades at its end when there is more. */
+@utility fade-lines-* {
+  display: block;
+  overflow: hidden;
+  max-height: calc(--value(integer) * 1lh);
+  mask:
+    /* Long, as a wrapped last line often stops short of the edge where a short fade would sit. */
+    linear-gradient(to right, black max(35%, 100% - 5 * var(--fade-end)), transparent) bottom / 100%
+    1lh no-repeat,
+    linear-gradient(black, black) top / 100% calc(100% - 1lh + 1px) no-repeat;
+  animation: fade-when-clipped linear both;
+  animation-timeline: scroll(self block);
+}
+
+/* Scrolls by wheel, trackpad or keys with no bar drawn. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Hides only the sideways bar, where the browser can style one axis; others keep the thin pair. */
+@utility no-hscrollbar {
+  @supports selector(::-webkit-scrollbar) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+    &::-webkit-scrollbar {
+      width: 10px;
+      height: 0;
+    }
+    &::-webkit-scrollbar-thumb {
+      border: 3px solid transparent;
+      border-radius: 9999px;
+      background: var(--g6) padding-box;
+    }
+    &:hover::-webkit-scrollbar-thumb {
+      background-color: var(--g7);
+    }
+  }
 }
 
 @utility quote {
@@ -568,7 +696,7 @@ dialog.overlay[open]::backdrop {
 /* Without motion the light stays solid until the reader removes it. */
 @media (prefers-reduced-motion: no-preference) {
   .mark-focus {
-    animation: mark-focus 1.6s ease-out forwards;
+    animation: mark-focus 2s ease-out forwards;
   }
 }
 
@@ -597,8 +725,11 @@ dialog.overlay[open]::backdrop {
 }
 
 @keyframes mark-focus {
-  0%,
-  55% {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  60% {
     opacity: 1;
   }
   100% {
@@ -634,9 +765,27 @@ dialog.overlay[open]::backdrop {
   filter: invert(0.89) hue-rotate(180deg);
 }
 
+/* Library previews follow the app's theme, darkened the way the reader darkens pages. */
+[data-theme="dark"] .page-preview {
+  filter: invert(0.89) hue-rotate(180deg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .page-preview {
+    filter: invert(0.89) hue-rotate(180deg);
+  }
+}
+
 .pdf-dark .mark-layer {
   --mark-ink: #ffffff;
   mix-blend-mode: lighten;
+}
+
+/* The map's optional dot grid; the canvas above it is transparent and moves the grid with its camera. */
+.map-dots[data-map-dots] {
+  background-image: radial-gradient(circle, var(--g5) 0.9px, transparent 1.3px);
+  background-size: var(--dot-step, 24px) var(--dot-step, 24px);
+  background-position: var(--dot-x, 0) var(--dot-y, 0);
 }
 
 /* The dock (dockview) drawn with the app's own tokens, so it follows light, sepia and dark. */
@@ -692,31 +841,10 @@ dialog.overlay[open]::backdrop {
   cursor: grab;
 }
 
-/* Over a window's title row its name gives way to a move sign, in the same space so nothing shifts.
-   With several tabs only the hovered one changes, so the others still say what they are. */
 .dock-title {
-  position: relative;
   display: grid;
   height: 100%;
   place-items: center;
-}
-
-.dock-title-grip {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  color: var(--g11);
-  visibility: hidden;
-}
-
-.dv-single-tab:hover .dock-title-name,
-.dv-tab:hover .dock-title-name {
-  visibility: hidden;
-}
-
-.dv-single-tab:hover .dock-title-grip,
-.dv-tab:hover .dock-title-grip {
-  visibility: visible;
 }
 
 /* The title row also holds the panel's own header, which takes the room after the titles. */
@@ -734,9 +862,10 @@ dialog.overlay[open]::backdrop {
 
 .dockview-theme-paprish .dv-tabs-and-actions-container .dv-void-container {
   flex: 0 0 auto;
+  cursor: grab;
 }
 
-.dockview-theme-paprish .dv-tab:active {
+.dockview-theme-paprish :is(.dv-tab, .dv-void-container):active {
   cursor: grabbing;
 }
 
@@ -747,8 +876,178 @@ dialog.overlay[open]::backdrop {
   border-radius: var(--radius-sm);
 }
 
-.dockview-theme-paprish .dv-tabs-and-actions-container:not(.dv-single-tab) .dv-tab.dv-active-tab {
-  background: var(--accent-pale);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
-  color: var(--g11);
+/* Dockview colours tabs from these properties, so setting them here wins without fighting its selectors. */
+.dockview-theme-paprish .dv-tabs-and-actions-container:not(.dv-single-tab) {
+  --dv-activegroup-visiblepanel-tab-background-color: var(--color-active);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--color-active);
+  --dv-activegroup-visiblepanel-tab-color: var(--g11);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--g11);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+}
+
+.dockview-theme-paprish .dv-tabs-and-actions-container:not(.dv-single-tab) .dv-inactive-tab:hover {
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--color-hover);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--color-hover);
+}
+
+/* Hands-free talk: light rising behind the composer, brighter as the person speaks. */
+.live-glow {
+  --level: 0;
+  position: absolute;
+  inset: -5rem -1rem -1rem;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      40% 60% at 20% 85%,
+      color-mix(in srgb, var(--b-question-line) 70%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 65% at 55% 95%,
+      color-mix(in srgb, var(--accent) 75%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 60% at 85% 85%,
+      color-mix(in srgb, var(--b-claim-line) 65%, transparent),
+      transparent 70%
+    );
+  background-size: 160% 100%;
+  filter: blur(22px);
+  opacity: calc(0.55 + var(--level) * 0.45);
+  transform: scaleY(calc(0.85 + var(--level) * 0.35));
+  transform-origin: bottom;
+  mask-image: linear-gradient(to bottom, transparent, black 55%);
+  animation: live-drift 7s ease-in-out infinite alternate;
+  transition:
+    opacity 120ms linear,
+    transform 120ms linear;
+}
+
+@keyframes live-drift {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 0%;
+  }
+}
+
+.live-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.live-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--accent);
+  animation: live-dot 1.2s ease-in-out infinite;
+}
+
+.live-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.live-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes live-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-glow,
+  .live-dots > span {
+    animation: none;
+  }
+}
+
+/* A voice's colour orb; while its sample plays it breathes, rings out, and shows level bars. */
+.voice-orb {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 -2px 6px rgb(0 0 0 / 0.28),
+    inset 0 2px 3px rgb(255 255 255 / 0.45),
+    0 1px 2px rgb(0 0 0 / 0.2);
+}
+
+.voice-orb[data-playing] {
+  animation: orb-breathe 1.4s var(--ease) infinite;
+}
+
+.voice-orb[data-playing]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid currentColor;
+  animation: orb-ring 1.4s ease-out infinite;
+}
+
+.voice-bars {
+  display: flex;
+  height: 42%;
+  align-items: center;
+  gap: 2px;
+}
+
+.voice-bar {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.95);
+  animation: voice-bar 0.8s ease-in-out infinite;
+}
+
+@keyframes orb-breathe {
+  50% {
+    scale: 1.07;
+  }
+}
+
+@keyframes orb-ring {
+  from {
+    opacity: 0.7;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.55;
+  }
+}
+
+@keyframes voice-bar {
+  0%,
+  100% {
+    scale: 1 0.35;
+  }
+  50% {
+    scale: 1 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-orb[data-playing],
+  .voice-orb[data-playing]::after,
+  .voice-bar {
+    animation: none;
+  }
 }

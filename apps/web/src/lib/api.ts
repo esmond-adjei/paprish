@@ -11,6 +11,7 @@ import type {
   ChatAsk,
   ChatEvent,
   ChatMessage,
+  ChatSuggestions,
   ChatThread,
   ConnectionIn,
   Glossary,
@@ -124,6 +125,8 @@ export const api = {
   buildMaps: (ids: string[]) => call<PaperRecord[]>("/papers/build", json("POST", { ids })),
   cancel: (id: string) => call<PaperRecord>(`${paper(id)}/cancel`, { method: "POST" }),
   pdfUrl: (id: string) => `${API}${paper(id)}/pdf`,
+  thumbnailUrl: (id: string) => `${API}${paper(id)}/thumbnail`,
+  pageUrl: (id: string, page: number) => `${API}${paper(id)}/pages/${page}`,
   document: (id: string) => call<DocModel>(`${paper(id)}/document`),
   terms: (id: string) => call<Glossary | null>(`${paper(id)}/terms`),
   findTerms: (id: string) => call<Glossary>(`${paper(id)}/terms`, { method: "POST" }),
@@ -166,6 +169,9 @@ export const api = {
   disconnect: (id: string) =>
     call<void>(`/settings/providers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   chats: (id: string) => call<ChatThread[]>(`${paper(id)}/chats`),
+  rewindChat: (id: string, chat: string, message: string) =>
+    call<void>(`${paper(id)}/chats/${chat}/messages/${message}`, { method: "DELETE" }),
+  suggestions: (id: string) => call<ChatSuggestions>(`${paper(id)}/chat/suggestions`),
   chat: (id: string, chat: string) => call<ChatMessage[]>(`${paper(id)}/chats/${chat}`),
   renameChat: (id: string, chat: string, title: string) =>
     call<ChatThread>(`${paper(id)}/chats/${chat}`, json("PATCH", { title })),

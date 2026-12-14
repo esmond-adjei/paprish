@@ -6,6 +6,7 @@ import type { ViewId, ViewLayout } from "@/features/map/views/types";
 export type Panel = "search" | "key" | null;
 
 export const DETAILS_KEY = "paprish.map.details";
+export const DOTS_KEY = "paprish.map.dots";
 
 export interface MapState {
   graphKey: string | null;
@@ -28,6 +29,8 @@ export interface MapState {
   view: ViewId;
   /** Perspective camera you orbit; the depth stack exists only here. */
   threeD: boolean;
+  /** A dot grid behind the map that pans and zooms with it. */
+  dots: boolean;
   /** The map's current layout, for panels that show map details outside the map. */
   layout: ViewLayout | null;
   load: (graphKey: string, collapsed: Set<string>, opts?: { allEdges?: boolean }) => void;
@@ -45,6 +48,7 @@ export interface MapState {
   setZoom: (zoom: number) => void;
   setView: (view: ViewId) => void;
   setThreeD: (on: boolean) => void;
+  setDots: (on: boolean) => void;
 }
 
 export type MapStore = StoreApi<MapState>;
@@ -55,6 +59,7 @@ export const createMapStore = (): MapStore =>
     graphKey: null,
     view: "mind",
     threeD: false,
+    dots: false,
     layout: null,
     selected: [],
     hovered: null,
@@ -120,6 +125,10 @@ export const createMapStore = (): MapStore =>
     setView: (view) => {
       localStorage.setItem(VIEW_KEY, view);
       set((s) => ({ view, hovered: null, threeD: s.threeD || view === "stack" }));
+    },
+    setDots: (dots) => {
+      localStorage.setItem(DOTS_KEY, dots ? "1" : "0");
+      set({ dots });
     },
     setThreeD: (on) =>
       set((s) => {

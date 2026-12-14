@@ -1,13 +1,11 @@
 "use client";
 
 import {
-  AlignLeft,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
-  Folder,
-  FolderInput,
-  Highlighter,
-  Info,
   Network,
+  Pencil,
   RefreshCw,
   Sparkles,
   X,
@@ -18,24 +16,17 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
 import { Section } from "@/components/ui/Section";
-import { Toolbar } from "@/components/ui/Toolbar";
 import { api, isBusy, needsMap } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
-import type { Annotation, PaperRecord } from "@/types/library";
+import type { PaperRecord } from "@/types/library";
 import { PaperMenuItems } from "./PaperRow";
 import { Progress } from "./Progress";
 import { isReading } from "./parts";
 import type { PaperActions } from "./usePaperActions";
 
-type Key = "map" | "abstract" | "highlights" | "folders" | "details";
+type Key = "abstract" | "details" | "preview";
 
-const RAIL: [Key, string, typeof Network][] = [
-  ["map", "Map", Network],
-  ["abstract", "Abstract", AlignLeft],
-  ["highlights", "Highlights", Highlighter],
-  ["folders", "Folders", Folder],
-  ["details", "Details", Info],
-];
+type Show = "pdf" | "map";
 
 const added = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const SOURCE: Record<PaperRecord["source"], string> = {
@@ -45,43 +36,100 @@ const SOURCE: Record<PaperRecord["source"], string> = {
   zotero: "Zotero",
 };
 
-function MapStatus({
+/** The map's next step, beside Open: build it, open it, or try again. */
+function MapAction({
   paper,
   actions,
   onOpen,
 }: {
   paper: PaperRecord;
   actions: PaperActions;
-  onOpen: () => void;
+  onOpen: (show: Show) => void;
 }) {
-  if (isBusy(paper)) return <Progress paper={paper} />;
+  if (isBusy(paper)) return null;
   if (paper.status === "failed")
     return (
-      <div className="grid justify-items-start gap-3">
-        <p className="text-ui text-body">
-          {paper.error === "Stopped" ? "Stopped." : `Could not finish: ${paper.error}`}
-        </p>
-        <Button icon={RefreshCw} onClick={() => actions.retry(paper)}>
-          Try again
-        </Button>
-      </div>
+      <Button icon={RefreshCw} onClick={() => actions.retry(paper)}>
+        Try again
+      </Button>
     );
   if (needsMap(paper))
     return (
-      <Button icon={Sparkles} className="justify-self-start" onClick={() => actions.build(paper)}>
+      <Button icon={Sparkles} onClick={() => actions.build(paper)}>
         Build map
       </Button>
     );
   if (paper.graph_version)
     return (
-      <Button icon={Network} className="justify-self-start" onClick={onOpen}>
+      <Button icon={Network} onClick={() => onOpen("map")}>
         Open map
       </Button>
     );
-  return <p className="text-ui text-muted">This paper has no text to map.</p>;
+  return null;
 }
 
-/** What the library knows about one paper, in folding sections with a rail to jump between them. */
+/** The title, renamed in place from a pencil that shows on hover, or by a double click. */
+function Title({ title, onSave }: { title: string; onSave: (title: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!editing) return;
+    input.current?.focus();
+    input.current?.select();
+  }, [editing]);
+  const edit = () => {
+    setDraft(title);
+    setEditing(true);
+  };
+  const finish = (save: boolean) => {
+    setEditing(false);
+    const next = draft.trim();
+    if (save && next && next !== title) onSave(next);
+  };
+
+  if (editing)
+    return (
+      <textarea
+        ref={input}
+        aria-label="Title"
+        value={draft}
+        maxLength={500}
+        rows={1}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => finish(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            finish(true);
+          } else if (e.key === "Escape") {
+            e.stopPropagation();
+            finish(false);
+          }
+        }}
+        className="-mx-1.5 -my-0.5 block w-[calc(100%+0.75rem)] resize-none rounded-sm border border-accent bg-surface px-1.25 py-px font-sans text-title font-medium text-ink outline-none [field-sizing:content]"
+      />
+    );
+  return (
+    <div className="group/title flex min-w-0 items-start gap-1">
+      <h2
+        className="fade-lines-3 min-w-0 font-sans text-title font-medium text-ink"
+        onDoubleClick={edit}
+      >
+        {title}
+      </h2>
+      <IconButton
+        icon={Pencil}
+        label="Rename"
+        size="sm"
+        className="opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100"
+        onClick={edit}
+      />
+    </div>
+  );
+}
+
+/** What the library knows about one paper: its details first, then the abstract. */
 export function ItemPane({
   paper,
   actions,
@@ -90,21 +138,18 @@ export function ItemPane({
 }: {
   paper: PaperRecord;
   actions: PaperActions;
-  onOpen: () => void;
+  /** Opens the paper on its PDF or its map. */
+  onOpen: (show: Show) => void;
   onClose: () => void;
 }) {
   const [open, setOpen] = useState<Record<Key, boolean>>({
-    map: true,
     abstract: true,
-    highlights: true,
-    folders: true,
     details: true,
+    preview: true,
   });
-  const [notes, setNotes] = useState<Annotation[] | null>(null);
   const [more, setMore] = useState(false);
   const [clipped, setClipped] = useState(false);
   const abstract = useRef<HTMLParagraphElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const reading = isReading(paper);
   const meta = paperMeta(paper);
 
@@ -119,38 +164,17 @@ export function ItemPane({
     return () => watch.disconnect();
   }, [paper.abstract, more]);
 
-  useEffect(() => {
-    let alive = true;
-    api.annotations(paper.id).then(
-      (list) => alive && setNotes(list),
-      () => alive && setNotes([]),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [paper.id]);
-
-  const jump = (key: Key) => {
-    setOpen({ ...open, [key]: true });
-    requestAnimationFrame(() =>
-      scroller.current
-        ?.querySelector(`[data-section=${key}]`)
-        ?.scrollIntoView({ behavior: "smooth" }),
-    );
-  };
   const section = (key: Key) => ({
     open: open[key],
     onOpenChange: (v: boolean) => setOpen({ ...open, [key]: v }),
   });
 
   return (
-    <div data-presence="open" className="flex h-full min-h-0">
-      <div ref={scroller} className="min-w-0 flex-1 overflow-y-auto">
-        <div className="sticky top-0 z-10 grid gap-3 border-b border-line bg-page px-gutter py-4">
-          <div className="grid gap-1">
-            <h2 className="line-clamp-3 font-sans text-title font-medium text-ink">
-              {paper.title}
-            </h2>
+    <div data-presence="open" className="h-full min-h-0 overflow-y-auto">
+      <div className="sticky top-0 z-10 grid gap-3 border-b border-line bg-page py-3 pr-2 pl-gutter">
+        <div className="flex items-start gap-1">
+          <div className="grid min-w-0 flex-1 gap-1 pt-1">
+            <Title title={paper.title} onSave={(t) => actions.retitle(paper, t)} />
             {reading && !meta ? (
               <p className="flex items-center gap-2 text-caption text-muted">
                 <Spinner /> Looking up details
@@ -159,177 +183,150 @@ export function ItemPane({
               meta && <p className="text-caption text-muted">{meta}</p>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="primary" icon={BookOpen} onClick={onOpen}>
-              Open
-            </Button>
-            <Menu label="More actions">
-              {(item) => <PaperMenuItems paper={paper} actions={actions} item={item} />}
-            </Menu>
-          </div>
+          <Menu label="More actions">
+            {(item) => <PaperMenuItems paper={paper} actions={actions} item={item} inPane />}
+          </Menu>
+          <IconButton icon={X} label="Close details" onClick={onClose} />
         </div>
-        <div className="py-2">
-          <div data-section="map">
-            <Section title="Map" {...section("map")}>
-              <MapStatus paper={paper} actions={actions} onOpen={onOpen} />
-            </Section>
-          </div>
-          {paper.abstract && (
-            <div data-section="abstract">
-              <Section title="Abstract" {...section("abstract")}>
-                <p
-                  ref={abstract}
-                  className={`text-reading text-body ${more ? "" : "line-clamp-5"}`}
-                >
-                  {paper.abstract}
-                </p>
-                {(clipped || more) && (
-                  <Button variant="ghost" className="-ml-3 mt-1" onClick={() => setMore(!more)}>
-                    {more ? "Show less" : "Show more"}
-                  </Button>
-                )}
-              </Section>
-            </div>
-          )}
-          <div data-section="highlights">
-            <Section
-              title="Highlights"
-              count={notes?.length || undefined}
-              {...section("highlights")}
-            >
-              {notes === null ? (
-                <Spinner label="Loading" />
-              ) : notes.length ? (
-                <ul className="grid gap-3">
-                  {notes.map((n) => (
-                    <li
-                      key={n.id}
-                      className="grid gap-1 border-l-2 pl-3"
-                      style={{ borderColor: `var(--hl-${n.color ?? "yellow"}-edge)` }}
-                    >
-                      {n.quote && <p className="quote line-clamp-4 text-ui">{n.quote}</p>}
-                      {n.comment && <p className="text-ui text-body">{n.comment}</p>}
-                      <p className="text-caption text-muted">Page {n.page}</p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-ui text-muted">None yet.</p>
-              )}
-            </Section>
-          </div>
-          <div data-section="folders">
-            <Section
-              title="Folders"
-              count={paper.collections?.length || undefined}
-              actions={
-                <IconButton
-                  icon={FolderInput}
-                  size="sm"
-                  label="Move to folder"
-                  onClick={() => actions.move(paper)}
-                />
-              }
-              {...section("folders")}
-            >
-              {paper.collections?.length ? (
-                <ul className="flex flex-wrap gap-1.5">
-                  {paper.collections.map((c) => (
-                    <li
-                      key={c}
-                      className="inline-flex h-control-sm items-center gap-1.5 rounded-sm border border-line-strong px-2 text-caption text-body"
-                    >
-                      <Folder className="size-3.5 text-icon" strokeWidth={1.75} aria-hidden />
-                      {c}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-ui text-muted">In no folder.</p>
-              )}
-            </Section>
-          </div>
-          <div data-section="details">
-            <Section title="Details" {...section("details")}>
-              <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-2 text-ui">
-                {(paper.authors?.length ?? 0) > 0 && (
-                  <>
-                    <dt className="text-muted">Authors</dt>
-                    <dd className="text-ink">{paper.authors?.join(", ")}</dd>
-                  </>
-                )}
-                {paper.year && (
-                  <>
-                    <dt className="text-muted">Year</dt>
-                    <dd className="text-ink">{paper.year}</dd>
-                  </>
-                )}
-                {paper.venue && (
-                  <>
-                    <dt className="text-muted">Venue</dt>
-                    <dd className="text-ink">{paper.venue}</dd>
-                  </>
-                )}
-                {paper.page_count && (
-                  <>
-                    <dt className="text-muted">Pages</dt>
-                    <dd className="text-ink">{paper.page_count}</dd>
-                  </>
-                )}
-                <dt className="text-muted">Source</dt>
-                <dd className="text-ink">
-                  {paper.arxiv_id ? (
-                    <a
-                      href={`https://arxiv.org/abs/${paper.arxiv_id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-accent underline underline-offset-2"
-                    >
-                      arXiv {paper.arxiv_id}
-                    </a>
-                  ) : (
-                    SOURCE[paper.source]
-                  )}
-                </dd>
-                {paper.doi && (
-                  <>
-                    <dt className="text-muted">DOI</dt>
-                    <dd className="min-w-0 break-all">
-                      <a
-                        href={`https://doi.org/${paper.doi}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-accent underline underline-offset-2"
-                      >
-                        {paper.doi}
-                      </a>
-                    </dd>
-                  </>
-                )}
-                <dt className="text-muted">Added</dt>
-                <dd className="text-ink">{added.format(new Date(paper.created_at))}</dd>
-              </dl>
-            </Section>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 pr-2">
+          <Button variant="primary" icon={BookOpen} onClick={() => onOpen("pdf")}>
+            Open
+          </Button>
+          <MapAction paper={paper} actions={actions} onOpen={onOpen} />
         </div>
+        {isBusy(paper) && (
+          <div className="pr-2">
+            <Progress paper={paper} />
+          </div>
+        )}
+        {paper.status === "failed" && (
+          <p className="pr-2 text-caption text-body">
+            {paper.error === "Stopped" ? "Stopped." : `Could not finish: ${paper.error}`}
+          </p>
+        )}
       </div>
-      <div className="flex w-11 shrink-0 flex-col items-center border-l border-line py-2">
-        <IconButton icon={X} label="Close details" onClick={onClose} />
-        <hr className="my-2 w-5 border-line" />
-        <Toolbar label="Jump to a section" orientation="vertical" className="items-center">
-          {RAIL.filter(([key]) => key !== "abstract" || paper.abstract).map(
-            ([key, label, icon]) => (
-              <IconButton
-                key={key}
-                icon={icon}
-                label={label}
-                tooltipSide="right"
-                onClick={() => jump(key)}
-              />
-            ),
-          )}
-        </Toolbar>
+      <div className="py-2">
+        <Section title="Details" {...section("details")}>
+          <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-ui [&>dt]:text-right">
+            {(paper.authors?.length ?? 0) > 0 && (
+              <>
+                <dt className="text-muted">Authors</dt>
+                <dd className="text-ink">{paper.authors?.join(", ")}</dd>
+              </>
+            )}
+            {paper.year && (
+              <>
+                <dt className="text-muted">Year</dt>
+                <dd className="text-ink">{paper.year}</dd>
+              </>
+            )}
+            {paper.venue && (
+              <>
+                <dt className="text-muted">Venue</dt>
+                <dd className="text-ink">{paper.venue}</dd>
+              </>
+            )}
+            {paper.page_count && (
+              <>
+                <dt className="text-muted">Pages</dt>
+                <dd className="text-ink">{paper.page_count}</dd>
+              </>
+            )}
+            <dt className="text-muted">Source</dt>
+            <dd className="text-ink">
+              {paper.arxiv_id ? (
+                <a
+                  href={`https://arxiv.org/abs/${paper.arxiv_id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent underline underline-offset-2"
+                >
+                  arXiv {paper.arxiv_id}
+                </a>
+              ) : (
+                SOURCE[paper.source]
+              )}
+            </dd>
+            {paper.doi && (
+              <>
+                <dt className="text-muted">DOI</dt>
+                <dd className="min-w-0 break-all">
+                  <a
+                    href={`https://doi.org/${paper.doi}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-accent underline underline-offset-2"
+                  >
+                    {paper.doi}
+                  </a>
+                </dd>
+              </>
+            )}
+            <dt className="text-muted">Added</dt>
+            <dd className="text-ink">{added.format(new Date(paper.created_at))}</dd>
+          </dl>
+        </Section>
+        {paper.abstract && (
+          <Section title="Abstract" {...section("abstract")}>
+            <p ref={abstract} className={`text-reading text-body ${more ? "" : "fade-lines-5"}`}>
+              {paper.abstract}
+            </p>
+            {(clipped || more) && (
+              <Button variant="ghost" className="-ml-3 mt-1" onClick={() => setMore(!more)}>
+                {more ? "Show less" : "Show more"}
+              </Button>
+            )}
+          </Section>
+        )}
+        {paper.has_pdf && (
+          <Section title="Preview" {...section("preview")}>
+            <Preview paper={paper} />
+          </Section>
+        )}
       </div>
     </div>
+  );
+}
+
+/** The PDF's pages one at a time, drawn by the server and turned with the arrows. */
+function Preview({ paper }: { paper: PaperRecord }) {
+  const [page, setPage] = useState(1);
+  const [failed, setFailed] = useState(false);
+  const last = paper.page_count ?? 1;
+  if (failed) return <p className="text-caption text-muted">The preview could not be drawn.</p>;
+  return (
+    <figure className="group/preview relative overflow-hidden rounded-sm border border-line bg-white">
+      {/* biome-ignore lint/performance/noImgElement: a page drawn by our own server, not a static asset */}
+      <img
+        key={page}
+        src={api.pageUrl(paper.id, page)}
+        alt={`Page ${page} of ${paper.title}`}
+        className="page-preview block w-full"
+        onError={() => setFailed(true)}
+      />
+      {last > 1 && (
+        <figcaption className="absolute inset-x-0 bottom-2 flex items-center justify-center gap-1 opacity-0 transition-opacity group-focus-within/preview:opacity-100 group-hover/preview:opacity-100">
+          <span className="flex items-center gap-1 rounded-md bg-surface/90 p-0.5 shadow-overlay">
+            <IconButton
+              icon={ArrowLeft}
+              size="sm"
+              label="Previous page"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+            />
+            <span className="px-1 font-mono text-caption text-body tabular-nums">
+              {page} / {last}
+            </span>
+            <IconButton
+              icon={ArrowRight}
+              size="sm"
+              label="Next page"
+              disabled={page >= last}
+              onClick={() => setPage(page + 1)}
+            />
+          </span>
+        </figcaption>
+      )}
+    </figure>
   );
 }

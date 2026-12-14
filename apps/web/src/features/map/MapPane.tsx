@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import dynamic from "next/dynamic";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -12,6 +12,7 @@ import { loadMeasureFonts } from "@/features/map/canvas/engine/fonts";
 import { buildScene } from "@/features/map/canvas/scene";
 import {
   DETAILS_KEY,
+  DOTS_KEY,
   type MapStore,
   primarySelection,
   useMap,
@@ -34,7 +35,6 @@ import { ancestors, type GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
 import { useSearchKey } from "@/lib/searchKey";
 import type { SourceSpan } from "@/types/papergraph";
-import { Breadcrumbs } from "./panels/Breadcrumbs";
 import { HoverCard } from "./panels/HoverCard";
 import { Inspector } from "./panels/Inspector";
 import { KeyPanel } from "./panels/KeyPanel";
@@ -127,6 +127,7 @@ export function MapPane({
   const primary = useMap(primarySelection);
   const view = useMap((s) => s.view);
   const threeD = useMap((s) => s.threeD);
+  const dots = useMap((s) => s.dots);
   const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(
     () => measured.get(index) ?? null,
   );
@@ -191,6 +192,7 @@ export function MapPane({
     if (!bench && VIEWS.some((v) => v.id === saved)) map.getState().setView(saved as ViewId);
     // Restored after the first render, which must match the server's.
     if (localStorage.getItem(DETAILS_KEY) === "1") map.setState({ detailsOpen: true });
+    if (localStorage.getItem(DOTS_KEY) === "1") map.setState({ dots: true });
   }, [bench, map]);
 
   useEffect(() => {
@@ -348,11 +350,12 @@ export function MapPane({
     <MapApiContext value={api}>
       <div ref={pane} className="relative size-full overflow-hidden bg-page">
         <section
-          className="absolute inset-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          data-map-dots={dots && !threeD ? "" : undefined}
+          className="map-dots absolute inset-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas region takes keys for map navigation
           tabIndex={0}
           role="application"
-          aria-label={`${VIEWS.find((v) => v.id === view)?.label}. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom, 1 to 5 change the view, D switches 3D, O the outline, I the details.`}
+          aria-label={`${VIEWS.find((v) => v.id === view)?.label}. Arrow keys move between topics, Space opens or closes one, Tab walks by importance, Enter reads details, plus and minus zoom, 1 to 5 change the view, D switches 3D, ${detachedOutline ? "" : "O the outline, "}I the details.`}
           aria-roledescription={ROLE_DESCRIPTION[view]}
           onKeyDown={onCanvasKey}
           data-testid="canvas"
@@ -417,6 +420,7 @@ export function MapPane({
                 layout={layout}
                 onOpenSource={onOpenSource}
                 onClose={() => map.getState().setDetails(false)}
+                closeIcon={docked ? ChevronDown : ChevronRight}
                 bare={beside}
               />
             ) : (
@@ -430,8 +434,8 @@ export function MapPane({
                 >
                   <p className="flex-1 text-caption text-muted">Details</p>
                   <IconButton
-                    icon={X}
-                    label="Close details"
+                    icon={docked ? ChevronDown : ChevronRight}
+                    label="Collapse details"
                     shortcut="Esc"
                     hidden={beside}
                     onClick={() => map.getState().setDetails(false)}
@@ -443,6 +447,22 @@ export function MapPane({
               </div>
             )}
           </aside>
+        )}
+        {/* Folded away, the drawer leaves a thin bar on its edge to pull it out again. */}
+        {!detachedDetails && !drawerOpen && (
+          <button
+            type="button"
+            aria-label="Expand details"
+            title="Expand details"
+            onClick={() => map.getState().setDetails(true)}
+            className={`group/bar absolute z-20 flex items-center justify-center border-line bg-page text-icon hover:bg-hover hover:text-ink ${docked ? "inset-x-0 bottom-0 h-3 border-t" : "inset-y-0 right-0 w-3 border-l"}`}
+          >
+            {docked ? (
+              <ChevronUp className="size-3" strokeWidth={2} aria-hidden />
+            ) : (
+              <ChevronLeft className="size-3" strokeWidth={2} aria-hidden />
+            )}
+          </button>
         )}
 
         {header === undefined ? (
@@ -485,10 +505,7 @@ export function MapPane({
           style={{ left: insets.left, right: insets.right, bottom: insets.bottom }}
           data-testid="free-area"
         >
-          <div className="flex items-end gap-3">
-            <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-              <Breadcrumbs index={index} />
-            </div>
+          <div className="flex justify-end">
             <ZoomControls />
           </div>
         </div>

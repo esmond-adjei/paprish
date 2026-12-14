@@ -24,7 +24,7 @@ test("a pasted arXiv link opens the paper while it gets ready", async ({ page })
   const details = page.getByRole("complementary", { name: "Paper details" });
   await details.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/\/p\/new$/);
-  await expect(page.getByText("Getting the paper ready")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "PDF" })).toBeChecked();
   await expect(page.locator(".textLayer span").first()).toContainText("faster sorting");
 });
 
@@ -180,12 +180,20 @@ test("voice settings choose a voice, play a sample of it, and keep the choice", 
   await fakeApi(page, []);
   const { voices } = await fakeSpeech(page, true, true);
   await page.goto("/settings#voice");
-  const voice = page.getByRole("combobox", { name: "Voice" });
+  const voice = page.getByRole("button", { name: /^Voice/ });
   await expect(voice).toBeEnabled();
-  await voice.selectOption("bm_george");
-  await page.getByRole("button", { name: "Hear this voice" }).click();
+  await expect(voice).toHaveAccessibleName("Voice: Heart, American English, female");
+  await voice.click();
+  const gallery = page.getByRole("dialog", { name: "Choose a voice" });
+  await expect(gallery.getByRole("radio")).toHaveCount(2);
+  await gallery.getByLabel("Find a voice").fill("male");
+  await expect(gallery.getByRole("radio")).toHaveCount(1);
+  await gallery.getByText("George").click();
+  await expect(gallery).toBeHidden();
   await expect.poll(() => voices).toEqual(["bm_george"]);
-  await expect(voice.locator("option")).toHaveText(["Heart, female", "George, male"]);
+  await expect(voice).toHaveAccessibleName("Voice: George, British English, male");
+  await page.getByRole("button", { name: "Hear this voice" }).click();
+  await expect.poll(() => voices).toEqual(["bm_george", "bm_george"]);
   await page
     .getByRole("group", { name: /^Pause/ })
     .getByText("2 s")
@@ -194,7 +202,7 @@ test("voice settings choose a voice, play a sample of it, and keep the choice", 
   await expect(page.getByText("Speech")).toBeVisible();
   await page.reload();
   await page.getByRole("tab", { name: "Voice" }).click();
-  await expect(voice).toHaveValue("bm_george");
+  await expect(voice).toHaveAccessibleName(/George/);
   await expect(page.getByRole("radio", { name: "2 s" })).toBeChecked();
 });
 
@@ -326,6 +334,66 @@ test("the table view sorts by any column, remembers it, and opens a paper on dou
   ]);
   await page.getByTestId("paper-table").getByText("Alpha paper", { exact: true }).dblclick();
   await expect(page).toHaveURL(/\/p\/a$/);
+});
+
+test("the list and gallery sort from a menu, on the same order as the table, and table columns reorder", async ({
+  page,
+}) => {
+  await fakeApi(page, [
+    paper({ id: "a", title: "Alpha paper", year: 2019 }),
+    paper({ id: "b", title: "Beta paper", year: 2024 }),
+    paper({ id: "c", title: "Gamma paper", year: 2021 }),
+  ]);
+  await page.goto("/");
+  await page.getByRole("radio", { name: "List" }).check({ force: true });
+  const listed = page.getByTestId("papers").getByRole("listitem");
+  await expect(listed).toHaveCount(3);
+
+  await page.getByRole("button", { name: /^Sort papers/ }).click();
+  await page.getByRole("radio", { name: "Year" }).check({ force: true });
+  await expect(page.getByRole("button", { name: /^Sort papers/ })).toHaveAccessibleName(
+    "Sort papers: Year, oldest first",
+  );
+  await expect(listed.locator(":scope > div > button[title]")).toHaveText([
+    "Alpha paper",
+    "Gamma paper",
+    "Beta paper",
+  ]);
+  await page.getByRole("radio", { name: "Newest first" }).check({ force: true });
+  await expect(listed.locator(":scope > div > button[title]")).toHaveText([
+    "Beta paper",
+    "Gamma paper",
+    "Alpha paper",
+  ]);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("radio", { name: "Table" }).check({ force: true });
+  const table = page.getByTestId("paper-table");
+  await expect(table.getByRole("columnheader", { name: "Year" })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+  await expect(page.getByRole("button", { name: /^Sort papers/ })).toHaveCount(0);
+
+  const headers = () => table.locator("thead th").allInnerTexts();
+  const before = (await headers()).filter(Boolean);
+  expect(before.indexOf("Type")).toBeLessThan(before.indexOf("Authors"));
+  await table.getByRole("columnheader", { name: "Year" }).click({ button: "right" });
+  const type = page.getByRole("checkbox", { name: "Type" });
+  await expect(type).toBeFocused();
+  await type.press("Alt+ArrowDown");
+  await expect(type).toBeFocused();
+  await page.keyboard.press("Escape");
+  const after = (await headers()).filter(Boolean);
+  expect(after.indexOf("Type")).toBeGreaterThan(after.indexOf("Authors"));
+  await page.reload();
+  await expect(
+    page.getByTestId("paper-table").getByRole("columnheader", { name: "Type" }),
+  ).toBeVisible();
+  const kept = (await page.getByTestId("paper-table").locator("thead th").allInnerTexts()).filter(
+    Boolean,
+  );
+  expect(kept.indexOf("Type")).toBeGreaterThan(kept.indexOf("Authors"));
 });
 
 test("the details pane shows the abstract and links the DOI", async ({ page }) => {

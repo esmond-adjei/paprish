@@ -122,7 +122,7 @@ export function SourceCard({
           Source {cite}, page {page}
           {section ? `, ${section}` : ""}
         </p>
-        <blockquote className="mt-2 line-clamp-[10] font-serif text-reading leading-relaxed text-ink">
+        <blockquote className="mt-2 fade-lines-10 font-serif text-reading leading-relaxed text-ink">
           “{quote}”
         </blockquote>
       </div>

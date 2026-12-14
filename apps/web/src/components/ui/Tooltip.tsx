@@ -7,7 +7,11 @@ const SHOW_MS = 500;
 const HIDE_MS = 120;
 
 /** A label shown beside its anchor on hover after a pause, or at once on keyboard focus; Esc hides it. */
-export function useTooltip(label: ReactNode, shortcut?: string, side: "below" | "right" = "below") {
+export function useTooltip(
+  label: ReactNode,
+  shortcut?: string,
+  side: "below" | "right" | "left" = "below",
+) {
   const name = `--tip-${useId().replace(/[^\w]/g, "")}`;
   const tip = useRef<HTMLSpanElement>(null);
   const timer = useRef(0);

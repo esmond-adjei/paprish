@@ -21,8 +21,6 @@ export function splitMath(text: string): MathPiece[] {
   return out;
 }
 
-export const hasMath = (text: string) => splitMath(text).some((p) => p.math);
-
 const SYMBOLS: Record<string, string> = {
   alpha: "α",
   beta: "β",

@@ -60,6 +60,22 @@ test("the player steps, pauses and changes speed, and the speed is kept", async 
   const player = page.getByRole("toolbar", { name: "Reading aloud" });
   const spoken = page.locator(".mark-spoken");
   await expect(spoken).toHaveCount(1);
+  const centre = async (box: Promise<{ x: number; width: number } | null>) => {
+    const b = await box;
+    return b ? b.x + b.width / 2 : -1;
+  };
+  // Centred on the pages, not on the reader with its rails and sidebar.
+  await page.getByRole("button", { name: "Outline", exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        Math.abs(
+          (await centre(player.boundingBox())) -
+            (await centre(page.locator(".pdf-scroll").boundingBox())),
+        ),
+      { timeout: 3000 },
+    )
+    .toBeLessThan(2);
   const first = await spoken.boundingBox();
 
   await player.getByRole("button", { name: "Next sentence" }).click();
@@ -103,6 +119,30 @@ test("there is nothing to press while the voice is not ready", async ({ page }) 
   await expect(tools(page).getByRole("button", { name: /Read aloud/ })).toHaveCount(0);
 });
 
+test("the paper's summary can be copied as text or saved as audio from its menu", async ({
+  page,
+}) => {
+  const { read } = await open(page);
+  await page.waitForFunction(() => "__paprish" in window);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Paper actions" }).click();
+  await page.getByRole("button", { name: "Summary" }).hover();
+  await page.getByRole("button", { name: "Copy as text" }).click();
+  await expect(page.getByText("Summary copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^Attention Is All You Need by .+\n\nThe question it asks\./s,
+  );
+
+  await page.getByRole("button", { name: "Paper actions" }).click();
+  await page.getByRole("button", { name: "Summary" }).press("ArrowRight");
+  await expect(page.getByRole("button", { name: "Copy as text" })).toBeFocused();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download as audio" }).click();
+  expect((await download).suggestedFilename()).toBe("A small paper - summary.wav");
+  expect(read[0]).toMatch(/^Attention Is All You Need by/);
+  await expect(page.getByText("Summary audio saved.")).toBeVisible();
+});
+
 test("a brief of the paper is read from its map, showing each topic as it is heard", async ({
   page,
 }) => {
@@ -114,6 +154,10 @@ test("a brief of the paper is read from its map, showing each topic as it is hea
     .toMatch(/^Attention Is All You Need by .+ and colleagues, 2017\.$/);
   await expect.poll(async () => (await probe(page)).selected).toEqual(["g0"]);
   const player = page.getByRole("toolbar", { name: "Reading aloud" });
+  await expect(player).toHaveCount(1);
+  await expect(
+    page.locator("[data-testid=reader]").getByRole("toolbar", { name: "Reading aloud" }),
+  ).toBeVisible();
   await player.getByRole("button", { name: "Next sentence" }).click();
   await player.getByRole("button", { name: "Next sentence" }).click();
   await expect.poll(() => read.some((r) => r.startsWith("The question it asks."))).toBe(true);

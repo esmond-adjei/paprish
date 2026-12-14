@@ -122,10 +122,10 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
                       style={{ background: nodeColour(index, h.id) }}
                     />
                     <span className="min-w-0">
-                      <span className="block truncate text-reading text-ink">
+                      <span className="block fade-end text-reading text-ink">
                         {plainMath(n.label)}
                       </span>
-                      <span className="block truncate text-caption text-muted">
+                      <span className="block fade-end text-caption text-muted">
                         {TYPE_LABEL[n.type]}
                         {h.field !== "label" && (
                           <>

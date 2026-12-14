@@ -54,9 +54,11 @@ for (const theme of ["light", "dark"])
 
       await page.goto("/p/p1");
       await expect(page.locator(".mark-map").first()).toBeVisible();
-      await page.getByRole("button", { name: "Show outline" }).click();
-      await page.getByRole("button", { name: "Key" }).click();
+      await page.getByRole("button", { name: "Panels" }).click();
+      await page.getByTestId("panels-menu").getByLabel("Outline").check();
+      await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Highlights", exact: true }).click();
+      await page.getByRole("button", { name: "Key" }).click();
       await expect(page.getByTestId("key")).toBeVisible();
       expect(await scan(page)).toEqual([]);
       await page.getByTestId("open-search").click();

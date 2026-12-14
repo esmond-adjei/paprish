@@ -68,6 +68,22 @@ export function Stage(props: StageProps) {
   );
 }
 
+const DOT_WORLD = 24;
+
+/** Keeps the CSS dot grid behind the canvas lined up with the camera, doubling its step so dots stay 16 to 32 px apart. */
+function moveDots(canvas: HTMLElement, x: number, y: number, zoom: number, w: number, h: number) {
+  const host = canvas.closest<HTMLElement>("[data-map-dots]");
+  if (!host) return;
+  let step = DOT_WORLD * zoom;
+  while (step < 16) step *= 2;
+  while (step >= 32) step /= 2;
+  const ox = (((-x * zoom + w / 2) % step) + step) % step;
+  const oy = (((y * zoom + h / 2) % step) + step) % step;
+  host.style.setProperty("--dot-step", `${step}px`);
+  host.style.setProperty("--dot-x", `${ox - step / 2}px`);
+  host.style.setProperty("--dot-y", `${oy - step / 2}px`);
+}
+
 const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -522,6 +538,7 @@ function Bridge({
       maxY: -cam.position.y + halfH,
     });
     map.getState().setZoom(Math.round(cam.zoom * 100) / 100);
+    moveDots(gl.domElement, cam.position.x, cam.position.y, cam.zoom, size.width, size.height);
     if (animating || flight.current) invalidate();
   });
 

@@ -75,3 +75,35 @@ test.each([
     }
   }
 });
+
+const mix = (a: string, b: string, share: number) =>
+  `#${[1, 3, 5]
+    .map((i) => {
+      const x = Number.parseInt(a.slice(i, i + 2), 16);
+      const y = Number.parseInt(b.slice(i, i + 2), 16);
+      return Math.round(x * share + y * (1 - share))
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+
+test.each([
+  ["light", light, '[data-theme="light"] {'],
+  ["dark", dark, '\n[data-theme="dark"] {'],
+])("%s paper-type icons stand out 3:1 from every row background", (_, t, opener) => {
+  const share = Number(css.split(opener)[1]?.match(/--kind-mix: (\d+)%/)?.[1]) / 100;
+  expect(share).toBeGreaterThan(0);
+  for (const branch of [
+    "claim",
+    "question",
+    "method",
+    "definition",
+    "result",
+    "limitation",
+    "other",
+  ]) {
+    const icon = mix(t.get(`b-${branch}-line`) ?? "", t.get(`b-${branch}-fill`) ?? "", share);
+    for (const bg of BACKGROUNDS)
+      expect(contrast(icon, t.get(bg) ?? ""), `${branch} on ${bg}`).toBeGreaterThanOrEqual(3);
+  }
+});

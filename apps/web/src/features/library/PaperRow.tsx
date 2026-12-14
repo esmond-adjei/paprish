@@ -1,15 +1,16 @@
 "use client";
 
-import { FolderInput, Map as MapIcon, Pencil, RefreshCw, Square, Trash2 } from "lucide-react";
-import { Menu } from "@/components/Menu";
+import { FolderInput, Map as MapIcon, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Menu, menuDanger } from "@/components/Menu";
 import { Skeleton } from "@/components/ui/Loading";
+import { Stop } from "@/components/ui/Stop";
 import { isBusy } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
 import { type ReadTo, useReadTo } from "@/lib/readTo";
 import type { PaperRecord } from "@/types/library";
 import { PAPER_DRAG } from "./folders";
 import { Progress } from "./Progress";
-import { isReading, MapBadge, Pick } from "./parts";
+import { isReading, MapBadge, MapReady, mapBadge, Pick } from "./parts";
 import type { PaperActions } from "./usePaperActions";
 
 export function PaperRow({
@@ -61,7 +62,7 @@ export function PaperRow({
         <button
           type="button"
           onKeyDown={(e) => e.key === "Enter" && onOpen()}
-          className={`block w-full truncate text-left text-reading font-medium ${reading ? "text-muted" : "text-ink"}`}
+          className={`block w-full fade-end text-left text-reading font-medium ${reading ? "text-muted" : "text-ink"}`}
           title={paper.title}
         >
           {paper.title}
@@ -71,8 +72,9 @@ export function PaperRow({
         ) : (
           meta && (
             <p className="flex items-center gap-2 text-caption text-muted">
-              <span className="truncate">{meta}</span>
+              <span className="fade-end">{meta}</span>
               {read && <ReadBar read={read} />}
+              <MapReady paper={paper} />
             </p>
           )
         )}
@@ -94,9 +96,11 @@ export function PaperRow({
           </p>
         )}
       </div>
-      <span className="pt-0.5">
-        <MapBadge paper={paper} />
-      </span>
+      {mapBadge(paper)?.[1] !== "Map ready" && (
+        <span className="pt-0.5">
+          <MapBadge paper={paper} />
+        </span>
+      )}
       <Menu
         label={`Actions for ${paper.title}`}
         size="sm"
@@ -108,63 +112,74 @@ export function PaperRow({
   );
 }
 
+/** `inPane` leaves out what the details pane already offers on its face: renaming and the first map. */
 export function PaperMenuItems({
   paper,
   actions,
   item,
+  inPane = false,
 }: {
   paper: PaperRecord;
   actions: PaperActions;
   item: string;
+  inPane?: boolean;
 }) {
   const icon = "size-4 text-icon";
   return (
     <>
-      <button type="button" className={item} onClick={() => actions.rename(paper)}>
-        <Pencil className={icon} /> Rename
-      </button>
+      {!inPane && (
+        <button type="button" className={item} onClick={() => actions.rename(paper)}>
+          <Pencil className={icon} /> Rename
+        </button>
+      )}
       <button type="button" className={item} onClick={() => actions.move(paper)}>
         <FolderInput className={icon} /> Move to folder
       </button>
       {paper.job_id ? (
         <button type="button" className={item} onClick={() => actions.stop(paper)}>
-          <Square className={icon} /> Stop
+          <Stop className={icon} /> Stop
         </button>
       ) : paper.source === "sample" || !paper.has_document ? null : paper.graph_version ? (
         <button type="button" className={item} onClick={() => actions.build(paper)}>
           <RefreshCw className={icon} /> Build a new map
         </button>
       ) : (
-        <button type="button" className={item} onClick={() => actions.build(paper)}>
-          <MapIcon className={icon} /> Build the map
-        </button>
+        !inPane && (
+          <button type="button" className={item} onClick={() => actions.build(paper)}>
+            <MapIcon className={icon} /> Build the map
+          </button>
+        )
       )}
-      <button type="button" className={item} onClick={() => actions.remove(paper)}>
+      <button type="button" className={menuDanger(item)} onClick={() => actions.remove(paper)}>
         <Trash2 className={icon} /> Delete
       </button>
     </>
   );
 }
 
-export function ReadBar({ read }: { read: ReadTo }) {
+/** `fill` lets the bar shrink to fit a narrow cell, keeping the page number whole. */
+export function ReadBar({ read, fill = false }: { read: ReadTo; fill?: boolean }) {
   const done = read.page >= read.of;
   const label = done ? "Read to the end" : `Read to page ${read.page} of ${read.of}`;
   return (
-    <span className="flex shrink-0 items-center gap-1.5" title={label}>
+    <span
+      className={`flex items-center gap-1.5 ${fill ? "w-full min-w-0" : "shrink-0"}`}
+      title={label}
+    >
       <span
         role="progressbar"
         aria-label={label}
         aria-valuemin={1}
         aria-valuemax={read.of}
         aria-valuenow={read.page}
-        className="block h-1 w-10 overflow-hidden rounded-full bg-line"
+        className={`block h-1 overflow-hidden rounded-full bg-line ${fill ? "max-w-10 min-w-2 flex-1" : "w-10"}`}
       >
         <span
           className="block h-full rounded-full bg-accent"
           style={{ width: `${Math.round((read.page / read.of) * 100)}%` }}
         />
       </span>
-      <span className="font-mono whitespace-nowrap tabular-nums">
+      <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
         {done ? "read" : `p. ${read.page}`}
       </span>
     </span>

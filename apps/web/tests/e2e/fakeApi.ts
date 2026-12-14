@@ -134,6 +134,8 @@ export interface FakeApi {
   folders: string[];
   chat: ChatMessage[];
   chats: ChatThread[];
+  /** The paper's own first questions; empty when none could be made. */
+  suggestions: string[];
   /** An answer still being written in a conversation, as the server would have it after a reload. */
   writing: { chat: string; text: string; rest: string } | null;
   /** The next answer, cited as page 2's first line; an error message fails it instead. */
@@ -181,6 +183,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     folders: [],
     chat: [],
     chats: [],
+    suggestions: ["How much faster is the new sort?", "What does it cost in memory?"],
     writing: null,
     reply: "It sorts quickly [s0007].",
     thinking: "",
@@ -255,6 +258,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           agent: id,
           current: "opencode/free",
           options: [
+            { value: "default", name: "Default (recommended)" },
             { value: "opencode/free", name: "OpenCode / Free" },
             { value: "ollama/qwen3vl:latest", name: "Ollama / Qwen3 VL" },
             { value: "big-pickle", name: "Big Pickle" },
@@ -480,6 +484,13 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           return json(api.chats.map((t) => ({ ...t, writing: api.writing?.chat === t.id })));
         const thread = api.chats.find((t) => t.id === cid);
         if (!thread) return json({ detail: "No such conversation" }, 404);
+        if (action === "messages" && method === "DELETE") {
+          const from = api.chat.findIndex((m) => m.id === pathname.split("/")[6]);
+          if (from < 0) return json({ detail: "No such message" }, 404);
+          const kept = api.chat.slice(0, from);
+          api.chat = [...kept, ...api.chat.slice(from).filter((m) => m.chat_id !== cid)];
+          return route.fulfill({ status: 204 });
+        }
         if (method === "DELETE") {
           api.chats = api.chats.filter((t) => t.id !== cid);
           api.chat = api.chat.filter((m) => m.chat_id !== cid);
@@ -511,6 +522,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
         return json(api.chat.filter((m) => m.chat_id === cid));
       }
       case "chat": {
+        if (sub === "suggestions") return json({ questions: api.suggestions });
         const body = req.postDataJSON();
         api.asked.push(body);
         const at = "2026-01-01T00:00:00Z";

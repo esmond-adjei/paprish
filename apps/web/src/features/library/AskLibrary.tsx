@@ -50,10 +50,13 @@ function plain(answer: LibraryAnswer): string {
   return `${body}\n\nSources\n${sources.join("\n")}`;
 }
 
+/** Questions across every paper, from a pane the window keeps beside any tab. */
 export function AskLibrary({
+  open,
   onClose,
   onOpen,
 }: {
+  open: boolean;
   onClose: () => void;
   onOpen: (c: LibraryCitation) => void;
 }) {
@@ -66,10 +69,10 @@ export function AskLibrary({
   const stop = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
+  useEffect(() => () => stop.current?.abort(), []);
   useEffect(() => {
-    input.current?.focus();
-    return () => stop.current?.abort();
-  }, []);
+    if (open) input.current?.focus();
+  }, [open]);
 
   const ask = async () => {
     const question = draft.trim();

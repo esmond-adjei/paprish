@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { ChevronRight, type LucideIcon, MoreHorizontal } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -15,6 +15,13 @@ import { usePresence } from "./ui/Presence";
 
 const item =
   "flex min-h-control w-full items-center gap-2.5 px-3 text-left text-ui text-ink no-underline hover:bg-hover focus-visible:bg-hover";
+
+/** The same item, tinted red under the pointer or focus, for deleting. */
+export const menuDanger = (item: string) =>
+  item.replace(
+    "hover:bg-hover focus-visible:bg-hover",
+    "hover:bg-danger-pale hover:text-danger focus-visible:bg-danger-pale focus-visible:text-danger [&:focus-visible>svg]:text-danger [&:hover>svg]:text-danger",
+  );
 
 /** A button that opens a list of actions; closes on choice, outside click or Esc. */
 export function Menu({
@@ -80,6 +87,90 @@ export function Menu({
           style={anchor}
           className="anchored w-60 rounded-md border border-line-strong bg-surface py-1"
           onClick={() => setOpen(false)}
+        >
+          {children(item)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** An item that opens a second list beside its menu: under the pointer, on a click, or with the arrow keys. */
+export function SubMenu({
+  label,
+  icon: Icon,
+  item,
+  children,
+}: {
+  label: string;
+  icon: LucideIcon;
+  item: string;
+  children: (item: string) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const timer = useRef(0);
+  const anchor = { "--anchor": `--sub-${useId().replace(/[^\w-]/g, "")}` } as CSSProperties;
+
+  useLayoutEffect(() => {
+    if (open) list.current?.showPopover();
+  }, [open]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const show = () => {
+    window.clearTimeout(timer.current);
+    setOpen(true);
+  };
+  const hide = () => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setOpen(false), 200);
+  };
+  const enter = () => {
+    show();
+    requestAnimationFrame(() =>
+      list.current?.querySelector<HTMLElement>("button:not(:disabled), a")?.focus(),
+    );
+  };
+
+  return (
+    <div onPointerEnter={show} onPointerLeave={hide}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        style={anchor}
+        className={`tooltip-anchor ${item} aria-expanded:bg-hover`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (open) setOpen(false);
+          else enter();
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          e.preventDefault();
+          enter();
+        }}
+      >
+        <Icon className="size-4 text-icon" />
+        <span className="flex-1">{label}</span>
+        <ChevronRight className="size-4 text-icon" />
+      </button>
+      {open && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys step back to the parent item
+        <div
+          ref={list}
+          popover="manual"
+          data-side="start"
+          style={anchor}
+          className="anchored w-56 rounded-md border border-line-strong bg-surface py-1"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            setOpen(false);
+            trigger.current?.focus();
+          }}
         >
           {children(item)}
         </div>

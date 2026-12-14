@@ -37,7 +37,9 @@ export interface ViewEvents {
   onMoved: (fraction: number) => void;
 }
 
-const FLASH_MS = 1600;
+const FLASH_MS = 2000;
+/** Longest a smooth scroll is waited for before the passage lights up anyway. */
+const SETTLE_MS = 900;
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 6;
@@ -58,6 +60,7 @@ export class PdfView {
   private focused: BBox[] = [];
   private spoken: BBox[] = [];
   private focusTimer = 0;
+  private settle: (() => void) | null = null;
   private terms: Term[] = [];
   private notHere: BBox[] = [];
   private readonly termUses = new Map<number, { term: Term; boxes: BBox[] }[]>();
@@ -248,13 +251,42 @@ export class PdfView {
     this.bus.dispatch("findbarclose", { source: this } as never);
   }
 
-  /** Scrolls a place on a page to the upper third of the view. */
-  goTo(page: number, y: number) {
+  /** Scrolls a place on a page to the upper third of the view; false when it is there already. */
+  goTo(page: number, y: number): boolean {
     const p = this.page(page);
-    if (!p) return;
-    const top = p.div.offsetTop + y * p.viewport.scale - this.container.clientHeight * 0.3;
+    if (!p) return false;
+    const el = this.container;
+    const top = p.div.offsetTop + y * p.viewport.scale - el.clientHeight * 0.3;
+    const reachable = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
+    if (Math.abs(reachable - el.scrollTop) < 2) return false;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.container.scrollTo({ top, behavior: still ? "auto" : "smooth" });
+    el.scrollTo({ top, behavior: still ? "auto" : "smooth" });
+    return true;
+  }
+
+  /** Scrolls to a passage, then lights it up once the scroll has settled, so the light is seen whole. */
+  reveal(boxes: BBox[]) {
+    const first = boxes[0];
+    if (!first) return;
+    this.settle?.();
+    if (!this.goTo(first.page, first.y0)) {
+      this.focus(boxes);
+      return;
+    }
+    const el = this.container;
+    let timer = 0;
+    const done = () => {
+      el.removeEventListener("scrollend", light);
+      window.clearTimeout(timer);
+      this.settle = null;
+    };
+    const light = () => {
+      done();
+      this.focus(boxes);
+    };
+    el.addEventListener("scrollend", light);
+    timer = window.setTimeout(light, SETTLE_MS);
+    this.settle = done;
   }
 
   /** The place at the top of the view, where reading from here should start. */

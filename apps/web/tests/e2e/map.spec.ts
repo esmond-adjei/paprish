@@ -39,7 +39,6 @@ test.describe("mind map", () => {
     await expect.poll(async () => (await probe(page)).placed).toBe(7 + 7);
     expect((await probe(page)).selected).toEqual(["r1"]);
     await expect(drawerHeading(page)).toContainText("Results");
-    await expect(page.getByTestId("breadcrumbs")).toContainText("Results");
     await settle(page);
     const drawer = await page.getByTestId("inspector").boundingBox();
     for (const id of ["r1", "r2", "f1"]) {
@@ -211,8 +210,11 @@ test.describe("mind map", () => {
       "aria-pressed",
       "true",
     );
-    await page.getByRole("button", { name: "Close details" }).click();
+    await page.getByRole("button", { name: "Collapse details" }).click();
     await expect(page.getByTestId("inspector")).toHaveCount(0);
+    await page.getByRole("button", { name: "Expand details" }).click();
+    await expect(drawerHeading(page)).toBeVisible();
+    await page.getByRole("button", { name: "Collapse details" }).click();
     expect((await probe(page)).selected).toEqual(["q1"]);
 
     await page.reload();
@@ -292,6 +294,14 @@ test.describe("mind map", () => {
     const key = page.getByTestId("key");
     await expect(key).toContainText("Results: better translation");
     await expect(key).toContainText("Only partly found in the paper");
+    // A name too long for its line unfolds on a click; one that fits is plain text.
+    const long = key.getByRole("button", { name: /^Results: better translation/ });
+    await expect(long).toHaveAttribute("aria-expanded", "false");
+    const folded = (await long.boundingBox())?.height ?? 0;
+    await long.click();
+    await expect(long).toHaveAttribute("aria-expanded", "true");
+    expect((await long.boundingBox())?.height).toBeGreaterThan(folded * 1.5);
+    await expect(key.getByRole("button", { name: "Claims", exact: true })).toHaveCount(0);
     await key.getByRole("checkbox").check();
     expect(
       await page.evaluate(
@@ -299,6 +309,12 @@ test.describe("mind map", () => {
       ),
     ).toBe(false);
     await page.keyboard.press("Escape");
+    await expect(key).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Key" }).click();
+    await key.getByText("Only partly found in the paper").click();
+    await expect(key).toBeVisible();
+    await page.getByRole("button", { name: "Zoom in" }).click();
     await expect(key).toHaveCount(0);
   });
 

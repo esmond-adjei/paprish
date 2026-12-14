@@ -26,10 +26,10 @@ export function TopBar({ paper, start, children }: TopBarProps) {
       </Link>
       <span className="h-5 w-px bg-line" aria-hidden />
       <div className="min-w-0 flex-1">
-        <h1 className="truncate font-sans text-reading font-medium text-ink" title={paper.title}>
+        <h1 className="fade-end font-sans text-reading font-medium text-ink" title={paper.title}>
           {paper.title}
         </h1>
-        <p className="truncate text-caption leading-4 text-muted">{paperMeta(paper)}</p>
+        <p className="fade-end text-caption leading-4 text-muted">{paperMeta(paper)}</p>
       </div>
       {children}
       <ThemeButton />

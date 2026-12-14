@@ -1,13 +1,15 @@
 "use client";
 
 import { type LucideIcon, X } from "lucide-react";
-import { Fragment, type KeyboardEvent, useRef } from "react";
+import { Fragment, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTooltip } from "./Tooltip";
 
 export interface TabItem {
   id: string;
   label: string;
   icon: LucideIcon;
+  /** Overrides the icon's usual colour. */
+  color?: string;
   /** Tabs that cannot close, such as the library, are pinned: a fixed tab showing only the icon. */
   closable?: boolean;
 }
@@ -39,14 +41,11 @@ function Tab({
   return (
     <div
       data-presence="open"
+      data-tab={tab.id}
       data-on={on || undefined}
       className={`group relative flex h-control min-w-0 items-center rounded-sm ${
         pinned ? "shrink-0" : "max-w-52 min-w-20 flex-1 basis-52"
-      } ${
-        on
-          ? "bg-selected text-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent)_45%,transparent)]"
-          : "text-body hover:bg-hover hover:text-ink"
-      }`}
+      } ${on ? "text-ink" : "text-body hover:bg-hover hover:text-ink"}`}
     >
       <button
         type="button"
@@ -67,11 +66,12 @@ function Tab({
         }`}
       >
         <Icon
-          className={`size-4 shrink-0 ${on ? "text-accent" : "text-icon"}`}
+          className={`size-4 shrink-0 ${on ? "text-ink" : "text-icon"}`}
+          style={{ color: tab.color }}
           strokeWidth={1.75}
           aria-hidden
         />
-        {!pinned && <span className="truncate">{tab.label}</span>}
+        {!pinned && <span className="fade-end min-w-0 flex-1">{tab.label}</span>}
       </button>
       {node}
       {/* Pointer only: a tablist may hold only tabs, and Delete closes the tab from the keyboard. */}
@@ -91,7 +91,15 @@ function Tab({
   );
 }
 
-/** Open things as tabs, like Zotero's: a pinned library, then shrinking tabs; arrows move, Delete or a middle click closes. */
+interface Thumb {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  glide: boolean;
+}
+
+/** Open things as tabs, like Zotero's: optional pinned tabs, then shrinking ones; arrows move, Delete or a middle click closes. */
 export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) {
   const root = useRef<HTMLDivElement>(null);
   const keys = (e: KeyboardEvent, index: number) => {
@@ -106,17 +114,75 @@ export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) 
     e.preventDefault();
     const next = tabs[(index + step + tabs.length) % tabs.length];
     if (!next) return;
-    onSelect(next.id);
+    select(next.id);
     root.current?.querySelectorAll<HTMLElement>("[role=tab]")[tabs.indexOf(next)]?.focus();
   };
   const at = tabs.findIndex((t) => t.id === active);
+
+  // One highlight glides between tabs; it appears in place when there was none, as after the library.
+  const [thumb, setThumb] = useState<Thumb | null>(null);
+  const shown = useRef(false);
+  // The highlight sets off on the click, before the page behind the tab has loaded.
+  const [aim, setAim] = useState<string | null>(null);
+  const target = aim ?? active;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new active tab ends the wait
+  useLayoutEffect(() => setAim(null), [active]);
+  const select = (id: string) => {
+    if (id !== active) setAim(id);
+    onSelect(id);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measure again whenever the tabs or the open one change
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const place = () => {
+      const tab = [...el.querySelectorAll<HTMLElement>("[data-tab]")].find(
+        (t) => t.dataset.tab === target,
+      );
+      if (!tab) {
+        shown.current = false;
+        setThumb(null);
+        return;
+      }
+      const next = {
+        x: tab.offsetLeft,
+        y: tab.offsetTop,
+        w: tab.offsetWidth,
+        h: tab.offsetHeight,
+        glide: shown.current,
+      };
+      shown.current = true;
+      setThumb((t) =>
+        t && t.x === next.x && t.y === next.y && t.w === next.w && t.glide === next.glide
+          ? t
+          : next,
+      );
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    for (const child of el.children) watch.observe(child);
+    return () => watch.disconnect();
+  }, [target, tabs]);
+
   return (
     <div
       ref={root}
       role="tablist"
       aria-label={label}
-      className="flex h-full min-w-0 flex-1 items-center px-1.5"
+      className="relative flex h-full min-w-0 flex-1 items-center px-1.5"
     >
+      {thumb && (
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute top-0 left-0 rounded-sm bg-active ease-(--ease) starting:opacity-0 motion-reduce:transition-none ${
+            thumb.glide
+              ? "transition-[opacity,translate,width] duration-200"
+              : "transition-opacity duration-150"
+          }`}
+          style={{ translate: `${thumb.x}px ${thumb.y}px`, width: thumb.w, height: thumb.h }}
+        />
+      )}
       {tabs.map((t, i) => (
         <Fragment key={t.id}>
           {i > 0 && (
@@ -129,7 +195,7 @@ export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) 
           <Tab
             tab={t}
             on={t.id === active}
-            onSelect={() => onSelect(t.id)}
+            onSelect={() => select(t.id)}
             onClose={() => onClose(t.id)}
             onKeyDown={(e) => keys(e, i)}
           />

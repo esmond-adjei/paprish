@@ -53,6 +53,7 @@ uniform float uZoom;
 uniform float uPadPx;
 uniform float uUnderline;
 uniform vec3 uAccent;
+uniform vec3 uPage;
 varying vec2 vPx;
 varying vec2 vOuter;
 varying vec2 vInner;
@@ -121,7 +122,8 @@ void main() {
 
   col.a *= vFade;
   if (col.a <= 0.003) discard;
-  gl_FragColor = vec4(col.rgb, col.a * alpha);
+  // Dimmed nodes fade towards the page colour but stay solid, so nothing behind the map shows through them.
+  gl_FragColor = vec4(mix(uPage, col.rgb, alpha), col.a);
 }`;
 
 const tmp = new Color();
@@ -169,6 +171,7 @@ export class NodeMesh {
     uPadPx: { value: 6 },
     uUnderline: { value: UNDERLINE },
     uAccent: { value: new Color() },
+    uPage: { value: new Color() },
     uCut: { value: 1e9 },
   };
 
@@ -202,6 +205,7 @@ export class NodeMesh {
 
   setPalette(accent: string, page: string) {
     this.uniforms.uAccent.value.set(accent);
+    this.uniforms.uPage.value.set(page);
     this.badgeColour = page;
   }
 

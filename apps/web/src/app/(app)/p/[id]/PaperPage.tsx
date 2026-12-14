@@ -2,33 +2,35 @@
 
 import type { DockviewApi } from "dockview-react";
 import {
+  AudioLines,
   BookOpen,
   Columns2,
+  Copy,
   Download,
-  ExternalLink,
   GalleryVerticalEnd,
+  Globe,
   Headphones,
   MessagesSquare,
   Network,
-  Square,
+  SquareArrowOutUpRight,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVoiceReady } from "whisper-live-client/react";
 import { useStore } from "zustand";
-import { Menu } from "@/components/Menu";
+import { Menu, SubMenu } from "@/components/Menu";
 import { SpeechControls } from "@/components/SpeechControls";
 import { TabActions, useTabActive } from "@/components/TabActions";
 import { buttonClass } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Stop } from "@/components/ui/Stop";
 import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
 import { briefOf } from "@/features/map/brief";
 import { showGraph } from "@/features/map/MapPane";
-import { MapTools } from "@/features/map/panels/MapTools";
 import { createMapStore, MapStoreProvider } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
 import { usePoll } from "@/hooks/usePoll";
@@ -37,6 +39,7 @@ import { ApiError, api, explain, isBusy } from "@/lib/api";
 import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
 import { useJump } from "@/stores/jump";
+import { notify, useNotices } from "@/stores/notices";
 import { useTabs } from "@/stores/tabs";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
@@ -54,6 +57,9 @@ import {
 } from "./Dock";
 import { MapBar } from "./MapBar";
 import { COMPONENTS, PanelsContext } from "./panels";
+
+const FRAME =
+  "mr-2 flex items-center gap-0.5 rounded-sm border border-line bg-page p-0.5 [&_button]:rounded-xs [&_label]:rounded-xs";
 
 const LAYOUTS: { value: Preset; label: string; icon: typeof Network }[] = [
   { value: "map", label: "Map", icon: Network },
@@ -101,6 +107,15 @@ export function PaperPage({ id }: { id: string }) {
   const [map] = useState(createMapStore);
   const picked = useStore(map, (s) => s.selected.at(-1) ?? null);
   const active = useTabActive();
+
+  // The library opens a paper on its PDF or its map with ?show=, taken once and then dropped from the address.
+  useEffect(() => {
+    if (!dock || !active) return;
+    const show = new URLSearchParams(window.location.search).get("show");
+    if (show !== "pdf" && show !== "map") return;
+    applyPreset(dock, show === "pdf" ? "read" : "map");
+    router.replace(`/p/${id}`);
+  }, [dock, active, id, router]);
 
   const showMap = present.has("map");
   const showPdf = present.has("pdf");
@@ -178,6 +193,33 @@ export function PaperPage({ id }: { id: string }) {
   const briefKey = `brief:${id}`;
   const brief = useMemo(() => (index ? briefOf(index) : []), [index]);
   const briefing = useVoice((s) => s.reading === briefKey);
+  const copyBrief = async () => {
+    try {
+      await navigator.clipboard.writeText(brief.map((b) => b.text).join("\n\n"));
+      notify({ text: "Summary copied." });
+    } catch {
+      notify({ text: "The summary could not be copied." });
+    }
+  };
+  const saveBrief = async () => {
+    const making = notify({ text: "Making the summary audio…", ms: 120_000 });
+    try {
+      const audio = await useVoice.getState().record(
+        brief.map((b) => b.text),
+        id,
+      );
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(audio);
+      link.download = `${paper?.title ?? "Paper"} - summary.wav`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      useNotices.getState().dismiss(making, true);
+      notify({ text: "Summary audio saved." });
+    } catch (e) {
+      useNotices.getState().dismiss(making, true);
+      notify({ text: e instanceof Error ? e.message : "The summary audio could not be made." });
+    }
+  };
   const briefPiece = useVoice((s) => (s.reading === briefKey ? s.piece : -1));
   // Each part of the brief shows its topic, opening the branches above it.
   useEffect(() => {
@@ -254,54 +296,62 @@ export function PaperPage({ id }: { id: string }) {
 
   const preset = presetOf(present);
   const notice = actions.error ?? problem ?? (poll.error ? explain(poll.error) : null);
-  const mapShown = showMap && index !== null;
 
   return (
     <MapStoreProvider value={map}>
       <div className="flex h-full flex-col overflow-hidden bg-page">
         <TabActions>
-          {mapShown && <MapTools />}
-          <SegmentedControl
-            label="Layout"
-            value={preset}
-            onChange={(key) => dock && applyPreset(dock, key)}
-            options={LAYOUTS}
-          />
-          {voice && brief.length > 1 && (
-            <IconButton
-              icon={briefing ? Square : Headphones}
-              label={briefing ? "Stop the brief" : "Listen to a brief of the paper"}
-              pressed={briefing}
-              onClick={() =>
-                briefing
-                  ? useVoice.getState().stop()
-                  : useVoice.getState().read(
-                      briefKey,
-                      brief.map((b) => b.text),
-                      id,
-                    )
-              }
+          {/* Window management, then the paper's study tools, each framed apart. */}
+          <div className={FRAME}>
+            <SegmentedControl
+              label="Layout"
+              size="tab"
+              value={preset}
+              onChange={(key) => dock && applyPreset(dock, key)}
+              options={LAYOUTS}
             />
-          )}
-          <IconButton
-            icon={GalleryVerticalEnd}
-            label="Test yourself with cards"
-            pressed={present.has("cards")}
-            onClick={() => dock && togglePanel(dock, "cards")}
-          />
-          <IconButton
-            icon={MessagesSquare}
-            label="Ask about the paper"
-            pressed={present.has("chat")}
-            onClick={() => dock && togglePanel(dock, "chat")}
-          />
-          <PanelsMenu api={dock} present={present} available={ALL_PANELS} />
+            <span aria-hidden className="mx-0.5 h-4 w-px bg-line" />
+            <PanelsMenu api={dock} present={present} available={ALL_PANELS} size="sm" />
+          </div>
+          <div className={FRAME}>
+            {voice && brief.length > 1 && (
+              <IconButton
+                size="sm"
+                icon={briefing ? Stop : Headphones}
+                label={briefing ? "Stop the brief" : "Listen to a brief of the paper"}
+                pressed={briefing}
+                onClick={() =>
+                  briefing
+                    ? useVoice.getState().stop()
+                    : useVoice.getState().read(
+                        briefKey,
+                        brief.map((b) => b.text),
+                        id,
+                      )
+                }
+              />
+            )}
+            <IconButton
+              size="sm"
+              icon={GalleryVerticalEnd}
+              label="Test yourself with cards"
+              pressed={present.has("cards")}
+              onClick={() => dock && togglePanel(dock, "cards")}
+            />
+            <IconButton
+              size="sm"
+              icon={MessagesSquare}
+              label="Ask about the paper"
+              pressed={present.has("chat")}
+              onClick={() => dock && togglePanel(dock, "chat")}
+            />
+          </div>
           <Menu label="Paper actions">
             {(item) => (
               <>
                 {paper.has_pdf && (
                   <a className={item} href={api.pdfUrl(id)} target="_blank" rel="noreferrer">
-                    <Download className="size-4 text-icon" /> Open the PDF file
+                    <SquareArrowOutUpRight className="size-4 text-icon" /> Open the PDF file
                   </a>
                 )}
                 {paper.arxiv_id && (
@@ -311,8 +361,28 @@ export function PaperPage({ id }: { id: string }) {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <ExternalLink className="size-4 text-icon" /> See it on arXiv
+                    <Globe className="size-4 text-icon" /> See it on arXiv
                   </a>
+                )}
+                {brief.length > 0 && (
+                  <SubMenu label="Summary" icon={AudioLines} item={item}>
+                    {(sub) => (
+                      <>
+                        <button type="button" className={sub} onClick={copyBrief}>
+                          <Copy className="size-4 text-icon" /> Copy as text
+                        </button>
+                        <button
+                          type="button"
+                          className={`${sub} disabled:opacity-50`}
+                          disabled={!voice}
+                          title={voice ? undefined : "The speech service is not running"}
+                          onClick={() => void saveBrief()}
+                        >
+                          <Download className="size-4 text-icon" /> Download as audio
+                        </button>
+                      </>
+                    )}
+                  </SubMenu>
                 )}
                 <PaperMenuItems paper={paper} actions={actions} item={item} />
               </>
@@ -356,7 +426,7 @@ export function PaperPage({ id }: { id: string }) {
         </div>
         {actions.dialog}
       </div>
-      {briefing && (
+      {briefing && !showPdf && (
         <SpeechControls className="fixed bottom-4 left-1/2 z-(--layer-popover) -translate-x-1/2 shadow-overlay" />
       )}
     </MapStoreProvider>

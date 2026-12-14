@@ -48,7 +48,7 @@ export function Section({
             strokeWidth={1.75}
             aria-hidden
           />
-          <span className="truncate">{title}</span>
+          <span className="fade-end">{title}</span>
           {count !== undefined && <span className="text-muted">{count}</span>}
         </button>
         {actions}

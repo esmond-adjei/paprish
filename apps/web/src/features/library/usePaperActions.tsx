@@ -11,6 +11,8 @@ const NONE = "";
 
 export interface PaperActions {
   rename: (p: PaperRecord) => void;
+  /** Renames at once, for titles edited in place. */
+  retitle: (p: PaperRecord, title: string) => void;
   /** Asks which folder the papers belong in. */
   move: (p: PaperRecord | PaperRecord[]) => void;
   /** Builds the first map at once; asks before replacing an existing one. */
@@ -112,6 +114,7 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
     );
   return {
     rename: open("rename"),
+    retitle: (p, title) => run(api.rename(p.id, title)),
     move: (p) => {
       const papers = Array.isArray(p) ? p : [p];
       setFolder(papers.length === 1 ? (papers[0]?.collections?.[0] ?? NONE) : NONE);

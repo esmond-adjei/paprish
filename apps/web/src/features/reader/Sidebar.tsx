@@ -171,7 +171,7 @@ function Highlights({
               <span className="w-1 shrink-0" style={{ background: m.colour }} />
               <span className="min-w-0">
                 {m.label && <span className="block text-ui text-ink">{m.label}</span>}
-                <span className="quote line-clamp-2 text-caption">{m.quote}</span>
+                <span className="quote fade-lines-2 text-caption">{m.quote}</span>
                 <span className="text-caption text-muted">Page {m.page}</span>
               </span>
             </button>
@@ -234,7 +234,7 @@ function TermList({ terms, onTerm }: { terms: Term[]; onTerm: (term: Term) => vo
                   strokeWidth={1.75}
                   aria-hidden
                 />
-                <span className="truncate">
+                <span className="fade-end">
                   <MathText text={t.term} />
                 </span>
               </button>

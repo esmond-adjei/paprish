@@ -1,15 +1,14 @@
 "use client";
 
-import { Library, Link2, Plus, Upload } from "lucide-react";
+import { Library, Link2, type LucideIcon, Plus, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { OnTop } from "@/components/OnTop";
 import { Button } from "@/components/ui/Button";
-import { TextField } from "@/components/ui/Field";
+import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
 
-const ANCHOR = { "--anchor": "--add-papers" } as CSSProperties;
-
-/** One button that opens every way to add papers: an arXiv link, PDFs, or Zotero. */
+/** One button that opens every way to add papers: an arXiv link, PDFs, or Zotero, in a modal like the map's search. */
 export function AddPapers({
   onAdded,
   onFiles,
@@ -19,10 +18,28 @@ export function AddPapers({
 }) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    requestAnimationFrame(() => input.current?.focus());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [open]);
+
+  const close = () => {
+    setOpen(false);
+    setProblem(null);
+  };
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -33,7 +50,7 @@ export function AddPapers({
       const { paper } = await api.addArxiv(link.trim());
       await onAdded(paper.id);
       setLink("");
-      pop.current?.hidePopover();
+      close();
     } catch (err) {
       setProblem(
         (err as { status?: number }).status === 422
@@ -45,71 +62,89 @@ export function AddPapers({
     }
   };
 
+  const option = (Icon: LucideIcon, label: string, hint: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+    >
+      <Icon className="size-4 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-ui text-ink">{label}</span>
+        <span className="block text-caption text-muted">{hint}</span>
+      </span>
+    </button>
+  );
+
   return (
     <>
-      <Button
-        size="sm"
+      <IconButton
         icon={Plus}
-        popoverTarget="add-papers"
-        className="tooltip-anchor"
-        style={ANCHOR}
-      >
-        Add papers
-      </Button>
-      <div
-        ref={pop}
-        id="add-papers"
-        role="dialog"
-        aria-label="Add papers"
-        popover="auto"
-        style={ANCHOR}
-        className="anchored w-80 rounded-md border border-line-strong bg-surface p-4 text-body"
-      >
-        <div className="grid gap-4">
-          <form className="grid gap-2" onSubmit={add}>
-            <div className="flex items-end gap-2">
-              <TextField
-                label="arXiv link or id"
-                placeholder="2401.01234"
-                className="flex-1"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <Button type="submit" icon={Link2} loading={busy} disabled={!link.trim()}>
-                Add
-              </Button>
+        label="Add papers"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      />
+      {open && (
+        <OnTop>
+          <div className="fixed inset-0 z-50 flex justify-center bg-ink/10 pt-[12vh]">
+            <button
+              type="button"
+              aria-label="Close"
+              className="absolute inset-0 cursor-default"
+              onClick={close}
+              tabIndex={-1}
+            />
+            <div
+              id="add-papers"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Add papers"
+              data-presence="open"
+              className="relative h-fit w-[min(560px,92vw)] rounded-lg border border-line-strong bg-surface text-body shadow-overlay"
+            >
+              <form
+                onSubmit={add}
+                className="flex items-center gap-3 border-b border-line pr-2 pl-4"
+              >
+                <Link2 className="size-5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
+                <input
+                  ref={input}
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  aria-label="arXiv link or id"
+                  placeholder="Paste an arXiv link or id, like 1706.03762"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-14 min-w-0 flex-1 bg-transparent text-reading text-ink outline-none placeholder:text-muted"
+                />
+                <Button type="submit" loading={busy} disabled={!link.trim()}>
+                  Add
+                </Button>
+              </form>
+              {problem && (
+                <p role="alert" className="border-b border-line px-4 py-2 text-caption text-danger">
+                  {problem}
+                </p>
+              )}
+              <div className="py-1.5">
+                {option(Upload, "Upload PDFs", "Or drop them anywhere on the library", () => {
+                  close();
+                  picker.current?.click();
+                })}
+                {option(
+                  Library,
+                  "Import from Zotero",
+                  "Bring in a collection with its PDFs",
+                  () => {
+                    close();
+                    router.push("/settings#zotero");
+                  },
+                )}
+              </div>
             </div>
-            {problem && (
-              <p role="alert" className="text-caption text-danger">
-                {problem}
-              </p>
-            )}
-          </form>
-          <div className="grid gap-1 border-t border-line pt-3">
-            <Button
-              variant="ghost"
-              icon={Upload}
-              className="justify-start"
-              onClick={() => {
-                pop.current?.hidePopover();
-                picker.current?.click();
-              }}
-            >
-              Upload PDFs
-            </Button>
-            <Button
-              variant="ghost"
-              icon={Library}
-              className="justify-start"
-              onClick={() => router.push("/settings#zotero")}
-            >
-              Import from Zotero
-            </Button>
           </div>
-        </div>
-      </div>
+        </OnTop>
+      )}
       <input
         ref={picker}
         type="file"

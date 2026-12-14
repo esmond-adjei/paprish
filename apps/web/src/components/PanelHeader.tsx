@@ -41,8 +41,15 @@ export function PanelHeader({ className = "", ...rest }: ComponentProps<"div">) 
       />
     );
   if (!slot) return null;
+  // A squeezed title row scrolls sideways, by swipe or wheel, with its hidden ends faded.
   return createPortal(
-    <div {...rest} className={`flex h-full min-w-0 flex-1 items-center ${className}`} />,
+    <div
+      onWheel={(e) => {
+        if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
+      }}
+      {...rest}
+      className={`no-scrollbar fade-edges-x flex h-full min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain ${className}`}
+    />,
     slot,
   );
 }

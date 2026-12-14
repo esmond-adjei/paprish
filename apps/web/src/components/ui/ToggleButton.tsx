@@ -56,7 +56,7 @@ export function ToggleButton({
         {...(withTip ? anchor : {})}
         {...rest}
         style={withTip ? { ...anchor.style, ...style } : style}
-        className={`${withTip ? anchor.className : ""} inline-flex h-control shrink-0 items-center rounded-sm ${fit?.pad ?? "px-3"} text-caption whitespace-nowrap text-body hover:bg-hover hover:text-ink active:bg-pressed aria-pressed:bg-selected aria-pressed:text-accent ${className}`}
+        className={`${withTip ? anchor.className : ""} inline-flex h-control shrink-0 items-center rounded-sm ${fit?.pad ?? "px-3"} text-caption whitespace-nowrap text-body hover:bg-hover hover:text-ink active:bg-pressed aria-pressed:bg-active aria-pressed:text-ink ${className}`}
       >
         {Icon && <Icon className={`size-4 ${fit?.icon}`} strokeWidth={1.75} aria-hidden />}
         <span className={fit?.label}>{children}</span>

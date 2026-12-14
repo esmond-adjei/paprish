@@ -1,11 +1,13 @@
 "use client";
 
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import {
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -15,10 +17,20 @@ import { Skeleton } from "@/components/ui/Loading";
 import { readTo, useReadTo } from "@/lib/readTo";
 import type { PaperRecord } from "@/types/library";
 import { PAPER_DRAG } from "./folders";
+import { kindOf } from "./kinds";
 import { ReadBar } from "./PaperRow";
 import { isReading, MapBadge, mapBadge, Pick } from "./parts";
 
-type Key = "title" | "authors" | "year" | "venue" | "map" | "pages" | "read" | "added";
+export type Key =
+  | "title"
+  | "type"
+  | "authors"
+  | "year"
+  | "venue"
+  | "map"
+  | "pages"
+  | "read"
+  | "added";
 interface Column {
   key: Key;
   label: string;
@@ -27,7 +39,7 @@ interface Column {
   align?: "right";
 }
 
-const author = (p: PaperRecord) => {
+export const authorShort = (p: PaperRecord) => {
   const first = p.authors?.[0];
   if (!first) return "";
   const surname = first.split(/\s+/).at(-1) ?? first;
@@ -38,7 +50,8 @@ const added = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle
 
 export const COLUMNS: Column[] = [
   { key: "title", label: "Title", width: 420, value: (p) => p.title },
-  { key: "authors", label: "Authors", width: 150, value: author },
+  { key: "type", label: "Type", width: 140, value: (p) => kindOf(p).label },
+  { key: "authors", label: "Authors", width: 150, value: authorShort },
   { key: "year", label: "Year", width: 64, value: (p) => p.year ?? "", align: "right" },
   { key: "venue", label: "Venue", width: 160, value: (p) => p.venue ?? "" },
   { key: "map", label: "Map", width: 128, value: (p) => mapBadge(p)?.[1] ?? "" },
@@ -59,9 +72,164 @@ const STORE = "paprish.table";
 const MIN = 48;
 
 interface Saved {
+  widths: Partial<Record<Key, number>>;
+  hidden: Key[];
+  /** Columns after the title, in the order they show. */
+  order: Key[];
+}
+
+export interface Sorting {
   sort: Key;
   desc: boolean;
-  widths: Partial<Record<Key, number>>;
+}
+
+/** Sorts on one column; blank cells go last in either direction. */
+export function sortPapers(papers: PaperRecord[], { sort, desc }: Sorting): PaperRecord[] {
+  const col = COLUMNS.find((c) => c.key === sort) ?? COLUMNS[0];
+  if (!col) return papers;
+  return [...papers].sort((a, b) => {
+    const order = compare(col, a, b);
+    const blank = col.value(a) === "" || col.value(b) === "";
+    return desc && !blank ? -order : order;
+  });
+}
+
+/** Clicking the sorted column again flips it; dates start newest first. */
+export const nextSorting = (now: Sorting, key: Key): Sorting => ({
+  sort: key,
+  desc: now.sort === key ? !now.desc : key === "added",
+});
+
+const ordered = (order: Key[]) => {
+  const rest = COLUMNS.filter((c) => c.key !== "title");
+  const known = order.flatMap((k) => rest.filter((c) => c.key === k));
+  return [...known, ...rest.filter((c) => !order.includes(c.key))];
+};
+
+const menuItem =
+  "flex min-h-control w-full cursor-pointer items-center gap-2.5 px-3 text-left text-ui text-ink hover:bg-hover has-focus-visible:bg-hover";
+
+/** Opened by a right click on the header: a tick for each column but the title, which always shows; drag the grips, or Alt and the arrows, to reorder. */
+function ColumnMenu({
+  at,
+  hidden,
+  columns,
+  onToggle,
+  onOrder,
+  onClose,
+}: {
+  at: { x: number; y: number };
+  hidden: Key[];
+  columns: Column[];
+  onToggle: (key: Key) => void;
+  onOrder: (order: Key[]) => void;
+  onClose: () => void;
+}) {
+  const root = useRef<HTMLFieldSetElement>(null);
+  const [place, setPlace] = useState(at);
+  const [held, setHeld] = useState<Key | null>(null);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.showPopover();
+    const box = el.getBoundingClientRect();
+    setPlace({
+      x: Math.max(4, Math.min(at.x, innerWidth - box.width - 4)),
+      y: Math.max(4, Math.min(at.y, innerHeight - box.height - 4)),
+    });
+    el.querySelector("input")?.focus();
+  }, [at]);
+  useEffect(() => {
+    const onDown = (e: globalThis.PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [onClose]);
+
+  const keys = columns.map((c) => c.key);
+  const move = (key: Key, to: number) => {
+    const from = keys.indexOf(key);
+    if (from < 0 || to < 0 || to >= keys.length || to === from) return;
+    const next = keys.filter((k) => k !== key);
+    next.splice(to, 0, key);
+    onOrder(next);
+  };
+
+  const drag = (key: Key) => (e: PointerEvent<HTMLSpanElement>) => {
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    setHeld(key);
+    const rows = [...(root.current?.querySelectorAll<HTMLElement>("[data-column]") ?? [])];
+    const over = (ev: globalThis.PointerEvent) => {
+      const to = rows.findIndex((r) => {
+        const box = r.getBoundingClientRect();
+        return ev.clientY < box.top + box.height / 2;
+      });
+      move(key, to < 0 ? rows.length - 1 : to);
+    };
+    const up = () => {
+      setHeld(null);
+      el.removeEventListener("pointermove", over);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", over);
+    el.addEventListener("pointerup", up);
+  };
+
+  return (
+    <fieldset
+      ref={root}
+      popover="manual"
+      style={{ left: place.x, top: place.y, right: "auto", bottom: "auto", margin: 0 }}
+      className="fixed w-56 rounded-md border border-line-strong bg-surface py-1 text-body shadow-(--overlay-shadow)"
+    >
+      <legend className="sr-only">Columns to show, in order</legend>
+      <p className="px-3 pt-1 pb-1.5 text-caption text-muted">Drag to reorder</p>
+      {columns.map((c, i) => (
+        <div
+          key={c.key}
+          data-column
+          className={`flex items-center pl-1 transition-colors ${held === c.key ? "bg-selected" : ""}`}
+        >
+          <span
+            aria-hidden
+            onPointerDown={drag(c.key)}
+            className="grid h-control w-5 shrink-0 cursor-grab touch-none place-items-center text-icon hover:text-ink active:cursor-grabbing"
+          >
+            <GripVertical className="size-3.5" strokeWidth={1.75} />
+          </span>
+          <label className={`${menuItem} pl-1.5`}>
+            <input
+              type="checkbox"
+              className="size-4 cursor-pointer accent-(--accent)"
+              checked={!hidden.includes(c.key)}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              onChange={() => onToggle(c.key)}
+              onKeyDown={(e) => {
+                if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                e.preventDefault();
+                const input = e.currentTarget;
+                move(c.key, i + (e.key === "ArrowUp" ? -1 : 1));
+                requestAnimationFrame(() => input.focus());
+              }}
+            />
+            {c.label}
+          </label>
+        </div>
+      ))}
+    </fieldset>
+  );
 }
 
 function compare(col: Column, a: PaperRecord, b: PaperRecord): number {
@@ -84,8 +252,12 @@ export function PaperTable({
   onSelect,
   onOpen,
   menu,
+  sorting,
+  onSort,
 }: {
   papers: PaperRecord[];
+  sorting: Sorting;
+  onSort: (key: Key) => void;
   chosen: ReadonlySet<string>;
   onChoose: (id: string) => void;
   onChooseAll: (on: boolean) => void;
@@ -94,7 +266,8 @@ export function PaperTable({
   onOpen: (paper: PaperRecord) => void;
   menu: (paper: PaperRecord, item: string) => ReactNode;
 }) {
-  const [saved, setSaved] = useState<Saved>({ sort: "added", desc: true, widths: {} });
+  const [saved, setSaved] = useState<Saved>({ widths: {}, hidden: [], order: [] });
+  const [columnMenu, setColumnMenu] = useState<{ x: number; y: number } | null>(null);
   const body = useRef<HTMLTableSectionElement>(null);
 
   useEffect(() => {
@@ -108,17 +281,11 @@ export function PaperTable({
     localStorage.setItem(STORE, JSON.stringify(next));
   };
 
-  const col = COLUMNS.find((c) => c.key === saved.sort) ?? COLUMNS[0];
-  const rows = [...papers].sort((a, b) => {
-    if (!col) return 0;
-    const order = compare(col, a, b);
-    const blank = col.value(a) === "" || col.value(b) === "";
-    return saved.desc && !blank ? -order : order;
-  });
+  const title = COLUMNS.filter((c) => c.key === "title");
+  const shown = [...title, ...ordered(saved.order).filter((c) => !saved.hidden.includes(c.key))];
+  const rows = papers;
   const width = (c: Column) => saved.widths[c.key] ?? c.width;
-
-  const sortBy = (key: Key) =>
-    save({ ...saved, sort: key, desc: saved.sort === key ? !saved.desc : key === "added" });
+  const sortBy = onSort;
 
   const resize = (c: Column) => (e: PointerEvent<HTMLSpanElement>) => {
     e.preventDefault();
@@ -157,10 +324,28 @@ export function PaperTable({
     (body.current?.children[next] as HTMLElement | undefined)?.focus();
   };
 
+  const toggleColumn = (key: Key) =>
+    save({
+      ...saved,
+      hidden: saved.hidden.includes(key)
+        ? saved.hidden.filter((k) => k !== key)
+        : [...saved.hidden, key],
+    });
+  const openColumnMenu = (e: MouseEvent) => {
+    e.preventDefault();
+    // A context menu key press has no pointer position, so the menu opens under the header cell.
+    const cell = (e.target as Element).closest("th")?.getBoundingClientRect();
+    setColumnMenu(
+      e.clientX || e.clientY
+        ? { x: e.clientX, y: e.clientY }
+        : { x: cell?.left ?? 0, y: cell?.bottom ?? 0 },
+    );
+  };
+
   const TITLE_MIN = 240;
   const total =
     40 +
-    COLUMNS.reduce(
+    shown.reduce(
       (s, c) => s + (c.key === "title" ? (saved.widths.title ?? TITLE_MIN) : width(c)),
       0,
     ) +
@@ -170,14 +355,14 @@ export function PaperTable({
       <table className="w-full table-fixed border-collapse text-ui" style={{ minWidth: total }}>
         <colgroup>
           <col style={{ width: 40 }} />
-          {COLUMNS.map((c) => (
+          {shown.map((c) => (
             // The title takes whatever width is left until it is resized by hand.
             <col key={c.key} style={{ width: c.key === "title" ? saved.widths.title : width(c) }} />
           ))}
           <col style={{ width: 40 }} />
         </colgroup>
         <thead className="sticky top-0 z-10 bg-surface text-caption text-muted">
-          <tr className="h-control border-b border-line text-left">
+          <tr className="h-control border-b border-line text-left" onContextMenu={openColumnMenu}>
             <th scope="col" className="pl-2 font-normal">
               {selecting ? (
                 <Checkbox
@@ -189,23 +374,23 @@ export function PaperTable({
                 <span className="sr-only">Choose</span>
               )}
             </th>
-            {COLUMNS.map((c) => (
+            {shown.map((c) => (
               <th
                 key={c.key}
                 scope="col"
                 aria-sort={
-                  saved.sort === c.key ? (saved.desc ? "descending" : "ascending") : undefined
+                  sorting.sort === c.key ? (sorting.desc ? "descending" : "ascending") : undefined
                 }
                 className="relative p-0 font-normal"
               >
                 <button
                   type="button"
-                  className={`flex h-control w-full items-center gap-1 px-2 hover:bg-hover hover:text-ink ${c.align === "right" ? "justify-end" : ""} ${saved.sort === c.key ? "text-ink" : ""}`}
+                  className={`flex h-control w-full items-center gap-1 px-2 hover:bg-hover hover:text-ink ${c.align === "right" ? "justify-end" : ""} ${sorting.sort === c.key ? "text-ink" : ""}`}
                   onClick={() => sortBy(c.key)}
                 >
-                  <span className="truncate">{c.label}</span>
-                  {saved.sort === c.key &&
-                    (saved.desc ? (
+                  <span className="fade-end">{c.label}</span>
+                  {sorting.sort === c.key &&
+                    (sorting.desc ? (
                       <ChevronDown className="size-3.5 shrink-0" strokeWidth={2} />
                     ) : (
                       <ChevronUp className="size-3.5 shrink-0" strokeWidth={2} />
@@ -258,18 +443,18 @@ export function PaperTable({
                     onChange={() => onChoose(p.id)}
                   />
                 </td>
-                {COLUMNS.map((c) => {
+                {shown.map((c) => {
                   const v = c.value(p);
                   const text = c.key === "added" && v ? added.format(new Date(v)) : String(v);
                   if (c.key === "map")
                     return (
-                      <td key={c.key} className="truncate px-2">
+                      <td key={c.key} className="fade-end px-2">
                         <MapBadge paper={p} />
                       </td>
                     );
                   if (c.key === "read")
                     return (
-                      <td key={c.key} className="px-2 text-caption text-muted">
+                      <td key={c.key} className="overflow-hidden px-2 text-caption text-muted">
                         <ReadCell paper={p} />
                       </td>
                     );
@@ -282,14 +467,14 @@ export function PaperTable({
                   return (
                     <td
                       key={c.key}
-                      className={`truncate px-2 ${
+                      className={`fade-end px-2 ${
                         c.align === "right"
                           ? "text-right font-mono text-caption text-muted tabular-nums"
                           : c.key === "title"
                             ? reading
                               ? "text-muted"
                               : "text-ink"
-                            : c.key === "added"
+                            : c.key === "added" || c.key === "type"
                               ? "text-caption text-muted"
                               : "text-body"
                       }`}
@@ -317,11 +502,21 @@ export function PaperTable({
           })}
         </tbody>
       </table>
+      {columnMenu && (
+        <ColumnMenu
+          at={columnMenu}
+          hidden={saved.hidden}
+          columns={ordered(saved.order)}
+          onToggle={toggleColumn}
+          onOrder={(order) => save({ ...saved, order })}
+          onClose={() => setColumnMenu(null)}
+        />
+      )}
     </div>
   );
 }
 
 function ReadCell({ paper }: { paper: PaperRecord }) {
   const read = useReadTo(paper.id, paper.page_count);
-  return read && <ReadBar read={read} />;
+  return read && <ReadBar read={read} fill />;
 }

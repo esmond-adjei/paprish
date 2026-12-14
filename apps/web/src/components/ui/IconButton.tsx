@@ -22,7 +22,7 @@ export interface IconButtonProps extends Omit<ComponentProps<"button">, "childre
   /** For deleting, the one place red is used. */
   danger?: boolean;
   /** Where the tooltip opens; "right" suits vertical rails. */
-  tooltipSide?: "below" | "right";
+  tooltipSide?: "below" | "right" | "left";
 }
 
 export function IconButton({
@@ -50,7 +50,7 @@ export function IconButton({
         {...anchor}
         {...rest}
         style={{ ...anchor.style, ...style }}
-        className={`${anchor.className} inline-flex shrink-0 items-center justify-center rounded-sm active:bg-pressed ${danger ? "text-danger hover:bg-danger-pale" : "text-body hover:bg-hover hover:text-ink"} disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-selected aria-pressed:text-accent ${box} ${className}`}
+        className={`${anchor.className} inline-flex shrink-0 items-center justify-center rounded-sm active:bg-pressed ${danger ? "text-body hover:bg-danger-pale hover:text-danger focus-visible:text-danger" : "text-body hover:bg-hover hover:text-ink"} disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-active aria-pressed:text-ink ${box} ${className}`}
       >
         <Icon className={glyph} strokeWidth={1.75} aria-hidden />
       </button>

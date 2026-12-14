@@ -1,6 +1,6 @@
 "use client";
 
-import { SquarePen, Trash2, X } from "lucide-react";
+import { ArrowUpRight, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useVoiceReady } from "whisper-live-client/react";
 import { Composer } from "@/components/Composer";
@@ -21,6 +21,7 @@ import type { SourceSpan } from "@/types/papergraph";
 import { ChatList } from "./ChatList";
 import { Answer, Question } from "./Messages";
 
+/** Offered when the paper's own questions could not be made. */
 const SUGGESTIONS = [
   "What is the main finding?",
   "Explain the method in plain words.",
@@ -29,6 +30,9 @@ const SUGGESTIONS = [
 
 /** An answer being written in the open conversation. */
 type Live = { text: string; thinking: string };
+
+// Pictures are sent to the model but never saved, so the question shows its own only while the page stays open.
+const pictures = new Map<string, string>();
 
 const done = (list: ChatMessage[]) => list.filter((m) => m.status !== "writing");
 
@@ -65,9 +69,25 @@ export function ChatPanel({
   // Whether the question in the box was dictated; its answer is then read aloud.
   const spoken = useRef(false);
   const voice = useVoiceReady(SPEECH_URL);
+  // An answer read aloud while it is written has no id of its own yet.
+  const writingId = `writing:${paperId}`;
   const readingHere = useVoice(
-    (s) => s.reading !== null && (messages ?? []).some((m) => m.id === s.reading),
+    (s) =>
+      s.reading !== null &&
+      (s.reading === writingId || (messages ?? []).some((m) => m.id === s.reading)),
   );
+  const [suggested, setSuggested] = useState<string[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setSuggested(null);
+    api.suggestions(paperId).then(
+      (s) => alive && setSuggested(s.questions.length ? s.questions : SUGGESTIONS),
+      () => alive && setSuggested(SUGGESTIONS),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [paperId]);
   const voiceNow = useRef(voice);
   useEffect(() => {
     voiceNow.current = voice;
@@ -207,6 +227,7 @@ export function ChatPanel({
       setContext(null);
       let asked: string | null = null;
       let failed = false;
+      let streaming = false;
       try {
         await api.ask(
           paperId,
@@ -218,14 +239,26 @@ export function ChatPanel({
             image: about?.image ?? null,
           },
           (e) => {
-            if (e.kind === "question" && e.message) asked = e.message.id;
+            if (e.kind === "question" && e.message) {
+              asked = e.message.id;
+              if (about?.image) pictures.set(e.message.id, about.image);
+            }
             if (e.kind === "error") failed = true;
             apply(e);
             const voice = useVoice.getState();
-            if (e.kind !== "answer" || !e.message) return;
             const talking = voice.talking !== null;
-            if (said && (voice.speakSpoken || talking) && voiceNow.current)
-              voice.read(e.message.id, e.message.content, paperId);
+            const aloud = said && (voice.speakSpoken || talking) && voiceNow.current;
+            // A spoken question's answer is read as it is written, not once it is done.
+            if (e.kind === "text" && aloud) {
+              if (!streaming) voice.begin(writingId, paperId);
+              streaming = true;
+              voice.write(e.text ?? "");
+            }
+            if (e.kind !== "answer" || !e.message) return;
+            if (streaming) {
+              voice.close();
+              voice.rename(writingId, e.message.id);
+            } else if (aloud) voice.read(e.message.id, e.message.content, paperId);
             else if (talking) voice.listenAgain();
           },
           controller.signal,
@@ -237,6 +270,7 @@ export function ChatPanel({
         }
       }
       if (failed) {
+        if (streaming) useVoice.getState().stop();
         useVoice.getState().setTalking(null);
         setMessages((list) => (list ?? []).filter((m) => m.id !== asked));
         setDraft(text);
@@ -248,8 +282,30 @@ export function ChatPanel({
         setLive(null);
       }
     },
-    [paperId, apply],
+    [paperId, apply, writingId],
   );
+
+  /** Takes back a question and what followed, then asks `text` in its place with the same context. */
+  const retake = async (question: ChatMessage, text: string) => {
+    if (reading.current || !openId.current) return;
+    const image = pictures.get(question.id);
+    const about: ChatContext | null = question.context
+      ? {
+          kind: image ? "picture" : "selection",
+          text: question.context,
+          label: question.context,
+          image,
+        }
+      : null;
+    try {
+      await api.rewindChat(paperId, openId.current, question.id);
+    } catch (e) {
+      setProblem(explain(e));
+      return;
+    }
+    setMessages((list) => (list ?? []).slice(0, (list ?? []).indexOf(question)));
+    void send(text, about);
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new request from the PDF or the map
   useEffect(() => {
@@ -333,64 +389,72 @@ export function ChatPanel({
         )}
       </PanelHeader>
 
-      <div
-        ref={log}
-        role="log"
-        aria-label="Conversation"
-        className="flex-1 overflow-y-auto px-4 py-4"
-      >
-        {/* A comfortable line length however wide the panel is dragged. */}
-        <div className={READING}>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={log}
+          role="log"
+          aria-label="Conversation"
+          className="size-full overflow-y-auto px-4 pt-4 pb-14"
+        >
           {messages?.length === 0 && !busy && (
-            <div className="flex flex-col items-start gap-2">
-              {SUGGESTIONS.map((s) => (
-                <Button
-                  key={s}
-                  className="h-auto min-h-control py-1.5 text-left whitespace-normal"
-                  onClick={() => void send(s, null)}
-                >
-                  {s}
-                </Button>
+            <Starters questions={suggested} onAsk={(q) => void send(q, null)} />
+          )}
+          {/* A comfortable line length however wide the panel is dragged. */}
+          <div className={READING}>
+            {messages?.map((m, i) =>
+              m.role === "user" ? (
+                <Question
+                  key={m.id}
+                  message={m}
+                  image={pictures.get(m.id)}
+                  onEdit={busy ? undefined : (text) => void retake(m, text)}
+                />
+              ) : (
+                <Answer
+                  key={m.id}
+                  id={m.id}
+                  listen={voice}
+                  paperId={paperId}
+                  text={m.content}
+                  saved={m.citations ?? []}
+                  model={m.model ?? null}
+                  thinking={m.thinking ?? null}
+                  doc={doc}
+                  onOpenSource={onOpenSource}
+                  onRetry={
+                    !busy && i === messages.length - 1 && messages[i - 1]?.role === "user"
+                      ? () => {
+                          const q = messages[i - 1];
+                          if (q) void retake(q, q.content);
+                        }
+                      : undefined
+                  }
+                />
+              ),
+            )}
+            {live &&
+              (live.text || live.thinking ? (
+                <Answer
+                  paperId={paperId}
+                  // A citation mark still being written would show as stray text.
+                  text={live.text.replace(/\s*\[(?:s\d{0,4})?$/, "")}
+                  thinking={live.thinking}
+                  live
+                  doc={doc}
+                  onOpenSource={onOpenSource}
+                />
+              ) : (
+                <Working label="Reading the paper" className="mb-5" />
               ))}
-            </div>
-          )}
-          {messages?.map((m) =>
-            m.role === "user" ? (
-              <Question key={m.id} message={m} />
-            ) : (
-              <Answer
-                key={m.id}
-                id={m.id}
-                listen={voice}
-                paperId={paperId}
-                text={m.content}
-                saved={m.citations ?? []}
-                model={m.model ?? null}
-                thinking={m.thinking ?? null}
-                doc={doc}
-                onOpenSource={onOpenSource}
-              />
-            ),
-          )}
-          {live &&
-            (live.text || live.thinking ? (
-              <Answer
-                paperId={paperId}
-                text={live.text}
-                thinking={live.thinking}
-                live
-                doc={doc}
-                onOpenSource={onOpenSource}
-              />
-            ) : (
-              <Working label="Reading the paper" className="mb-5" />
-            ))}
+          </div>
         </div>
+        {readingHere && (
+          <SpeechControls className="absolute bottom-2 left-1/2 z-10 -translate-x-1/2 shadow-overlay" />
+        )}
       </div>
 
-      <form onSubmit={submit} className="border-t border-line p-3">
+      <form onSubmit={submit} className="px-3 pb-3">
         <div className={READING}>
-          {readingHere && <SpeechControls className="mx-auto mb-2 w-fit" />}
           {problem && (
             <p role="alert" className="mb-2 text-caption text-ink">
               {problem}
@@ -406,7 +470,7 @@ export function ChatPanel({
                   className="max-h-16 max-w-24 shrink-0 rounded-xs border border-edge bg-white object-contain"
                 />
               )}
-              <p className="line-clamp-2 min-w-0 flex-1 text-caption text-body">
+              <p className="fade-lines-2 min-w-0 flex-1 text-caption text-body">
                 <span className="text-muted">
                   {context.kind === "topic" ? "About the topic: " : "About: "}
                 </span>
@@ -443,5 +507,50 @@ export function ChatPanel({
         </div>
       </form>
     </section>
+  );
+}
+
+/** The paper's own first questions, as cards in the middle of an empty conversation. */
+function Starters({
+  questions,
+  onAsk,
+}: {
+  questions: string[] | null;
+  onAsk: (question: string) => void;
+}) {
+  return (
+    <div className="flex min-h-full flex-col items-center justify-center pb-6">
+      <ul
+        aria-label="Questions to start with"
+        aria-busy={!questions}
+        className="flex w-full max-w-sm flex-col gap-2"
+      >
+        {questions
+          ? questions.map((q) => (
+              <li key={q}>
+                <button
+                  type="button"
+                  onClick={() => onAsk(q)}
+                  className="group/card flex w-full items-center gap-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-left text-ui text-body transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
+                >
+                  <MessageCircleQuestion
+                    className="size-4 shrink-0 text-icon"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1">{q}</span>
+                  <ArrowUpRight
+                    className="size-4 shrink-0 text-icon opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-visible/card:opacity-100"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                </button>
+              </li>
+            ))
+          : [0, 1, 2].map((n) => (
+              <li key={n} className="h-11 animate-pulse rounded-lg border border-line bg-surface" />
+            ))}
+      </ul>
+    </div>
   );
 }

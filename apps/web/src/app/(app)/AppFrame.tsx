@@ -1,6 +1,6 @@
 "use client";
 
-import { Library, Settings } from "lucide-react";
+import { MessageSquareText, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -9,14 +9,18 @@ import { TabActionsSlot, TabActive } from "@/components/TabActions";
 import { ThemeButton } from "@/components/ThemeButton";
 import { IconButton } from "@/components/ui/IconButton";
 import { Notices } from "@/components/ui/Notices";
+import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { TabBar, type TabItem } from "@/components/ui/TabBar";
+import { AskLibrary } from "@/features/library/AskLibrary";
 import { kindOf } from "@/features/library/kinds";
 import { LibraryPage } from "@/features/library/LibraryPage";
 import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
 import { savedDensity, useDensity } from "@/stores/density";
+import { useJump } from "@/stores/jump";
 import { useTabs } from "@/stores/tabs";
 import { useVoice } from "@/stores/voice";
+import type { LibraryCitation } from "@/types/library";
 import { PaperPage } from "./p/[id]/PaperPage";
 
 const LIBRARY = "/";
@@ -24,7 +28,7 @@ const LIBRARY = "/";
 const KEEP = 5;
 const SETTINGS = "/settings";
 
-/** The window: a bar with the library tab, open papers and the open tab's actions, above the page. */
+/** The window: a bar with the wordmark that opens the library, open papers and the open tab's actions, above the page. */
 export function AppFrame({ children }: { children: ReactNode }) {
   useTheme();
   useJobNotices();
@@ -41,6 +45,17 @@ export function AppFrame({ children }: { children: ReactNode }) {
     .slice(0, KEEP);
   const keptKey = kept.join(" ");
   const onLibrary = path === LIBRARY;
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const [askWidth, setAskWidth] = useStoredWidth("ask", 368);
+  const openAt = (c: LibraryCitation) => {
+    useJump.getState().go(c.paper_id, c.bboxes ?? []);
+    router.push(`/p/${c.paper_id}`);
+  };
+  const toggleAsk = () => {
+    setAsked(true);
+    setAsking((a) => !a);
+  };
   const [libraryKept, setLibraryKept] = useState(onLibrary);
   useEffect(() => {
     if (onLibrary) setLibraryKept(true);
@@ -61,18 +76,18 @@ export function AppFrame({ children }: { children: ReactNode }) {
   }, [density]);
 
   const tabs: TabItem[] = [
-    { id: LIBRARY, label: "Library", icon: Library },
     ...papers.map((p) => ({
       id: `/p/${p.id}`,
       label: p.title,
       icon: kindOf(p).icon,
+      color: kindOf(p).color,
       closable: true,
     })),
     ...(path === SETTINGS
       ? [{ id: SETTINGS, label: "Settings", icon: Settings, closable: true }]
       : []),
   ];
-  const active = tabs.some((t) => t.id === path) ? path : path.startsWith("/p/") ? "" : LIBRARY;
+  const active = tabs.some((t) => t.id === path) ? path : "";
 
   const close = (id: string) => {
     const at = tabs.findIndex((t) => t.id === id);
@@ -83,63 +98,89 @@ export function AppFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-page">
       <header className="relative z-(--layer-bar) flex h-10 shrink-0 items-stretch border-b border-line bg-subtle">
-        <Link
-          href="/"
-          className="flex items-center px-3.5 text-reading text-ink no-underline hover:opacity-80"
-        >
-          <Wordmark />
-        </Link>
-        <TabBar
-          label="Open tabs"
-          tabs={tabs}
-          active={active}
-          onSelect={(id) => router.push(id as "/")}
-          onClose={close}
-        />
+        <div className="flex shrink-0 items-center pl-1.5">
+          <Link
+            href="/"
+            aria-current={onLibrary ? "page" : undefined}
+            className="flex h-control items-center rounded-sm px-2 text-reading text-ink no-underline transition-colors hover:bg-hover aria-[current=page]:text-accent aria-[current=page]:hover:bg-transparent"
+          >
+            <Wordmark />
+          </Link>
+        </div>
+        {tabs.length > 0 ? (
+          <TabBar
+            label="Open tabs"
+            tabs={tabs}
+            active={active}
+            onSelect={(id) => router.push(id as "/")}
+            onClose={close}
+          />
+        ) : (
+          <div className="flex-1" />
+        )}
         <div ref={setSlot} className="ml-auto flex shrink-0 items-center gap-1 pl-4" />
         <div className="flex shrink-0 items-center gap-1 pr-2 pl-1">
+          <IconButton
+            icon={MessageSquareText}
+            label="Ask the library"
+            pressed={asking}
+            onClick={toggleAsk}
+          />
+          <ThemeButton />
           <IconButton
             icon={Settings}
             label="Settings"
             aria-current={path === SETTINGS ? "page" : undefined}
             onClick={() => router.push(SETTINGS as "/")}
           />
-          <ThemeButton />
         </div>
       </header>
       <TabActionsSlot value={slot}>
-        <div className="relative min-h-0 flex-1">
-          {/* A page fades in when first drawn, so the moments while it loads read as one soft change. */}
-          {current || onLibrary ? (
-            children
-          ) : (
-            <div key={path} className="page-enter absolute inset-0">
-              {children}
-            </div>
-          )}
-          {(libraryKept || onLibrary) && (
-            <div
-              inert={!onLibrary}
-              className={`page-enter absolute inset-0 ${onLibrary ? "z-1" : "[content-visibility:hidden]"}`}
-            >
-              <TabActive value={onLibrary}>
-                <LibraryPage />
-              </TabActive>
-            </div>
-          )}
-          {/* Sorted so a paper never moves in the tree, which would remount it. */}
-          {[...kept].sort().map((id) => (
-            <div
-              key={id}
-              inert={id !== current}
-              // content-visibility, not visibility: dockview forces its views visible, which would show through.
-              className={`page-enter absolute inset-0 ${id === current ? "z-1" : "[content-visibility:hidden]"}`}
-            >
-              <TabActive value={id === current}>
-                <PaperPage id={id} />
-              </TabActive>
-            </div>
-          ))}
+        <div className="flex min-h-0 flex-1">
+          <div className="relative min-w-0 flex-1">
+            {/* A page fades in when first drawn, so the moments while it loads read as one soft change. */}
+            {current || onLibrary ? (
+              children
+            ) : (
+              <div key={path} className="page-enter absolute inset-0">
+                {children}
+              </div>
+            )}
+            {(libraryKept || onLibrary) && (
+              <div
+                inert={!onLibrary}
+                className={`page-enter absolute inset-0 ${onLibrary ? "z-1" : "[content-visibility:hidden]"}`}
+              >
+                <TabActive value={onLibrary}>
+                  <LibraryPage />
+                </TabActive>
+              </div>
+            )}
+            {/* Sorted so a paper never moves in the tree, which would remount it. */}
+            {[...kept].sort().map((id) => (
+              <div
+                key={id}
+                inert={id !== current}
+                // content-visibility, not visibility: dockview forces its views visible, which would show through.
+                className={`page-enter absolute inset-0 ${id === current ? "z-1" : "[content-visibility:hidden]"}`}
+              >
+                <TabActive value={id === current}>
+                  <PaperPage id={id} />
+                </TabActive>
+              </div>
+            ))}
+          </div>
+          <Pane
+            label="the library chat"
+            width={askWidth}
+            onWidth={setAskWidth}
+            min={300}
+            max={640}
+            edge="left"
+            open={asking}
+          >
+            {asked && <AskLibrary open={asking} onClose={() => setAsking(false)} onOpen={openAt} />}
+          </Pane>
         </div>
       </TabActionsSlot>
       <Notices />

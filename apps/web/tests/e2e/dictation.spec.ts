@@ -76,6 +76,23 @@ test("spoken words fill the question box, and sending ends the dictation", async
   await expect.poll(() => cues(page)).toEqual([660, 880, 880, 660]);
 });
 
+test("dictating shows the microphone's level, and throwing the words away puts the box back", async ({
+  page,
+}) => {
+  const hear = await chat(page);
+  const box = page.getByRole("textbox", { name: "Your question" });
+  await box.fill("Before");
+  await page.getByRole("button", { name: "Dictate" }).click();
+  await expect(box).toHaveAttribute("placeholder", "Listening…");
+  await expect(page.locator("canvas[aria-hidden]")).toBeVisible();
+  await hear({ type: "partial", text: "and after" });
+  await expect(box).toHaveValue("Before and after");
+  await page.screenshot({ path: ".cache/shots/dictating.png" });
+  await page.getByRole("button", { name: "Throw away what was said" }).click();
+  await expect(box).toHaveValue("Before");
+  await expect(page.getByRole("button", { name: "Dictate" })).toBeVisible();
+});
+
 test("the microphone button chimes on and off", async ({ page }) => {
   await chat(page);
   await page.getByRole("button", { name: "Dictate" }).click();
@@ -159,15 +176,23 @@ test.describe("reading answers aloud", () => {
   }) => {
     const hear = await chat(page, true, true);
     await page.getByRole("button", { name: "Talk hands-free" }).click();
-    await expect(page.getByRole("button", { name: "Stop dictating" })).toBeEnabled();
+    const live = page.getByRole("group", { name: "Talking hands-free" });
+    await expect(live).toContainText("Listening…");
+    await expect(page.getByRole("textbox", { name: "Your question" })).toHaveCount(0);
     const text = "How fast is it?";
     await hear({ type: "final", text, segment: { text, start: 0, end: 1 } });
+    await expect(live).toContainText(text);
+    await page.screenshot({ path: ".cache/shots/hands-free.png" });
     await expect(answer(page)).toContainText("It sorts quickly");
     await expect.poll(() => hear.read).toEqual(["It sorts quickly."]);
+    await expect(live).toContainText("Speaking…");
     // The fake voice reads for three seconds, then the next turn begins.
     await expect.poll(() => hear.opens(), { timeout: 10_000 }).toBe(2);
-    await expect(page.getByRole("button", { name: "Stop dictating" })).toBeEnabled();
-    await page.getByRole("button", { name: "Talk hands-free" }).click();
+    await expect(live).toContainText("Listening…");
+    await live.getByRole("button", { name: "Mute the microphone" }).click();
+    await expect(live).toContainText("Muted");
+    await live.getByRole("button", { name: "End" }).click();
+    await expect(live).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Dictate" })).toBeVisible();
   });
 });

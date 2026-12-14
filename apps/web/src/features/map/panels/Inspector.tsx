@@ -1,11 +1,10 @@
 "use client";
 
-import { FileText, MessagesSquare, X } from "lucide-react";
+import { Check, FileText, type LucideIcon, MessagesSquare, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { MathText } from "@/components/MathText";
 import { PanelHeader } from "@/components/PanelHeader";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Section } from "@/components/ui/Section";
 import { primarySelection, useMap, useMapStore } from "@/features/map/store";
@@ -22,6 +21,7 @@ export function Inspector({
   layout,
   onOpenSource,
   onClose,
+  closeIcon = X,
   bare = false,
 }: {
   index: GraphIndex;
@@ -29,6 +29,8 @@ export function Inspector({
   onOpenSource?: (spans: SourceSpan[]) => void;
   /** Offered in the map's drawer; a dock panel closes from its own tab. */
   onClose?: () => void;
+  /** The map's drawer folds away with an arrow pointing the way it goes. */
+  closeIcon?: LucideIcon;
   /** No header row, as the map's title row already toggles the drawer; the topic's kind goes above its name. */
   bare?: boolean;
 }) {
@@ -45,6 +47,7 @@ export function Inspector({
   if (!n) return null;
 
   const status = statusText(n);
+  const verified = status !== null && n.verification?.status === "verified";
   const connections = new Map<string, { edge: Edge; other: Node }[]>();
   for (const e of index.edgesOf.get(n.id) ?? []) {
     if (e.type === "contains") continue;
@@ -68,7 +71,7 @@ export function Inspector({
         className="size-2.5 shrink-0 rounded-full"
         style={{ background: nodeColour(index, n.id) }}
       />
-      <p className="min-w-0 flex-1 truncate text-caption text-muted">
+      <p className="min-w-0 flex-1 fade-end text-caption text-muted">
         {TYPE_LABEL[n.type]}
         {branch && branch !== n.id && branchName ? ` in ${branchName}` : ""}
       </p>
@@ -81,25 +84,59 @@ export function Inspector({
         <PanelHeader className="gap-2 pr-1 pl-gutter">
           {kindLine}
           {onClose && (
-            <IconButton icon={X} label="Close details" shortcut="Esc" onClick={onClose} />
+            <IconButton
+              icon={closeIcon}
+              label={closeIcon === X ? "Close details" : "Collapse details"}
+              shortcut="Esc"
+              onClick={onClose}
+            />
           )}
         </PanelHeader>
       )}
       <div className="flex-1 overflow-y-auto pb-8">
         <div className="px-gutter pt-4 pb-2">
-          {bare && <div className="mb-2 flex items-center gap-2">{kindLine}</div>}
+          {bare && (
+            <div className="-mr-3 mb-1 flex min-h-control-sm items-center gap-2">
+              {kindLine}
+              {onClose && closeIcon !== X && (
+                <IconButton
+                  icon={closeIcon}
+                  size="sm"
+                  label="Collapse details"
+                  shortcut="Esc"
+                  onClick={onClose}
+                />
+              )}
+            </div>
+          )}
           {count > 1 && (
             <p className="mb-3 text-caption text-muted">
               {count} topics selected. Showing the last one.
             </p>
           )}
-          <h2
-            ref={heading}
-            tabIndex={-1}
-            className="font-sans text-heading leading-snug font-medium outline-none"
-          >
-            <MathText text={n.label} />
-          </h2>
+          <div className="flex items-start gap-2">
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              className="min-w-0 flex-1 font-sans text-heading leading-snug font-medium outline-none"
+            >
+              <MathText text={n.label} />
+            </h2>
+            <IconButton
+              icon={MessagesSquare}
+              label="Ask about this topic"
+              className="shrink-0"
+              onClick={() =>
+                useAsk.getState().request({
+                  kind: "topic",
+                  label: n.label,
+                  text: [n.label, n.summary, ...(n.spans ?? []).map((sp) => sp.quote)]
+                    .filter(Boolean)
+                    .join("\n"),
+                })
+              }
+            />
+          </div>
           {ref && (
             <p className="mt-1.5 text-caption text-muted">
               {[ref.authors_display ?? ref.authors?.slice(0, 3).join(", "), ref.venue, ref.year]
@@ -107,47 +144,45 @@ export function Inspector({
                 .join(", ")}
             </p>
           )}
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {status && (
-              <Badge
-                tone={
-                  isUnverified(n)
-                    ? "neutral"
-                    : n.verification?.status === "failed"
-                      ? "danger"
-                      : "success"
-                }
-              >
-                {status}
-              </Badge>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-caption">
+            {verified ? (
+              <span title="Verified against the paper" className="flex items-center text-success">
+                <Check className="size-4" strokeWidth={2.25} aria-hidden />
+                <span className="sr-only">Verified</span>
+              </span>
+            ) : (
+              status && (
+                <Badge
+                  tone={
+                    isUnverified(n)
+                      ? "neutral"
+                      : n.verification?.status === "failed"
+                        ? "danger"
+                        : "success"
+                  }
+                >
+                  {status}
+                </Badge>
+              )
             )}
+            <span
+              title="How central it is to the paper"
+              className="font-mono text-muted tabular-nums"
+            >
+              <span className="sr-only">Importance </span>
+              {Math.round(n.importance * 100)}%
+            </span>
             {n.contribution && <Badge tone="accent">new in this paper</Badge>}
-            <Badge>importance {n.importance.toFixed(2)}</Badge>
           </div>
           {n.summary && (
             <p className="mt-4 text-reading leading-relaxed text-body">
               <MathText text={n.summary} />
             </p>
           )}
-          <Button
-            icon={MessagesSquare}
-            className="mt-3"
-            onClick={() =>
-              useAsk.getState().request({
-                kind: "topic",
-                label: n.label,
-                text: [n.label, n.summary, ...(n.spans ?? []).map((sp) => sp.quote)]
-                  .filter(Boolean)
-                  .join("\n"),
-              })
-            }
-          >
-            Ask about this topic
-          </Button>
         </div>
 
         {n.spans && n.spans.length > 0 && (
-          <Section title="From the paper">
+          <Section title={n.spans.length > 1 ? "Citations" : "Citation"}>
             {n.spans.map((s) => (
               <figure
                 key={`${s.page}-${s.quote.slice(0, 24)}`}
@@ -155,16 +190,21 @@ export function Inspector({
                 style={{ borderColor: nodeColour(index, n.id) }}
               >
                 <blockquote className="quote text-reading leading-relaxed">{s.quote}</blockquote>
-                <figcaption className="mt-1.5 text-caption text-muted">{spanPlace(s)}</figcaption>
+                <figcaption className="mt-1 flex min-h-control-sm items-center gap-2 text-caption text-muted">
+                  <span className="min-w-0 flex-1">{spanPlace(s)}</span>
+                  {onOpenSource && s.bboxes?.length ? (
+                    <IconButton
+                      icon={FileText}
+                      size="sm"
+                      label="Show in the PDF"
+                      onClick={() => onOpenSource([s])}
+                    />
+                  ) : null}
+                </figcaption>
               </figure>
             ))}
             {n.verification?.note && (
               <p className="text-caption text-muted">{n.verification.note}</p>
-            )}
-            {onOpenSource && n.spans.some((s) => s.bboxes?.length) && (
-              <Button icon={FileText} className="mt-2" onClick={() => onOpenSource(n.spans ?? [])}>
-                Show in the PDF
-              </Button>
             )}
           </Section>
         )}

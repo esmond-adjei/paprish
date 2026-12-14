@@ -1,7 +1,9 @@
 "use client";
 
-import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
+import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
+import { Stop } from "@/components/ui/Stop";
+import { VoiceWave } from "@/components/VoiceWave";
 import { SPEEDS, useVoice } from "@/stores/voice";
 
 /** A player for whatever is being read aloud: step, pause, speed and stop. */
@@ -14,39 +16,42 @@ export function SpeechControls({ className = "" }: { className?: string }) {
     <div
       role="toolbar"
       aria-label="Reading aloud"
-      className={`flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5 ${className}`}
+      className={`flex flex-col rounded-lg border border-line bg-surface p-0.5 ${className}`}
     >
-      <IconButton
-        icon={SkipBack}
-        size="sm"
-        label="Previous sentence"
-        onClick={() => voice.step(-1)}
-      />
-      <IconButton
-        icon={paused ? Play : Pause}
-        size="sm"
-        label={paused ? "Go on reading" : "Pause reading"}
-        onClick={paused ? voice.resume : voice.pause}
-      />
-      <IconButton
-        icon={SkipForward}
-        size="sm"
-        label="Next sentence"
-        onClick={() => voice.step(1)}
-      />
-      <select
-        aria-label="Reading speed"
-        className="h-control-sm rounded-sm bg-transparent px-1 font-mono text-caption text-body hover:bg-hover"
-        value={speed}
-        onChange={(e) => voice.setSpeed(Number(e.target.value))}
-      >
-        {SPEEDS.map((s) => (
-          <option key={s} value={s}>
-            {s}x
-          </option>
-        ))}
-      </select>
-      <IconButton icon={Square} size="sm" label="Stop reading aloud" onClick={voice.stop} />
+      <VoiceWave className="mx-2 mt-1.5 mb-0.5 h-5 text-accent" />
+      <div className="flex items-center gap-0.5">
+        <IconButton
+          icon={SkipBack}
+          size="sm"
+          label="Previous sentence"
+          onClick={() => voice.step(-1)}
+        />
+        <IconButton
+          icon={paused ? Play : Pause}
+          size="sm"
+          label={paused ? "Go on reading" : "Pause reading"}
+          onClick={paused ? voice.resume : voice.pause}
+        />
+        <IconButton
+          icon={SkipForward}
+          size="sm"
+          label="Next sentence"
+          onClick={() => voice.step(1)}
+        />
+        <select
+          aria-label="Reading speed"
+          className="h-control-sm rounded-sm bg-transparent px-1 font-mono text-caption text-body hover:bg-hover"
+          value={speed}
+          onChange={(e) => voice.setSpeed(Number(e.target.value))}
+        >
+          {SPEEDS.map((s) => (
+            <option key={s} value={s}>
+              {s}x
+            </option>
+          ))}
+        </select>
+        <IconButton icon={Stop} size="sm" label="Stop reading aloud" onClick={voice.stop} />
+      </div>
     </div>
   );
 }

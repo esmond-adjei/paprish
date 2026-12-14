@@ -3,6 +3,7 @@
 import {
   Box,
   CircleHelp,
+  Grip,
   Layers as LayersIcon,
   List,
   ListTree,
@@ -21,6 +22,7 @@ import { useMap, useMapStore } from "@/features/map/store";
 import { closedAtDepth } from "@/features/map/views/layers";
 import { VIEWS, type ViewId, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
+import { MapSearch } from "./MapTools";
 
 const FLOATING =
   "flex max-w-full flex-wrap rounded-md border border-line bg-surface shadow-overlay";
@@ -63,16 +65,27 @@ export function ViewBar({
   const detailsOpen = useMap((s) => s.detailsOpen);
   const outlineOpen = useMap((s) => s.outlineOpen);
   const panel = useMap((s) => s.panel);
+  const dots = useMap((s) => s.dots);
   const group = inline ? INLINE : FLOATING;
   const allOpen = collapsed.size === 0;
   const depth = allOpen ? 1 : sameSet(collapsed, closedAtDepth(index, 1)) ? 0 : -1;
+  // Inline, the options for the open view stand apart from the view tabs; floating groups have their own frames.
+  const divider = inline && <span aria-hidden className="h-4 w-px shrink-0 bg-line" />;
 
   return (
     <div
       className={
         inline
-          ? "flex min-w-0 flex-1 items-center gap-2 pr-1"
+          ? "no-scrollbar fade-edges-x flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain pr-1"
           : "pointer-events-auto flex flex-wrap items-center gap-2"
+      }
+      // A squeezed title row scrolls sideways: swipe, or turn the wheel over it.
+      onWheel={
+        inline
+          ? (e) => {
+              if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
+            }
+          : undefined
       }
     >
       {outlineToggle && (
@@ -100,6 +113,7 @@ export function ViewBar({
           </ToggleButton>
         ))}
       </fieldset>
+      {divider}
       <div className={group}>
         <ToggleButton
           pressed={threeD}
@@ -115,6 +129,7 @@ export function ViewBar({
           3D
         </ToggleButton>
       </div>
+      {view === "layers" && divider}
       {view === "layers" && (
         <fieldset className={group}>
           <legend className="sr-only">How deep</legend>
@@ -136,7 +151,14 @@ export function ViewBar({
           ))}
         </fieldset>
       )}
-      <div className={`${group} ml-auto`}>
+      <div className={`${group} ml-auto gap-0.5`}>
+        <MapSearch />
+        <IconButton
+          icon={Grip}
+          label={dots ? "Hide the dot grid" : "Show a dot grid"}
+          pressed={dots}
+          onClick={() => map.getState().setDots(!dots)}
+        />
         <IconButton
           icon={CircleHelp}
           label="Key"

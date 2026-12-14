@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { ClipText } from "@/components/ui/ClipText";
 import { useMap, useMapStore } from "@/features/map/store";
 import { mindChildren, mindPivot } from "@/features/map/views/mind/layout";
 import type { ViewId } from "@/features/map/views/types";
@@ -11,6 +13,8 @@ const LINE: Record<string, string> = {
   dashed: "border-t-[1.5px] border-dashed",
   dotted: "border-t-2 border-dotted",
 };
+
+const HEADING = "eyebrow mb-1.5";
 
 const RELATIONS: Partial<Record<ViewId, [style: string, text: string][]>> = {
   argument: [
@@ -41,8 +45,8 @@ function count(index: GraphIndex, id: string): number {
 }
 
 const Row = ({ mark, children }: { mark: React.ReactNode; children: React.ReactNode }) => (
-  <li className="flex items-center gap-3">
-    <span className="flex w-10 shrink-0 justify-center" aria-hidden>
+  <li className="flex items-center gap-2.5">
+    <span className="flex w-7 shrink-0 justify-center" aria-hidden>
       {mark}
     </span>
     <span>{children}</span>
@@ -65,78 +69,93 @@ export function KeyPanel({
   const map = useMapStore();
   const open = useMap((s) => s.panel === "key");
   const hideFailed = useMap((s) => s.hideFailed);
+  const root = useRef<HTMLElement>(null);
+  // A click anywhere else closes the key; its own button is left to toggle it.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const at = e.target as Element;
+      if (root.current?.contains(at) || at.closest?.('[aria-controls="map-key"]')) return;
+      map.getState().setPanel(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open, map]);
   if (!open) return null;
   const branches = mindChildren(index, mindPivot(index), { hideFailed: false });
   return (
     <section
+      ref={root}
       id="map-key"
       aria-label="Map key"
       data-presence="open"
       style={{ top, right, maxHeight: `calc(100% - ${top + 12}px)` }}
-      className="absolute z-40 w-80 overflow-y-auto rounded-md border border-line-strong bg-surface p-4 text-ui text-body shadow-overlay"
+      className="absolute z-40 w-64 overflow-y-auto rounded-md border border-line-strong bg-surface p-3 text-caption text-body shadow-overlay"
       data-testid="key"
     >
-      <p className="mb-4 text-ui text-body">{ABOUT[view]}</p>
+      <p className="mb-3 text-muted">{ABOUT[view]}</p>
       {RELATIONS[view] && (
         <>
-          <h2 className="eyebrow mb-3">Arrows</h2>
-          <ul className="mb-5 space-y-2">
+          <h2 className={HEADING}>Arrows</h2>
+          <ul className="mb-3 space-y-1">
             {RELATIONS[view]?.map(([style, text]) => (
-              <Row key={text} mark={<span className={`w-10 border-muted ${LINE[style]}`} />}>
+              <Row key={text} mark={<span className={`w-7 border-muted ${LINE[style]}`} />}>
                 {text}
               </Row>
             ))}
           </ul>
         </>
       )}
-      <h2 className="eyebrow mb-3">
-        {view === "mind" || view === "layers" ? "Branches" : "Colours"}
-      </h2>
-      <ul className="space-y-1.5">
+      <h2 className={HEADING}>{view === "mind" || view === "layers" ? "Branches" : "Colours"}</h2>
+      <ul className="space-y-1">
         {branches.map((b) => {
           const n = index.byId.get(b);
           if (!n) return null;
           return (
-            <li key={b} className="flex items-center gap-3">
+            <li key={b} className="flex items-start gap-2.5">
               <span
-                className="h-5 w-10 shrink-0 rounded"
+                className="mt-[3px] h-3.5 w-7 shrink-0 rounded-xs"
                 style={{ background: branchVar(branchKey(n.type), "fill") }}
               />
-              <span className="flex-1 truncate">{n.label}</span>
-              <span className="font-mono text-caption text-muted">{count(index, b)}</span>
+              <ClipText className="flex-1">{n.label}</ClipText>
+              <span className="font-mono text-muted tabular-nums">{count(index, b)}</span>
             </li>
           );
         })}
       </ul>
-      <h2 className="eyebrow mt-5 mb-3">Marks</h2>
-      <ul className="space-y-2">
+      <h2 className={`${HEADING} mt-3`}>Marks</h2>
+      <ul className="space-y-1">
         <Row
           mark={
-            <span className="flex size-[18px] items-center justify-center rounded-full border-[1.5px] border-muted font-mono text-[11px] text-muted">
+            <span className="flex size-4 items-center justify-center rounded-full border-[1.5px] border-muted font-mono text-[11px] text-muted">
               4
             </span>
           }
         >
           4 topics inside. Click to open.
         </Row>
-        <Row mark={<span className="h-0.5 w-10 border-t-2 border-dashed border-muted" />}>
+        <Row mark={<span className="h-0.5 w-7 border-t-2 border-dashed border-muted" />}>
           Only partly found in the paper
         </Row>
-        <Row mark={<span className="size-2 rounded-full bg-accent" />}>New in this paper</Row>
-        <Row mark={<span className="h-5 w-10 rounded outline-2 outline-offset-2 outline-accent" />}>
+        <Row mark={<span className="size-1.5 rounded-full bg-accent" />}>New in this paper</Row>
+        <Row
+          mark={
+            <span className="h-3 w-6 rounded-xs outline-[1.5px] outline-offset-2 outline-accent" />
+          }
+        >
           Selected
         </Row>
-        <Row mark={<span className="w-10 border-t border-dashed border-accent" />}>
+        <Row mark={<span className="w-7 border-t border-dashed border-accent" />}>
           Contradicts, when a topic is selected
         </Row>
-        <Row mark={<span className="w-10 border-t border-accent" />}>
+        <Row mark={<span className="w-7 border-t border-accent" />}>
           Supports, when a topic is selected
         </Row>
       </ul>
-      <label className="mt-5 flex cursor-pointer items-center gap-2.5 border-t border-line pt-4">
+      <label className="mt-3 flex cursor-pointer items-center gap-2 border-t border-line pt-2.5">
         <input
           type="checkbox"
-          className="size-4 cursor-pointer accent-(--accent)"
+          className="size-3.5 cursor-pointer accent-(--accent)"
           checked={!hideFailed}
           onChange={(e) => map.getState().setHideFailed(!e.target.checked)}
         />

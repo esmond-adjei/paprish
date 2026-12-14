@@ -196,7 +196,7 @@ export function Catalogue() {
 
         <Part
           title="Colour"
-          intro="Grey for chrome, cobalt for focus and selection, branch hues only for the map's meaning, red only for failure. Every text pair meets 4.5:1 and every icon 3:1, checked by a unit test. Field borders stay soft on purpose; a focused field is outlined in cobalt."
+          intro="Grey for chrome, cobalt for focus and selection, branch hues only for the map's meaning and paper types, red only for failure. Every text pair meets 4.5:1 and every icon 3:1, checked by a unit test. Field borders stay soft on purpose; a focused field turns its border cobalt, as the composer does."
         >
           <div className="grid gap-8 md:grid-cols-2">
             {COLOURS.map(([group, rows]) => (

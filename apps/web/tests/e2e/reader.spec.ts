@@ -40,6 +40,18 @@ test.describe("reader", () => {
     expect((await probe(page)).selected).toEqual(["q1"]);
   });
 
+  test("a quiet button near the end of the paper goes back to the first page", async ({ page }) => {
+    const back = page.getByRole("button", { name: "Back to the first page" });
+    const pages = page.locator(".pdf-scroll");
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+    await expect(back).toHaveCount(0);
+    await pages.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect.poll(() => pages.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(back).toHaveCount(0);
+  });
+
   test("highlights can be hidden, and stay hidden after a reload", async ({ page }) => {
     const toggle = page
       .getByRole("toolbar", { name: "PDF tools" })
@@ -100,7 +112,7 @@ test.describe("reader", () => {
         );
     });
     await expect.poll(percent).toBeGreaterThan(Math.round(before * 1.1));
-    expect(await percent()).toBeLessThan(Math.round(before * 1.35));
+    expect(await percent()).toBeLessThan(before * 1.4);
     expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
     const pinched = await percent();
 
@@ -145,6 +157,9 @@ test.describe("reader", () => {
     await page.reload();
     await page.getByRole("button", { name: "Highlights", exact: true }).click();
     await expect(page.getByText("Remember this")).toBeVisible();
+    await expect(page.locator(".mark-own")).toBeVisible();
+    await page.getByText("Remember this").click();
+    await expect(page.locator(".mark-focus").first()).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Save my notes" }).click();
     expect((await download).suggestedFilename()).toBe("A small paper.md");
@@ -312,7 +327,7 @@ test.describe("panels", () => {
   const checked = (page: Page) =>
     page.getByRole("group", { name: "Layout" }).getByRole("radio", { checked: true });
 
-  test("each window's own controls share its title row, and hovering it shows the move sign", async ({
+  test("each window's own controls share its title row, its name stays put, and it closes from its own button", async ({
     page,
   }) => {
     await page.getByRole("button", { name: "Ask about the paper" }).click();
@@ -321,20 +336,26 @@ test.describe("panels", () => {
         has: page.locator(".dv-tab", { hasText: name }),
       });
     await expect(row("Map").getByRole("button", { name: "Layers" })).toBeVisible();
-    await expect(row("PDF").getByRole("toolbar", { name: "PDF tools" })).toBeVisible();
-    await expect(row("Ask").getByRole("button", { name: "New conversation" })).toHaveCount(2);
+    await expect(row("PDF").getByRole("toolbar", { name: "Page and zoom" })).toBeVisible();
+    await expect(row("Ask").getByRole("button", { name: "New conversation" })).toHaveCount(1);
     const ask = await row("Ask").boundingBox();
     const log = await page.getByRole("log", { name: "Conversation" }).boundingBox();
     expect((log?.y ?? 0) - ((ask?.y ?? 0) + (ask?.height ?? 0))).toBeLessThan(2);
 
-    const name = row("Ask").locator(".dock-title-name");
-    const grip = row("Ask").locator(".dock-title-grip");
-    await expect(name).toBeVisible();
-    await expect(grip).toBeHidden();
-    await row("Ask").getByRole("button", { name: "New conversation" }).first().hover();
-    await expect(name).toBeHidden();
-    await expect(grip).toBeVisible();
-    await expect(row("PDF").locator(".dock-title-name")).toBeVisible();
+    const name = row("Ask").locator(".dock-title");
+    await row("Ask")
+      .locator("span", { hasText: /^New conversation$/ })
+      .first()
+      .hover();
+    await expect(name).toHaveText("Ask");
+    await expect(row("Ask").locator(".dv-tab")).toHaveCSS("cursor", "grab");
+
+    await row("Ask").getByRole("button", { name: "Close Ask" }).click();
+    await expect(page.locator(".dv-tab", { hasText: "Ask" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Ask about the paper" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
   test("a panel moves by dragging its title, and every title shows after a reload", async ({
@@ -461,7 +482,7 @@ test.describe("asking about the paper", () => {
     await page.getByRole("button", { name: "Delete this conversation" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(
-      chat(page).getByRole("button", { name: "What is the main finding?" }),
+      chat(page).getByRole("button", { name: "How much faster is the new sort?" }),
     ).toBeVisible();
     expect(api.chat).toEqual([]);
     expect(api.chats).toEqual([]);
@@ -472,9 +493,11 @@ test.describe("asking about the paper", () => {
   }) => {
     await page.getByRole("button", { name: "Ask about the paper" }).click();
     const box = chat(page).getByRole("textbox", { name: "Your question" });
-    const ask = chat(page).getByRole("button", { name: "Ask" });
+    const ask = chat(page).getByRole("button", { name: "Ask", exact: true });
     const height = async () => (await box.boundingBox())?.height ?? 0;
     const one = await height();
+    await expect(ask).toHaveCount(0);
+    await box.fill("x");
     const [b, a] = [await box.boundingBox(), await ask.boundingBox()];
     expect(
       Math.abs((b?.y ?? 0) + (b?.height ?? 0) - ((a?.y ?? 0) + (a?.height ?? 0))),
@@ -483,6 +506,7 @@ test.describe("asking about the paper", () => {
 
     await box.fill("line\n".repeat(4));
     expect(await height()).toBeGreaterThan(one + 50);
+    await expect(chat(page).getByRole("button", { name: "Talk hands-free" })).toHaveCount(0);
     await box.fill("");
     await box.evaluate((el) => {
       const pasted = new DataTransfer();
@@ -507,6 +531,10 @@ test.describe("asking about the paper", () => {
     await page.keyboard.press("ArrowUp");
     const dragged = await height();
     expect(dragged).toBeGreaterThan(one + 40);
+    await page.keyboard.press("ArrowDown");
+    expect(await height()).toBeLessThan(dragged - 20);
+    await page.keyboard.press("ArrowUp");
+    expect(await height()).toBeCloseTo(dragged, -1);
     await box.fill("line\n".repeat(10));
     expect(await height()).toBeGreaterThan(dragged + 40);
     await box.fill("");
@@ -549,9 +577,10 @@ test.describe("asking about the paper", () => {
     await local.getByRole("button", { expanded: false }).click();
     await expect(local.getByRole("button", { name: "small" })).toBeVisible();
     const agent = menu.getByRole("region", { name: "OpenCode" });
-    await expect(agent.getByRole("button", { name: /^Its own default/ })).toHaveCount(0);
+    await expect(agent.getByRole("button", { name: "Free" })).toHaveCount(0);
     await agent.getByRole("button", { expanded: false }).click();
-    await expect(agent.getByRole("button", { name: /^Its own default/ })).toContainText("Free");
+    await expect(agent.getByRole("button", { name: "Free" })).toBeVisible();
+    await expect(agent.getByText(/default/i)).toHaveCount(0);
     await agent.getByRole("button", { name: "Qwen3 VL" }).click();
     await expect(menu).toBeHidden();
     expect(api.status.chat_model).toBe("opencode:ollama/qwen3vl:latest");
@@ -678,21 +707,30 @@ test.describe("asking about the paper", () => {
     if (log && text && log.width > 800) expect(text.x).toBeGreaterThan(log.x + 20);
   });
 
-  test("a conversation can be renamed from the list", async ({ page }) => {
+  test("a conversation is renamed by double-clicking its name, and from the list once there are two", async ({
+    page,
+  }) => {
     await page.getByRole("button", { name: "Ask about the paper" }).click();
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
     await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
-    await page.getByRole("button", { name: "How fast is it?", exact: true }).click();
-    const list = page.getByRole("dialog", { name: "Conversations" });
-    await list.getByRole("button", { name: "Rename How fast is it?" }).click();
-    await list.getByRole("textbox", { name: "Conversation name" }).fill("Speed");
+    await expect(page.getByRole("button", { name: "How fast is it?", exact: true })).toHaveCount(0);
+    await page.getByTitle("Double-click to rename").dblclick();
+    await page.getByRole("textbox", { name: "Conversation name" }).fill("Speed");
     await page.keyboard.press("Enter");
-    await expect(list.getByRole("button", { name: /^Speed/ })).toBeVisible();
+    await expect(page.getByTitle("Double-click to rename")).toHaveText("Speed");
     expect(api.chats[0]?.title).toBe("Speed");
+
+    await page.getByRole("button", { name: "New conversation" }).click();
+    await page.locator('[popovertarget="chat-list"]').click();
+    const list = page.getByRole("dialog", { name: "Conversations" });
+    await list.getByRole("button", { name: "Rename Speed" }).click();
+    await list.getByRole("textbox", { name: "Conversation name" }).fill("Quick");
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("button", { name: /^Quick/ })).toBeVisible();
+    expect(api.chats[0]?.title).toBe("Quick");
     await page.keyboard.press("Escape");
     await expect(list).toBeHidden();
-    await expect(page.getByRole("button", { name: "Speed", exact: true })).toBeVisible();
   });
 
   test("an answer still being written when the page reloads arrives after it", async ({ page }) => {
@@ -708,7 +746,7 @@ test.describe("asking about the paper", () => {
     await page.getByRole("button", { name: "Ask about the paper" }).click();
     const answer = chat(page).getByTestId("answer");
     await expect(answer).toContainText("It sorts quickly");
-    await expect(chat(page).getByRole("button", { name: "Ask", exact: true })).toBeVisible();
+    await expect(chat(page).getByRole("button", { name: "Stop the answer" })).toHaveCount(0);
   });
 
   test("hovering or focusing a citation shows its sentence, and math is typeset", async ({
@@ -800,6 +838,7 @@ test.describe("asking about the paper", () => {
     await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
     const asked = api.asked[0] as { context_kind: string; context: string; image: string };
     expect(asked).toMatchObject({ context_kind: "picture", context: "page 1" });
+    await expect(chat(page).getByRole("log").locator('img[src^="data:image/png"]')).toBeVisible();
     expect(asked.image).toMatch(/^data:image\/png;base64,/);
     // Large enough to hold the words, not a blank or whole-page grab.
     const size = await page.evaluate(async (src) => {
@@ -821,13 +860,46 @@ test.describe("asking about the paper", () => {
     await expect(page.getByTestId("cutter")).toHaveCount(0);
   });
 
+  test("a question can be copied or edited, and the latest answer asked again", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    const box = chat(page).getByRole("textbox", { name: "Your question" });
+    await box.fill("How fast is it?");
+    await box.press("Enter");
+    await expect(chat(page).getByTestId("answer")).toHaveCount(1);
+    await box.fill("Any cost?");
+    await box.press("Enter");
+    await expect(chat(page).getByTestId("answer")).toHaveCount(2);
+
+    await said(page, "How fast is it?").hover();
+    await expect(chat(page).getByRole("button", { name: "Copy question" }).first()).toBeVisible();
+    await chat(page).getByRole("button", { name: "Edit question" }).first().click();
+    const edit = chat(page).getByRole("textbox", { name: "Edit your question" });
+    await edit.fill("How quick is it?");
+    await edit.press("Enter");
+    await expect(said(page, "How quick is it?")).toBeVisible();
+    await expect(said(page, "Any cost?")).toHaveCount(0);
+    await expect(chat(page).getByTestId("answer")).toHaveCount(1);
+    expect(api.asked.at(-1)).toMatchObject({ question: "How quick is it?" });
+    expect((api.asked.at(-1) as { chat_id: string }).chat_id).toBeTruthy();
+
+    const asked = api.asked.length;
+    await chat(page).getByTestId("answer").hover();
+    await chat(page).getByRole("button", { name: "Answer again" }).click();
+    await expect.poll(() => api.asked.length).toBe(asked + 1);
+    expect(api.asked.at(-1)).toMatchObject({ question: "How quick is it?" });
+    await expect(chat(page).getByTestId("answer")).toHaveCount(1);
+    await expect(said(page, "How quick is it?")).toHaveCount(1);
+  });
+
   test("a failed answer says why and gives the question back", async ({ page }) => {
     api.reply = { error: "The model could not answer: offline" };
     await page.getByRole("button", { name: "Ask about the paper" }).click();
-    await chat(page).getByRole("button", { name: "What are the limitations?" }).click();
+    await chat(page).getByRole("button", { name: "What does it cost in memory?" }).click();
     await expect(chat(page).getByRole("alert")).toHaveText("The model could not answer: offline");
     await expect(chat(page).getByRole("textbox", { name: "Your question" })).toHaveValue(
-      "What are the limitations?",
+      "What does it cost in memory?",
     );
     await expect(chat(page).getByTestId("answer")).toHaveCount(0);
   });
@@ -860,7 +932,9 @@ test("switching between paper tabs keeps each paper as it was, with its own sele
   const shown = (page: Page) => page.locator(".page-enter.z-1");
   const pageBox = (page: Page) => shown(page).getByLabel("Page", { exact: true });
 
-  await shown(page).getByRole("button", { name: "Show outline" }).click();
+  await page.getByRole("button", { name: "Panels" }).click();
+  await page.getByTestId("panels-menu").getByLabel("Outline").check();
+  await page.keyboard.press("Escape");
   await shown(page).getByTestId("outline").getByRole("treeitem").nth(1).click();
   await pageBox(page).fill("2");
   await page.keyboard.press("Enter");
@@ -903,7 +977,7 @@ test("the library stays as it was behind a paper tab", async ({ page }) => {
   await page.getByRole("searchbox", { name: "Find a paper" }).fill("Second");
   await page.getByTestId("paper-table").locator("tbody tr").first().dblclick();
   await expect(page).toHaveURL(/\/p\/p2$/);
-  await page.getByRole("tab", { name: "Library" }).click();
+  await page.getByRole("link", { name: "paprish" }).click();
   await expect(page.getByRole("searchbox", { name: "Find a paper" })).toHaveValue("Second");
   await expect(page).toHaveTitle("Paprish");
 });

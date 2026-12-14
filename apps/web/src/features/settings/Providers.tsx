@@ -58,7 +58,7 @@ export function Providers({ onChange }: { onChange: () => void }) {
               <ProviderLogo id={c.preset} name={c.label} />
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="text-ink">{c.label}</span>
-                <span className="truncate text-caption text-muted">
+                <span className="fade-end text-caption text-muted">
                   {[
                     c.preset === "custom" ? c.base_url : label(c.preset),
                     c.key_hint ? `key ending ${c.key_hint}` : null,
@@ -308,9 +308,9 @@ function Connect({
                   onChange={() => toggle(m.id)}
                 >
                   <span className="grid min-w-0 flex-1">
-                    <span className="truncate text-ink">{m.name}</span>
+                    <span className="fade-end text-ink">{m.name}</span>
                     {m.name !== m.id && (
-                      <span className="truncate font-mono text-caption text-muted">{m.id}</span>
+                      <span className="fade-end font-mono text-caption text-muted">{m.id}</span>
                     )}
                   </span>
                   {m.context_window && (

@@ -50,7 +50,7 @@ export function Agents({ onChange }: { onChange: () => void }) {
               <ProviderLogo id={a.preset} name={a.label} />
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="text-ink">{a.label}</span>
-                <span className="truncate font-mono text-caption text-muted">{a.command}</span>
+                <span className="fade-end font-mono text-caption text-muted">{a.command}</span>
               </span>
               {removing === a.id ? (
                 <span className="flex items-center gap-2">

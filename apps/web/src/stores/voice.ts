@@ -1,6 +1,7 @@
-import { Speech, type SpeechStatus } from "whisper-live-client";
+import { Speech, type SpeechStatus, sentences } from "whisper-live-client";
 import { create } from "zustand";
 import { abbreviations, speakable } from "@/lib/speakable";
+import { rateOf, wavOf } from "@/lib/wav";
 import { notify } from "@/stores/notices";
 
 export const SPEECH_URL = process.env.NEXT_PUBLIC_SPEECH_URL ?? "http://localhost:8100";
@@ -51,6 +52,12 @@ interface VoiceState {
   read: (id: string, text: string | string[], paper?: string) => void;
   /** Takes up a paper's glossary for reading it aloud. */
   learn: (paper: string, terms: { term: string; forms: string[] }[]) => void;
+  /** Reads an answer while it is still being written; `write` gives it more and `close` ends it. */
+  begin: (id: string, paper?: string) => void;
+  write: (text: string) => void;
+  close: () => void;
+  /** Gives the reading under way the id its answer was saved with. */
+  rename: (from: string, to: string) => void;
   stop: () => void;
   pause: () => void;
   resume: () => void;
@@ -58,10 +65,16 @@ interface VoiceState {
   step: (by: number) => void;
   /** Takes up the choices saved in this browser. */
   restore: () => void;
+  /** Speaks text to one WAV file in the chosen voice and speed, as reading aloud would say it. */
+  record: (text: string[], paper?: string) => Promise<Blob>;
+  /** Taps the voice being played, for drawing it; null before anything has played. */
+  analyser: () => AnalyserNode | null;
 }
 
 const speech = new Speech({ url: SPEECH_URL });
 const lexicons = new Map<string, Set<string>>();
+/** Text of a streamed answer not yet read, held until its sentence is whole. */
+let streamed: { tail: string; say: (t: string) => string } | null = null;
 
 export const useVoice = create<VoiceState>()((set, get) => {
   speech.subscribe(() => {
@@ -119,21 +132,73 @@ export const useVoice = create<VoiceState>()((set, get) => {
       void speech.speak("This is how papers and answers will sound.");
     },
     learn: (paper, terms) => lexicons.set(paper, abbreviations(terms)),
+    begin: (id, paper) => {
+      const own = paper ? lexicons.get(paper) : undefined;
+      speech.stop();
+      speech.options = { ...speech.options, voice: get().voice ?? undefined };
+      streamed = { tail: "", say: (t) => speakable(t, own) };
+      set({ reading: id });
+      void speech.begin();
+    },
+    write: (text) => {
+      if (!streamed) return;
+      streamed.tail += text;
+      // The last piece may still be growing, so only those before it are read.
+      const cut = sentences(streamed.tail);
+      if (cut.length < 2) return;
+      streamed.tail = cut.at(-1) ?? "";
+      speech.add(cut.slice(0, -1).map(streamed.say));
+    },
+    close: () => {
+      if (!streamed) return;
+      speech.add(sentences(streamed.tail).map(streamed.say));
+      streamed = null;
+      speech.close();
+    },
+    rename: (from, to) => {
+      if (get().reading === from) set({ reading: to });
+    },
     read: (id, text, paper) => {
       const own = paper ? lexicons.get(paper) : undefined;
       const say = (t: string) => speakable(t, own);
       const said = typeof text === "string" ? say(text) : text.map(say);
       if (typeof said === "string" ? !said : !said.some(Boolean)) return;
       // Stopped first, so the old reading's end does not clear the new one.
+      streamed = null;
       speech.stop();
       speech.options = { ...speech.options, voice: get().voice ?? undefined };
       set({ reading: id });
       void speech.speak(said);
     },
-    stop: () => speech.stop(),
+    stop: () => {
+      streamed = null;
+      speech.stop();
+    },
     pause: () => speech.pause(),
     resume: () => speech.resume(),
     step: (by) => speech.seek(Math.max(0, get().piece + by)),
+    analyser: () => speech.analyser,
+    record: async (text, paper) => {
+      const own = paper ? lexicons.get(paper) : undefined;
+      const pieces = text.flatMap((t) => sentences(speakable(t, own))).filter(Boolean);
+      const { voice, speed } = get();
+      let rate = 0;
+      const say = async (input: string) => {
+        const response = await fetch(`${SPEECH_URL.replace(/\/+$/, "")}/v1/audio/speech`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ input, voice: voice ?? undefined, speed, response_format: "pcm" }),
+        });
+        if (!response.ok) throw new Error("The speech service could not read the summary.");
+        rate ||= rateOf(response.headers.get("content-type"));
+        return new Uint8Array(await response.arrayBuffer());
+      };
+      // A few at a time, in order: quick without crowding out reading aloud.
+      const chunks: Uint8Array[] = [];
+      for (let i = 0; i < pieces.length; i += 4)
+        chunks.push(...(await Promise.all(pieces.slice(i, i + 4).map(say))));
+      return wavOf(chunks, rate || 24000);
+    },
     restore: () => {
       const speed = Number(localStorage.getItem(SPEED_KEY));
       const voice = localStorage.getItem(VOICE_KEY);

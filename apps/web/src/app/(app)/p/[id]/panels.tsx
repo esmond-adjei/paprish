@@ -66,7 +66,8 @@ export function MapPanel(_: IDockviewPanelProps) {
       palette={p.palette}
       onOpenSource={p.onOpenSource}
       detachedDetails={p.present.has("details")}
-      detachedOutline={p.present.has("outline")}
+      // The paper page's outline lives only in its own window.
+      detachedOutline
       header={header}
     />
   );

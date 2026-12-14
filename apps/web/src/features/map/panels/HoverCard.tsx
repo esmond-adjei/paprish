@@ -67,11 +67,11 @@ export function HoverCard({ index }: { index: GraphIndex }) {
           <MathText text={n.label} />
         </p>
         {n.summary && (
-          <p className="mt-1.5 line-clamp-4 text-ui text-body">
+          <p className="mt-1.5 fade-lines-4 text-ui text-body">
             <MathText text={n.summary} />
           </p>
         )}
-        {span && <p className="quote mt-2 line-clamp-3 text-ui">{span.quote}</p>}
+        {span && <p className="quote mt-2 fade-lines-3 text-ui">{span.quote}</p>}
       </div>
     </OnTop>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { Network } from "lucide-react";
 import { Badge, type Tone } from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Loading";
 import { isBusy } from "@/lib/api";
@@ -29,6 +30,17 @@ export function MapBadge({ paper }: { paper: PaperRecord }) {
         <span className="font-mono tabular-nums">{Math.round(paper.progress?.percent ?? 0)}%</span>
       )}
     </Badge>
+  );
+}
+
+/** A finished map is the usual state, so the list marks it with a quiet icon instead of a badge. */
+export function MapReady({ paper }: { paper: PaperRecord }) {
+  if (mapBadge(paper)?.[1] !== "Map ready") return null;
+  return (
+    <span title="Map ready" className="flex shrink-0 items-center text-success">
+      <Network className="size-3.5" strokeWidth={2} aria-hidden />
+      <span className="sr-only">Map ready</span>
+    </span>
   );
 }
 
@@ -64,7 +76,12 @@ export function Pick({
           {isReading(paper) ? (
             <Spinner />
           ) : (
-            <kind.icon className="size-4" strokeWidth={1.75} aria-hidden />
+            <kind.icon
+              className="size-4.75"
+              style={{ color: kind.color }}
+              strokeWidth={1.75}
+              aria-hidden
+            />
           )}
         </span>
       )}

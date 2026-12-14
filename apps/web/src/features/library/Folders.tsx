@@ -3,7 +3,7 @@
 import { ChevronRight, Folder, FolderOpen, FolderPlus, Inbox, Library } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 import { Dialog, field } from "@/components/Dialog";
-import { Menu } from "@/components/Menu";
+import { Menu, menuDanger } from "@/components/Menu";
 import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
@@ -135,23 +135,38 @@ export function Folders({
     const Icon = icon;
     return (
       <div
-        className={`group flex items-center rounded-sm ${over === key ? "bg-selected outline-2 -outline-offset-2 outline-accent" : ""}`}
+        className={`group relative flex items-center rounded-sm ${over === key ? "bg-selected outline-2 -outline-offset-2 outline-accent" : ""}`}
         style={{ paddingLeft: depth * 16 }}
         data-testid={key === ALL || key === UNFILED ? undefined : "folder"}
         {...drop(target, key)}
       >
-        <span className="flex w-6 shrink-0 justify-center">{toggle}</span>
+        {/* The open/close arrow stands in for the folder's icon while the row is pointed at. */}
+        {toggle && (
+          <span
+            className="absolute top-1/2 z-1 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+            style={{ left: depth * 16 + 2 }}
+          >
+            {toggle}
+          </span>
+        )}
         <button
           type="button"
           aria-current={selected === key ? "page" : undefined}
           onClick={() => onSelect(key)}
           className="flex h-row min-w-0 flex-1 items-center gap-2 rounded-sm pl-1.5 text-left text-ui text-body group-hover:text-ink hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:text-accent"
         >
-          <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-          <span className="min-w-0 flex-1 truncate" title={name}>
+          <Icon
+            className={`size-4 shrink-0 ${toggle ? "group-focus-within:opacity-0 group-hover:opacity-0" : ""}`}
+            strokeWidth={1.75}
+            aria-hidden
+          />
+          <span className="min-w-0 flex-1 fade-end" title={name}>
             {name}
           </span>
-          <span aria-hidden className="pr-2 font-mono text-caption text-muted tabular-nums">
+          <span
+            aria-hidden
+            className="pr-2 font-mono text-caption text-muted tabular-nums opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
+          >
             {count || ""}
           </span>
         </button>
@@ -203,7 +218,7 @@ export function Folders({
                 </button>
                 <button
                   type="button"
-                  className={item}
+                  className={menuDanger(item)}
                   onClick={() => start({ kind: "delete", path })}
                 >
                   Delete
@@ -229,20 +244,18 @@ export function Folders({
       aria-label="Folders"
       className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto py-2"
     >
-      <ul className="grid gap-0.5 px-1.5">
-        <li>{row(ALL, null, Library, "All papers", papers.length, 0)}</li>
-        {folders.length > 0 && <li>{row(UNFILED, null, Inbox, "Library", count(UNFILED), 0)}</li>}
-      </ul>
-      <div className="mt-4 flex h-control items-center justify-between pr-1 pl-gutter">
-        <h2 className="eyebrow">Folders</h2>
+      <div className="mb-1 flex h-control items-center px-1.5">
         <IconButton
           icon={FolderPlus}
-          size="sm"
           label="New folder"
           onClick={() => start({ kind: "new", parent: "" })}
         />
       </div>
-      <ul className="grid gap-0.5 px-1.5">{kids("").map((f) => branch(f, 0))}</ul>
+      <ul className="grid gap-0.5 px-1.5">
+        <li>{row(ALL, null, Library, "All papers", papers.length, 0)}</li>
+        {folders.length > 0 && <li>{row(UNFILED, null, Inbox, "Library", count(UNFILED), 0)}</li>}
+      </ul>
+      <ul className="mt-3 grid gap-0.5 px-1.5">{kids("").map((f) => branch(f, 0))}</ul>
       {problem && !ask && (
         <p role="alert" className="mt-2 px-gutter text-caption text-ink">
           {problem}

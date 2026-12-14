@@ -86,7 +86,7 @@ export function Progress({ label, value, stage }: ProgressProps) {
   return (
     <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-caption">
-        <span className="truncate text-body">{stage ?? label}</span>
+        <span className="fade-end text-body">{stage ?? label}</span>
         {pct !== undefined && <span className="font-mono text-muted tabular-nums">{pct}%</span>}
       </div>
       <div

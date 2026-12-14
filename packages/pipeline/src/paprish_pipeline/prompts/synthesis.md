@@ -10,4 +10,4 @@ Do all of this:
 5. `merges`: each idea appears once in the map. Papers repeat their main claim and headline result in the abstract, introduction, results and conclusion; when candidates make the same point, keep the clearest one and list the others to drop. Expect several merges.
 6. `relations`: 4 to 12 links that cross the tree. `supports` (evidence to the claim it backs), `contradicts`, `mitigates` (a choice that softens a limitation), `builds_on` (a later point that depends on an earlier one), `illustrates` (a figure to what it shows). Give a one-line rationale. Only add a relation the paper itself makes.
 
-Aim for 25 to 40 placed points in total. Leave out candidates that are trivial, off topic, or only describe how a figure is drawn, by not placing them. Use candidate ids exactly as given, such as c07.
+Aim for 30 to 50 placed points in total. Keep limitations and points about how the paper differs from earlier work, even when they are minor. Leave out candidates that are trivial, off topic, or only describe how a figure is drawn, by not placing them. Use candidate ids exactly as given, such as c07.

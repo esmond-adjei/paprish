@@ -11,6 +11,6 @@ For each reference decide:
 - `theme`: a 2 to 4 word lane name grouping related works, such as "Recurrent models" or "Attention mechanisms". Reuse the same theme names across references.
 - `importance` 0 to 1: how much the paper relies on it.
 - `relates_to`: the topic id the citation is about, or null.
-- `note`: one plain sentence on what this work is to the paper.
+- `note`: one plain sentence on what the paper takes from this work, changes about it, or how they compare, as specific as the citing sentences allow.
 
 Return every reference listed.

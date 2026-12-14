@@ -58,6 +58,16 @@ def _numbers(text: str) -> set[float]:
     return found
 
 
+def quoted_numbers(text: str) -> set[float]:
+    return numbers_in(text) | _numbers(text)
+
+
+def claimed_numbers(label: str, summary: str) -> set[float]:
+    """Numbers a point states, leaving out names like "Table 2" and the counts 0 and 1 that prose is full of."""
+    claimed = {n for n in numbers_in(_NAMED_NUMBER.sub(" ", f"{label}. {summary}")) if n not in (0, 1)}
+    return claimed | {v for w, v in TIMES.items() if re.search(rf"\b{w}\b", label, re.I)}
+
+
 def _cover(claim: str, quoted: set[str], idf: Idf) -> float:
     stems = set(content(claim))
     if not stems:
@@ -71,10 +81,8 @@ def check(label: str, summary: str, quote: str, idf: Idf) -> Check:
     quoted = set(content(quote))
     label_cover, cover = _cover(label, quoted, idf), _cover(claim, quoted, idf)
 
-    pool = numbers_in(quote) | _numbers(quote)
-    claimed = {n for n in numbers_in(_NAMED_NUMBER.sub(" ", claim)) if n not in (0, 1)}
-    claimed |= {v for w, v in TIMES.items() if re.search(rf"\b{w}\b", label, re.I)}
-    missing = sorted({f"{n:g}" for n in claimed if not number_found(n, pool)})
+    pool = quoted_numbers(quote)
+    missing = sorted({f"{n:g}" for n in claimed_numbers(label, summary) if not number_found(n, pool)})
     if missing:
         return Check(NUMBERS_MISSING_SCORE, f"Not in the cited text: {', '.join(missing)}", label_cover, cover)
 

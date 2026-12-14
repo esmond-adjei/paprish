@@ -83,7 +83,8 @@ def _authors_display(authors: list[str]) -> str | None:
     )
 
 
-_NUMBER = re.compile(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*([KkMB])?\b")
+# No word boundary after the digits: units are often glued on, as in "25cm" or "1.2mW".
+_NUMBER = re.compile(r"(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s*([KkMB])(?![A-Za-z]))?")
 _SCALE = {"k": 1e3, "K": 1e3, "M": 1e6, "B": 1e9}
 
 

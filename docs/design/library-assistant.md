@@ -25,15 +25,15 @@ It grows out of the library question box (`AskLibrary`, `POST /library/ask`). Th
 
 The tools are defined once, in the API, with their inputs and outputs in `packages/schema` like every other record.
 
-| Tool | Tier | Does |
-| --- | --- | --- |
-| `list_papers` | 1 | Papers with title, authors, year, folder, map status; filters by folder, year and words in the title. |
-| `search_passages` | 1 | The BM25 search of `library.py`, returning sentences with their ids. |
-| `paper_overview` | 1 | A paper's gist, question, methods, results, claims and limitations, from its map. |
-| `read_sentences` | 1 | Given sentence ids, the sentences with their neighbours. |
-| `find_papers` | 2 | arXiv and OpenAlex search; returns candidates, never downloads. |
-| `propose_add` | 2 | Puts a candidate on the reader's list to add. |
-| `propose_changes` | 3 | A batch of library changes for the reader to apply or drop. |
+| Tool              | Tier | Does                                                                                                  |
+| ----------------- | ---- | ----------------------------------------------------------------------------------------------------- |
+| `list_papers`     | 1    | Papers with title, authors, year, folder, map status; filters by folder, year and words in the title. |
+| `search_passages` | 1    | The BM25 search of `library.py`, returning sentences with their ids.                                  |
+| `paper_overview`  | 1    | A paper's gist, question, methods, results, claims and limitations, from its map.                     |
+| `read_sentences`  | 1    | Given sentence ids, the sentences with their neighbours.                                              |
+| `find_papers`     | 2    | arXiv and OpenAlex search; returns candidates, never downloads.                                       |
+| `propose_add`     | 2    | Puts a candidate on the reader's list to add.                                                         |
+| `propose_changes` | 3    | A batch of library changes for the reader to apply or drop.                                           |
 
 The tools that change anything only create proposals. Every change goes through the reader's click in the app, so a model, a local one included, never changes the library on its own.
 

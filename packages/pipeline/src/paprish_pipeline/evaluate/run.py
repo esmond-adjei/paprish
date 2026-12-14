@@ -51,7 +51,7 @@ async def _ask[T: BaseModel](
 
 
 async def generate_questions(
-    doc: DocModel, paper_id: str, selector: ModelSelector, per_category: int = PER_CATEGORY
+    doc: DocModel, paper_id: str, selector: ModelSelector, per_category: int = PER_CATEGORY, title: str | None = None
 ) -> QuestionSet:
     document = render_document(doc)
     spans = Spans(doc)
@@ -100,7 +100,7 @@ async def generate_questions(
         q.id = f"q{i:02d}"
     return QuestionSet(
         paper_id=paper_id,
-        title=doc.title or paper_id,
+        title=title or doc.title or paper_id,
         model=served,
         created_at=datetime.now(UTC),
         questions=questions,

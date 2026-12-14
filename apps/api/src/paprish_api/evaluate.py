@@ -189,10 +189,11 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int, fre
             path = ROOT / "questions" / f"{p.id}.json"
             try:
                 if path.exists() and not new_questions:
-                    qset = QuestionSet.model_validate_json(path.read_text())
+                    # Reports name papers as the library does; the parsed title can be a journal banner.
+                    qset = QuestionSet.model_validate_json(path.read_text()).model_copy(update={"title": p.title})
                 else:
                     print(f"{p.title}: writing questions", flush=True)
-                    qset = await generate_questions(doc, p.id, selector, per_category)
+                    qset = await generate_questions(doc, p.id, selector, per_category, p.title)
                     path.write_text(qset.model_dump_json(indent=2) + "\n")
                 known: dict[str, Graded] = {}
                 if fresh and graph_model != HAND_BUILT:

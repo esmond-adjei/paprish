@@ -1910,3 +1910,8 @@ dialog.overlay[open]::backdrop {
     animation: none;
   }
 }
+
+/* A folded preview fades out where it is cut. */
+.fold-fade {
+  mask-image: linear-gradient(to bottom, black 70%, transparent);
+}

@@ -63,8 +63,12 @@ for (const theme of ["light", "dark"])
         .getByRole("navigation", { name: "Folders" })
         .getByRole("button", { name: "Notes" })
         .click();
+      const notes = page.getByRole("main", { name: "Notes" });
+      await expect(notes.getByRole("region")).toHaveCount(1);
+      expect(await scan(page)).toEqual([]);
+      await notes.getByText("Highlights", { exact: true }).click();
       await page.getByRole("button", { name: "#later", exact: true }).click();
-      await expect(page.getByRole("main", { name: "Notes" }).getByRole("region")).toHaveCount(1);
+      await expect(notes.getByRole("region")).toHaveCount(1);
       expect(await scan(page)).toEqual([]);
     });
 

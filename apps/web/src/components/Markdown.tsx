@@ -56,6 +56,16 @@ export function Markdown({
         </a>
       ),
     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+    input: ({ type, checked }) =>
+      type === "checkbox" ? (
+        <input
+          type="checkbox"
+          checked={Boolean(checked)}
+          disabled
+          readOnly
+          aria-label={checked ? "Done" : "Not done"}
+        />
+      ) : null,
     table: ({ children }) => (
       <div className="md-table">
         <table>{children}</table>

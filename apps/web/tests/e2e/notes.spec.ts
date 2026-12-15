@@ -243,9 +243,26 @@ test("the library gathers every notebook and highlight, with filters, and opens 
     .getByRole("button", { name: "Notes" })
     .click();
   const view = page.getByRole("main", { name: "Notes" });
-  await expect(view.getByRole("region")).toHaveCount(2);
+  // Notebooks come first; highlights have their own view.
+  await expect(view.getByRole("region")).toHaveCount(1);
   await expect(view.getByRole("region").first()).toHaveAccessibleName("A small paper");
   await expect(view.locator(".katex")).toBeVisible();
+  await expect(view).not.toContainText("Something red");
+
+  await view.getByRole("searchbox", { name: "Find in notes" }).fill("sorting");
+  await expect(view).toContainText("Sorting is");
+  await view.getByRole("searchbox", { name: "Find in notes" }).fill("");
+
+  // A notebook links to its paper's highlights.
+  await view.getByRole("button", { name: "See its 1 highlight" }).click();
+  await expect(view.getByRole("radio", { name: "Highlights" })).toBeChecked();
+  await expect(view.getByRole("region")).toHaveCount(1);
+  await expect(view).toContainText("A result worth keeping");
+  await view
+    .getByRole("navigation", { name: "Papers with notes" })
+    .getByRole("button", { name: /^Every paper/ })
+    .click();
+  await expect(view.getByRole("region")).toHaveCount(2);
 
   await view.getByRole("button", { name: "Only red highlights" }).click();
   await expect(view.getByRole("region")).toHaveCount(1);
@@ -255,13 +272,8 @@ test("the library gathers every notebook and highlight, with filters, and opens 
   await view.getByRole("button", { name: "#later", exact: true }).click();
   await expect(view.getByRole("region")).toHaveCount(1);
   await expect(view).toContainText("A result worth keeping");
-  await expect(view).not.toContainText("Sorting is");
+  await expect(view).not.toContainText("Something red");
   await view.getByRole("button", { name: "#later", exact: true }).click();
-
-  await view.getByRole("searchbox", { name: "Find in notes" }).fill("sorting");
-  await expect(view).toContainText("Sorting is");
-  await expect(view).not.toContainText("A result worth keeping");
-  await view.getByRole("searchbox", { name: "Find in notes" }).fill("");
 
   await view.getByRole("button", { name: /A result worth keeping/ }).click();
   await expect(page).toHaveURL(/\/p\/p1$/);

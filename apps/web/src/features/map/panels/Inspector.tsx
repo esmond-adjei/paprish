@@ -6,12 +6,18 @@ import {
   Check,
   EyeOff,
   FileText,
+  Hash,
+  ListChecks,
+  ListTree,
   type LucideIcon,
   MessagesSquare,
+  NotebookPen,
   Pencil,
+  Quote,
   RotateCcw,
   StickyNote,
   Trash2,
+  Waypoints,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -328,7 +334,7 @@ export function Inspector({
         </div>
 
         {(edit?.note || noting) && (
-          <Section title="Your note">
+          <Section title="Your note" icon={NotebookPen}>
             <textarea
               ref={noteBox}
               key={edit?.updated_at ?? n.id}
@@ -347,7 +353,7 @@ export function Inspector({
         )}
 
         {n.spans && n.spans.length > 0 && (
-          <Section title={n.spans.length > 1 ? "Citations" : "Citation"}>
+          <Section title={n.spans.length > 1 ? "Citations" : "Citation"} icon={Quote}>
             {n.spans.map((s) => (
               <figure
                 key={`${s.page}-${s.quote.slice(0, 24)}`}
@@ -375,7 +381,7 @@ export function Inspector({
         )}
 
         {n.metrics && n.metrics.length > 0 && (
-          <Section title="Numbers" count={n.metrics.length}>
+          <Section title="Numbers" icon={Hash} count={n.metrics.length}>
             <ul className="divide-y divide-line border-y border-line">
               {n.metrics.map((m) => (
                 <li key={`${m.name}-${m.dataset ?? ""}`} className="py-2.5">
@@ -402,7 +408,7 @@ export function Inspector({
         )}
 
         {n.attributes && Object.keys(n.attributes).length > 0 && (
-          <Section title="Facts">
+          <Section title="Facts" icon={ListChecks}>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-ui">
               {Object.entries(n.attributes).map(([k, v]) => (
                 <div key={k} className="contents">
@@ -417,13 +423,13 @@ export function Inspector({
         )}
 
         {kids.length > 0 && (
-          <Section title="Inside" count={kids.length}>
+          <Section title="Inside" icon={ListTree} count={kids.length}>
             <TopicList index={index} ids={kids} />
           </Section>
         )}
 
         {connections.size > 0 && (
-          <Section title="Connections">
+          <Section title="Connections" icon={Waypoints}>
             {[...connections].map(([label, items]) => (
               <div key={label} className="mb-3">
                 <p className="mb-1 text-caption text-muted">{label}</p>

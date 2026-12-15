@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronRight, RotateCw, Settings } from "lucide-react";
+import { Check, ChevronDown, RotateCw, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ProviderLogo, withoutMaker } from "@/components/ProviderLogo";
@@ -317,14 +317,14 @@ function Group({
           className="flex min-h-control-sm min-w-0 flex-1 items-center gap-2 rounded-sm pr-2 pl-1.5 text-left hover:bg-hover"
           onClick={onFold}
         >
-          <ChevronRight
-            className={`size-3.5 shrink-0 text-icon transition-transform ${folded ? "" : "rotate-90"}`}
-            strokeWidth={1.75}
-            aria-hidden
-          />
           {logo && <ProviderLogo id={logo} name={title} />}
           <span className="eyebrow min-w-0 flex-1 fade-end">{title}</span>
           {count !== undefined && <span className="text-caption text-muted">{count}</span>}
+          <ChevronDown
+            className={`size-4 shrink-0 text-icon transition-transform ${folded ? "" : "rotate-180"}`}
+            strokeWidth={1.75}
+            aria-hidden
+          />
         </button>
         {action}
       </div>

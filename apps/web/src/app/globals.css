@@ -951,12 +951,10 @@ dialog.overlay[open]::backdrop {
 }
 
 @utility eyebrow {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--g8);
-  font-feature-settings: "calt" 0;
+  font-weight: 500;
+  color: var(--g9);
 }
 
 /* Clipped text fades out instead of ending in an ellipsis. A scroll timeline on the element itself
@@ -1386,6 +1384,7 @@ dialog.overlay[open]::backdrop {
 }
 .md :is(h1, h2, h3, h4) {
   margin-block: 1.1rem 0.4rem;
+  font-family: var(--font-sans);
   font-weight: 600;
   line-height: 1.3;
   color: var(--g11);

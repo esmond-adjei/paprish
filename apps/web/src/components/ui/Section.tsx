@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 
 export interface SectionProps {
   title: string;
+  icon?: LucideIcon;
   count?: number;
   /** Controls on the header's right, outside the toggle. */
   actions?: ReactNode;
@@ -18,6 +19,7 @@ export interface SectionProps {
 /** A titled part of a pane that folds away, like the sections of Zotero's item pane. */
 export function Section({
   title,
+  icon: Icon,
   count,
   actions,
   open: controlled,
@@ -41,15 +43,18 @@ export function Section({
           aria-expanded={open}
           aria-controls={body}
           onClick={toggle}
-          className="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-gutter text-left font-mono text-caption tracking-[0.08em] text-muted uppercase hover:text-ink"
+          className="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-gutter text-left text-ui font-medium text-body hover:text-ink"
         >
-          <ChevronRight
-            className={`-ml-1 size-3.5 shrink-0 transition-transform duration-150 ${open ? "rotate-90" : ""}`}
+          {Icon && <Icon className="size-4 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />}
+          <span className="fade-end">{title}</span>
+          {count !== undefined && (
+            <span className="font-normal text-muted tabular-nums">{count}</span>
+          )}
+          <ChevronDown
+            className={`ml-auto size-4 shrink-0 text-icon transition-transform duration-150 ${open ? "rotate-180" : ""}`}
             strokeWidth={1.75}
             aria-hidden
           />
-          <span className="fade-end">{title}</span>
-          {count !== undefined && <span className="text-muted">{count}</span>}
         </button>
         {actions}
       </div>

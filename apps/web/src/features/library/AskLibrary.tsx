@@ -219,16 +219,24 @@ export function AskLibrary({
 
   return (
     <section aria-label="Ask the library" className="flex h-full min-h-0 flex-col bg-page">
-      <div className="flex h-control-lg shrink-0 items-center border-b border-line pr-1 pl-gutter">
-        <h2 className="flex-1 text-caption text-muted">Ask the library</h2>
+      {/* Drawn as a dock window's title row, so it reads as one of them. */}
+      <div className="flex h-[calc(var(--control)+8px)] shrink-0 items-center gap-1 border-b border-line pr-2 pl-2.5">
+        <h2 className="flex-1 font-sans text-caption font-medium text-ink">Ask the library</h2>
         {!!history?.length && !busy && (
           <IconButton
             icon={BrushCleaning}
+            size="sm"
             label="Clear every answer"
             onClick={() => void clear()}
           />
         )}
-        <IconButton icon={X} label="Close" onClick={onClose} />
+        <IconButton
+          icon={X}
+          size="sm"
+          label="Close"
+          className="size-5! rounded-full! bg-hover hover:bg-pressed"
+          onClick={onClose}
+        />
       </div>
       <div ref={log} className="min-h-0 flex-1 overflow-y-auto px-gutter py-4" aria-live="polite">
         {empty && (

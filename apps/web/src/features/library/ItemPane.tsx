@@ -1,9 +1,12 @@
 "use client";
 
 import {
+  AlignLeft,
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  FileText,
+  Info,
   Network,
   Pencil,
   RefreshCw,
@@ -206,7 +209,7 @@ export function ItemPane({
         )}
       </div>
       <div className="py-2">
-        <Section title="Details" {...section("details")}>
+        <Section title="Details" icon={Info} {...section("details")}>
           <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-ui [&>dt]:text-right">
             {(paper.authors?.length ?? 0) > 0 && (
               <>
@@ -267,7 +270,7 @@ export function ItemPane({
           </dl>
         </Section>
         {paper.abstract && (
-          <Section title="Abstract" {...section("abstract")}>
+          <Section title="Abstract" icon={AlignLeft} {...section("abstract")}>
             <p ref={abstract} className={`text-reading text-body ${more ? "" : "fade-lines-5"}`}>
               {paper.abstract}
             </p>
@@ -279,7 +282,7 @@ export function ItemPane({
           </Section>
         )}
         {paper.has_pdf && (
-          <Section title="Preview" {...section("preview")}>
+          <Section title="Preview" icon={FileText} {...section("preview")}>
             <Preview paper={paper} />
           </Section>
         )}
@@ -293,12 +296,16 @@ function Preview({ paper }: { paper: PaperRecord }) {
   const [page, setPage] = useState(1);
   const [failed, setFailed] = useState(false);
   const last = paper.page_count ?? 1;
+  // The next page is fetched ahead, so an arrow swaps the picture in place.
+  useEffect(() => {
+    if (page < last) new Image().src = api.pageUrl(paper.id, page + 1);
+  }, [paper.id, page, last]);
   if (failed) return <p className="text-caption text-muted">The preview could not be drawn.</p>;
   return (
     <figure className="group/preview relative overflow-hidden rounded-sm border border-line bg-white">
+      {/* One image whose source changes, never a new one: an empty image would collapse the column and lose its scroll. */}
       {/* biome-ignore lint/performance/noImgElement: a page drawn by our own server, not a static asset */}
       <img
-        key={page}
         src={api.pageUrl(paper.id, page)}
         alt={`Page ${page} of ${paper.title}`}
         className="page-preview block w-full"

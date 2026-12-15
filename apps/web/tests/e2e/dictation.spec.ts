@@ -272,7 +272,11 @@ test("words spoken into the notes land at the cursor, and the notes can be read 
   await expect(notes).toContainText("Idea: use a heap");
   say({ type: "partial", text: "and then" });
   await expect(page.getByText("Listening… and then")).toBeVisible();
+  const notesPanel = page.getByRole("region", { name: "Notes" }).last();
+  await expect(notesPanel.locator("canvas[aria-hidden]")).toBeVisible();
+  await notesPanel.screenshot({ path: ".cache/shots/notes-dictating.png" });
   await page.getByRole("button", { name: "Stop dictating" }).click();
+  await expect(notesPanel.locator("canvas[aria-hidden]")).toHaveCount(0);
   await expect(notes).toContainText("Idea: use a heap and then sort");
   await expect(page.getByText(/Listening…/)).toHaveCount(0);
 

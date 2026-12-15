@@ -20,7 +20,7 @@ export function useNoteVoice(editor: Editor | null, paperId: string) {
     editor.chain().focus().insertContent(`${text} `).run();
     put.current = `${put.current} ${text}`.trim();
   };
-  const { status, partial, error, start, stop } = useDictation({
+  const { status, partial, analyser, error, start, stop } = useDictation({
     url: SPEECH,
     language,
     onSegment: (s) => insert(s.text),
@@ -55,5 +55,5 @@ export function useNoteVoice(editor: Editor | null, paperId: string) {
     if (text.trim()) useVoice.getState().read(key, text, paperId);
   };
 
-  return { canHear, canSpeak, hearing, partial, reading, dictate, listen };
+  return { canHear, canSpeak, hearing, partial, analyser, reading, dictate, listen };
 }

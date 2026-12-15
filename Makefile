@@ -4,7 +4,7 @@ unexport PYTHONPATH
 PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src apps/api/src
 PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests apps/api/tests
 
-.PHONY: install up down dev gen check-gen lint typecheck test check e2e bench eval eval-review models
+.PHONY: install up down dev serve gen check-gen lint typecheck test check e2e bench eval eval-review models
 
 install:
 	uv sync
@@ -25,6 +25,13 @@ dev:
 	@trap 'kill 0' INT TERM EXIT; \
 	uv run uvicorn paprish_api.main:app --reload --port 8000 & \
 	pnpm dev & \
+	wait
+
+# For reading rather than coding: the built web app takes a tenth of the dev server's memory and opens pages at once.
+serve:
+	@trap 'kill 0' INT TERM EXIT; \
+	uv run uvicorn paprish_api.main:app --port 8000 & \
+	pnpm serve & \
 	wait
 
 gen:

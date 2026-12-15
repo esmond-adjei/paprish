@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/pdf-assets.ts && next dev",
+    "dev": "node scripts/pdf-assets.ts && TURBO_TASKS_AVAILABLE_PARALLELISM=4 next dev",
     "build": "node scripts/pdf-assets.ts && next build",
     "start": "next start",
+    "serve": "pnpm build && next start",
     "gen:types": "node scripts/gen-types.ts",
     "typecheck": "next typegen && tsc --noEmit && node scripts/check-fixture.ts",
     "test": "vitest run",

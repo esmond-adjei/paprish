@@ -227,7 +227,6 @@ export function words(tex: string): string {
 
 const ends = (line: string) => (/[.!?:;,]$/.test(line) ? line : `${line}.`);
 
-/** An answer as a voice should read it: no citation marks, markup or links, math in words. */
 // Written in capitals but said as words, so never spelled out.
 const SAID_AS_WORDS = new Set([
   "adam",
@@ -280,6 +279,7 @@ function spellOut(s: string, own?: ReadonlySet<string>): string {
   return out;
 }
 
+/** An answer as a voice should read it: no citation marks, markup or links, math in words. */
 export function speakable(text: string, own?: ReadonlySet<string>): string {
   const prose = splitMath(text)
     .map((p) => {

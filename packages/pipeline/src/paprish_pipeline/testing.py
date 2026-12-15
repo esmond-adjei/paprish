@@ -136,8 +136,7 @@ class FakeSelector(ModelSelector):
         return rows
 
     async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
-        """Streams answers["chat_thinking"] then answers["chat"] in small pieces, waiting answers["chat_delay"] seconds
-        before each, and records what it was asked."""
+        """Streams answers["chat_thinking"], then answers["chat"], "chat_delay" s apart; records each request."""
         self.answers.setdefault("chat_requests", []).append(request)
         answer = self.answers["chat"]
         if isinstance(answer, Exception):
@@ -223,8 +222,7 @@ insert into creatorTypes values (1, 'author'), (2, 'editor');
 
 
 def make_zotero(folder: Path, papers: list[dict[str, Any]]) -> Path:
-    """A minimal Zotero data folder; each paper dict may hold title, date, venue, url, doi, abstract, authors, tags,
-    collection, pdf (bytes), annotations (Zotero-style dicts) and trashed."""
+    """A minimal Zotero data folder from paper dicts: metadata, collection, pdf, annotations, trashed."""
     folder.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(folder / "zotero.sqlite")
     conn.executescript(_ZOTERO_SCHEMA)

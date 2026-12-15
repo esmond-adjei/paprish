@@ -145,7 +145,6 @@ const MapStoreContext = createContext<MapStore>(createMapStore());
 
 export const MapStoreProvider = MapStoreContext;
 
-/** The map store of the page this component is in. */
 export const useMapStore = () => use(MapStoreContext);
 
 export function useMap<T>(selector: (s: MapState) => T): T {

@@ -1,7 +1,4 @@
-"""The parsed document: every sentence of the paper with a stable id, its section and where it sits on the page.
-
-Quotes in a PaperGraph are copied from these sentences by code, and the reader draws highlights from their boxes.
-"""
+"""The parsed document: every sentence with a stable id, its section and its boxes on the page."""
 
 from __future__ import annotations
 

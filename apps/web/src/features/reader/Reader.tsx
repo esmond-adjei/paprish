@@ -35,13 +35,15 @@ import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { Presence } from "@/components/ui/Presence";
 import { Stop } from "@/components/ui/Stop";
 import { Toolbar } from "@/components/ui/Toolbar";
+import { readStored, useStored, useStoredFlag } from "@/hooks/useStored";
 import { api, explain } from "@/lib/api";
+import { download, safeName } from "@/lib/download";
 import type { GraphIndex } from "@/lib/graph";
 import { noteRead } from "@/lib/readTo";
 import { useAsk } from "@/stores/ask";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
-import type { Annotation, AnnotationPatch, BBox, PaperRecord, Term } from "@/types/library";
+import type { BBox, PaperRecord, Term } from "@/types/library";
 import { CitationCard, NoteCard, SelectionBar, TermCard, TopicCard } from "./Cards";
 import { Cutter } from "./Cutter";
 import { inside } from "./geometry";
@@ -59,18 +61,12 @@ import {
 import { readable, startAt } from "./listen";
 import { type FindState, PdfView, type Selected } from "./pdfView";
 import { Sidebar, TABS, type Tab } from "./Sidebar";
+import { useAnnotations } from "./useAnnotations";
 
 type Hover = { at: Point } & ({ entry: BibEntry } | { term: Term });
 
 type PageTheme = "original" | "sepia" | "dark";
 const PAGE_THEMES: PageTheme[] = ["original", "sepia", "dark"];
-const THEME_KEY = "paprish.reader.theme";
-const UNDERLINE_KEY = "paprish.reader.terms";
-const MAIN_KEY = "paprish.reader.main";
-const SIDEBAR_KEY = "paprish.reader.sidebar";
-const MARKS_KEY = "paprish.reader.marks";
-
-// Below this width the title row keeps only page and zoom controls.
 
 export interface GoTo {
   boxes: BBox[];
@@ -92,14 +88,6 @@ export interface ReaderProps {
   hideFailed: boolean;
 }
 
-const read = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
 export function Reader({
   paper,
   doc,
@@ -117,22 +105,18 @@ export function Reader({
   const [page, setPage] = useState(1);
   const [typed, setTyped] = useState<string | null>(null);
   const [percent, setPercent] = useState(100);
-  const [sidebar, setSidebar] = useState(() => read(SIDEBAR_KEY) === "1");
+  const [sidebar, toggleSidebar] = useStoredFlag("paprish.reader.sidebar", false);
   const [tab, setTab] = useState<Tab>("highlights");
   const [sideWidth, setSideWidth] = useStoredWidth("reader.side", 280);
-  const [theme, setTheme] = useState<PageTheme>(() => {
-    const saved = read(THEME_KEY) as PageTheme | null;
-    return saved && PAGE_THEMES.includes(saved) ? saved : "original";
-  });
+  const [theme, setTheme] = useStored<PageTheme>("paprish.reader.theme", "original", PAGE_THEMES);
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<FindState>({ current: 0, total: 0, pending: false });
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [mainOnly, setMainOnly] = useState(() => read(MAIN_KEY) === "1");
-  const [showMarks, setShowMarks] = useState(() => read(MARKS_KEY) !== "0");
+  const [mainOnly, setMainOnly] = useStoredFlag("paprish.reader.main", false);
+  const [showMarks, setShowMarks] = useStoredFlag("paprish.reader.marks", true);
   const [cutting, setCutting] = useState(false);
   const stopCutting = useCallback(() => setCutting(false), []);
-  const [notes, setNotes] = useState<Annotation[]>([]);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [openNote, setOpenNote] = useState<{ id: string; at: Point } | null>(null);
   const [topic, setTopic] = useState<{ id: string; at: Point } | null>(null);
@@ -141,8 +125,9 @@ export function Reader({
   // The paper's own terms come at once; the model's arrive while the map builds.
   const [termsFinal, setTermsFinal] = useState(false);
   const [findingTerms, setFindingTerms] = useState(false);
-  const [underline, setUnderline] = useState(() => read(UNDERLINE_KEY) !== "0");
+  const [underline, setUnderline] = useStoredFlag("paprish.reader.terms", true);
   const [problem, setProblem] = useState<string | null>(null);
+  const { list: notes, add, edit, remove: removeNote } = useAnnotations(paper.id, setProblem);
   const hoverTimer = useRef(0);
   const findBox = useRef<HTMLInputElement>(null);
   const { id } = paper;
@@ -196,7 +181,7 @@ export function Reader({
           saving = window.setTimeout(() => localStorage.setItem(placeKey, String(fraction)), 300);
         },
       },
-      Number(read(placeKey)) || 0,
+      Number(readStored(placeKey)) || 0,
       stop.signal,
     )
       .then((v) => {
@@ -222,24 +207,6 @@ export function Reader({
   useEffect(() => {
     if (view) noteRead(id, page, view.doc.numPages);
   }, [view, id, page]);
-
-  const kept = useAsk((s) => s.kept);
-  useEffect(() => {
-    const mine = kept.filter((a) => a.paper_id === id);
-    if (mine.length)
-      setNotes((list) => [...list, ...mine.filter((a) => !list.some((b) => b.id === a.id))]);
-  }, [kept, id]);
-
-  useEffect(() => {
-    let alive = true;
-    api
-      .annotations(id)
-      .then((list) => alive && setNotes(list))
-      .catch((e) => alive && setProblem(explain(e)));
-    return () => {
-      alive = false;
-    };
-  }, [id]);
 
   // New papers get their terms while the map builds, so each step of progress is a reason to look again.
   const step = paper.progress?.message ?? paper.status;
@@ -349,10 +316,6 @@ export function Reader({
     [aloud],
   );
 
-  const toggleSidebar = useCallback((open: boolean) => {
-    localStorage.setItem(SIDEBAR_KEY, open ? "1" : "0");
-    setSidebar(open);
-  }, []);
   const pickTab = (key: Tab) => {
     if (sidebar && tab === key) return toggleSidebar(false);
     setTab(key);
@@ -372,8 +335,6 @@ export function Reader({
   const root = useRef<HTMLElement>(null);
   useSearchKey(root, openFind, 1);
 
-  const fail = (e: unknown) => setProblem(`That was not saved. ${explain(e)}`);
-
   const explainSelection = () => {
     if (!selected) return;
     const quote = selected.quote;
@@ -392,40 +353,19 @@ export function Reader({
     if (!selected || !first) return;
     setSelected(null);
     window.getSelection()?.removeAllRanges();
-    try {
-      const made = await api.annotate(id, {
-        kind: note ? "note" : "highlight",
-        page: first.page,
-        bboxes: selected.boxes,
-        quote: selected.quote,
-        color: colour,
-      });
-      setNotes((list) => [...list, made]);
-      setProblem(null);
-      if (note) setOpenNote({ id: made.id, at: selected });
-    } catch (e) {
-      fail(e);
-    }
+    const made = await add({
+      kind: note ? "note" : "highlight",
+      page: first.page,
+      bboxes: selected.boxes,
+      quote: selected.quote,
+      color: colour,
+    });
+    if (made && note) setOpenNote({ id: made.id, at: selected });
   };
 
-  const edit = async (ann: string, patch: AnnotationPatch) => {
-    try {
-      const changed = await api.editAnnotation(id, ann, patch);
-      setNotes((list) => list.map((a) => (a.id === ann ? changed : a)));
-      setProblem(null);
-    } catch (e) {
-      fail(e);
-    }
-  };
-
-  const remove = async (ann: string) => {
+  const remove = (ann: string) => {
     setOpenNote(null);
-    try {
-      await api.removeAnnotation(id, ann);
-      setNotes((list) => list.filter((a) => a.id !== ann));
-    } catch (e) {
-      fail(e);
-    }
+    return removeNote(ann);
   };
 
   const openMark = (m: Mark, at: Point) => {
@@ -489,14 +429,11 @@ export function Reader({
     if (!same) hoverTimer.current = window.setTimeout(() => setHover(next), 200);
   };
 
-  const exportNotes = () => {
-    const blob = new Blob([notesAsMarkdown(paper.title, notes)], { type: "text/markdown" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${paper.title.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 80) || "notes"}.md`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  const exportNotes = () =>
+    download(
+      new Blob([notesAsMarkdown(paper.title, notes)], { type: "text/markdown" }),
+      `${safeName(paper.title, 80)}.md`,
+    );
 
   const addCited = async (arxivId: string) => {
     try {
@@ -536,7 +473,6 @@ export function Reader({
         label="Show highlights"
         pressed={showMarks}
         onClick={() => {
-          localStorage.setItem(MARKS_KEY, showMarks ? "0" : "1");
           setShowMarks(!showMarks);
         }}
       />
@@ -547,7 +483,6 @@ export function Reader({
         onClick={() => {
           const next = PAGE_THEMES[(PAGE_THEMES.indexOf(theme) + 1) % PAGE_THEMES.length];
           if (!next) return;
-          localStorage.setItem(THEME_KEY, next);
           setTheme(next);
         }}
       />
@@ -695,7 +630,6 @@ export function Reader({
               marks={visible}
               mainOnly={mainOnly}
               onMainOnly={(on) => {
-                localStorage.setItem(MAIN_KEY, on ? "1" : "0");
                 setMainOnly(on);
               }}
               groups={groups}
@@ -717,7 +651,6 @@ export function Reader({
               terms={terms}
               underline={underline}
               onUnderline={(on) => {
-                localStorage.setItem(UNDERLINE_KEY, on ? "1" : "0");
                 setUnderline(on);
               }}
               findingTerms={findingTerms}

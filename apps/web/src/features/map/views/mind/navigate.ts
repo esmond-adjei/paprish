@@ -5,10 +5,7 @@ export type Direction = "left" | "right" | "up" | "down";
 
 const centre = (p: Placed) => [p.x + p.w / 2, p.y + p.h / 2] as const;
 
-/**
- * Mind-map arrow keys: toward the centre goes to the parent, away from it to the nearest child,
- * up and down move between siblings on the same side.
- */
+/** Arrow keys: toward the centre is the parent, away the nearest child, up and down the siblings on that side. */
 export function step(
   _index: GraphIndex,
   layout: ViewLayout,

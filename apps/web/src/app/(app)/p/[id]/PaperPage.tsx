@@ -39,6 +39,7 @@ import type { GoTo } from "@/features/reader/Reader";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
 import { ApiError, api, explain, isBusy } from "@/lib/api";
+import { download, safeName } from "@/lib/download";
 import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
 import { editsFor, useEdits } from "@/stores/edits";
@@ -239,11 +240,7 @@ export function PaperPage({ id }: { id: string }) {
         brief.map((b) => b.text),
         id,
       );
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(audio);
-      link.download = `${paper?.title ?? "Paper"} - summary.wav`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      download(audio, `${safeName(paper?.title ?? "Paper")} - summary.wav`);
       useNotices.getState().dismiss(making, true);
       notify({ text: "Summary audio saved." });
     } catch (e) {

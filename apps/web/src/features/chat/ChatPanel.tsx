@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUpRight, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useVoiceReady } from "whisper-live-client/react";
 import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
@@ -14,15 +14,13 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
-import { editsFor, useEdits } from "@/stores/edits";
-import { notify } from "@/stores/notices";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { noteText } from "./answer";
 import { ChatList } from "./ChatList";
 import { Answer, Question } from "./Messages";
+import { useAnswersOnMap } from "./useAnswersOnMap";
 
 /** Offered when the paper's own questions could not be made. */
 const SUGGESTIONS = [
@@ -31,7 +29,6 @@ const SUGGESTIONS = [
   "What are the limitations?",
 ];
 
-/** An answer being written in the open conversation. */
 /** The answer being written, with the sentences found for it before the model began. */
 type Live = { text: string; thinking: string; sources?: ChatCitation[] };
 
@@ -312,34 +309,7 @@ export function ChatPanel({
     [paperId, apply, writingId],
   );
 
-  const edits = useEdits(editsFor(paperId));
-  const onMap = useMemo(() => new Set(edits.filter((e) => e.added).map((e) => e.node_id)), [edits]);
-  const toggleMap = (answer: ChatMessage, question: ChatMessage | undefined) => {
-    const nodeId = `yours-${answer.id}`;
-    const store = useEdits.getState();
-    if (onMap.has(nodeId)) {
-      void store.reset(paperId, nodeId);
-      return;
-    }
-    const asked = question?.role === "user" ? question.content.trim() : "";
-    void store.add(paperId, nodeId, {
-      label: (asked || "An answer from the chat").slice(0, 300),
-      summary: noteText(
-        answer.content,
-        new Map((answer.citations ?? []).map((c) => [c.sentence_id, c])),
-      ).slice(0, 8000),
-      spans: (answer.citations ?? []).map((c) => ({
-        quote: c.quote,
-        page: c.page,
-        sentence_ids: [c.sentence_id],
-        bboxes: c.bboxes,
-      })),
-    });
-    notify({
-      text: "Added to the map.",
-      action: { label: "Undo", run: () => void useEdits.getState().reset(paperId, nodeId) },
-    });
-  };
+  const answers = useAnswersOnMap(paperId);
 
   /** Takes back a question and what followed, then asks `text` in its place with the same context. */
   const retake = async (question: ChatMessage, text: string) => {
@@ -473,10 +443,10 @@ export function ChatPanel({
                   key={m.id}
                   id={m.id}
                   latest={!busy && i === messages.length - 1}
-                  onMap={onMap.has(`yours-${m.id}`)}
+                  onMap={answers.isOnMap(m)}
                   onToggleMap={
                     m.citations?.length || m.content.trim()
-                      ? () => toggleMap(m, messages[i - 1])
+                      ? () => answers.toggle(m, messages[i - 1])
                       : undefined
                   }
                   listen={voice}

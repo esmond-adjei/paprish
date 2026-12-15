@@ -51,8 +51,7 @@ const OLD_PRESET = "paprish.layout";
 
 const theme: DockviewTheme = { name: "paprish", className: "dockview-theme-paprish", gap: 0 };
 
-// No close button inside the title: a button in a tab is a control inside a control. It sits at the row's end.
-/** The window's name, which is also its drag handle. */
+/** The window's name and drag handle; its close button sits at the row's end, as a tab may not hold a control. */
 function Title({ api }: IDockviewPanelHeaderProps) {
   return <span className="dock-title">{api.title}</span>;
 }

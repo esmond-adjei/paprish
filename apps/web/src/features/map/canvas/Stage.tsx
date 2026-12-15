@@ -191,8 +191,7 @@ function Bridge({
       };
       invalidate();
     };
-    /** Frames these nodes in 3D, keeping the current angle; the depth stack opens on its top floors. */
-    /** Frames these nodes; `upright` also returns to the starting angle, as R does. */
+    /** Frames these nodes in 3D; `upright` also returns to the starting angle, as R does. */
     const fit3D = (ids: string[], animate: boolean, upright = false) => {
       const { layout: l, size: s } = live.current;
       const d = depth.current;

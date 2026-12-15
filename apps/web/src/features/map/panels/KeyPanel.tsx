@@ -54,7 +54,7 @@ const Row = ({ mark, children }: { mark: React.ReactNode; children: React.ReactN
   </li>
 );
 
-/** Explains every mark on the map, and holds the one filter M1 has. */
+/** Explains every mark on the map, and holds its filter. */
 export function KeyPanel({
   index,
   view,

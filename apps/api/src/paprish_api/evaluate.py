@@ -1,8 +1,4 @@
-"""`make eval`: coverage, faithfulness and glance budget for every map in the library, written to eval/reports.
-
-`make eval ARGS=--fresh`: build each map with the working pipeline instead, unsaved, to try a pipeline change.
-
-`make eval-review`: walk the saved questions a person has not checked yet, to build the golden set."""
+"""`make eval` scores maps into eval/reports, `--fresh` from unsaved new ones; `make eval-review` checks questions."""
 
 import argparse
 import asyncio

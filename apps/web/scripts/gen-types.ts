@@ -13,9 +13,7 @@ const targets = [
 
 const banner = `/* Generated from packages/schema by scripts/gen-types.ts. Do not edit; run \`make gen\`. */`;
 
-// Adapts Pydantic's output to what json-schema-to-typescript names cleanly:
-// property titles become aliases like `Id1`, a $ref with a default becomes a
-// duplicate enum, and 2020-12 prefixItems tuples become unknown[].
+// Pydantic output json-schema-to-typescript mangles: titles become `Id1` aliases, defaulted $refs duplicate enums, prefixItems become unknown[].
 function normalize(node: unknown): void {
   if (Array.isArray(node)) {
     for (const item of node) normalize(item);

@@ -1,7 +1,4 @@
-"""A glossary without a model: abbreviations by the Schwartz-Hearst algorithm, and terms the paper defines itself.
-
-Every meaning is the paper's own wording, so it is true to the paper by construction.
-"""
+"""A glossary without a model: Schwartz-Hearst abbreviations and the terms a paper defines, in its own words."""
 
 import re
 from dataclasses import dataclass, field

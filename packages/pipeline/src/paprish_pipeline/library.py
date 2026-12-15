@@ -114,8 +114,7 @@ class Passages:
 def rank(
     papers: list[Paper], question: str, top: int, meaning: list[tuple[str, str]] | None = None
 ) -> list[tuple[float, Paper, int]]:
-    """The best sentences as (score, paper, index): BM25 with a little for a title match, fused with the
-    sentences nearest in meaning, closest first, when there are any."""
+    """The best sentences as (score, paper, index): title-boosted BM25 fused with the nearest in meaning."""
     by_keyword = _bm25(papers, question)
     if not meaning:
         return by_keyword[:top]

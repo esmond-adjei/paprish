@@ -155,10 +155,7 @@ export function layoutMind(index: GraphIndex, opts: MindOptions): ViewLayout {
   };
 }
 
-/**
- * Which side each branch grows on, balanced by full subtree size so that opening or closing
- * a branch never moves it across the centre. The right side fills first, clockwise from the top.
- */
+/** Each branch's side, balanced by full subtree size so opening or closing it never flips it across the centre. */
 export function branchSides(index: GraphIndex, hideFailed: boolean): Map<string, -1 | 1> {
   const pivot = mindPivot(index);
   const branches = mindChildren(index, pivot, { hideFailed });

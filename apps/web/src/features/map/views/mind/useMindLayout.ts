@@ -15,10 +15,10 @@ interface Reply {
   height: number;
 }
 
-/** Runs the mind-map layout in a Web Worker; `sizes` (measured text boxes) must be ready first. */
 // The last layout of each graph, shown at once when its map comes back while the worker lays it out again.
 const laidOut = new WeakMap<PaperGraph, ViewLayout>();
 
+/** Runs the mind-map layout in a Web Worker; `sizes` (measured text boxes) must be ready first. */
 export function useMindLayout(
   graph: PaperGraph,
   sizes: ReadonlyMap<string, Size> | null,

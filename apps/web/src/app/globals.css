@@ -1377,7 +1377,6 @@ dialog.overlay[open]::backdrop {
   --dv-inactivegroup-hiddenpanel-tab-background-color: var(--color-hover);
 }
 
-/* Hands-free talk: light rising behind the composer, brighter as the person speaks. */
 /* A chat answer's markdown. */
 .md > :first-child {
   margin-top: 0;

@@ -80,8 +80,7 @@ export class PdfView {
     const on = <T>(name: string, fn: (e: T) => void) =>
       bus.on(name, fn as (e: object) => void, { signal } as never);
     on<{ pageNumber: number }>("pagechanging", (e) => events.onPage(e.pageNumber));
-    // Term boxes are kept in PDF units, so they hold at any zoom. pdf.js rescales a text layer without
-    // drawing it again, so a cleared page would never be measured again.
+    // Term boxes stay in PDF units: pdf.js rescales a text layer without redrawing it, so it is never measured again.
     on<{ scale: number }>("scalechanging", (e) => events.onScale(Math.round(e.scale * 100)));
     // pdf.js drops everything inside a page when it draws it again.
     on<{ pageNumber: number }>("pagerendered", (e) => this.draw(e.pageNumber));
@@ -103,8 +102,7 @@ export class PdfView {
       () => events.onMoved(container.scrollTop / Math.max(1, container.scrollHeight)),
       { signal, passive: true },
     );
-    // A trackpad pinch arrives as a wheel event with ctrlKey set though no Ctrl key is down; a real Ctrl+wheel
-    // has the key down. Either is claimed here so only the PDF zooms, not the page.
+    // A trackpad pinch is a wheel event with ctrlKey but no key down; both it and Ctrl+wheel zoom the PDF, not the page.
     let ctrlHeld = false;
     const held = (e: KeyboardEvent) => {
       ctrlHeld = e.ctrlKey || e.metaKey;

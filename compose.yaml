@@ -21,6 +21,10 @@ services:
   grobid:
     image: grobid/grobid:0.9.1-crf
     ports: ["${PAPRISH_GROBID_PORT:-8070}:8070"]
+    # Uncapped, the JVM takes a quarter of the machine's RAM and keeps it.
+    environment:
+      JAVA_OPTS: -Xmx2g -XX:+UseSerialGC
+    mem_limit: 3g
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8070/api/isalive || exit 1"]
       interval: 10s

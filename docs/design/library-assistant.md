@@ -97,3 +97,17 @@ The tools that change anything only create proposals. Every change goes through 
   - The library page fetches papers and folders again after either.
 - **Context:** `list_papers` now starts with the library's folders, so the model can pick an existing one.
 - **Not here yet:** renames, merging duplicates and fixing metadata, which the design lists under tier 3.
+
+### Step 3: conversations, laid out like the paper chat (15 December 2026)
+
+- **Threads:** answers belong to a conversation (`library_threads`).
+  - `POST /library/ask` continues the `thread_id` it is given, or starts a conversation named by the question.
+  - Follow-ups lean on the last three answers of their own conversation only.
+  - `GET /library/threads` lists conversations, latest first. `GET`, `PATCH` and `DELETE /library/threads/{id}` read, rename and delete one.
+  - Answers kept before conversations existed were moved into one called "Earlier questions".
+- **The pane:**
+  - The header carries the paper chat's conversation switcher, with rename, a new-conversation button and delete with a Keep/Delete check.
+  - A turn reads as in the paper chat: the question, folded reasoning, the answer, then a row of actions that shows on hover (always on the latest) with the model's logo and name at the right.
+  - The latest answer can be asked again, which replaces it.
+- **Look-ups:** each tool call is one quiet line ("Searched the papers for … · 12 sentences from 5 papers"). Opening it shows what the tool returned, without the numbers and sentence ids only the model uses (`AssistantStep.detail`, up to 4,000 characters). Saved answers fold the lines under "Looked things up N times".
+- **Thinking:** the model's reasoning streams in live as in the paper chat and is kept on the answer.

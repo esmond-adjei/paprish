@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUpRight, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useVoiceReady } from "whisper-live-client/react";
+import { ChatList } from "@/components/ChatList";
 import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
 import { PanelEmpty } from "@/components/PanelEmpty";
@@ -18,7 +19,6 @@ import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { ChatList } from "./ChatList";
 import { Answer, Question } from "./Messages";
 import { useAnswersOnMap } from "./useAnswersOnMap";
 

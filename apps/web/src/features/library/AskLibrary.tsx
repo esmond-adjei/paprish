@@ -1,20 +1,29 @@
 "use client";
 
-import { BrushCleaning, Search, Trash2, TriangleAlert, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronRight, RotateCcw, Search, SquarePen, Trash2, TriangleAlert, X } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ChatList } from "@/components/ChatList";
 import { Cite } from "@/components/Cite";
 import { Composer } from "@/components/Composer";
 import { CopyButton } from "@/components/CopyButton";
 import { CITE_HREF, Markdown } from "@/components/Markdown";
 import { MathText } from "@/components/MathText";
 import { ModelPicker } from "@/components/ModelPicker";
+import { answerLogo, ProviderLogo, shortModel } from "@/components/ProviderLogo";
+import { Thinking } from "@/components/Thinking";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { useFiling } from "@/stores/filing";
 import { notify } from "@/stores/notices";
-import type { AssistantStep, LibraryAnswer, LibraryChange, LibraryCitation } from "@/types/library";
+import type {
+  AssistantStep,
+  LibraryAnswer,
+  LibraryChange,
+  LibraryCitation,
+  LibraryThread,
+} from "@/types/library";
 
 const RAW_MARKER = /\s*\[\d+:s\d{4}\]/g;
 const MARKER = /\s*\[([0-9a-z_-]+):(s\d{4})\]/g;
@@ -66,31 +75,30 @@ function plain(answer: LibraryAnswer): string {
   return `${body}\n\nSources\n${sources.join("\n")}`;
 }
 
-/** One saved answer: its question, the answer with numbered citations, and what can be done with it. */
+/** One saved answer, laid out as the paper's chat lays out a turn. */
 function Answered({
   answer,
+  latest,
   onOpen,
-  onForget,
+  onRetry,
   onChange,
 }: {
   answer: LibraryAnswer;
+  latest: boolean;
   onOpen: (c: LibraryCitation) => void;
-  onForget: () => void;
+  onRetry?: () => void;
   onChange: (a: LibraryAnswer) => void;
 }) {
   const papers = [...new Map((answer.citations ?? []).map((c) => [c.paper_id, c])).values()];
+  const steps = answer.steps ?? [];
   return (
-    <article className="group/answer mb-6" aria-label={answer.question || "Answer"}>
+    <article className="group/answer mb-5" aria-label={answer.question || "Answer"}>
       {answer.question && <Question text={answer.question} />}
-      {!!answer.steps?.length && (
-        <details className="mb-3 text-caption text-muted">
-          <summary className="cursor-default">
-            Looked things up {answer.steps.length} {answer.steps.length === 1 ? "time" : "times"}
-          </summary>
-          <div className="mt-2">
-            <Steps steps={answer.steps} />
-          </div>
-        </details>
+      {answer.thinking && <Thinking text={answer.thinking} live={false} />}
+      {steps.length > 0 && (
+        <Fold label={`Looked things up ${steps.length} ${steps.length === 1 ? "time" : "times"}`}>
+          <Steps steps={steps} />
+        </Fold>
       )}
       <div className="md text-reading leading-relaxed text-ink" data-testid="library-answer">
         <Markdown
@@ -104,57 +112,109 @@ function Answered({
         />
       </div>
       {answer.proposal && <Proposal answer={answer} onChange={onChange} />}
-      <div className="mt-3 text-caption text-muted">
-        <div className="flex items-center gap-1">
-          <CopyButton label="Copy answer" className="-ml-1" text={() => plain(answer)} />
-          {answer.id && (
-            <IconButton icon={Trash2} size="sm" label="Forget this answer" onClick={onForget} />
-          )}
-          <p className="ml-1 min-w-0 flex-1">
-            {answer.papers > 0
-              ? `From ${answer.papers} ${answer.papers === 1 ? "paper" : "papers"} that matched, by ${answer.model}.`
-              : `By ${answer.model}.`}
-          </p>
-        </div>
-        {papers.length > 0 && (
-          <ul className="mt-2 grid gap-1">
-            {papers.map((c) => (
-              <li key={c.paper_id}>
-                <button
-                  type="button"
-                  className="text-left text-ui text-ink hover:underline"
-                  onClick={() => onOpen(c)}
-                >
-                  {c.title}
-                </button>
-              </li>
-            ))}
-          </ul>
+      {papers.length > 0 && (
+        <ul className="mt-2 grid gap-0.5" aria-label="Papers cited">
+          {papers.map((c) => (
+            <li key={c.paper_id}>
+              <button
+                type="button"
+                className="text-left text-caption text-muted hover:text-ink hover:underline"
+                onClick={() => onOpen(c)}
+              >
+                {c.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div
+        className={`mt-1 flex min-h-control-sm items-center gap-2 text-caption text-muted ${latest ? "" : "opacity-0"} transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100`}
+      >
+        <CopyButton label="Copy answer" className="-ml-1" text={() => plain(answer)} />
+        {onRetry && (
+          <IconButton icon={RotateCcw} size="sm" label="Answer again" onClick={onRetry} />
         )}
+        <span
+          className="ml-auto flex min-w-0 items-center gap-1.5"
+          title={
+            answer.papers > 0
+              ? `${answer.model}, from ${answer.papers} ${answer.papers === 1 ? "paper" : "papers"}`
+              : answer.model
+          }
+        >
+          <ProviderLogo id={answerLogo(answer.model)} name={answer.model} />
+          <span className="fade-end">{shortModel(answer.model)}</span>
+        </span>
       </div>
     </article>
   );
 }
 
-/** The look-ups the assistant made, one quiet line each. */
+/** A quiet row that opens what is under it, as the chat's reasoning does. */
+function Fold({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mb-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="-ml-1 flex h-control-sm items-center gap-1 px-1 text-caption text-muted hover:text-ink"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <ChevronRight
+          className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`}
+          strokeWidth={2}
+          aria-hidden
+        />
+        {label}
+      </button>
+      {open && <div className="mt-1">{children}</div>}
+    </div>
+  );
+}
+
+/** The look-ups the assistant made, one quiet line each, opening to what came back. */
 function Steps({ steps, running = false }: { steps: AssistantStep[]; running?: boolean }) {
   return (
-    <ol className="mb-3 grid gap-1 text-caption text-muted" aria-label="Look-ups">
+    <ol className="mb-3 grid gap-0.5" aria-label="Look-ups">
       {steps.map((s, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: steps only ever grow, in order
-        <li key={i} className="flex items-start gap-1.5">
-          {s.error ? (
-            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
-          ) : (
-            <Search className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
-          )}
-          <span>
-            {s.label}
-            {s.result ? ` · ${s.result}` : running ? "…" : ""}
-          </span>
-        </li>
+        <StepLine key={i} step={s} running={running} />
       ))}
     </ol>
+  );
+}
+
+function StepLine({ step, running }: { step: AssistantStep; running: boolean }) {
+  const [open, setOpen] = useState(false);
+  const Icon = step.error ? TriangleAlert : Search;
+  const line = (
+    <>
+      <Icon className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+      <span>
+        {step.label}
+        {step.result ? ` · ${step.result}` : running ? "…" : ""}
+      </span>
+    </>
+  );
+  const quiet = "flex items-start gap-1.5 text-left text-caption text-muted";
+  if (!step.detail) return <li className={quiet}>{line}</li>;
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        className={`${quiet} -ml-1 rounded-xs px-1 hover:text-ink`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {line}
+      </button>
+      {open && (
+        <div className="my-1 ml-1.5 max-h-60 overflow-y-auto border-l-2 border-line pl-3 text-caption leading-relaxed whitespace-pre-wrap text-muted">
+          {step.detail}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -240,7 +300,7 @@ const Question = ({ text }: { text: string }) => (
   </p>
 );
 
-/** Questions across every paper, from a pane the window keeps beside any tab; answers are kept. */
+/** Conversations across every paper, from a pane the window keeps beside any tab. */
 export function AskLibrary({
   open,
   onClose,
@@ -251,46 +311,88 @@ export function AskLibrary({
   onOpen: (c: LibraryCitation) => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [threads, setThreads] = useState<LibraryThread[] | null>(null);
+  const [threadId, setThreadId] = useState<string | null>(null);
   const [history, setHistory] = useState<LibraryAnswer[] | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
   const [written, setWritten] = useState("");
+  const [thinking, setThinking] = useState("");
   const [steps, setSteps] = useState<AssistantStep[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const stop = useRef<AbortController | null>(null);
+  const openId = useRef<string | null>(null);
+  const loaded = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const spoken = useRef(false);
+
+  const refreshThreads = useCallback(() => api.libraryThreads().then(setThreads, () => {}), []);
+
+  const openThread = useCallback(async (id: string | null) => {
+    stop.current?.abort();
+    openId.current = id;
+    setThreadId(id);
+    setDeleting(false);
+    setProblem(null);
+    setAsked(null);
+    setHistory(id ? null : []);
+    if (!id) return;
+    try {
+      const list = await api.libraryThread(id);
+      if (openId.current === id) setHistory(list);
+    } catch (err) {
+      if (openId.current !== id) return;
+      setHistory([]);
+      setProblem(explain(err));
+    }
+  }, []);
 
   useEffect(() => () => stop.current?.abort(), []);
   useEffect(() => {
     if (!open) return;
     input.current?.focus();
-    api.libraryAnswers().then(setHistory, () => setHistory((h) => h ?? []));
-  }, [open]);
+    api.libraryThreads().then(
+      (list) => {
+        setThreads(list);
+        if (loaded.current) return;
+        loaded.current = true;
+        void openThread(list[0]?.id ?? null);
+      },
+      () => {
+        setThreads((t) => t ?? []);
+        setHistory((h) => h ?? []);
+      },
+    );
+  }, [open, openThread]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new answer or piece of one scrolls to the end
   useEffect(() => {
     const el = log.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [history?.length, written, asked]);
+  }, [history?.length, written, asked, steps.length]);
 
-  const ask = async () => {
-    const question = draft.trim();
+  const ask = async (text = draft) => {
+    const question = text.trim();
     if (!question || busy) return;
-    stop.current = new AbortController();
+    const controller = new AbortController();
+    stop.current = controller;
     const said = spoken.current;
     spoken.current = false;
     setAsked(question);
-    setDraft("");
+    if (text === draft) setDraft("");
     setWritten("");
+    setThinking("");
     setSteps([]);
     setProblem(null);
     setBusy(true);
     try {
       await api.askLibrary(
         question,
+        openId.current,
         (ev) => {
-          if (ev.kind === "text") setWritten((w) => w + ev.text);
+          if (ev.kind === "thinking") setThinking((t) => t + ev.text);
+          else if (ev.kind === "text") setWritten((w) => w + ev.text);
           else if (ev.kind === "step" && ev.step) {
             const { step, index = 0 } = ev;
             // Text written before a look-up was the model thinking aloud, not the answer.
@@ -298,42 +400,50 @@ export function AskLibrary({
             setSteps((all) => Object.assign([...all], { [index]: step }));
           } else if (ev.kind === "answer" && ev.answer) {
             const done = { ...ev.answer, question: ev.answer.question || question };
+            openId.current = done.thread_id || openId.current;
+            setThreadId(openId.current);
             setHistory((h) => [...(h ?? []), done]);
             setAsked(null);
             setWritten("");
+            setThinking("");
             setSteps([]);
+            void refreshThreads();
           } else if (ev.kind === "error") setProblem(ev.text ?? "Something went wrong.");
         },
-        stop.current.signal,
+        controller.signal,
         said,
       );
     } catch (err) {
-      if (!stop.current.signal.aborted) setProblem(explain(err));
+      if (!controller.signal.aborted) setProblem(explain(err));
     } finally {
-      setBusy(false);
+      if (stop.current === controller) setBusy(false);
     }
   };
 
-  const forget = async (a: LibraryAnswer) => {
+  const again = async (a: LibraryAnswer) => {
+    if (busy || !a.id) return;
     setHistory((h) => (h ?? []).filter((x) => x.id !== a.id));
     try {
-      await api.forgetLibraryAnswer(a.id ?? "");
+      await api.forgetLibraryAnswer(a.id);
     } catch (err) {
-      setHistory((h) =>
-        [...(h ?? []), a].sort((x, y) => (x.created_at ?? "").localeCompare(y.created_at ?? "")),
-      );
-      notify({ text: `Could not forget the answer: ${explain(err)}` });
+      setHistory((h) => [...(h ?? []), a]);
+      notify({ text: `Could not ask again: ${explain(err)}` });
+      return;
     }
+    void ask(a.question);
   };
 
-  const clear = async () => {
-    const before = history ?? [];
-    setHistory([]);
+  const remove = async () => {
+    const id = openId.current;
+    setDeleting(false);
+    if (!id) return;
     try {
-      await api.clearLibraryAnswers();
+      await api.deleteLibraryThread(id);
+      const left = (threads ?? []).filter((t) => t.id !== id);
+      setThreads(left);
+      void openThread(left[0]?.id ?? null);
     } catch (err) {
-      setHistory(before);
-      notify({ text: `Could not clear the answers: ${explain(err)}` });
+      notify({ text: `Could not delete the conversation: ${explain(err)}` });
     }
   };
 
@@ -343,14 +453,54 @@ export function AskLibrary({
     <section aria-label="Ask the library" className="flex h-full min-h-0 flex-col bg-page">
       {/* Drawn as a dock window's title row, so it reads as one of them. */}
       <div className="flex h-[calc(var(--control)+8px)] shrink-0 items-center gap-1 border-b border-line pr-2 pl-2.5">
-        <h2 className="flex-1 font-sans text-caption font-medium text-ink">Ask the library</h2>
-        {!!history?.length && !busy && (
-          <IconButton
-            icon={BrushCleaning}
-            size="sm"
-            label="Clear every answer"
-            onClick={() => void clear()}
+        <h2 className="shrink-0 font-sans text-caption font-medium text-ink">Ask the library</h2>
+        <div className="flex min-w-0 flex-1">
+          <ChatList
+            threads={threads}
+            current={threadId}
+            onPick={(id) => void openThread(id)}
+            onOpen={() => void refreshThreads()}
+            onRename={async (id, title) => {
+              setThreads((list) => list?.map((t) => (t.id === id ? { ...t, title } : t)) ?? null);
+              try {
+                await api.renameLibraryThread(id, title);
+              } catch (err) {
+                notify({ text: `Could not rename the conversation: ${explain(err)}` });
+              }
+              void refreshThreads();
+            }}
           />
+        </div>
+        {deleting && threadId ? (
+          <>
+            <Button variant="danger" size="sm" onClick={() => void remove()}>
+              Delete
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setDeleting(false)}>
+              Keep
+            </Button>
+          </>
+        ) : (
+          <>
+            <IconButton
+              icon={SquarePen}
+              size="sm"
+              label="New conversation"
+              disabled={threadId === null && !busy}
+              onClick={() => {
+                void openThread(null);
+                input.current?.focus();
+              }}
+            />
+            {threadId && (
+              <IconButton
+                icon={Trash2}
+                size="sm"
+                label="Delete this conversation"
+                onClick={() => setDeleting(true)}
+              />
+            )}
+          </>
         )}
         <IconButton
           icon={X}
@@ -361,27 +511,31 @@ export function AskLibrary({
         />
       </div>
       <div ref={log} className="min-h-0 flex-1 overflow-y-auto px-gutter py-4" aria-live="polite">
-        {empty && (
+        {empty && history !== null && (
           <p className="text-ui text-muted">
             Ask about anything across your papers. The assistant searches them, reads their maps and
-            passages, and cites the sentences its answer rests on. Answers are kept here until you
-            clear them.
+            passages, and cites the sentences its answer rests on. It can also propose moving and
+            tagging papers, which happens only when you apply it.
           </p>
         )}
-        {history?.map((a) => (
+        {history?.map((a, i) => (
           <Answered
             key={a.id || a.question}
             answer={a}
+            latest={i === history.length - 1 && !asked}
             onOpen={onOpen}
-            onForget={() => void forget(a)}
+            onRetry={
+              i === history.length - 1 && !busy && !a.proposal ? () => void again(a) : undefined
+            }
             onChange={(next) =>
               setHistory((h) => (h ?? []).map((x) => (x.id === next.id ? next : x)))
             }
           />
         ))}
         {asked && <Question text={asked} />}
+        {asked && thinking && <Thinking text={thinking} live={busy && !written} />}
         {asked && steps.length > 0 && <Steps steps={steps} running={busy} />}
-        {busy && !written && <Working label="Searching the library" />}
+        {busy && !written && !thinking && <Working label="Searching the library" />}
         {problem && (
           <p role="alert" className="text-ui text-ink">
             {problem}
@@ -404,7 +558,7 @@ export function AskLibrary({
         <Composer
           inputRef={input}
           value={draft}
-          placeholder="Ask across your papers"
+          placeholder={threadId ? "Ask a follow-up" : "Ask across your papers"}
           busy={busy}
           onChange={(text) => {
             if (!text.trim()) spoken.current = false;

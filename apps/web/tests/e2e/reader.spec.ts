@@ -959,7 +959,7 @@ test.describe("asking about the paper", () => {
     expect(api.chats[0]?.title).toBe("Speed");
 
     await page.getByRole("button", { name: "New conversation" }).click();
-    await page.locator('[popovertarget="chat-list"]').click();
+    await page.locator('[popovertarget^="chat-list"]').click();
     const list = page.getByRole("dialog", { name: "Conversations" });
     await list.getByRole("button", { name: "Rename Speed" }).click();
     await list.getByRole("textbox", { name: "Conversation name" }).fill("Quick");

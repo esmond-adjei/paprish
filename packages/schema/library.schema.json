@@ -574,6 +574,12 @@
           "default": false,
           "title": "Error",
           "type": "boolean"
+        },
+        "detail": {
+          "default": "",
+          "description": "What the tool returned, as the reader may read it",
+          "title": "Detail",
+          "type": "string"
         }
       },
       "required": [
@@ -1261,6 +1267,11 @@
           "title": "Id",
           "type": "string"
         },
+        "thread_id": {
+          "default": "",
+          "title": "Thread Id",
+          "type": "string"
+        },
         "question": {
           "default": "",
           "title": "Question",
@@ -1308,6 +1319,18 @@
           "title": "Steps",
           "type": "array"
         },
+        "thinking": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thinking"
+        },
         "proposal": {
           "anyOf": [
             {
@@ -1336,6 +1359,19 @@
           "minLength": 1,
           "title": "Question",
           "type": "string"
+        },
+        "thread_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The conversation to continue; none starts one",
+          "title": "Thread Id"
         },
         "spoken": {
           "default": false,
@@ -1521,6 +1557,38 @@
         "changes"
       ],
       "title": "LibraryProposal",
+      "type": "object"
+    },
+    "LibraryThread": {
+      "additionalProperties": false,
+      "description": "One conversation with the library assistant.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "LibraryThread",
       "type": "object"
     },
     "MapEdit": {
@@ -3017,6 +3085,9 @@
     "library_ask": {
       "$ref": "#/$defs/LibraryAsk"
     },
+    "library_thread": {
+      "$ref": "#/$defs/LibraryThread"
+    },
     "library_event": {
       "$ref": "#/$defs/LibraryEvent"
     }
@@ -3068,6 +3139,7 @@
     "chat_rename",
     "chat_suggestions",
     "library_ask",
+    "library_thread",
     "library_event"
   ],
   "title": "LibraryContract",

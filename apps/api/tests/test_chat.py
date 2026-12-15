@@ -202,7 +202,8 @@ def test_a_question_across_the_library_answers_from_matching_passages(client: Te
     assert [(c["paper_id"], c["sentence_id"]) for c in final["answer"]["citations"]] == [(pid, "s0005")]
     assert final["answer"]["papers"] == 1
     assert "PAPER 1:" in answers["chat_requests"][-1].document
-    saved = client.get("/library/answers").json()
+    thread = final["answer"]["thread_id"]
+    saved = client.get(f"/library/threads/{thread}").json()
     assert [(a["id"], a["question"], a["content"]) for a in saved] == [
         (final["answer"]["id"], "How many items get sorted?", final["answer"]["content"])
     ]
@@ -305,18 +306,35 @@ def test_a_library_question_finds_a_passage_by_meaning_when_no_word_matches(clie
     assert [e["kind"] for e in sent] == ["error"]
 
 
-def test_saved_library_answers_can_be_forgotten_one_by_one_or_all(client: TestClient) -> None:
+def test_library_conversations_are_kept_renamed_and_deleted(client: TestClient) -> None:
     add(client, build=False)
     _answers(client)["chat"] = "Items get sorted [1:s0005]."
-    for q in ("How many items?", "What items are sorted?"):
-        _events(client.post("/library/ask", json={"question": q}).text)
-    first, second = client.get("/library/answers").json()
-    assert (first["question"], second["question"]) == ("How many items?", "What items are sorted?")
+    first = _events(client.post("/library/ask", json={"question": "How   many items?"}).text)[-1]["answer"]
+    thread = first["thread_id"]
+    follow = {"question": "What items are sorted?", "thread_id": thread}
+    second = _events(client.post("/library/ask", json=follow).text)[-1]["answer"]
+    assert second["thread_id"] == thread
+    other = _events(client.post("/library/ask", json={"question": "Sorted items again?"}).text)[-1]["answer"]
+    assert other["thread_id"] != thread
+
+    listed = client.get("/library/threads").json()
+    assert [(t["id"], t["title"]) for t in listed] == [
+        (other["thread_id"], "Sorted items again?"),
+        (thread, "How many items?"),
+    ]
+    saved = client.get(f"/library/threads/{thread}").json()
+    assert [a["question"] for a in saved] == ["How   many items?", "What items are sorted?"]
+    assert client.patch(f"/library/threads/{thread}", json={"title": "Items"}).json()["title"] == "Items"
+
     assert client.delete(f"/library/answers/{first['id']}").status_code == 204
-    assert [a["id"] for a in client.get("/library/answers").json()] == [second["id"]]
+    assert [a["id"] for a in client.get(f"/library/threads/{thread}").json()] == [second["id"]]
     assert client.delete(f"/library/answers/{first['id']}").status_code == 404
-    assert client.delete("/library/answers").status_code == 204
-    assert client.get("/library/answers").json() == []
+
+    assert client.delete(f"/library/threads/{thread}").status_code == 204
+    assert client.get(f"/library/threads/{thread}").status_code == 404
+    assert [t["id"] for t in client.get("/library/threads").json()] == [other["thread_id"]]
+    sent = _events(client.post("/library/ask", json=follow).text)
+    assert [e["kind"] for e in sent] == ["error"]
 
 
 def test_a_dictated_question_warns_the_model_of_misheard_terms_but_is_saved_as_said(client: TestClient) -> None:
@@ -337,9 +355,9 @@ def test_a_dictated_question_warns_the_model_of_misheard_terms_but_is_saved_as_s
     assert "dictated" not in answers["chat_requests"][-1].turns[-1].content
 
     answers["chat"] = "One paper sorts [1:s0005]."
-    _events(client.post("/library/ask", json={"question": "Which one sorts?", "spoken": True}).text)
+    sent = _events(client.post("/library/ask", json={"question": "Which one sorts?", "spoken": True}).text)
     assert "dictated" in answers["chat_requests"][-1].turns[-1].content
-    assert client.get("/library/answers").json()[-1]["question"] == "Which one sorts?"
+    assert sent[-1]["answer"]["question"] == "Which one sorts?"
 
 
 def test_the_chat_reads_the_readers_notes_after_the_paper(client: TestClient) -> None:
@@ -379,14 +397,24 @@ def test_the_library_assistant_looks_things_up_before_it_answers(client: TestCli
     assert final["answer"]["content"] == f"It sorts 40K items [{pid}:s0005], not."
     assert [c["sentence_id"] for c in final["answer"]["citations"]] == ["s0005"]
     assert final["answer"]["steps"][0]["label"] == "Listed the papers"
-    assert client.get("/library/answers").json()[-1]["steps"] == final["answer"]["steps"]
+    detail = final["answer"]["steps"][1]["detail"]
+    assert detail
+    assert "[1:" not in detail
+    assert "PAPER" not in detail
+    thread = final["answer"]["thread_id"]
+    assert client.get(f"/library/threads/{thread}").json()[-1]["steps"] == final["answer"]["steps"]
 
     answers["steps"] = [("Still the same paper [1:s0005].", [])]
     answers.pop("step_requests")
-    _events(client.post("/library/ask", json={"question": "And again?"}).text)
+    _events(client.post("/library/ask", json={"question": "And again?", "thread_id": thread}).text)
     turns = answers["step_requests"][0].turns
     assert [t.role for t in turns] == ["user", "assistant", "user"]
     assert turns[1].content == "It sorts 40K items, not."
+
+    answers["steps"] = [("A new conversation [1:s0005].", [])]
+    answers.pop("step_requests")
+    _events(client.post("/library/ask", json={"question": "Fresh?"}).text)
+    assert [t.role for t in answers["step_requests"][0].turns] == ["user"]
 
 
 def test_changes_the_assistant_proposes_are_made_only_on_apply_and_can_be_undone(client: TestClient) -> None:
@@ -429,6 +457,6 @@ def test_changes_the_assistant_proposes_are_made_only_on_apply_and_can_be_undone
     assert client.post(f"/library/answers/{answer['id']}/undo").json()["proposal"]["state"] == "undone"
     paper = client.get(f"/papers/{pid}").json()
     assert (paper["collections"], paper["tags"]) == (["Sorting"], [])
-    assert client.get("/library/answers").json()[-1]["proposal"]["state"] == "undone"
+    assert client.get(f"/library/threads/{answer['thread_id']}").json()[-1]["proposal"]["state"] == "undone"
     assert client.post(f"/library/answers/{answer['id']}/undo").status_code == 409
     assert client.post("/library/answers/nope/apply").status_code == 404

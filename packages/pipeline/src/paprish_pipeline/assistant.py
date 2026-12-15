@@ -52,6 +52,7 @@ class Used:
     label: str
     result: str
     error: bool = False
+    detail: str = ""
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,15 @@ class Done:
 
 
 Event = str | Thought | Using | Used | Done
+
+SHOWN = 4000
+_FOR_MODEL = re.compile(r"\[\d+:s\d{4}\] ?|^PAPER \d+: |^\d+\. ", re.MULTILINE)
+
+
+def readable(content: str) -> str:
+    """A tool's result without the numbers and sentence ids only the model uses, cut to a readable length."""
+    text = _FOR_MODEL.sub("", content).strip()
+    return text if len(text) <= SHOWN else text[:SHOWN].rsplit("\n", 1)[0] + "\n…"
 
 
 @dataclass
@@ -376,7 +386,7 @@ async def answer(question: str, history: list[ChatTurn], shelf: Shelf, selector:
             label = shelf.label(call)
             yield Using(done, label)
             outcome = await shelf.run(call)
-            yield Used(done, label, outcome.result, outcome.error)
+            yield Used(done, label, outcome.result, outcome.error, readable(outcome.content))
             done += 1
             note = "\n\nThat was the last look-up allowed. Answer now from what you have." if last else ""
             results.append(ToolResult(call.id, outcome.content + note, outcome.error))

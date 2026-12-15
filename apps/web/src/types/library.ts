@@ -56,6 +56,7 @@ export interface LibraryContract {
   chat_rename: ChatRename;
   chat_suggestions: ChatSuggestions;
   library_ask: LibraryAsk;
+  library_thread: LibraryThread;
   library_event: LibraryEvent;
 }
 /**
@@ -961,9 +962,25 @@ export interface ChatSuggestions {
 export interface LibraryAsk {
   question: string;
   /**
+   * The conversation to continue; none starts one
+   */
+  thread_id?: string | null;
+  /**
    * Dictated, so terms may be misheard
    */
   spoken?: boolean;
+}
+/**
+ * One conversation with the library assistant.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "LibraryThread".
+ */
+export interface LibraryThread {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
 }
 /**
  * A piece of an answer across the library: reasoning and text as written, then the checked answer or an error.
@@ -990,6 +1007,7 @@ export interface LibraryAnswer {
    * Set once saved
    */
   id?: string;
+  thread_id?: string;
   question?: string;
   created_at?: string | null;
   /**
@@ -1006,6 +1024,7 @@ export interface LibraryAnswer {
    * The look-ups made before answering
    */
   steps?: AssistantStep[];
+  thinking?: string | null;
   proposal?: LibraryProposal | null;
 }
 /**
@@ -1039,6 +1058,10 @@ export interface AssistantStep {
    */
   result?: string;
   error?: boolean;
+  /**
+   * What the tool returned, as the reader may read it
+   */
+  detail?: string;
 }
 /**
  * Changes the assistant proposed; made only when the reader applies them, and undone as one step.

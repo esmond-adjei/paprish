@@ -18,6 +18,7 @@ import type {
   Lens,
   LibraryAnswer,
   LibraryEvent,
+  LibraryThread,
   MapEdit,
   MapEditIn,
   MapVersion,
@@ -214,16 +215,25 @@ export const api = {
   /** Leaving the stream does not stop the answer; stopAnswer does. */
   ask: (id: string, body: ChatAsk, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
     stream(`${paper(id)}/chat`, { ...json("POST", body), signal }, onEvent),
-  /** Answered from the best passages across every read paper; not saved. */
-  libraryAnswers: () => call<LibraryAnswer[]>("/library/answers"),
+  libraryThreads: () => call<LibraryThread[]>("/library/threads"),
+  libraryThread: (id: string) => call<LibraryAnswer[]>(`/library/threads/${id}`),
+  renameLibraryThread: (id: string, title: string) =>
+    call<LibraryThread>(`/library/threads/${id}`, json("PATCH", { title })),
+  deleteLibraryThread: (id: string) => call<void>(`/library/threads/${id}`, { method: "DELETE" }),
   forgetLibraryAnswer: (id: string) => call<void>(`/library/answers/${id}`, { method: "DELETE" }),
-  clearLibraryAnswers: () => call<void>("/library/answers", { method: "DELETE" }),
+  /** Continues the conversation named, or starts one; the saved answer says which. */
   askLibrary: (
     question: string,
+    threadId: string | null,
     onEvent: (e: LibraryEvent) => void,
     signal?: AbortSignal,
     spoken = false,
-  ) => stream("/library/ask", { ...json("POST", { question, spoken }), signal }, onEvent),
+  ) =>
+    stream(
+      "/library/ask",
+      { ...json("POST", { question, spoken, thread_id: threadId }), signal },
+      onEvent,
+    ),
   applyProposal: (answerId: string) =>
     call<LibraryAnswer>(`/library/answers/${answerId}/apply`, { method: "POST" }),
   undoProposal: (answerId: string) =>

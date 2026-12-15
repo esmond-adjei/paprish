@@ -494,12 +494,16 @@ test("a question across the library cites papers, and a citation opens its paper
   await page.keyboard.press("Enter");
   await expect(panel.getByTestId("library-answer")).toHaveText(/One paper sorts fast\s*1/);
   expect(api.asked).toContainEqual({ library: "Which paper sorts fastest?" });
-  await expect(panel).toContainText("From 1 paper that matched, by local:small.");
+  await expect(panel.getByRole("article").getByTitle("local:small, from 1 paper")).toHaveText(
+    "small",
+  );
+  await expect(panel.getByRole("list", { name: "Papers cited" })).toHaveText("A small paper");
   await expect(panel).not.toContainText("Let me look");
   await panel.getByText("Looked things up 1 time").click();
-  await expect(panel.getByRole("list", { name: "Look-ups" })).toHaveText(
-    'Searched the papers for "sort" · 3 sentences from 1 paper',
-  );
+  const step = panel.getByRole("list", { name: "Look-ups" }).getByRole("button");
+  await expect(step).toHaveText('Searched the papers for "sort" · 3 sentences from 1 paper');
+  await step.click();
+  await expect(panel.getByText("Our method sorts faster.")).toBeVisible();
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await panel.getByRole("button", { name: "Copy answer" }).click();
   await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -512,31 +516,55 @@ test("a question across the library cites papers, and a citation opens its paper
   await expect(page.locator(".mark-focus").first()).toBeVisible();
 });
 
-test("library answers are kept, and can be forgotten one by one or all at once", async ({
+test("library conversations are kept, followed up, switched, renamed and deleted", async ({
   page,
 }) => {
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   await page.goto("/");
   await page.getByRole("button", { name: "Ask the library" }).click();
   const panel = page.getByRole("region", { name: "Ask the library" });
+  const box = panel.getByRole("textbox", { name: "Your question" });
   for (const q of ["Which sorts fastest?", "Which uses least memory?"]) {
-    await panel.getByRole("textbox", { name: "Your question" }).fill(q);
+    await box.fill(q);
     await page.keyboard.press("Enter");
     await expect(panel.getByRole("article", { name: q })).toBeVisible();
   }
+  expect(api.libraryAnswers.map((a) => a.thread_id)).toEqual(["lt1", "lt1"]);
+
+  await panel.getByRole("button", { name: "New conversation" }).click();
+  await expect(panel.getByRole("article")).toHaveCount(0);
+  await box.fill("Which is newest?");
+  await page.keyboard.press("Enter");
+  await expect(panel.getByRole("article", { name: "Which is newest?" })).toBeVisible();
+  expect(api.libraryThreads.map((t) => t.title)).toEqual([
+    "Which is newest?",
+    "Which sorts fastest?",
+  ]);
+
   await page.reload();
   await page.getByRole("button", { name: "Ask the library" }).click();
+  await expect(panel.getByRole("article")).toHaveCount(1);
+  await panel.getByRole("button", { name: "Which is newest?" }).click();
+  const list = panel.getByRole("dialog", { name: "Conversations" });
+  await list.getByRole("button", { name: /^Which sorts fastest/ }).click();
   await expect(panel.getByTestId("library-answer")).toHaveCount(2);
 
-  await panel
-    .getByRole("article", { name: "Which sorts fastest?" })
-    .getByRole("button", { name: "Forget this answer" })
-    .click();
-  await expect(panel.getByRole("article")).toHaveCount(1);
-  expect(api.libraryAnswers.map((a) => a.question)).toEqual(["Which uses least memory?"]);
-  await panel.getByRole("button", { name: "Clear every answer" }).click();
-  await expect(panel.getByRole("article")).toHaveCount(0);
-  expect(api.libraryAnswers).toEqual([]);
+  await panel.getByRole("button", { name: "Answer again" }).click();
+  await expect(panel.getByRole("article", { name: "Which uses least memory?" })).toBeVisible();
+  await expect(panel.getByRole("article")).toHaveCount(2);
+  expect(api.libraryAnswers.filter((a) => a.thread_id === "lt1")).toHaveLength(2);
+
+  await panel.getByRole("button", { name: "Which sorts fastest?" }).click();
+  await list.getByRole("button", { name: "Rename Which sorts fastest?" }).click();
+  await list.getByRole("textbox", { name: "Conversation name" }).fill("Speed");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => api.libraryThreads.find((t) => t.id === "lt1")?.title).toBe("Speed");
+
+  await page.keyboard.press("Escape");
+  await panel.getByRole("button", { name: "Delete this conversation" }).click();
+  await panel.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(panel.getByRole("article", { name: "Which is newest?" })).toBeVisible();
+  expect(api.libraryThreads.map((t) => t.id)).toEqual(["lt2"]);
 });
 
 test("a library question the model fails on says why", async ({ page }) => {
@@ -713,7 +741,7 @@ test("the library chat proposes moving a paper, and moves it only on Apply", asy
   const card = panel.getByRole("region", { name: "Proposed changes" });
   await expect(card).toContainText("Move “A small paper” to Robotics");
   await expect(card).toContainText("Nothing changes until you apply.");
-  await expect(panel).toContainText("By local:small.");
+  await expect(panel.getByRole("article").getByTitle("local:small", { exact: true })).toBeVisible();
   expect(api.papers[0]?.collections).toEqual(["Sorting"]);
 
   await card.getByRole("button", { name: "Apply" }).click();

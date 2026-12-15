@@ -88,6 +88,22 @@ create table if not exists library_answers (
   created_at timestamptz not null default now()
 );
 
+create table if not exists library_threads (
+  id text primary key,
+  title text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table library_answers add column if not exists thread_id text references library_threads on delete cascade;
+
+-- Answers kept before there were conversations become one.
+insert into library_threads (id, title, created_at, updated_at)
+select 'earlier', 'Earlier questions', min(created_at), max(created_at)
+from library_answers where thread_id is null having count(*) > 0
+on conflict (id) do nothing;
+update library_answers set thread_id = 'earlier' where thread_id is null;
+
 create table if not exists view_states (
   paper_id text not null references papers on delete cascade,
   view text not null,

@@ -459,6 +459,7 @@ class ChatEvent(Strict):
 
 class LibraryAsk(Strict):
     question: str = Field(min_length=1, max_length=4000)
+    thread_id: str | None = Field(default=None, description="The conversation to continue; none starts one")
     spoken: bool = Field(default=False, description="Dictated, so terms may be misheard")
 
 
@@ -479,6 +480,7 @@ class AssistantStep(Strict):
         default="", description="What came back, e.g. '12 sentences from 5 papers'; empty while running"
     )
     error: bool = False
+    detail: str = Field(default="", description="What the tool returned, as the reader may read it")
 
 
 class LibraryChange(Strict):
@@ -505,8 +507,18 @@ class LibraryProposal(Strict):
     )
 
 
+class LibraryThread(Strict):
+    """One conversation with the library assistant."""
+
+    id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
 class LibraryAnswer(Strict):
     id: str = Field(default="", description="Set once saved")
+    thread_id: str = ""
     question: str = ""
     created_at: datetime | None = None
     content: str = Field(description="Citations are written [paper_id:s0042]")
@@ -514,6 +526,7 @@ class LibraryAnswer(Strict):
     papers: int = Field(description="How many papers the passages given to the model came from")
     model: str
     steps: list[AssistantStep] = Field(default_factory=list, description="The look-ups made before answering")
+    thinking: str | None = None
     proposal: LibraryProposal | None = None
 
 
@@ -578,4 +591,5 @@ class LibraryContract(Strict):
     chat_rename: ChatRename
     chat_suggestions: ChatSuggestions
     library_ask: LibraryAsk
+    library_thread: LibraryThread
     library_event: LibraryEvent

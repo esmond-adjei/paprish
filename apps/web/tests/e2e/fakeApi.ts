@@ -10,6 +10,7 @@ import type {
   Glossary,
   Lens,
   LibraryAnswer,
+  LibraryThread,
   MapEdit,
   Note,
   PaperRecord,
@@ -140,6 +141,7 @@ export interface FakeApi {
   pictures: number;
   edits: MapEdit[];
   libraryAnswers: LibraryAnswer[];
+  libraryThreads: LibraryThread[];
   /** The map reworded, once asked for; the POSTs that made them. */
   lenses: Partial<Record<Lens["kind"], Lens>>;
   lensMade: number;
@@ -182,6 +184,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     pictures: 0,
     edits: [],
     libraryAnswers: [],
+    libraryThreads: [],
     lenses: {},
     lensMade: 0,
     glossary: null,
@@ -461,8 +464,10 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     if (pathname === "/annotations") return json(api.notes);
     if (pathname === "/library/ask") {
       const question: string = req.postDataJSON().question;
+      const asked: string | null = req.postDataJSON().thread_id ?? null;
       api.asked.push({ library: question });
       const first = api.papers[0];
+      const threadId = asked ?? `lt${api.libraryThreads.length + 1}`;
       const events =
         typeof api.reply !== "string" || !first
           ? [{ kind: "error", text: typeof api.reply === "string" ? "No papers" : api.reply.error }]
@@ -481,7 +486,8 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
               {
                 kind: "answer",
                 answer: {
-                  id: `la${api.libraryAnswers.length + 1}`,
+                  id: `la${api.asked.length}`,
+                  thread_id: threadId,
                   question,
                   created_at: `2026-01-01T00:00:0${api.libraryAnswers.length}Z`,
                   content: `One paper sorts fast [${first.id}:s0007].`,
@@ -498,7 +504,11 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
                   papers: 1,
                   model: "local:small",
                   steps: [
-                    { label: 'Searched the papers for "sort"', result: "3 sentences from 1 paper" },
+                    {
+                      label: 'Searched the papers for "sort"',
+                      result: "3 sentences from 1 paper",
+                      detail: "A small paper\nOur method sorts faster.",
+                    },
                   ],
                 },
               },
@@ -526,7 +536,17 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           };
       }
       const saved = events.find((e) => e.kind === "answer");
-      if (saved && "answer" in saved) api.libraryAnswers.push(saved.answer as LibraryAnswer);
+      if (saved && "answer" in saved) {
+        api.libraryAnswers.push(saved.answer as LibraryAnswer);
+        const at = new Date(Date.UTC(2026, 0, 1, 0, api.libraryAnswers.length)).toISOString();
+        const was = api.libraryThreads.find((t) => t.id === threadId);
+        api.libraryThreads = [
+          was
+            ? { ...was, updated_at: at }
+            : { id: threadId, title: question, created_at: at, updated_at: at },
+          ...api.libraryThreads.filter((t) => t.id !== threadId),
+        ];
+      }
       return route.fulfill({
         contentType: "text/event-stream",
         body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
@@ -551,12 +571,23 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       api.libraryAnswers[at] = next;
       return json(next);
     }
-    if (pathname === "/library/answers") {
+    if (pathname === "/library/threads") return json(api.libraryThreads);
+    const thread = pathname.match(/^\/library\/threads\/([^/]+)$/)?.[1];
+    if (thread) {
       if (method === "DELETE") {
-        api.libraryAnswers = [];
+        api.libraryThreads = api.libraryThreads.filter((t) => t.id !== thread);
+        api.libraryAnswers = api.libraryAnswers.filter((a) => a.thread_id !== thread);
         return route.fulfill({ status: 204 });
       }
-      return json(api.libraryAnswers);
+      if (method === "PATCH") {
+        const title: string = req.postDataJSON().title;
+        api.libraryThreads = api.libraryThreads.map((t) => (t.id === thread ? { ...t, title } : t));
+      }
+      return json(
+        method === "PATCH"
+          ? api.libraryThreads.find((t) => t.id === thread)
+          : api.libraryAnswers.filter((a) => a.thread_id === thread),
+      );
     }
     if (pathname.startsWith("/library/answers/") && method === "DELETE") {
       const id = pathname.split("/").at(-1);

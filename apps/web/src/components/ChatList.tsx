@@ -1,17 +1,16 @@
 "use client";
 
 import { ChevronDown, Pencil } from "lucide-react";
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, useId, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
-import type { ChatThread } from "@/types/library";
 
-const ANCHOR = { "--anchor": "--chat-list" } as CSSProperties;
+type Thread = { id: string; title: string; updated_at: string; writing?: boolean };
 
 const when = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
-/** The open conversation's name; opens the list of the paper's conversations. */
+/** The open conversation's name; opens the list of the others. */
 export function ChatList({
   threads,
   current,
@@ -19,13 +18,16 @@ export function ChatList({
   onOpen,
   onRename,
 }: {
-  threads: ChatThread[] | null;
+  threads: Thread[] | null;
   current: string | null;
   onPick: (id: string) => void;
   onOpen: () => void;
   onRename: (id: string, title: string) => void;
 }) {
   const pop = useRef<HTMLDivElement>(null);
+  // Unique, as the paper's chat and the library's can both be open.
+  const list = `chat-list-${useId().replace(/[^\w-]/g, "")}`;
+  const anchor = { "--anchor": `--${list}` } as CSSProperties;
   const [editing, setEditing] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
   const open = threads?.find((t) => t.id === current);
@@ -71,7 +73,7 @@ export function ChatList({
     <>
       <button
         type="button"
-        popoverTarget="chat-list"
+        popoverTarget={list}
         aria-haspopup="dialog"
         title={open ? "Double-click to rename" : undefined}
         onDoubleClick={() => {
@@ -79,19 +81,19 @@ export function ChatList({
           rename?.();
         }}
         className="tooltip-anchor flex h-control min-w-0 items-center gap-1 rounded-sm px-2 text-ui text-ink hover:bg-hover"
-        style={ANCHOR}
+        style={anchor}
       >
         <span className="fade-end">{title}</span>
         <ChevronDown className="size-4 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
       </button>
       <div
         ref={pop}
-        id="chat-list"
+        id={list}
         popover="auto"
         role="dialog"
         aria-label="Conversations"
         data-align="start"
-        style={ANCHOR}
+        style={anchor}
         className="anchored max-h-96 w-72 overflow-y-auto rounded-md border border-line-strong bg-surface py-1"
         onToggle={(e) => {
           if ((e.nativeEvent as ToggleEvent).newState === "open") onOpen();

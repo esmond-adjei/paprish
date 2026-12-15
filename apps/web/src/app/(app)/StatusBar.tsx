@@ -148,9 +148,9 @@ export function StatusBar({
             )}
           </>
         ) : (
-          <span className="flex items-center gap-1.5 px-1.5">
+          <span className="flex items-center px-1.5" title="Nothing running">
             <CircleCheck className="size-3.5 text-success" strokeWidth={1.75} aria-hidden />
-            {papers ? "Nothing running" : ""}
+            {papers && <span className="sr-only">Nothing running</span>}
           </span>
         )}
       </div>

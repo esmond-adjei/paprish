@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from papergraph import BibEntry, DocModel, Node, NodeType, PaperGraph, PaperMeta, Provenance
 from paprish_llm import LLMError, ModelSelector, Stage, StructuredRequest
-from paprish_pipeline.extract.build import GraphBuilder
+from paprish_pipeline.extract.build import GraphBuilder, number_found
 from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.models import Candidate, ReferencesOut, SectionOut, SynthesisOut, VerifyOut
 from paprish_pipeline.extract.render import Part, render_document, split_parts
@@ -20,18 +20,20 @@ from paprish_pipeline.jobs import Report
 from paprish_pipeline.prompts import prompt
 from paprish_pipeline.rules.references import judge_references
 from paprish_pipeline.rules.text import Idf
-from paprish_pipeline.rules.verify import CONTRADICTED, ENTAILED, Entail, check
+from paprish_pipeline.rules.verify import CONTRADICTED, ENTAILED, Entail, check, claimed_numbers, quoted_numbers
 
 log = structlog.get_logger()
 
 OnDraft = Callable[[PaperGraph], Awaitable[None]]
 
 PIPELINE_VERSION = "0.3.0"
-PROMPT_VERSION = "2026-12-12.2"
+PROMPT_VERSION = "2026-12-14.1"
 
-SECTION_LIMIT = 6
+SECTION_LIMIT = 8
 MAX_PRIOR_WORK = 14
 VERIFY_CHUNK = 25
+# Sentences added to a point so the numbers its summary borrows from nearby are cited too.
+NUMBER_SOURCES = 2
 
 
 @dataclass
@@ -144,6 +146,7 @@ class Extraction:
         await self.add_references(builder)
 
         await self.report("verifying", 88, "Checking every point against its source")
+        self.cite_numbers(builder)
         await self.verify(builder)
 
         graph = builder.graph(self._provenance())
@@ -169,7 +172,7 @@ class Extraction:
             return
         lines = []
         for bid, bib in bibs.items():
-            contexts = " ; ".join(f"[{sid}] {self.spans.by_id[sid].text[:220]}" for sid in cited[bid][:2])
+            contexts = " ; ".join(f"[{sid}] {self.spans.by_id[sid].text[:300]}" for sid in cited[bid][:3])
             lines.append(f"{bid} | {bib.label or ''} | {_bib_line(bib)} | cited in: {contexts}")
         topics = "\n".join(f"{n.id} | {n.label}" for n in builder.nodes.values() if not n.synthetic)
         quoted = {
@@ -198,6 +201,40 @@ class Extraction:
             builder.add_prior_work(
                 bibs[j.bib_id], cited[j.bib_id][0], j.role, j.theme, j.importance, j.relates_to, j.note
             )
+
+    def cite_numbers(self, builder: GraphBuilder) -> None:
+        """Cites the nearest sentences in the same section that hold a number the point states but its quote lacks."""
+        sections: dict[str | None, list[str]] = {}
+        for s in self.doc.sentences:
+            sections.setdefault(s.section, []).append(s.id)
+        for n in builder.nodes.values():
+            if n.synthetic or n.type == NodeType.PRIOR_WORK or not n.spans:
+                continue
+            pool = quoted_numbers(" ".join(sp.quote for sp in n.spans))
+            # A small whole number turns up in too many sentences to point at the right one.
+            wanted = {
+                v
+                for v in claimed_numbers(n.label, n.summary or "")
+                if not number_found(v, pool) and (v >= 10 or not v.is_integer())
+            }
+            if not wanted:
+                continue
+            ids = [sid for sp in n.spans for sid in sp.sentence_ids]
+            first = self.spans.order[ids[0]]
+            nearby = sorted(
+                (sid for sid in sections.get(self.spans.by_id[ids[0]].section, []) if sid not in ids),
+                key=lambda sid: abs(self.spans.order[sid] - first),
+            )
+            added: list[str] = []
+            for sid in nearby:
+                found = {v for v in wanted if number_found(v, quoted_numbers(self.spans.by_id[sid].text))}
+                if found:
+                    added.append(sid)
+                    wanted -= found
+                if not wanted or len(added) == NUMBER_SOURCES:
+                    break
+            if added:
+                n.spans = self.spans.build(ids + added, n.spans[0].figure_ref)
 
     async def verify(self, builder: GraphBuilder) -> None:
         """Rules settle numbers and plain matches, the entailment model what clearly follows, the judge the rest."""

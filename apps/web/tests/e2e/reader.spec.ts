@@ -413,6 +413,26 @@ test.describe("reader", () => {
   });
 });
 
+test("a paper kept behind another tab shows on the click, before its route arrives", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ id: "p1", title: "First" }), paper({ id: "p2", title: "Second" })]);
+  await page.goto("/p/p2");
+  await expect(page.locator('[data-tab="/p/p2"]')).toBeVisible();
+  await page.goto("/p/p1");
+  await expect(page.getByTestId("canvas")).toBeVisible();
+  await page.locator('[data-tab="/p/p2"] [role=tab]').click();
+  await expect(page.locator('[data-page="p2"]').getByTestId("canvas")).toBeVisible();
+  await page.route(/\/p\/p1\?_rsc=/, async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await page.locator('[data-tab="/p/p1"] [role=tab]').click();
+  await expect(page.locator('[data-page="p1"]')).not.toHaveAttribute("inert", { timeout: 1000 });
+  await expect(page).toHaveURL(/\/p\/p2$/);
+  await expect(page).toHaveURL(/\/p\/p1$/, { timeout: 8000 });
+});
+
 test("an unknown paper leads back to the library", async ({ page }) => {
   await fakeApi(page, []);
   await page.goto("/p/nope");

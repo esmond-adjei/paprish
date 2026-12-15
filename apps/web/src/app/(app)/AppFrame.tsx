@@ -3,7 +3,7 @@
 import { LibraryBig, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { memo, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/Logo";
 import { TabActionsSlot, TabActive } from "@/components/TabActions";
 import { ThemeButton } from "@/components/ThemeButton";
@@ -25,6 +25,10 @@ import { useVoice } from "@/stores/voice";
 import type { LibraryCitation } from "@/types/library";
 import { PaperPage } from "./p/[id]/PaperPage";
 
+// A tab switch re-renders the frame; kept papers that did not change should not render with it.
+const KeptPaper = memo(PaperPage);
+const KeptLibrary = memo(LibraryPage);
+
 const LIBRARY = "/";
 // Each kept paper holds a WebGL canvas, and browsers allow only a handful at once.
 const KEEP = 5;
@@ -39,20 +43,29 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const papers = useTabs((s) => s.papers);
   const density = useDensity((s) => s.density);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
-  const current = path.startsWith("/p/") ? decodeURIComponent(path.slice(3)) : null;
+  // A kept page shows on the click; the route catches up behind it.
+  const [aim, setAim] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: any new route ends the wait
+  useEffect(() => setAim(null), [path]);
+  const shown = aim ?? path;
+  const current = shown.startsWith("/p/") ? decodeURIComponent(shown.slice(3)) : null;
+  const go = (to: string) => {
+    if (to !== path && (to === LIBRARY || to.startsWith("/p/"))) setAim(to);
+    router.push(to as "/");
+  };
   const [recent, setRecent] = useState<string[]>([]);
   // Most recent first; a paper stays mounted while its tab is open, so switching back is instant.
   const kept = [...new Set([...(current ? [current] : []), ...recent])]
     .filter((id) => id === current || papers.some((p) => p.id === id))
     .slice(0, KEEP);
   const keptKey = kept.join(" ");
-  const onLibrary = path === LIBRARY;
+  const onLibrary = shown === LIBRARY;
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState(false);
   const [askWidth, setAskWidth] = useStoredWidth("ask", 368);
   const openAt = (c: LibraryCitation) => {
     useJump.getState().go(c.paper_id, c.bboxes ?? []);
-    router.push(`/p/${c.paper_id}`);
+    go(`/p/${c.paper_id}`);
   };
   const toggleAsk = () => {
     setAsked(true);
@@ -91,12 +104,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
       ? [{ id: SETTINGS, label: "Settings", icon: Settings, closable: true }]
       : []),
   ];
-  const active = tabs.some((t) => t.id === path) ? path : "";
+  const active = tabs.some((t) => t.id === shown) ? shown : "";
 
   const close = (id: string) => {
     const at = tabs.findIndex((t) => t.id === id);
     if (id.startsWith("/p/")) useTabs.getState().close(id.slice(3));
-    if (id === active) router.push((tabs[at - 1]?.id ?? LIBRARY) as "/");
+    if (id === active) go(tabs[at - 1]?.id ?? LIBRARY);
   };
 
   return (
@@ -105,6 +118,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <div className="flex shrink-0 items-center pl-1.5">
           <Link
             href="/"
+            onClick={() => path !== LIBRARY && setAim(LIBRARY)}
             aria-current={onLibrary ? "page" : undefined}
             className="flex h-control items-center rounded-sm px-2 text-reading text-ink no-underline transition-colors hover:bg-hover aria-[current=page]:text-accent aria-[current=page]:hover:bg-transparent"
           >
@@ -112,13 +126,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           </Link>
         </div>
         {tabs.length > 0 ? (
-          <TabBar
-            label="Open tabs"
-            tabs={tabs}
-            active={active}
-            onSelect={(id) => router.push(id as "/")}
-            onClose={close}
-          />
+          <TabBar label="Open tabs" tabs={tabs} active={active} onSelect={go} onClose={close} />
         ) : (
           <div className="flex-1" />
         )}
@@ -143,35 +151,23 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <div className="flex min-h-0 flex-1">
           <div className="relative min-w-0 flex-1">
             {/* A page fades in when first drawn, so the moments while it loads read as one soft change. */}
-            {current || onLibrary ? (
+            {path === LIBRARY || path.startsWith("/p/") ? (
               children
             ) : (
-              <div key={path} className="page-enter absolute inset-0">
+              <div key={path} className={`page-enter absolute inset-0 ${aim ? "hidden" : ""}`}>
                 {children}
               </div>
             )}
             {(libraryKept || onLibrary) && (
-              <div
-                inert={!onLibrary}
-                className={`page-enter absolute inset-0 ${onLibrary ? "z-1" : "[content-visibility:hidden]"}`}
-              >
-                <TabActive value={onLibrary}>
-                  <LibraryPage />
-                </TabActive>
-              </div>
+              <Kept name="library" on={onLibrary}>
+                <KeptLibrary />
+              </Kept>
             )}
             {/* Sorted so a paper never moves in the tree, which would remount it. */}
             {[...kept].sort().map((id) => (
-              <div
-                key={id}
-                inert={id !== current}
-                // content-visibility, not visibility: dockview forces its views visible, which would show through.
-                className={`page-enter absolute inset-0 ${id === current ? "z-1" : "[content-visibility:hidden]"}`}
-              >
-                <TabActive value={id === current}>
-                  <PaperPage id={id} />
-                </TabActive>
-              </div>
+              <Kept key={id} name={id} on={id === current}>
+                <KeptPaper id={id} />
+              </Kept>
             ))}
           </div>
           <Pane
@@ -188,6 +184,33 @@ export function AppFrame({ children }: { children: ReactNode }) {
         </div>
       </TabActionsSlot>
       <Notices />
+    </div>
+  );
+}
+
+/** A page that stays mounted behind other tabs and fades in when its tab is picked again. */
+function Kept({ name, on, children }: { name: string; on: boolean; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  const seen = useRef(on);
+  useLayoutEffect(() => {
+    if (!on) return;
+    if (seen.current && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      root.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 140,
+        easing: "ease-out",
+      });
+    }
+    seen.current = true;
+  }, [on]);
+  return (
+    <div
+      ref={root}
+      data-page={name}
+      inert={!on}
+      // content-visibility, not visibility: dockview forces its views visible, which would show through.
+      className={`page-enter absolute inset-0 ${on ? "z-1" : "[content-visibility:hidden]"}`}
+    >
+      <TabActive value={on}>{children}</TabActive>
     </div>
   );
 }

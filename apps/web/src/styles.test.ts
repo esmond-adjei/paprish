@@ -36,7 +36,7 @@ test("corners use a radius the theme defines", () => {
     .filter((f) => !f.endsWith(".test.ts"))
     .flatMap((f) =>
       [...readFileSync(f, "utf8").matchAll(RADIUS)]
-        .filter((m) => !RADII.has(m[1]))
+        .filter((m) => !RADII.has(m[1] ?? ""))
         .map((m) => `${relative(SRC, f)}: ${m[0]}`),
     );
   expect(unknown).toEqual([]);

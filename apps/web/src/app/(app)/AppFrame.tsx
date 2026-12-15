@@ -180,7 +180,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
             edge="left"
             open={asking}
           >
-            {asked && <AskLibrary open={asking} onClose={() => setAsking(false)} onOpen={openAt} />}
+            {asked && (
+              <AskLibrary
+                open={asking}
+                onClose={() => setAsking(false)}
+                onOpen={openAt}
+                onOpenPaper={(id) => go(`/p/${id}`)}
+              />
+            )}
           </Pane>
         </div>
       </TabActionsSlot>

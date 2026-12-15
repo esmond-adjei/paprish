@@ -6,7 +6,16 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from papergraph import DocModel, LibraryChange, LibraryCitation, NodeType, PaperGraph, PaperRecord, Sentence
+from papergraph import (
+    DocModel,
+    LibraryChange,
+    LibraryCitation,
+    NodeType,
+    PaperGraph,
+    PaperRecord,
+    PaperSuggestion,
+    Sentence,
+)
 from paprish_llm import (
     ChatTurn,
     ModelSelector,
@@ -22,6 +31,7 @@ from paprish_llm import (
 )
 from paprish_pipeline import library
 from paprish_pipeline.prompts import prompt
+from paprish_pipeline.sources.discover import Found
 
 MAX_STEPS = 8
 LISTED = 60
@@ -82,6 +92,7 @@ class Source:
     graph: Callable[[str], Awaitable[PaperGraph | None]]
     nearest: Callable[[list[library.Paper], str], Awaitable[list[tuple[str, str]] | None]]
     folders: list[str] = field(default_factory=list)
+    discover: Callable[[str], Awaitable[list[Found]]] | None = None
 
 
 @dataclass
@@ -144,6 +155,32 @@ TOOLS = [
         ),
     ),
     Tool(
+        "find_papers",
+        "Searches arXiv and OpenAlex for papers outside the library and returns candidates numbered like C1, "
+        "with year, authors, citation count and abstract, and whether the library already has them.",
+        _schema({"query": {"type": "string", "description": "The topic, in a few words"}}, ["query"]),
+    ),
+    Tool(
+        "suggest_papers",
+        "Shows the reader the candidates from find_papers worth reading, as cards they can add to the library "
+        "with one click. Call it once, with the best few.",
+        _schema(
+            {
+                "papers": {
+                    "type": "array",
+                    "items": _schema(
+                        {
+                            "candidate": {"type": "string", "description": "Its number, like C3"},
+                            "why": {"type": "string", "description": "One sentence on why it fits the request"},
+                        },
+                        ["candidate", "why"],
+                    ),
+                }
+            },
+            ["papers"],
+        ),
+    ),
+    Tool(
         "read_sentences",
         "Reads given sentences of a paper with the sentences around them, to check or quote a passage.",
         _schema(
@@ -181,6 +218,8 @@ class Shelf:
     shown: set[tuple[str, str]] = field(default_factory=set)
     docs: dict[str, DocModel] = field(default_factory=dict)
     proposed: list[LibraryChange] = field(default_factory=list)
+    found: list[Found] = field(default_factory=list)
+    suggested: list[PaperSuggestion] = field(default_factory=list)
 
     def n(self, paper_id: str) -> int:
         return self.number.setdefault(paper_id, len(self.number) + 1)
@@ -216,6 +255,11 @@ class Shelf:
             case "propose_changes":
                 n = len(args.get("changes") or [])
                 return f"Proposed {n} change{'' if n == 1 else 's'} to the library"
+            case "find_papers":
+                return f'Searched arXiv and OpenAlex for "{args.get("query", "")}"'
+            case "suggest_papers":
+                n = len(args.get("papers") or [])
+                return f"Suggested {n} paper{'' if n == 1 else 's'}"
         return f"Used {call.name}"
 
     async def run(self, call: ToolCall) -> Outcome:
@@ -233,6 +277,10 @@ class Shelf:
                 return await self.read(args.get("paper"), [str(s) for s in args.get("sentences") or []])
             case "propose_changes":
                 return self.propose(args.get("changes") or [])
+            case "find_papers":
+                return await self.find(str(args.get("query") or ""))
+            case "suggest_papers":
+                return self.suggest(args.get("papers") or [])
         return Outcome(f"There is no tool named {call.name}.", "No such tool", True)
 
     def propose(self, changes: list[Any]) -> Outcome:
@@ -260,6 +308,79 @@ class Shelf:
             )
         n = len(made)
         return Outcome("\n".join(lines), f"{n} change{'' if n == 1 else 's'}", error=not made)
+
+    def held(self, f: Found) -> PaperRecord | None:
+        """The library's copy of a found paper: same arXiv id or DOI, or the same title."""
+        key = library.terms(f.title)
+        for p in self.source.papers:
+            if (f.arxiv_id and p.arxiv_id and re.sub(r"v\d+$", "", p.arxiv_id) == f.arxiv_id) or (
+                f.doi and p.doi and p.doi.lower() == f.doi.lower()
+            ):
+                return p
+            if key and library.terms(p.title) == key:
+                return p
+        return None
+
+    async def find(self, query: str) -> Outcome:
+        if self.source.discover is None:
+            return Outcome("Searching outside the library is not available here.", "Not available", True)
+        if not query.strip():
+            return Outcome("Give a few words to search for.", "No words given", True)
+        try:
+            found = await self.source.discover(query)
+        except Exception as exc:
+            return Outcome(f"The search failed: {exc}", "The search failed", True)
+        if not found:
+            return Outcome("Nothing found. Try other words.", "Nothing found")
+        lines = []
+        for f in found:
+            self.found.append(f)
+            n = len(self.found)
+            held = self.held(f)
+            details = [
+                str(f.year) if f.year else "",
+                ", ".join(f.authors[:3]) + (" et al." if len(f.authors) > 3 else ""),
+                f"cited by {f.cited_by}" if f.cited_by is not None else "",
+                f"arXiv {f.arxiv_id}" if f.arxiv_id else "not on arXiv",
+                f"already in the library as paper {self.n(held.id)}" if held else "",
+            ]
+            head = f"C{n}. {f.title}. " + ". ".join(d for d in details if d) + "."
+            lines.append(head + (f"\n   {f.abstract}" if f.abstract else ""))
+        return Outcome("\n".join(lines), f"{len(found)} paper{'' if len(found) == 1 else 's'} found")
+
+    def suggest(self, items: list[Any]) -> Outcome:
+        made, refused = [], []
+        for raw in items:
+            item = raw if isinstance(raw, dict) else {}
+            label = str(item.get("candidate") or "").strip().upper().removeprefix("C")
+            f = self.found[int(label) - 1] if label.isdigit() and 0 < int(label) <= len(self.found) else None
+            if f is None:
+                refused.append(f"{raw}: no such candidate")
+                continue
+            if any(s.title == f.title for s in self.suggested):
+                continue
+            held = self.held(f)
+            self.suggested.append(
+                PaperSuggestion(
+                    title=f.title,
+                    authors=f.authors,
+                    year=f.year,
+                    abstract=f.abstract,
+                    arxiv_id=f.arxiv_id,
+                    doi=f.doi,
+                    url=f.url,
+                    cited_by=f.cited_by,
+                    source=f.source,
+                    why=str(item.get("why") or "").strip(),
+                    paper_id=held.id if held else None,
+                )
+            )
+            made.append(f.title)
+        lines = [*(f"Suggested: {t}." for t in made), *(f"Refused {r}." for r in refused)]
+        if made:
+            lines.append("The reader sees these as cards with an Add button. Mention them briefly; do not list them.")
+        n = len(made)
+        return Outcome("\n".join(lines), f"{n} paper{'' if n == 1 else 's'}", error=not made)
 
     def list_papers(self, words: str, folder: str) -> Outcome:
         wanted = set(library.terms(words))

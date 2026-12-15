@@ -19,6 +19,7 @@ from papergraph import (
 from paprish_llm import Step, Thought, ToolCall, ToolRequest, ToolsUnsupportedError
 from paprish_pipeline import assistant
 from paprish_pipeline.library import Paper
+from paprish_pipeline.sources.discover import Found
 from paprish_pipeline.testing import small_doc
 
 NOW = datetime(2026, 12, 15, tzinfo=UTC)
@@ -190,3 +191,48 @@ def test_changes_are_only_proposed_and_bad_ones_refused() -> None:
     assert "it has no such tag" in made.content
     assert s.propose([{"paper": 9, "action": "add_tag", "value": "x"}]).error
     assert s.list_papers("", "").content.startswith("1. A faster sort")
+
+
+async def test_found_papers_are_numbered_marked_when_held_and_suggested_as_cards() -> None:
+    s = shelf()
+    looked: list[str] = []
+
+    async def discover(query: str) -> list[Found]:
+        looked.append(query)
+        return [
+            Found("Heaps Revisited", ["Ada"], 2020, "Old heaps.", arxiv_id="2001.00001", source="arXiv"),
+            Found("Radix sorting at scale", ["Bo", "Cy"], 2025, "Fast radix.", cited_by=12, source="OpenAlex"),
+        ]
+
+    s.source.discover = discover
+    found = await s.run(ToolCall("c", "find_papers", {"query": "radix sort"}))
+    assert looked == ["radix sort"]
+    assert "C1. Heaps Revisited" in found.content
+    assert "already in the library as paper 1" in found.content
+    assert "C2. Radix sorting at scale. 2025. Bo, Cy. cited by 12. not on arXiv." in found.content
+
+    made = await s.run(
+        ToolCall(
+            "d", "suggest_papers", {"papers": [{"candidate": "C2", "why": "It scales radix"}, {"candidate": "C9"}]}
+        )
+    )
+    assert "Suggested: Radix sorting at scale." in made.content
+    assert "no such candidate" in made.content
+    assert [(x.title, x.why, x.paper_id) for x in s.suggested] == [("Radix sorting at scale", "It scales radix", None)]
+
+    await s.run(ToolCall("e", "suggest_papers", {"papers": [{"candidate": "1", "why": "Have it"}]}))
+    assert s.suggested[-1].paper_id == "bbb"
+
+
+async def test_finding_papers_says_when_it_cannot() -> None:
+    s = shelf()
+    off = await s.run(ToolCall("c", "find_papers", {"query": "x"}))
+    assert off.error
+
+    async def broken(query: str) -> list[Found]:
+        raise RuntimeError("offline")
+
+    s.source.discover = broken
+    failed = await s.run(ToolCall("c", "find_papers", {"query": "x"}))
+    assert failed.error
+    assert "offline" in failed.content

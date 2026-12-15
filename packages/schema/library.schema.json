@@ -1341,6 +1341,13 @@
             }
           ],
           "default": null
+        },
+        "suggestions": {
+          "items": {
+            "$ref": "#/$defs/PaperSuggestion"
+          },
+          "title": "Suggestions",
+          "type": "array"
         }
       },
       "required": [
@@ -2350,6 +2357,126 @@
       ],
       "title": "PaperStatus",
       "type": "string"
+    },
+    "PaperSuggestion": {
+      "additionalProperties": false,
+      "description": "A paper outside the library the assistant suggests, found on arXiv or OpenAlex.",
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "authors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authors",
+          "type": "array"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Year"
+        },
+        "abstract": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Abstract"
+        },
+        "arxiv_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when it can be added from arXiv",
+          "title": "Arxiv Id"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Doi"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its page, to read about it outside Paprish",
+          "title": "Url"
+        },
+        "cited_by": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cited By"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "why": {
+          "default": "",
+          "description": "Why the assistant suggests it",
+          "title": "Why",
+          "type": "string"
+        },
+        "paper_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The library's copy, when it is already there",
+          "title": "Paper Id"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "PaperSuggestion",
+      "type": "object"
     },
     "ProviderConnection": {
       "additionalProperties": false,

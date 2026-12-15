@@ -460,3 +460,22 @@ def test_changes_the_assistant_proposes_are_made_only_on_apply_and_can_be_undone
     assert client.get(f"/library/threads/{answer['thread_id']}").json()[-1]["proposal"]["state"] == "undone"
     assert client.post(f"/library/answers/{answer['id']}/undo").status_code == 409
     assert client.post("/library/answers/nope/apply").status_code == 404
+
+
+def test_papers_the_assistant_finds_outside_the_library_come_back_as_suggestions(client: TestClient) -> None:
+    add(client)
+    answers = _answers(client)
+    answers["steps"] = [
+        ("", [("find_papers", {"query": "radix sort"})]),
+        ("", [("suggest_papers", {"papers": [{"candidate": "C1", "why": "It scales radix sort"}]})]),
+        ("One paper on arXiv looks worth reading.", []),
+    ]
+    sent = _events(client.post("/library/ask", json={"question": "Find me work on radix sort"}).text)
+    labels = [e["step"]["label"] for e in sent if e["kind"] == "step"]
+    assert labels[0] == 'Searched arXiv and OpenAlex for "radix sort"'
+    answer = sent[-1]["answer"]
+    assert [(s["title"], s["arxiv_id"], s["why"]) for s in answer["suggestions"]] == [
+        ("Radix sorting at scale", "2501.00001", "It scales radix sort")
+    ]
+    kept = client.get(f"/library/threads/{answer['thread_id']}").json()[-1]
+    assert kept["suggestions"] == answer["suggestions"]

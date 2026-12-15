@@ -32,7 +32,7 @@ The tools are defined once, in the API, with their inputs and outputs in `packag
 | `paper_overview`  | 1    | A paper's gist, question, methods, results, claims and limitations, from its map.                     |
 | `read_sentences`  | 1    | Given sentence ids, the sentences with their neighbours.                                              |
 | `find_papers`     | 2    | arXiv and OpenAlex search; returns candidates, never downloads.                                       |
-| `propose_add`     | 2    | Puts a candidate on the reader's list to add.                                                         |
+| `suggest_papers`  | 2    | Puts chosen candidates on the answer as cards the reader adds with a click.                           |
 | `propose_changes` | 3    | A batch of library changes for the reader to apply or drop.                                           |
 
 The tools that change anything only create proposals. Every change goes through the reader's click in the app, so a model, a local one included, never changes the library on its own.
@@ -111,3 +111,17 @@ The tools that change anything only create proposals. Every change goes through 
   - The latest answer can be asked again, which replaces it.
 - **Look-ups:** each tool call is one quiet line ("Searched the papers for … · 12 sentences from 5 papers"). Opening it shows what the tool returned, without the numbers and sentence ids only the model uses (`AssistantStep.detail`, up to 4,000 characters). Saved answers fold the lines under "Looked things up N times".
 - **Thinking:** the model's reasoning streams in live as in the paper chat and is kept on the answer.
+
+### Step 4: finding papers outside the library (15 December 2026)
+
+- **Search:** `paprish_pipeline.sources.discover.find` asks OpenAlex and arXiv at once and takes from each in turn.
+  - A paper both return is kept once, and the OpenAlex record lends it its citation count.
+  - OpenAlex records find their arXiv copy from an arXiv DOI or an arxiv.org location.
+  - If one source is down, the other's papers still come back.
+  - Requests carry only the query and the app's generic user agent.
+- **Tools:** `find_papers` returns candidates numbered C1, C2…, saying which the library already holds. `suggest_papers` (the plan's `propose_add`) puts the chosen ones on the answer (`LibraryAnswer.suggestions`), each with a sentence on why.
+- **Cards:** each suggestion shows authors, year, citations, the reason and a folded abstract.
+  - A paper on arXiv adds with one click through the existing arXiv import; nothing downloads before that click.
+  - Other papers link to their page.
+  - A paper already in the library opens instead.
+- **Tests:** API tests swap the search for a fake, so they never reach the internet.

@@ -507,6 +507,22 @@ class LibraryProposal(Strict):
     )
 
 
+class PaperSuggestion(Strict):
+    """A paper outside the library the assistant suggests, found on arXiv or OpenAlex."""
+
+    title: str
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    abstract: str | None = None
+    arxiv_id: str | None = Field(default=None, description="Set when it can be added from arXiv")
+    doi: str | None = None
+    url: str | None = Field(default=None, description="Its page, to read about it outside Paprish")
+    cited_by: int | None = None
+    source: str = ""
+    why: str = Field(default="", description="Why the assistant suggests it")
+    paper_id: str | None = Field(default=None, description="The library's copy, when it is already there")
+
+
 class LibraryThread(Strict):
     """One conversation with the library assistant."""
 
@@ -528,6 +544,7 @@ class LibraryAnswer(Strict):
     steps: list[AssistantStep] = Field(default_factory=list, description="The look-ups made before answering")
     thinking: str | None = None
     proposal: LibraryProposal | None = None
+    suggestions: list[PaperSuggestion] = Field(default_factory=list)
 
 
 class LibraryEvent(Strict):

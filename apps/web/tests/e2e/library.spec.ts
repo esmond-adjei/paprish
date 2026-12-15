@@ -595,6 +595,33 @@ test("library conversations are kept, followed up, switched, renamed and deleted
   expect(api.libraryThreads.map((t) => t.id)).toEqual(["lt2"]);
 });
 
+test("papers the assistant finds outside the library are added from their card", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  const box = page.getByRole("textbox", { name: "Your question" });
+  await box.fill("Find newer work on sorting");
+  await box.press("Enter");
+  const cards = page.getByRole("list", { name: "Papers to read" }).getByRole("listitem");
+  await expect(cards).toHaveCount(2);
+  const radix = cards.filter({ hasText: "Radix sorting at scale" });
+  await expect(radix).toContainText("Bo Li, Cy Ng et al. · 2025 · cited by 1,200 · OpenAlex");
+  await expect(radix).toContainText("It pushes the same sorting idea to GPUs.");
+  await expect(radix.getByRole("link", { name: "On arXiv" })).toHaveAttribute(
+    "href",
+    "https://arxiv.org/abs/2501.00001",
+  );
+  await expect(cards.nth(1).getByRole("button", { name: "In your library. Open" })).toBeVisible();
+
+  await radix.getByRole("button", { name: "Add to library" }).click();
+  await expect(radix.getByRole("button", { name: "Added. Open" })).toBeVisible();
+  expect(api.papers[0]?.id).toBe("new");
+  await radix.getByRole("button", { name: "Added. Open" }).click();
+  await expect(page).toHaveURL(/\/p\/new$/);
+});
+
 test("a library question the model fails on says why", async ({ page }) => {
   const api = await fakeApi(page, [paper()]);
   api.reply = { error: "No paper in the library mentions those words. Try other words." };

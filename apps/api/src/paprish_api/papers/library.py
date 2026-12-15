@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import structlog
@@ -34,7 +35,9 @@ from paprish_pipeline.rules.glossary import MODEL as RULES
 from paprish_pipeline.rules.glossary import find_terms as rule_terms
 from paprish_pipeline.rules.nli import MODEL_FOLDER as NLI_FOLDER
 from paprish_pipeline.rules.nli import load as load_entailment
+from paprish_pipeline.sources import discover
 from paprish_pipeline.sources.arxiv import ArxivError, fetch_meta, fetch_pdf, parse_arxiv_id
+from paprish_pipeline.sources.discover import Found
 from paprish_pipeline.sources.lookup import DetailsLookupError, lookup
 
 log = structlog.get_logger()
@@ -66,6 +69,8 @@ class Library:
         self.jobs = jobs
         self.grobid_url = grobid_url
         self.selector = selector or ModelSelector()
+        # Tests swap it for a fake so nothing reaches arXiv or OpenAlex.
+        self.discover: Callable[[str], Awaitable[list[Found]]] = discover.find
         self._finding_terms: dict[str, asyncio.Task[Glossary]] = {}
         self._making_lenses: dict[tuple[str, int, str], asyncio.Task[Lens]] = {}
         self._embedding: dict[str, asyncio.Task[Vectors | None]] = {}

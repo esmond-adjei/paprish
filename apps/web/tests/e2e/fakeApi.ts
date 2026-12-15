@@ -536,6 +536,38 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
             },
           };
       }
+      if (question.startsWith("Find") && first) {
+        const answer = events.find((e) => e.kind === "answer") as
+          | { answer: LibraryAnswer }
+          | undefined;
+        if (answer)
+          answer.answer = {
+            ...(answer.answer as LibraryAnswer),
+            content: "Two papers look worth reading; you already have one.",
+            citations: [],
+            papers: 0,
+            suggestions: [
+              {
+                title: "Radix sorting at scale",
+                authors: ["Bo Li", "Cy Ng", "Di Wu"],
+                year: 2025,
+                abstract: "We sort a billion keys on one GPU.",
+                arxiv_id: "2501.00001",
+                url: "https://arxiv.org/abs/2501.00001",
+                cited_by: 1200,
+                source: "OpenAlex",
+                why: "It pushes the same sorting idea to GPUs.",
+              },
+              {
+                title: first.title,
+                year: 2012,
+                source: "arXiv",
+                why: "The paper this question started from.",
+                paper_id: first.id,
+              },
+            ],
+          };
+      }
       const saved = events.find((e) => e.kind === "answer");
       if (saved && "answer" in saved) {
         api.libraryAnswers.push(saved.answer as LibraryAnswer);

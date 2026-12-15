@@ -177,7 +177,9 @@ async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[L
         raw = await db.maps.get(paper_id)
         return PaperGraph.model_validate(raw) if raw else None
 
-    source = assistant.Source(records, db.papers.document, graph, library.nearest, await db.folders.paths())
+    source = assistant.Source(
+        records, db.papers.document, graph, library.nearest, await db.folders.paths(), library.discover
+    )
     shelf = assistant.Shelf(source)
     history = [
         turn
@@ -217,6 +219,7 @@ async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[L
                         steps=steps,
                         thinking="".join(thought) or None,
                         proposal=LibraryProposal(changes=shelf.proposed) if shelf.proposed else None,
+                        suggestions=shelf.suggested,
                     )
                     yield LibraryEvent(kind="answer", answer=await _keep(db, body, answer))
         return

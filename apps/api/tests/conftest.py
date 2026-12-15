@@ -14,6 +14,7 @@ from paprish_api.config import Settings
 from paprish_api.papers import library
 from paprish_api.testing import PDF, upload
 from paprish_pipeline.sources.arxiv import ArxivMeta
+from paprish_pipeline.sources.discover import Found
 from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
 
 SERVER = os.environ.get("PAPRISH_TEST_PG", "postgresql://paprish:paprish@localhost:5434")
@@ -53,11 +54,15 @@ def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
     async def nothing_found(data: bytes) -> None:
         return None
 
+    async def found(query: str) -> list[Found]:
+        return [Found("Radix sorting at scale", ["Bo"], 2025, "Fast radix.", arxiv_id="2501.00001", source="arXiv")]
+
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     monkeypatch.setattr(library, "parse_pdf", parse)
     monkeypatch.setattr(library, "fetch_meta", meta)
     monkeypatch.setattr(library, "fetch_pdf", pdf)
     monkeypatch.setattr(library, "lookup", nothing_found)
+    monkeypatch.setattr(library.discover, "find", found)
     monkeypatch.setattr(library, "ModelSelector", lambda: FakeSelector(small_paper_answers()))
     with TestClient(main.create_app()) as c:
         yield c

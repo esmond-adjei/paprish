@@ -1,8 +1,11 @@
 "use client";
 
 import {
+  BookOpen,
   ChevronRight,
+  ExternalLink,
   LibraryBig,
+  Plus,
   RotateCcw,
   Search,
   SquarePen,
@@ -35,6 +38,7 @@ import type {
   LibraryCitation,
   LibraryThread,
   PaperRecord,
+  PaperSuggestion,
 } from "@/types/library";
 import { ReadBar } from "./PaperRow";
 import { MapReady } from "./parts";
@@ -94,14 +98,18 @@ function Answered({
   answer,
   latest,
   paperOf,
+  heldOf,
   onOpen,
+  onOpenPaper,
   onRetry,
   onChange,
 }: {
   answer: LibraryAnswer;
   latest: boolean;
   paperOf: (id: string) => PaperRecord | undefined;
+  heldOf: (s: PaperSuggestion) => PaperRecord | undefined;
   onOpen: (c: LibraryCitation) => void;
+  onOpenPaper: (paperId: string) => void;
   onRetry?: () => void;
   onChange: (a: LibraryAnswer) => void;
 }) {
@@ -128,6 +136,18 @@ function Answered({
         />
       </div>
       {answer.proposal && <Proposal answer={answer} onChange={onChange} />}
+      {(answer.suggestions?.length ?? 0) > 0 && (
+        <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2" aria-label="Papers to read">
+          {answer.suggestions?.map((s) => (
+            <SuggestedPaper
+              key={s.arxiv_id ?? s.doi ?? s.title}
+              suggestion={s}
+              held={heldOf(s)}
+              onOpen={onOpenPaper}
+            />
+          ))}
+        </ul>
+      )}
       {papers.length > 0 && (
         <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Papers cited">
           {papers.map((c) => (
@@ -198,6 +218,85 @@ function CitedPaper({
           </span>
         )}
       </button>
+    </li>
+  );
+}
+
+/** A paper found outside the library: why it was suggested, and a click to add it from arXiv. */
+function SuggestedPaper({
+  suggestion: s,
+  held,
+  onOpen,
+}: {
+  suggestion: PaperSuggestion;
+  held?: PaperRecord;
+  onOpen: (paperId: string) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const have = added ?? held?.id ?? null;
+  const authors = s.authors ?? [];
+  const meta = [
+    authors.length ? authors.slice(0, 2).join(", ") + (authors.length > 2 ? " et al." : "") : null,
+    s.year,
+    s.cited_by != null ? `cited by ${s.cited_by.toLocaleString()}` : null,
+    s.source,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const add = async () => {
+    if (!s.arxiv_id) return;
+    setAdding(true);
+    setProblem(null);
+    try {
+      setAdded((await api.addArxiv(s.arxiv_id)).paper.id);
+    } catch (e) {
+      setProblem(explain(e));
+    } finally {
+      setAdding(false);
+    }
+  };
+  return (
+    <li className="grid min-w-0 gap-1.5 rounded-md border border-line bg-surface px-3 py-2.5">
+      <span className="line-clamp-2 text-ui font-medium text-ink" title={s.title}>
+        {s.title}
+      </span>
+      {meta && <span className="fade-end text-caption whitespace-nowrap text-muted">{meta}</span>}
+      {s.why && <span className="text-caption text-body">{s.why}</span>}
+      {s.abstract && (
+        <details className="group/abstract text-caption">
+          <summary className="w-fit cursor-pointer text-muted hover:text-ink">Abstract</summary>
+          <p className="mt-1 text-body">{s.abstract}</p>
+        </details>
+      )}
+      <span className="flex flex-wrap items-center gap-2 pt-0.5">
+        {have ? (
+          <Button size="sm" icon={BookOpen} onClick={() => onOpen(have)}>
+            {added ? "Added. Open" : "In your library. Open"}
+          </Button>
+        ) : s.arxiv_id ? (
+          <Button size="sm" icon={Plus} disabled={adding} onClick={() => void add()}>
+            {adding ? "Adding…" : "Add to library"}
+          </Button>
+        ) : null}
+        {s.url && (
+          <a
+            href={s.url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 text-caption text-body hover:text-accent"
+          >
+            <ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden />
+            {s.arxiv_id ? "On arXiv" : "Its page"}
+          </a>
+        )}
+        {problem && (
+          <span role="alert" className="text-caption text-danger">
+            {problem}
+          </span>
+        )}
+      </span>
     </li>
   );
 }
@@ -357,10 +456,12 @@ export function AskLibrary({
   open,
   onClose,
   onOpen,
+  onOpenPaper,
 }: {
   open: boolean;
   onClose: () => void;
   onOpen: (c: LibraryCitation) => void;
+  onOpenPaper: (paperId: string) => void;
 }) {
   const [draft, setDraft] = useState("");
   const [threads, setThreads] = useState<LibraryThread[] | null>(null);
@@ -580,7 +681,8 @@ export function AskLibrary({
           <p className="text-ui text-muted">
             Ask about anything across your papers. The assistant searches them, reads their maps and
             passages, and cites the sentences its answer rests on. It can also propose moving and
-            tagging papers, which happens only when you apply it.
+            tagging papers, which happens only when you apply it, and find new papers on arXiv and
+            OpenAlex for you to add.
           </p>
         )}
         {history?.map((a, i) => (
@@ -589,7 +691,14 @@ export function AskLibrary({
             answer={a}
             latest={i === history.length - 1 && !asked}
             paperOf={(id) => papers.get(id)}
+            heldOf={(sug) =>
+              (sug.paper_id ? papers.get(sug.paper_id) : undefined) ??
+              [...papers.values()].find(
+                (p) => sug.arxiv_id && p.arxiv_id?.replace(/v\d+$/, "") === sug.arxiv_id,
+              )
+            }
             onOpen={onOpen}
+            onOpenPaper={onOpenPaper}
             onRetry={
               i === history.length - 1 && !busy && !a.proposal ? () => void again(a) : undefined
             }

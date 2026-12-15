@@ -1026,6 +1026,7 @@ export interface LibraryAnswer {
   steps?: AssistantStep[];
   thinking?: string | null;
   proposal?: LibraryProposal | null;
+  suggestions?: PaperSuggestion[];
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -1101,4 +1102,35 @@ export interface LibraryChange {
 export interface PaperFiling {
   collections: string[];
   tags: string[];
+}
+/**
+ * A paper outside the library the assistant suggests, found on arXiv or OpenAlex.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "PaperSuggestion".
+ */
+export interface PaperSuggestion {
+  title: string;
+  authors?: string[];
+  year?: number | null;
+  abstract?: string | null;
+  /**
+   * Set when it can be added from arXiv
+   */
+  arxiv_id?: string | null;
+  doi?: string | null;
+  /**
+   * Its page, to read about it outside Paprish
+   */
+  url?: string | null;
+  cited_by?: number | null;
+  source?: string;
+  /**
+   * Why the assistant suggests it
+   */
+  why?: string;
+  /**
+   * The library's copy, when it is already there
+   */
+  paper_id?: string | null;
 }

@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, explain } from "@/lib/api";
+import { useNotebookDocs } from "@/stores/notebooks";
 import { notify } from "@/stores/notices";
 
 export type SaveState = "saved" | "saving" | "failed";
@@ -30,6 +31,7 @@ export function useNotebook(paperId: string) {
       const note = await api.notebook(paperId);
       if (!alive()) return;
       version.current = note?.version ?? 0;
+      useNotebookDocs.getState().put(paperId, note?.doc ?? null);
       setLoaded((l) => ({ doc: note?.doc ?? null, key: (l?.key ?? 0) + 1 }));
     },
     [paperId],
@@ -81,11 +83,12 @@ export function useNotebook(paperId: string) {
   const change = useCallback(
     (doc: JSONContent, text: string) => {
       draft.current = { doc, text };
+      useNotebookDocs.getState().put(paperId, doc);
       setState("saving");
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void save(), PAUSE);
     },
-    [save],
+    [paperId, save],
   );
 
   useEffect(() => {

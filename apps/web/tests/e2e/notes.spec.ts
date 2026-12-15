@@ -405,3 +405,54 @@ test("a part of a page cut out, or a picture pasted, goes into the notes", async
   await expect(notes.locator("img")).toHaveCount(2);
   expect(api.pictures).toBe(2);
 });
+
+test("typing @ links a topic on the map, which shows a badge back to the notes", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/p/p1");
+  await expect(page.locator(".mark-map").first()).toBeVisible();
+  await expect(page.getByTestId("note-badge")).toHaveCount(0);
+  await page.getByRole("button", { name: "Notes on the paper" }).click();
+  const notes = page.getByRole("textbox", { name: "Notes on the paper" });
+  await notes.click();
+  await page.keyboard.type("Opening thoughts.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("See @");
+  const menu = page.getByRole("listbox", { name: "Topics on the map" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.type("transf");
+  await expect(menu.getByRole("option").first()).toHaveText("Method: the Transformer");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("for the method.");
+  const link = notes.getByRole("button", { name: "@Method: the Transformer" });
+  await expect(link).toBeVisible();
+  await expect
+    .poll(() => api.notebooks.p1?.text)
+    .toBe("Opening thoughts.\n\nSee @Method: the Transformer for the method.");
+
+  await link.click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const w = window as unknown as import("@/features/map/testHook").HookWindow;
+        return w.__paprish?.store.getState().selected;
+      }),
+    )
+    .toEqual(["m1"]);
+
+  const badge = page.getByRole("button", { name: "In your notes: Method: the Transformer" });
+  await expect(badge).toBeVisible();
+  await page.getByRole("button", { name: "Close Notes" }).click();
+  await expect(notes).toHaveCount(0);
+  await badge.click();
+  await expect(notes.locator("p").nth(1)).toHaveClass(/cite-focus/);
+
+  await notes.focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" @zzz");
+  const none = page.getByText("No topic on the map matches.");
+  await expect(none).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(none).toHaveCount(0);
+});

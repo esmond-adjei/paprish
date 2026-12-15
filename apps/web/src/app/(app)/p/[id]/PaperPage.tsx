@@ -285,7 +285,7 @@ export function PaperPage({ id }: { id: string }) {
   }, [jump, active, dock, paper?.has_pdf, id]);
 
   const quoting = useNoteInbox((s) =>
-    s.waiting.some((w) => w.paperId === id) ? s.tick : undefined,
+    s.waiting.some((w) => w.paperId === id) || s.block?.paperId === id ? s.tick : undefined,
   );
   useEffect(() => {
     if (quoting !== undefined && dock && active) revealPanel(dock, "notes");

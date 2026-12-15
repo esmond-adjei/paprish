@@ -17,9 +17,11 @@ import type { PaperRecord } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
 import { exportPaperNotes, saveAnnotatedPdf } from "./export";
 import { noteExtensions } from "./extensions";
+import { flashBlock } from "./flash";
 import { printNotes } from "./printNotes";
 import { QuoteContext } from "./QuoteBlock";
-import { SlashMenu } from "./slash";
+import { SuggestMenu } from "./suggest";
+import { type Topic, TopicContext } from "./topics";
 import { useNotebook } from "./useNotebook";
 import { useNoteVoice } from "./useNoteVoice";
 
@@ -28,40 +30,62 @@ const STATE_TEXT = { saved: "Saved", saving: "Saving…", failed: "Not saved" } 
 
 const quoteNode = (attrs: QuoteAttrs) => ({ type: "paperQuote", attrs });
 
+const NO_TOPICS: Topic[] = [];
+
 const picturesIn = (data: DataTransfer | null) =>
   [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
 
 /** Puts the cursor in a top-level block and flashes it, for a search result that named it. */
 function showBlock(editor: Editor, index: number) {
-  const { doc } = editor.state;
-  if (index >= doc.childCount) return;
-  let pos = 0;
-  for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
-  editor.view.dispatch(editor.state.tr.setSelection(Selection.near(doc.resolve(pos + 1))));
-  const dom = editor.view.nodeDOM(pos);
-  // After the dock has brought the panel forward, which moves focus and layout.
+  // After the dock has brought the panel forward, which moves focus and layout, and any reload of the content.
   requestAnimationFrame(() => {
+    if (editor.isDestroyed) return;
+    const { doc } = editor.state;
+    if (index >= doc.childCount) return;
+    let pos = 0;
+    for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
+    editor.view.dispatch(editor.state.tr.setSelection(Selection.near(doc.resolve(pos + 1))));
     editor.commands.focus();
-    if (!(dom instanceof HTMLElement)) return;
-    dom.scrollIntoView({ block: "center" });
-    dom.classList.add("cite-focus");
-    setTimeout(() => dom.classList.remove("cite-focus"), 1700);
+    flashBlock(editor, pos);
+    const dom = editor.view.nodeDOM(pos);
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center" });
   });
 }
 
 export function NotesPanel({
   paper,
   onOpenSource,
+  topics = NO_TOPICS,
+  onOpenTopic,
 }: {
   paper: PaperRecord;
   onOpenSource?: (spans: SourceSpan[]) => void;
+  /** The map's topics, for `@` links; empty while the paper has no map. */
+  topics?: Topic[];
+  onOpenTopic?: (id: string) => void;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const { list: annotations } = useAnnotations(paper.id, setProblem);
   const highlightsIn = useAnnotationStore((s) => paper.id in s.byPaper);
   const book = useNotebook(paper.id);
   const editorRef = useRef<Editor | null>(null);
-  const extensions = useMemo(() => noteExtensions(() => editorRef.current), []);
+  const topicsRef = useRef(topics);
+  topicsRef.current = topics;
+  const extensions = useMemo(
+    () =>
+      noteExtensions(
+        () => editorRef.current,
+        () => topicsRef.current,
+      ),
+    [],
+  );
+  const topicLinks = useMemo(
+    () => ({
+      known: topics.length ? new Set(topics.map((t) => t.id)) : null,
+      open: onOpenTopic ?? null,
+    }),
+    [topics, onOpenTopic],
+  );
 
   const editor = useEditor({
     extensions,
@@ -285,10 +309,12 @@ export function NotesPanel({
           </div>
         )}
         <QuoteContext value={quotes}>
-          <EditorContent editor={editor} className="h-full" hidden={!ready} />
+          <TopicContext value={topicLinks}>
+            <EditorContent editor={editor} className="h-full" hidden={!ready} />
+          </TopicContext>
         </QuoteContext>
       </div>
-      <SlashMenu editor={editor} />
+      <SuggestMenu editor={editor} />
     </section>
   );
 }

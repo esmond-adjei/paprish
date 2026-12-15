@@ -38,6 +38,7 @@ import type { SourceSpan } from "@/types/papergraph";
 import { HoverCard } from "./panels/HoverCard";
 import { Inspector } from "./panels/Inspector";
 import { KeyPanel } from "./panels/KeyPanel";
+import { NoteBadges } from "./panels/NoteBadges";
 import { Outline } from "./panels/Outline";
 import { SearchPalette } from "./panels/SearchPalette";
 import { OffView, ViewBar } from "./panels/ViewBar";
@@ -98,6 +99,8 @@ export interface MapPaneProps {
   detachedOutline?: boolean;
   /** The dock window's title row for the view bar; absent, the bar floats over the map. */
   header?: HTMLElement | null;
+  /** Topics the notes link, each with the blocks that do, and how to open the notes at one. */
+  notes?: { mentions: ReadonlyMap<string, number[]>; open: (block: number) => void };
 }
 
 /** The map with its drawers, filling whatever box it is given. */
@@ -110,6 +113,7 @@ export function MapPane({
   detachedDetails = false,
   detachedOutline = false,
   header,
+  notes,
 }: MapPaneProps) {
   const active = useTabActive();
   const map = useMapStore();
@@ -378,6 +382,9 @@ export function MapPane({
             </p>
           )}
         </section>
+        {notes && notes.mentions.size > 0 && (
+          <NoteBadges index={index} mentions={notes.mentions} pane={pane} onOpen={notes.open} />
+        )}
 
         {!detachedOutline && (
           <aside

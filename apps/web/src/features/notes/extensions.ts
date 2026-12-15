@@ -7,8 +7,10 @@ import { Markdown } from "@tiptap/markdown";
 import { type Editor, InputRule } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { API } from "@/lib/api";
+import { BlockFlash } from "./flash";
 import { QuoteBlock } from "./QuoteBlock";
 import { SlashCommands } from "./slash";
+import { type Topic, topicLinks } from "./topics";
 
 // $x$ as in the chat; a space just inside either $ leaves prices as text.
 const INLINE_MATH = /(?:^|[^$\w])\$([^\s$](?:[^$\n]*[^\s$])?)\$$/;
@@ -56,7 +58,7 @@ const NoteImage = Image.extend({
   },
 });
 
-export function noteExtensions(getEditor: () => Editor | null) {
+export function noteExtensions(getEditor: () => Editor | null, getTopics: () => Topic[]) {
   return [
     NoteImage,
     StarterKit.configure({
@@ -101,5 +103,7 @@ export function noteExtensions(getEditor: () => Editor | null) {
     Markdown,
     QuoteBlock,
     SlashCommands,
+    topicLinks(getTopics),
+    BlockFlash,
   ];
 }

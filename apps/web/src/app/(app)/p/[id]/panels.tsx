@@ -2,7 +2,7 @@
 
 import type { IDockviewPanelProps } from "dockview-react";
 import dynamic from "next/dynamic";
-import { createContext, use } from "react";
+import { createContext, use, useMemo } from "react";
 import { PanelEmpty } from "@/components/PanelEmpty";
 import { HeaderSlot, useHeaderSlot } from "@/components/PanelHeader";
 import { Delayed, Spinner } from "@/components/ui/Loading";
@@ -19,6 +19,8 @@ import { isBusy } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
 import { useAnnotationStore } from "@/stores/annotations";
+import { useTopicMentions } from "@/stores/notebooks";
+import { useNoteInbox } from "@/stores/noteInbox";
 import type { DocModel } from "@/types/docmodel";
 import type { PaperRecord } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
@@ -50,6 +52,15 @@ export const usePanels = () => {
 export function MapPanel(_: IDockviewPanelProps) {
   const p = usePanels();
   const header = useHeaderSlot("map");
+  const mentions = useTopicMentions(p.paper.id);
+  const paperId = p.paper.id;
+  const notes = useMemo(
+    () => ({
+      mentions,
+      open: (block: number) => useNoteInbox.getState().show(paperId, block),
+    }),
+    [mentions, paperId],
+  );
   if (!p.index || !p.graphKey) {
     // A finished map still on its way from the server: nothing is being built, so say only that it is opening.
     if (p.paper.graph_version !== null && !isBusy(p.paper) && p.paper.status !== "failed")
@@ -72,6 +83,7 @@ export function MapPanel(_: IDockviewPanelProps) {
       // The paper page's outline lives only in its own window.
       detachedOutline
       header={header}
+      notes={notes}
     />
   );
 }
@@ -141,9 +153,18 @@ export function AskPanel(_: IDockviewPanelProps) {
 export function NotebookPanel(_: IDockviewPanelProps) {
   const p = usePanels();
   const header = useHeaderSlot("notes");
+  const topics = useMemo(
+    () => (p.index ? [...p.index.byId.values()].map((n) => ({ id: n.id, label: n.label })) : []),
+    [p.index],
+  );
   return (
     <HeaderSlot value={header}>
-      <NotesPanel paper={p.paper} onOpenSource={p.onOpenSource} />
+      <NotesPanel
+        paper={p.paper}
+        onOpenSource={p.onOpenSource}
+        topics={topics}
+        onOpenTopic={p.openTopic}
+      />
     </HeaderSlot>
   );
 }

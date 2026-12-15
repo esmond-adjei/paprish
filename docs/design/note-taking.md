@@ -162,6 +162,12 @@ Where the build differs from the plan above, and why:
   - The API keeps them by content hash in a `notes` folder beside the paper's PDF, not `data/notes/<note id>/` as planned, so they go when the paper is deleted and a notebook need not exist first.
   - A file is accepted only if its first bytes say PNG, JPEG, GIF or WebP, and up to 10 MB.
   - The document keeps the API path (`/papers/{id}/notebook/pictures/{hash}.png`); the editor draws it from the API's address, and Markdown exports write the whole address.
+- **Links to map topics:**
+  - Typing `@` offers the map's topics whose names hold what follows, those starting with it first. A link keeps the topic's id and a copy of its name, so it still reads right if a later map drops the topic; it is then greyed and opens nothing.
+  - Clicking a link selects the topic on the map and flies to it. In Markdown a link is `@name`.
+  - Each linked topic gets a small notebook badge at its card's corner. It is drawn over the map, not in the WebGL scene, and clicking it opens the notes at the first block that links the topic. The badges come from the notebook's document, loaded once per paper and kept current as you type.
+  - The `/` and `@` menus share one menu.
+  - Showing a block now flashes it with a ProseMirror decoration. A class set on the paragraph was redrawn away at once, so search hits never flashed.
 - **The chat reads your notes:** the paper chat's document gets, after the paper, a section marked as the reader's own notes: the notebook's Markdown, then each commented highlight as `On "quote" (page N): comment`, up to 12,000 characters. The chat prompt says to call them "your notes" and never cite them as the paper.
 
 ## Building it

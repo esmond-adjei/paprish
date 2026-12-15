@@ -1655,6 +1655,20 @@ dialog.overlay[open]::backdrop {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+.note-editor .note-topic button {
+  padding: 0 0.25em;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-weight: 500;
+}
+.note-editor .note-topic button:disabled {
+  background: var(--color-hover);
+  color: var(--color-muted);
+}
+.note-editor .ProseMirror-selectednode.note-topic button {
+  outline: 2px solid var(--accent);
+}
 .note-editor img {
   display: block;
   max-width: 100%;

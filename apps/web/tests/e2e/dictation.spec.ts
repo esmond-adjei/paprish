@@ -237,3 +237,45 @@ test("dictation listens in the language chosen from those the speech model hears
   await page.getByRole("button", { name: "Dictate" }).click();
   await expect.poll(() => starts).toEqual(["fr"]);
 });
+
+test("words spoken into the notes land at the cursor, and the notes can be read aloud", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  const { read } = await fakeSpeech(page, true, true);
+  let socket: WebSocketRoute | null = null;
+  await page.routeWebSocket(/:8100\/ws\/transcribe/, (ws) => {
+    ws.onMessage((m) => {
+      if (typeof m !== "string") return;
+      const { type } = JSON.parse(m);
+      if (type === "start") {
+        socket = ws;
+        ws.send(JSON.stringify({ type: "ready" }));
+      }
+      // The last words were still unsettled when the reader stopped, so only the full text has them.
+      if (type === "stop")
+        ws.send(JSON.stringify({ type: "done", text: "use a heap and then sort" }));
+    });
+  });
+  await page.goto("/p/p1");
+  await page.getByRole("button", { name: "Notes on the paper" }).click();
+  const notes = page.getByRole("textbox", { name: "Notes on the paper" });
+  await notes.click();
+  await page.keyboard.type("Idea: ");
+
+  await page.getByRole("button", { name: "Dictate into the notes" }).click();
+  await expect(page.getByRole("button", { name: "Stop dictating" })).toBeEnabled();
+  await expect.poll(() => socket !== null).toBe(true);
+  const say = (message: object) => socket?.send(JSON.stringify(message));
+  const text = "use a heap";
+  say({ type: "final", text, segment: { text, start: 0, end: 1 } });
+  await expect(notes).toContainText("Idea: use a heap");
+  say({ type: "partial", text: "and then" });
+  await expect(page.getByText("Listening… and then")).toBeVisible();
+  await page.getByRole("button", { name: "Stop dictating" }).click();
+  await expect(notes).toContainText("Idea: use a heap and then sort");
+  await expect(page.getByText(/Listening…/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Read the notes aloud" }).click();
+  await expect.poll(() => read.join(" ")).toContain("Idea: use a heap and then sort");
+});

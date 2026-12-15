@@ -2,12 +2,13 @@
 
 import { Selection } from "@tiptap/pm/state";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
-import { Copy, Download, FileDown, FileText, Printer, RotateCw } from "lucide-react";
+import { Copy, Download, FileDown, FileText, Mic, Printer, RotateCw, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "@/components/Menu";
 import { PanelHeader } from "@/components/PanelHeader";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
+import { Stop } from "@/components/ui/Stop";
 import { explain } from "@/lib/api";
 import { useAnnotationStore, useAnnotations } from "@/stores/annotations";
 import { QUOTE_MIME, type QuoteAttrs, useNoteInbox } from "@/stores/noteInbox";
@@ -20,6 +21,7 @@ import { printNotes } from "./printNotes";
 import { QuoteContext } from "./QuoteBlock";
 import { SlashMenu } from "./slash";
 import { useNotebook } from "./useNotebook";
+import { useNoteVoice } from "./useNoteVoice";
 
 const ICON = "size-4 text-icon";
 const STATE_TEXT = { saved: "Saved", saving: "Saving…", failed: "Not saved" } as const;
@@ -158,6 +160,7 @@ export function NotesPanel({
       );
   });
 
+  const voice = useNoteVoice(editor, paper.id);
   const warning = book.problem ?? problem;
   return (
     <section aria-label="Notes" className="flex size-full flex-col bg-page">
@@ -167,6 +170,24 @@ export function NotesPanel({
         </span>
         {book.state === "failed" && (
           <IconButton icon={RotateCw} label="Try saving again" onClick={book.retry} />
+        )}
+        {voice.canHear && (
+          <IconButton
+            icon={voice.hearing ? Stop : Mic}
+            label={voice.hearing ? "Stop dictating" : "Dictate into the notes"}
+            pressed={voice.hearing}
+            onClick={() => void voice.dictate()}
+            disabled={!ready}
+          />
+        )}
+        {voice.canSpeak && (
+          <IconButton
+            icon={voice.reading ? Stop : Volume2}
+            label={voice.reading ? "Stop reading aloud" : "Read the notes aloud"}
+            pressed={voice.reading}
+            onClick={voice.listen}
+            disabled={!ready}
+          />
         )}
         <IconButton
           icon={Copy}
@@ -197,6 +218,14 @@ export function NotesPanel({
           </Menu>
         )}
       </PanelHeader>
+      {voice.hearing && (
+        <p
+          aria-live="polite"
+          className="truncate border-b border-line bg-surface px-4 py-1.5 text-caption text-muted"
+        >
+          Listening… <span className="text-ink">{voice.partial}</span>
+        </p>
+      )}
       {warning && (
         <p
           role="alert"

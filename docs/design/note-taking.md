@@ -154,6 +154,9 @@ Where the build differs from the plan above, and why:
   - **JSON:** every such paper with its id, title, authors, year, DOI, arXiv id and link, its notebook (Markdown and the editor's document), and its highlights with page, quote, comment, colour and boxes.
 - **Copy as Markdown** is the copy button in a paper's notes panel, from stage 1.
 - **Chat answers into the notebook:** "Keep in my notes" on an answer adds it to the end of the notebook as Markdown, with page numbers for its citations, followed by each cited sentence as a blue quote. It no longer makes a note on the PDF; "Highlight the cited sentences" still marks the PDF.
+- **Voice in the notes:** the notes header has a microphone and a read-aloud button, each shown only when the speech server can do it.
+  - Each settled stretch of speech goes in at the cursor. Words still being said show in a "Listening…" strip, and any left unsettled when dictation stops are added from the full text.
+  - Read-aloud reads the selection, or the whole notebook when nothing is selected, in the chosen voice.
 - **The chat reads your notes:** the paper chat's document gets, after the paper, a section marked as the reader's own notes: the notebook's Markdown, then each commented highlight as `On "quote" (page N): comment`, up to 12,000 characters. The chat prompt says to call them "your notes" and never cite them as the paper.
 
 ## Building it

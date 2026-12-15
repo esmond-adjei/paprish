@@ -71,7 +71,7 @@ def check(label: str, summary: str, quote: str, idf: Idf) -> Check:
     quoted = set(content(quote))
     label_cover, cover = _cover(label, quoted, idf), _cover(claim, quoted, idf)
 
-    pool = numbers_in(quote) | _numbers(quote)
+    pool = numbers_in(quote, words=True) | _numbers(quote)
     claimed = {n for n in numbers_in(_NAMED_NUMBER.sub(" ", claim)) if n not in (0, 1)}
     claimed |= {v for w, v in TIMES.items() if re.search(rf"\b{w}\b", label, re.I)}
     missing = sorted({f"{n:g}" for n in claimed if not number_found(n, pool)})

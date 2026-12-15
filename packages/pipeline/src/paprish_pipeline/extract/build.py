@@ -83,23 +83,45 @@ def _authors_display(authors: list[str]) -> str | None:
     )
 
 
-_NUMBER = re.compile(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*([KkMB])?\b")
+# A number may touch its unit ("2.45x", "83µW"); only a following digit or decimal point would extend it.
+_NUMBER = re.compile(
+    r"(?<![\w.])([-\u2212]?)(\d+(?:,\d{3})*(?:\.\d+)?)(?:[eE]([-\u2212+]?\d+))?(?:\s*([KkMB])(?![A-Za-z]))?(?![\d.]\d)"
+)
 _SCALE = {"k": 1e3, "K": 1e3, "M": 1e6, "B": 1e9}
+_CARDINALS = """zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen
+sixteen seventeen eighteen nineteen twenty"""
+_WORDS = {w: float(i) for i, w in enumerate(_CARDINALS.split())} | {
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "hundred": 100,
+    "thousand": 1e3,
+    "million": 1e6,
+    "billion": 1e9,
+}
+_WORD = re.compile(r"\b(" + "|".join(_WORDS) + r")\b", re.IGNORECASE)
 
 
-def numbers_in(text: str) -> set[float]:
-    """Every number in the text, also scaled when written like '40K' or '4.5M'."""
+def numbers_in(text: str, words: bool = False) -> set[float]:
+    """Every number in the text, also scaled like '40K'; `words` adds ones spelled out, for searching cited text."""
     out = set()
     for m in _NUMBER.finditer(text):
-        value = float(m.group(1).replace(",", ""))
+        value = float(m.group(2).replace(",", ""))
+        if m.group(3):
+            value *= 10 ** int(m.group(3).replace("\u2212", "-"))
+        if m.group(1):
+            value = -value
         out.add(value)
-        if m.group(2):
-            out.add(value * _SCALE[m.group(2)])
+        if m.group(4):
+            out.add(value * _SCALE[m.group(4)])
+    if words:
+        out.update(_WORDS[w.lower()] for w in _WORD.findall(text))
     return out
 
 
 def number_found(value: float, numbers: set[float]) -> bool:
-    candidates = {value, value * 100, value / 100}
+    """Also as a percentage or a fraction, and either sign: a drop of 20% may be stored as -20."""
+    candidates = {v * sign for v in (value, value * 100, value / 100) for sign in (1, -1)}
     return any(abs(n - v) <= max(1e-9, abs(v) * 1e-3) for n in numbers for v in candidates)
 
 
@@ -335,8 +357,9 @@ class GraphBuilder:
             numbers_ok: bool | None = None
             missing: list[str] = []
             if node.metrics:
-                pool = numbers_in(text + " " + " ".join(m.span.quote for m in node.metrics if m.span))
-                missing = [f"{m.value:g}" for m in node.metrics if not number_found(m.value, pool)]
+                pool = numbers_in(text + " " + " ".join(m.span.quote for m in node.metrics if m.span), words=True)
+                # A value of 0 is how the model fills a metric that has no number; it is not a claim to check.
+                missing = [f"{m.value:g}" for m in node.metrics if m.value and not number_found(m.value, pool)]
                 numbers_ok = not missing
             score, note = support.get(node.id, (None, ""))
             if score is None:

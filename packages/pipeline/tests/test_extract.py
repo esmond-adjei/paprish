@@ -170,10 +170,18 @@ async def test_nothing_extracted_is_an_error() -> None:
         (0.284, "28.4 BLEU", True),
         (1000, "1,000 steps", True),
         (41.8, "28.4 BLEU", False),
+        (2.45, "latency down up to 2.45x", True),
+        (83, "about 83µW for the tree", True),
+        (-20, "at \u221220 °C", True),
+        (-20, "a 20% drop", True),
+        (10, "over ten matched runs", True),
+        (0.001, "a rate of 1e-3", True),
+        (50, "ResNet-50 backbone", True),
+        (3, "version v1.2.3", False),
     ],
 )
 def test_numbers_written_differently(value: float, text: str, found: bool) -> None:
-    assert number_found(value, numbers_in(text)) is found
+    assert number_found(value, numbers_in(text, words=True)) is found
 
 
 async def test_the_shortlist_mode_still_builds_a_map() -> None:

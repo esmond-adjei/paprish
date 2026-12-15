@@ -20,6 +20,7 @@ export interface LibraryContract {
   note: Note;
   note_save: NoteSave;
   note_hit: NoteHit;
+  note_picture: NotePicture;
   map_edit: MapEdit;
   map_edit_in: MapEditIn;
   added_topic: AddedTopic;
@@ -257,6 +258,16 @@ export interface NoteHit {
   block: number | null;
   annotation_id: string | null;
   text: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "NotePicture".
+ */
+export interface NotePicture {
+  /**
+   * Where the picture is served, relative to the API
+   */
+  src: string;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

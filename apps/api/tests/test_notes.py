@@ -95,3 +95,27 @@ def test_a_long_query_needs_half_its_words_to_match_by_keyword(client: TestClien
     client.put(f"/papers/{pid}/notebook", json={"version": 0, "doc": doc, "text": "…"})
     hits = client.get("/notes/search", params={"q": "fusing camera data quickly"}).json()
     assert [h["block"] for h in hits] == [1]
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
+
+
+def test_pictures_are_kept_by_content_served_back_and_go_with_the_paper(client: TestClient) -> None:
+    pid = add(client, build=False)
+    url = f"/papers/{pid}/notebook/pictures"
+    made = client.post(url, files={"file": ("cut.png", PNG, "image/png")})
+    assert made.status_code == 201
+    src = made.json()["src"]
+    assert src.startswith(f"{url}/")
+    assert src.endswith(".png")
+    assert client.post(url, files={"file": ("again.png", PNG, "image/png")}).json()["src"] == src
+    got = client.get(src)
+    assert (got.status_code, got.headers["content-type"], got.content) == (200, "image/png", PNG)
+
+    lying = client.post(url, files={"file": ("x.png", b"<svg onload=alert(1)>", "image/png")})
+    assert lying.status_code == 415
+    assert client.get(f"{url}/..%2F..%2Fpaper.pdf").status_code == 404
+    assert client.get(f"{url}/0123456789abcdef.png").status_code == 404
+
+    assert client.delete(f"/papers/{pid}").status_code == 204
+    assert client.get(src).status_code == 404

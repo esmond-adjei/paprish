@@ -1650,9 +1650,18 @@ dialog.overlay[open]::backdrop {
   background: var(--g2);
 }
 .note-editor .ProseMirror-selectednode.note-quote,
-.note-editor .ProseMirror-selectednode[data-type] {
+.note-editor .ProseMirror-selectednode[data-type],
+.note-editor img.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+.note-editor img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-block: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
 }
 
 /* Code colours from the palette, so they follow the theme and accent. */

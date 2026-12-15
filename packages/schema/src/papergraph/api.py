@@ -108,6 +108,10 @@ class Note(Strict):
     updated_at: datetime
 
 
+class NotePicture(Strict):
+    src: str = Field(description="Where the picture is served, relative to the API")
+
+
 class NoteHit(Strict):
     """A passage of a notebook, or a highlight, found by a notes search."""
 
@@ -498,6 +502,7 @@ class LibraryContract(Strict):
     note: Note
     note_save: NoteSave
     note_hit: NoteHit
+    note_picture: NotePicture
     map_edit: MapEdit
     map_edit_in: MapEditIn
     added_topic: AddedTopic

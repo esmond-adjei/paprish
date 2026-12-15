@@ -1775,6 +1775,21 @@
       "title": "NoteHit",
       "type": "object"
     },
+    "NotePicture": {
+      "additionalProperties": false,
+      "properties": {
+        "src": {
+          "description": "Where the picture is served, relative to the API",
+          "title": "Src",
+          "type": "string"
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "title": "NotePicture",
+      "type": "object"
+    },
     "NoteSave": {
       "additionalProperties": false,
       "properties": {
@@ -2730,6 +2745,9 @@
     "note_hit": {
       "$ref": "#/$defs/NoteHit"
     },
+    "note_picture": {
+      "$ref": "#/$defs/NotePicture"
+    },
     "map_edit": {
       "$ref": "#/$defs/MapEdit"
     },
@@ -2850,6 +2868,7 @@
     "note",
     "note_save",
     "note_hit",
+    "note_picture",
     "map_edit",
     "map_edit_in",
     "added_topic",

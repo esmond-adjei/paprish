@@ -29,3 +29,15 @@ test("empty parts are left out", () => {
     "# Paper\n\n[Open in Paprish](l)\n\n## Notes\n\nOnly notes\n",
   );
 });
+
+test("pictures in the notebook get the API's whole address, so the file reads elsewhere", () => {
+  const md = paperMarkdown(
+    "T",
+    "http://x/p/1",
+    [],
+    "![Cut from page 2](/papers/1/notebook/pictures/ab.png)",
+  );
+  expect(md).toContain(
+    "![Cut from page 2](http://localhost:8000/papers/1/notebook/pictures/ab.png)",
+  );
+});

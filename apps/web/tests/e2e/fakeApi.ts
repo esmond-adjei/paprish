@@ -23,6 +23,9 @@ import type { PaperGraph } from "@/types/papergraph";
 const LINE = "We present a faster sorting method today.";
 const CITING = "Sorting was studied before [1] at length.";
 // 12 pt text on a 14 pt grid from y 700, matching the PDF below.
+const DOT_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
 export const lineBox = (line: number, page = 1) => ({
   page,
   x0: 72,
@@ -133,6 +136,8 @@ export interface FakeApi {
   notes: Annotation[];
   /** Each paper's notebook, as saved. */
   notebooks: Record<string, Note>;
+  /** Pictures put in notes so far. */
+  pictures: number;
   edits: MapEdit[];
   libraryAnswers: LibraryAnswer[];
   /** The map reworded, once asked for; the POSTs that made them. */
@@ -174,6 +179,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     papers,
     notes: [],
     notebooks: {},
+    pictures: 0,
     edits: [],
     libraryAnswers: [],
     lenses: {},
@@ -709,6 +715,18 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
         return json(api.edits);
       }
       case "notebook": {
+        if (sub === "pictures") {
+          if (method === "POST") {
+            api.pictures += 1;
+            return json(
+              {
+                src: `/papers/${p.id}/notebook/pictures/${String(api.pictures).padStart(16, "0")}.png`,
+              },
+              201,
+            );
+          }
+          return route.fulfill({ contentType: "image/png", body: Buffer.from(DOT_PNG, "base64") });
+        }
         const old = api.notebooks[p.id];
         if (method === "PUT") {
           const body = req.postDataJSON();

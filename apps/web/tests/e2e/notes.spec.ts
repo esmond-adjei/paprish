@@ -368,3 +368,40 @@ test("every note in the library downloads as a Markdown zip and as JSON", async 
   expect(everything.papers[0].notebook.markdown).toBe("# Ideas");
   expect(everything.papers[0].highlights[0].color).toBe("green");
 });
+
+test("a part of a page cut out, or a picture pasted, goes into the notes", async ({ page }) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/p/p1");
+  await page.getByRole("button", { name: "Notes on the paper" }).click();
+  const notes = page.getByRole("textbox", { name: "Notes on the paper" });
+  await expect(notes).toBeEditable();
+
+  await page.getByRole("button", { name: "Cut out part of a page for the notes" }).click();
+  const r = await page.locator(".textLayer span", { hasText: "Plain words" }).first().boundingBox();
+  if (!r) throw new Error("no such line");
+  await page.mouse.move(r.x - 4, r.y - 4);
+  await page.mouse.down();
+  await page.mouse.move(r.x + 120, r.y + r.height + 30, { steps: 4 });
+  await page.mouse.up();
+  const cut = notes.locator("img").first();
+  await expect(cut).toHaveAttribute(
+    "src",
+    "http://localhost:8000/papers/p1/notebook/pictures/0000000000000001.png",
+  );
+  await expect(cut).toHaveAttribute("alt", "Cut from page 1");
+  await expect
+    .poll(() => api.notebooks.p1?.text ?? "")
+    .toContain("![Cut from page 1](/papers/p1/notebook/pictures/0000000000000001.png)");
+
+  await notes.locator("p").first().click();
+  await notes.evaluate(async (editor) => {
+    const png = await (
+      await fetch("http://localhost:8000/papers/p1/notebook/pictures/x.png")
+    ).blob();
+    const data = new DataTransfer();
+    data.items.add(new File([png], "shot.png", { type: "image/png" }));
+    editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+  });
+  await expect(notes.locator("img")).toHaveCount(2);
+  expect(api.pictures).toBe(2);
+});

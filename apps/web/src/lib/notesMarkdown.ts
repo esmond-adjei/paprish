@@ -1,3 +1,4 @@
+import { API } from "@/lib/api";
 import type { Annotation } from "@/types/library";
 
 export const inPageOrder = (list: Annotation[]) =>
@@ -16,6 +17,8 @@ export function paperMarkdown(
     return a.comment ? `${quote}\n\n${a.comment}` : quote;
   });
   if (marks.length) parts.push("## Highlights", marks.join("\n\n---\n\n"));
-  if (notebook.trim()) parts.push("## Notes", notebook.trim());
+  // Pictures are kept as API paths; a Markdown file read elsewhere needs the whole address.
+  if (notebook.trim())
+    parts.push("## Notes", notebook.trim().replaceAll("](/papers/", `](${API}/papers/`));
   return `${parts.join("\n\n")}\n`;
 }

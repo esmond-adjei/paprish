@@ -23,6 +23,7 @@ import type {
   MapVersion,
   Note,
   NoteHit,
+  NotePicture,
   NoteSave,
   PaperCreated,
   PaperRecord,
@@ -158,6 +159,11 @@ export const api = {
   notebook: (id: string) => call<Note | null>(`${paper(id)}/notebook`),
   notebooks: () => call<Note[]>("/notes"),
   allAnnotations: () => call<Annotation[]>("/annotations"),
+  addNotePicture: (id: string, picture: Blob) => {
+    const form = new FormData();
+    form.append("file", picture, "picture");
+    return call<NotePicture>(`${paper(id)}/notebook/pictures`, { method: "POST", body: form });
+  },
   searchNotes: (q: string) => call<NoteHit[]>(`/notes/search?q=${encodeURIComponent(q)}`),
   saveNotebook: (id: string, note: NoteSave, leaving = false) =>
     call<Note>(`${paper(id)}/notebook`, { ...json("PUT", note), keepalive: leaving }),

@@ -9,7 +9,7 @@ import { PanelHeader } from "@/components/PanelHeader";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
 import { Stop } from "@/components/ui/Stop";
-import { explain } from "@/lib/api";
+import { api, explain } from "@/lib/api";
 import { useAnnotationStore, useAnnotations } from "@/stores/annotations";
 import { QUOTE_MIME, type QuoteAttrs, useNoteInbox } from "@/stores/noteInbox";
 import { notify, useNotices } from "@/stores/notices";
@@ -27,6 +27,9 @@ const ICON = "size-4 text-icon";
 const STATE_TEXT = { saved: "Saved", saving: "Saving…", failed: "Not saved" } as const;
 
 const quoteNode = (attrs: QuoteAttrs) => ({ type: "paperQuote", attrs });
+
+const picturesIn = (data: DataTransfer | null) =>
+  [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));
 
 /** Puts the cursor in a top-level block and flashes it, for a search result that named it. */
 function showBlock(editor: Editor, index: number) {
@@ -69,9 +72,22 @@ export function NotesPanel({
         class: "note-editor md px-5 py-4 text-body",
         "aria-label": "Notes on the paper",
       },
+      handlePaste: (_, event) => {
+        const pictures = picturesIn(event.clipboardData);
+        if (!pictures.length) return false;
+        event.preventDefault();
+        void putPictures(pictures, null);
+        return true;
+      },
       handleDrop: (view, event) => {
         const raw = event.dataTransfer?.getData(QUOTE_MIME);
         const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        const pictures = picturesIn(event.dataTransfer);
+        if (pictures.length && at) {
+          event.preventDefault();
+          void putPictures(pictures, at.pos);
+          return true;
+        }
         if (!raw || !at) return false;
         event.preventDefault();
         editorRef.current
@@ -92,6 +108,23 @@ export function NotesPanel({
     editor.setEditable(true, false);
   }, [editor, book.loaded]);
 
+  /** Uploads pictures and puts them at a place in the notes, the cursor, or the end. */
+  async function putPictures(pictures: Blob[], at: number | "end" | null, alt = "") {
+    for (const picture of pictures) {
+      try {
+        const { src } = await api.addNotePicture(paper.id, picture);
+        const e = editorRef.current;
+        if (!e) return;
+        const image = { type: "image", attrs: { src, alt } };
+        const where = at === "end" ? e.state.doc.content.size : at;
+        const chain = e.chain().focus();
+        (where === null ? chain.insertContent(image) : chain.insertContentAt(where, image)).run();
+      } catch (err) {
+        setProblem(explain(err));
+      }
+    }
+  }
+
   const ready = editor !== null && book.loaded !== null;
   const tick = useNoteInbox((s) => s.tick);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is the reason to look in the inbox
@@ -102,8 +135,19 @@ export function NotesPanel({
     const items = useNoteInbox.getState().take(paper.id);
     if (!items.length) return;
     const nodes = items.flatMap((i) =>
-      "quote" in i ? [quoteNode(i.quote)] : (editor.markdown?.parse(i.markdown).content ?? []),
+      "quote" in i
+        ? [quoteNode(i.quote)]
+        : "markdown" in i
+          ? (editor.markdown?.parse(i.markdown).content ?? [])
+          : [],
     );
+    for (const i of items) {
+      if (!("picture" in i)) continue;
+      void fetch(i.picture.image)
+        .then((r) => r.blob())
+        .then((blob) => putPictures([blob], "end", `Cut from page ${i.picture.page}`));
+    }
+    if (!nodes.length) return;
     const end = editor.state.doc.content.size;
     editor
       .chain()

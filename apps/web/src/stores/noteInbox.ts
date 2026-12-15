@@ -23,7 +23,10 @@ export const quoteOf = (a: Annotation): QuoteAttrs => ({
   boxes: a.bboxes ?? [],
 });
 
-export type Incoming = { quote: QuoteAttrs } | { markdown: string };
+export type Incoming =
+  | { quote: QuoteAttrs }
+  | { markdown: string }
+  | { picture: { image: string; page: number } };
 
 /** What is sent to a paper's notebook, and a block to show in it, held until its panel is open to take them. */
 export const useNoteInbox = create<{

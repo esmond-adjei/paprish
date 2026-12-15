@@ -157,6 +157,11 @@ Where the build differs from the plan above, and why:
 - **Voice in the notes:** the notes header has a microphone and a read-aloud button, each shown only when the speech server can do it.
   - Each settled stretch of speech goes in at the cursor. Words still being said show in a "Listening…" strip, and any left unsettled when dictation stops are added from the full text.
   - Read-aloud reads the selection, or the whole notebook when nothing is selected, in the chosen voice.
+- **Pictures in notes:**
+  - "Cut out part of a page for the notes" (the scissors beside the PDF) reuses the chat's cutter, and the cut-out goes to the end of the notebook. Pictures can also be pasted or dropped in.
+  - The API keeps them by content hash in a `notes` folder beside the paper's PDF, not `data/notes/<note id>/` as planned, so they go when the paper is deleted and a notebook need not exist first.
+  - A file is accepted only if its first bytes say PNG, JPEG, GIF or WebP, and up to 10 MB.
+  - The document keeps the API path (`/papers/{id}/notebook/pictures/{hash}.png`); the editor draws it from the API's address, and Markdown exports write the whole address.
 - **The chat reads your notes:** the paper chat's document gets, after the paper, a section marked as the reader's own notes: the notebook's Markdown, then each commented highlight as `On "quote" (page N): comment`, up to 12,000 characters. The chat prompt says to call them "your notes" and never cite them as the paper.
 
 ## Building it

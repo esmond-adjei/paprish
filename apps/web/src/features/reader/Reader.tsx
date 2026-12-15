@@ -11,6 +11,7 @@ import {
   MoveHorizontal,
   Plus,
   ScanSearch,
+  Scissors,
   Search,
   SunMoon,
   Volume2,
@@ -108,8 +109,8 @@ export function Reader({
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [mainOnly, setMainOnly] = useStoredFlag("paprish.reader.main", false);
   const [showMarks, setShowMarks] = useStoredFlag("paprish.reader.marks", true);
-  const [cutting, setCutting] = useState(false);
-  const stopCutting = useCallback(() => setCutting(false), []);
+  const [cutting, setCutting] = useState<"ask" | "notes" | null>(null);
+  const stopCutting = useCallback(() => setCutting(null), []);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [openNote, setOpenNote] = useState<{ id: string; at: Point } | null>(null);
   const [topic, setTopic] = useState<{ id: string; at: Point } | null>(null);
@@ -458,8 +459,17 @@ export function Reader({
           tooltipSide="left"
           icon={ScanSearch}
           label="Ask about a figure or equation"
-          pressed={cutting}
-          onClick={() => setCutting(!cutting)}
+          pressed={cutting === "ask"}
+          onClick={() => setCutting(cutting === "ask" ? null : "ask")}
+        />
+      )}
+      {doc && (
+        <IconButton
+          tooltipSide="left"
+          icon={Scissors}
+          label="Cut out part of a page for the notes"
+          pressed={cutting === "notes"}
+          onClick={() => setCutting(cutting === "notes" ? null : "notes")}
         />
       )}
       <IconButton
@@ -690,7 +700,12 @@ export function Reader({
               scroller={container}
               onCancel={stopCutting}
               onCut={(image, page) => {
-                setCutting(false);
+                const purpose = cutting;
+                setCutting(null);
+                if (purpose === "notes") {
+                  useNoteInbox.getState().send(id, { picture: { image, page } });
+                  return;
+                }
                 useAsk.getState().request({
                   kind: "picture",
                   text: `page ${page}`,

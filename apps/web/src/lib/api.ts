@@ -21,6 +21,8 @@ import type {
   MapEdit,
   MapEditIn,
   MapVersion,
+  Note,
+  NoteSave,
   PaperCreated,
   PaperRecord,
   ProviderModels,
@@ -152,6 +154,10 @@ export const api = {
     call<Annotation>(`${paper(id)}/annotations/${ann}`, json("PATCH", patch)),
   removeAnnotation: (id: string, ann: string) =>
     call<void>(`${paper(id)}/annotations/${ann}`, { method: "DELETE" }),
+  notebook: (id: string) => call<Note | null>(`${paper(id)}/notebook`),
+  saveNotebook: (id: string, note: NoteSave) =>
+    call<Note>(`${paper(id)}/notebook`, json("PUT", note)),
+  removeNotebook: (id: string) => call<void>(`${paper(id)}/notebook`, { method: "DELETE" }),
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),

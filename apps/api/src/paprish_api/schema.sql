@@ -53,6 +53,18 @@ create table if not exists annotations (
 );
 create index if not exists annotations_paper on annotations (paper_id, page);
 
+create table if not exists notes (
+  id text primary key,
+  paper_id text references papers on delete cascade,
+  title text not null default '',
+  doc jsonb not null,
+  text text not null default '',
+  version int not null default 1,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists notes_paper on notes (paper_id) where paper_id is not null;
+
 create table if not exists map_edits (
   paper_id text not null references papers on delete cascade,
   node_id text not null,

@@ -14,6 +14,7 @@ from paprish_api.chat.turns import ChatTurns
 from paprish_api.config import get_settings
 from paprish_api.folders.router import router as folders
 from paprish_api.maps.router import router as maps
+from paprish_api.notes.router import router as notes
 from paprish_api.papers.library import Library
 from paprish_api.papers.router import router as papers
 from paprish_api.papers.sample import seed_sample
@@ -89,7 +90,19 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    for router in (ops.router, papers, maps, annotations, folders, chat, zotero, settings_router, providers, agents):
+    for router in (
+        ops.router,
+        papers,
+        maps,
+        annotations,
+        notes,
+        folders,
+        chat,
+        zotero,
+        settings_router,
+        providers,
+        agents,
+    ):
         app.include_router(router)
     return app
 

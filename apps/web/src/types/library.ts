@@ -17,6 +17,8 @@ export interface LibraryContract {
   annotation: Annotation;
   annotation_in: AnnotationIn;
   annotation_patch: AnnotationPatch;
+  note: Note;
+  note_save: NoteSave;
   map_edit: MapEdit;
   map_edit_in: MapEditIn;
   added_topic: AddedTopic;
@@ -198,6 +200,46 @@ export interface AnnotationPatch {
   color?: ("yellow" | "red" | "green" | "blue" | "purple" | "orange" | "gray") | null;
   comment?: string | null;
   node_id?: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Note".
+ */
+export interface Note {
+  id: string;
+  /**
+   * None for a note that belongs to no paper
+   */
+  paper_id: string | null;
+  title: string;
+  doc: {
+    [k: string]: unknown;
+  };
+  text: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "NoteSave".
+ */
+export interface NoteSave {
+  /**
+   * The version this save builds on; 0 makes a new note
+   */
+  version: number;
+  title?: string;
+  /**
+   * The editor's document as ProseMirror JSON
+   */
+  doc: {
+    [k: string]: unknown;
+  };
+  /**
+   * Markdown made from doc, for search and export
+   */
+  text?: string;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

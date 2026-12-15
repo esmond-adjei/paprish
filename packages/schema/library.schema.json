@@ -1661,6 +1661,102 @@
       "title": "ModelUpdate",
       "type": "object"
     },
+    "Note": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "paper_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None for a note that belongs to no paper",
+          "title": "Paper Id"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "doc": {
+          "additionalProperties": true,
+          "title": "Doc",
+          "type": "object"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "paper_id",
+        "title",
+        "doc",
+        "text",
+        "version",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Note",
+      "type": "object"
+    },
+    "NoteSave": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "description": "The version this save builds on; 0 makes a new note",
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Title",
+          "type": "string"
+        },
+        "doc": {
+          "additionalProperties": true,
+          "description": "The editor's document as ProseMirror JSON",
+          "title": "Doc",
+          "type": "object"
+        },
+        "text": {
+          "default": "",
+          "description": "Markdown made from doc, for search and export",
+          "maxLength": 1000000,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "doc"
+      ],
+      "title": "NoteSave",
+      "type": "object"
+    },
     "PaperCreated": {
       "additionalProperties": false,
       "properties": {
@@ -2571,6 +2667,12 @@
     "annotation_patch": {
       "$ref": "#/$defs/AnnotationPatch"
     },
+    "note": {
+      "$ref": "#/$defs/Note"
+    },
+    "note_save": {
+      "$ref": "#/$defs/NoteSave"
+    },
     "map_edit": {
       "$ref": "#/$defs/MapEdit"
     },
@@ -2688,6 +2790,8 @@
     "annotation",
     "annotation_in",
     "annotation_patch",
+    "note",
+    "note_save",
     "map_edit",
     "map_edit_in",
     "added_topic",

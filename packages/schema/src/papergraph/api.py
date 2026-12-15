@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -86,6 +86,24 @@ class AnnotationIn(Strict):
 class Annotation(AnnotationIn):
     id: str
     paper_id: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class NoteSave(Strict):
+    version: int = Field(ge=0, description="The version this save builds on; 0 makes a new note")
+    title: str = Field(default="", max_length=300)
+    doc: dict[str, Any] = Field(description="The editor's document as ProseMirror JSON")
+    text: str = Field(default="", max_length=1_000_000, description="Markdown made from doc, for search and export")
+
+
+class Note(Strict):
+    id: str
+    paper_id: str | None = Field(description="None for a note that belongs to no paper")
+    title: str
+    doc: dict[str, Any]
+    text: str
+    version: int
     created_at: datetime
     updated_at: datetime
 
@@ -467,6 +485,8 @@ class LibraryContract(Strict):
     annotation: Annotation
     annotation_in: AnnotationIn
     annotation_patch: AnnotationPatch
+    note: Note
+    note_save: NoteSave
     map_edit: MapEdit
     map_edit_in: MapEditIn
     added_topic: AddedTopic

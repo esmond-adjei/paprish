@@ -9,6 +9,7 @@ from paprish_api.folders.store import FolderStore
 from paprish_api.maps.edits import EditStore
 from paprish_api.maps.lens import LensStore
 from paprish_api.maps.store import MapStore
+from paprish_api.notes.store import NoteStore
 from paprish_api.papers.store import PaperStore
 from paprish_api.settings.connections import ConnectionStore
 from paprish_api.settings.store import SettingStore
@@ -24,6 +25,7 @@ class Stores:
     lenses: LensStore
     folders: FolderStore
     annotations: AnnotationStore
+    notes: NoteStore
     chat: ChatStore
     library_answers: LibraryAnswerStore
     settings: SettingStore
@@ -38,6 +40,7 @@ class Stores:
             LensStore(pool),
             FolderStore(pool),
             AnnotationStore(pool),
+            NoteStore(pool),
             ChatStore(pool),
             LibraryAnswerStore(pool),
             SettingStore(pool),

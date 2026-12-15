@@ -1307,6 +1307,17 @@
           },
           "title": "Steps",
           "type": "array"
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryProposal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1337,6 +1348,45 @@
         "question"
       ],
       "title": "LibraryAsk",
+      "type": "object"
+    },
+    "LibraryChange": {
+      "additionalProperties": false,
+      "description": "One change to how a paper is filed, proposed by the assistant.",
+      "properties": {
+        "paper_id": {
+          "title": "Paper Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "move_to_folder",
+            "add_to_folder",
+            "remove_from_folder",
+            "add_tag",
+            "remove_tag"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "value": {
+          "description": "The folder path or the tag",
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "paper_id",
+        "title",
+        "action",
+        "value"
+      ],
+      "title": "LibraryChange",
       "type": "object"
     },
     "LibraryCitation": {
@@ -1435,6 +1485,42 @@
         "kind"
       ],
       "title": "LibraryEvent",
+      "type": "object"
+    },
+    "LibraryProposal": {
+      "additionalProperties": false,
+      "description": "Changes the assistant proposed; made only when the reader applies them, and undone as one step.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/LibraryChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "state": {
+          "default": "proposed",
+          "enum": [
+            "proposed",
+            "applied",
+            "undone"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "before": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PaperFiling"
+          },
+          "description": "Each changed paper's folders and tags just before the changes were applied",
+          "title": "Before",
+          "type": "object"
+        }
+      },
+      "required": [
+        "changes"
+      ],
+      "title": "LibraryProposal",
       "type": "object"
     },
     "MapEdit": {
@@ -1903,6 +1989,31 @@
         "job_id"
       ],
       "title": "PaperCreated",
+      "type": "object"
+    },
+    "PaperFiling": {
+      "additionalProperties": false,
+      "properties": {
+        "collections": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Collections",
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "collections",
+        "tags"
+      ],
+      "title": "PaperFiling",
       "type": "object"
     },
     "PaperPatch": {

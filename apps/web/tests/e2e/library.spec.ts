@@ -702,3 +702,27 @@ test("each paper's icon says what kind of work it is", async ({ page }) => {
   for (const label of ["Conference paper", "Preprint", "Thesis"])
     await expect(page.getByTitle(label, { exact: true })).toBeVisible();
 });
+
+test("the library chat proposes moving a paper, and moves it only on Apply", async ({ page }) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2, collections: ["Sorting"] })]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  const panel = page.getByRole("region", { name: "Ask the library" });
+  await page.keyboard.type("Move the sorting paper to Robotics");
+  await page.keyboard.press("Enter");
+  const card = panel.getByRole("region", { name: "Proposed changes" });
+  await expect(card).toContainText("Move “A small paper” to Robotics");
+  await expect(card).toContainText("Nothing changes until you apply.");
+  await expect(panel).toContainText("By local:small.");
+  expect(api.papers[0]?.collections).toEqual(["Sorting"]);
+
+  await card.getByRole("button", { name: "Apply" }).click();
+  await expect(card).toContainText("Changes made");
+  expect(api.papers[0]?.collections).toEqual(["Robotics"]);
+  const folders = page.getByRole("navigation", { name: "Folders" });
+  await expect(folders.getByRole("button", { name: /Robotics/ }).first()).toBeVisible();
+
+  await card.getByRole("button", { name: "Undo" }).click();
+  await expect(card).toContainText("Changes undone");
+  expect(api.papers[0]?.collections).toEqual(["Sorting"]);
+});

@@ -37,6 +37,14 @@ class LibraryAnswerStore:
         assert row is not None
         return self._answer(row)
 
+    async def get(self, answer_id: str) -> LibraryAnswer | None:
+        row = await self.pool.fetchrow("select * from library_answers where id = $1", answer_id)
+        return self._answer(row) if row else None
+
+    async def put(self, answer: LibraryAnswer) -> None:
+        body = answer.model_dump(mode="json", exclude={"id", "question", "created_at"})
+        await self.pool.execute("update library_answers set answer = $2 where id = $1", answer.id, body)
+
     async def delete(self, answer_id: str) -> bool:
         result: str = await self.pool.execute("delete from library_answers where id = $1", answer_id)
         return result.endswith(" 1")

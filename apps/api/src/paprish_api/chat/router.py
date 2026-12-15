@@ -22,7 +22,10 @@ from papergraph import (
     DocModel,
     LibraryAnswer,
     LibraryAsk,
+    LibraryChange,
     LibraryEvent,
+    LibraryProposal,
+    PaperFiling,
     PaperGraph,
 )
 from paprish_api.chat.turns import ChatTurns, StillAnsweringError, Turn, UnknownChatError
@@ -167,7 +170,8 @@ async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[L
         raw = await db.maps.get(paper_id)
         return PaperGraph.model_validate(raw) if raw else None
 
-    shelf = assistant.Shelf(assistant.Source(records, db.papers.document, graph, library.nearest))
+    source = assistant.Source(records, db.papers.document, graph, library.nearest, await db.folders.paths())
+    shelf = assistant.Shelf(source)
     history = [
         turn
         for a in (await db.library_answers.recent())[-HISTORY:]
@@ -200,6 +204,7 @@ async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[L
                         papers=len({pid for pid, _ in shelf.shown}),
                         model=event.model,
                         steps=steps,
+                        proposal=LibraryProposal(changes=shelf.proposed) if shelf.proposed else None,
                     )
                     yield LibraryEvent(kind="answer", answer=await db.library_answers.add(body.question, answer))
         return
@@ -245,6 +250,65 @@ async def _answer_once(db: Db, library: Lib, asked: str, question: str) -> Async
         content=text, citations=across.citations(text, papers), papers=len(passages.papers), model=model
     )
     yield LibraryEvent(kind="answer", answer=await db.library_answers.add(asked, answer))
+
+
+@router.post("/library/answers/{answer_id}/apply")
+async def apply_proposal(db: Db, answer_id: str) -> LibraryAnswer:
+    """Makes the changes an answer proposed, remembering how each paper was filed so they can be undone."""
+    answer, proposal = await _proposal(db, answer_id, "proposed")
+    papers = {p.id: p for p in await db.papers.search()}
+    before: dict[str, PaperFiling] = {}
+    for change in proposal.changes:
+        p = papers.get(change.paper_id)
+        if p is None:
+            continue
+        before.setdefault(p.id, PaperFiling(collections=p.collections, tags=p.tags))
+        folders, tags = filed(p.collections, p.tags, change)
+        if folders != p.collections:
+            for f in folders:
+                await db.folders.add(f)
+        papers[p.id] = p.model_copy(update={"collections": folders, "tags": tags})
+        await db.papers.update(p.id, collections=folders, tags=tags)
+    done = answer.model_copy(update={"proposal": proposal.model_copy(update={"state": "applied", "before": before})})
+    await db.library_answers.put(done)
+    return done
+
+
+@router.post("/library/answers/{answer_id}/undo")
+async def undo_proposal(db: Db, answer_id: str) -> LibraryAnswer:
+    """Files each changed paper as it was just before the changes were applied."""
+    answer, proposal = await _proposal(db, answer_id, "applied")
+    known = {p.id for p in await db.papers.search()}
+    for pid, was in proposal.before.items():
+        if pid in known:
+            await db.papers.update(pid, collections=was.collections, tags=was.tags)
+    done = answer.model_copy(update={"proposal": proposal.model_copy(update={"state": "undone"})})
+    await db.library_answers.put(done)
+    return done
+
+
+async def _proposal(db: Db, answer_id: str, state: str) -> tuple[LibraryAnswer, LibraryProposal]:
+    answer = await db.library_answers.get(answer_id)
+    if answer is None or answer.proposal is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such proposal")
+    if answer.proposal.state != state:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"These changes are already {answer.proposal.state}.")
+    return answer, answer.proposal
+
+
+def filed(folders: list[str], tags: list[str], change: LibraryChange) -> tuple[list[str], list[str]]:
+    """A paper's folders and tags after one change."""
+    match change.action:
+        case "move_to_folder":
+            return [change.value], tags
+        case "add_to_folder":
+            return list(dict.fromkeys([*folders, change.value])), tags
+        case "remove_from_folder":
+            return [f for f in folders if f != change.value], tags
+        case "add_tag":
+            return folders, list(dict.fromkeys([*tags, change.value]))
+        case "remove_tag":
+            return folders, [t for t in tags if t != change.value]
 
 
 @router.get("/library/answers")

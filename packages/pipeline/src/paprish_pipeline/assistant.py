@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from papergraph import DocModel, LibraryCitation, NodeType, PaperGraph, PaperRecord, Sentence
+from papergraph import DocModel, LibraryChange, LibraryCitation, NodeType, PaperGraph, PaperRecord, Sentence
 from paprish_llm import (
     ChatTurn,
     ModelSelector,
@@ -27,6 +27,14 @@ MAX_STEPS = 8
 LISTED = 60
 OVERVIEW_TOPICS = 14
 MARKER = re.compile(r"\s*\[(\d+):(s\d{4})\]")
+ACTIONS = {
+    "move_to_folder": "Move {title} to {value}",
+    "add_to_folder": "Add {title} to {value}",
+    "remove_from_folder": "Take {title} out of {value}",
+    "add_tag": "Tag {title} {value}",
+    "remove_tag": "Remove the tag {value} from {title}",
+}
+SEP = " / "
 KINDS = (NodeType.QUESTION, NodeType.CLAIM, NodeType.METHOD, NodeType.RESULT, NodeType.LIMITATION)
 
 
@@ -63,6 +71,7 @@ class Source:
     document: Callable[[str], Awaitable[DocModel | None]]
     graph: Callable[[str], Awaitable[PaperGraph | None]]
     nearest: Callable[[list[library.Paper], str], Awaitable[list[tuple[str, str]] | None]]
+    folders: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -102,6 +111,29 @@ TOOLS = [
         _schema({"paper": {"type": "integer", "description": "The paper's number"}}, ["paper"]),
     ),
     Tool(
+        "propose_changes",
+        "Proposes changes to how papers are filed: moving a paper to a folder (out of its others), adding it to "
+        "or removing it from a folder, or adding or removing a tag. Nothing changes until the reader presses "
+        "Apply on the proposal, and they can undo it. Folders are paths like 'Parent / Child'; a new one is made "
+        "when needed. Nothing can be deleted.",
+        _schema(
+            {
+                "changes": {
+                    "type": "array",
+                    "items": _schema(
+                        {
+                            "paper": {"type": "integer", "description": "The paper's number"},
+                            "action": {"type": "string", "enum": list(ACTIONS)},
+                            "value": {"type": "string", "description": "The folder path or the tag"},
+                        },
+                        ["paper", "action", "value"],
+                    ),
+                }
+            },
+            ["changes"],
+        ),
+    ),
+    Tool(
         "read_sentences",
         "Reads given sentences of a paper with the sentences around them, to check or quote a passage.",
         _schema(
@@ -115,6 +147,21 @@ TOOLS = [
 ]
 
 
+def _problem(p: PaperRecord | None, action: str, value: str) -> str:
+    """Why a proposed change cannot be made, or "" when it can."""
+    if p is None:
+        return "no such paper"
+    if action not in ACTIONS:
+        return "unknown action"
+    if not value:
+        return "no folder or tag named"
+    if action == "remove_from_folder" and value not in p.collections:
+        return "it is not in that folder"
+    if action == "remove_tag" and value not in p.tags:
+        return "it has no such tag"
+    return ""
+
+
 @dataclass
 class Shelf:
     """Numbers papers as the model meets them and remembers each sentence it was shown, so citations can be checked."""
@@ -123,6 +170,7 @@ class Shelf:
     number: dict[str, int] = field(default_factory=dict)
     shown: set[tuple[str, str]] = field(default_factory=set)
     docs: dict[str, DocModel] = field(default_factory=dict)
+    proposed: list[LibraryChange] = field(default_factory=list)
 
     def n(self, paper_id: str) -> int:
         return self.number.setdefault(paper_id, len(self.number) + 1)
@@ -155,6 +203,9 @@ class Shelf:
                 return f"Read the map of {title}"
             case "read_sentences":
                 return f"Read {len(args.get('sentences') or [])} sentences of {title}"
+            case "propose_changes":
+                n = len(args.get("changes") or [])
+                return f"Proposed {n} change{'' if n == 1 else 's'} to the library"
         return f"Used {call.name}"
 
     async def run(self, call: ToolCall) -> Outcome:
@@ -170,7 +221,35 @@ class Shelf:
                 return await self.overview(args.get("paper"))
             case "read_sentences":
                 return await self.read(args.get("paper"), [str(s) for s in args.get("sentences") or []])
+            case "propose_changes":
+                return self.propose(args.get("changes") or [])
         return Outcome(f"There is no tool named {call.name}.", "No such tool", True)
+
+    def propose(self, changes: list[Any]) -> Outcome:
+        made, refused = [], []
+        for raw in changes:
+            c = raw if isinstance(raw, dict) else {}
+            p = self.paper(c.get("paper"))
+            action = str(c.get("action") or "")
+            value = str(c.get("value") or "").strip()
+            if action in ("move_to_folder", "add_to_folder", "remove_from_folder"):
+                value = SEP.join(part.strip() for part in value.split("/") if part.strip())
+            problem = _problem(p, action, value)
+            if problem or p is None:
+                refused.append(f"{raw}: {problem}")
+                continue
+            change = LibraryChange(paper_id=p.id, title=p.title, action=action, value=value)
+            if change not in self.proposed:
+                self.proposed.append(change)
+                made.append(ACTIONS[action].format(title=f'"{p.title}"', value=value))
+        lines = [*(f"Proposed: {m}." for m in made), *(f"Refused {r}." for r in refused)]
+        if made:
+            lines.append(
+                "The reader sees these with an Apply button; nothing has changed yet. "
+                "Say in one sentence what you proposed and why."
+            )
+        n = len(made)
+        return Outcome("\n".join(lines), f"{n} change{'' if n == 1 else 's'}", error=not made)
 
     def list_papers(self, words: str, folder: str) -> Outcome:
         wanted = set(library.terms(words))
@@ -193,7 +272,9 @@ class Shelf:
         more = f"\n...and {len(papers) - LISTED} more; narrow the words or folder." if len(papers) > LISTED else ""
         if not lines:
             return Outcome("No paper matches.", "No paper matched")
-        return Outcome("\n".join(lines) + more, f"{len(papers)} papers")
+        folders = f"Folders in the library: {'; '.join(self.source.folders)}.\n" if self.source.folders else ""
+        n = len(papers)
+        return Outcome(folders + "\n".join(lines) + more, f"{n} paper{'' if n == 1 else 's'}")
 
     async def search(self, query: str) -> Outcome:
         papers = [

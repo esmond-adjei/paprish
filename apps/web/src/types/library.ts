@@ -1006,6 +1006,7 @@ export interface LibraryAnswer {
    * The look-ups made before answering
    */
   steps?: AssistantStep[];
+  proposal?: LibraryProposal | null;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -1038,4 +1039,43 @@ export interface AssistantStep {
    */
   result?: string;
   error?: boolean;
+}
+/**
+ * Changes the assistant proposed; made only when the reader applies them, and undone as one step.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "LibraryProposal".
+ */
+export interface LibraryProposal {
+  changes: LibraryChange[];
+  state?: "proposed" | "applied" | "undone";
+  /**
+   * Each changed paper's folders and tags just before the changes were applied
+   */
+  before?: {
+    [k: string]: PaperFiling;
+  };
+}
+/**
+ * One change to how a paper is filed, proposed by the assistant.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "LibraryChange".
+ */
+export interface LibraryChange {
+  paper_id: string;
+  title: string;
+  action: "move_to_folder" | "add_to_folder" | "remove_from_folder" | "add_tag" | "remove_tag";
+  /**
+   * The folder path or the tag
+   */
+  value: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "PaperFiling".
+ */
+export interface PaperFiling {
+  collections: string[];
+  tags: string[];
 }

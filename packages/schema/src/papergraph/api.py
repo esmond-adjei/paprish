@@ -481,6 +481,30 @@ class AssistantStep(Strict):
     error: bool = False
 
 
+class LibraryChange(Strict):
+    """One change to how a paper is filed, proposed by the assistant."""
+
+    paper_id: str
+    title: str
+    action: Literal["move_to_folder", "add_to_folder", "remove_from_folder", "add_tag", "remove_tag"]
+    value: str = Field(min_length=1, description="The folder path or the tag")
+
+
+class PaperFiling(Strict):
+    collections: list[str]
+    tags: list[str]
+
+
+class LibraryProposal(Strict):
+    """Changes the assistant proposed; made only when the reader applies them, and undone as one step."""
+
+    changes: list[LibraryChange]
+    state: Literal["proposed", "applied", "undone"] = "proposed"
+    before: dict[str, PaperFiling] = Field(
+        default_factory=dict, description="Each changed paper's folders and tags just before the changes were applied"
+    )
+
+
 class LibraryAnswer(Strict):
     id: str = Field(default="", description="Set once saved")
     question: str = ""
@@ -490,6 +514,7 @@ class LibraryAnswer(Strict):
     papers: int = Field(description="How many papers the passages given to the model came from")
     model: str
     steps: list[AssistantStep] = Field(default_factory=list, description="The look-ups made before answering")
+    proposal: LibraryProposal | None = None
 
 
 class LibraryEvent(Strict):

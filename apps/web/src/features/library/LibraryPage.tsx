@@ -26,6 +26,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { usePoll } from "@/hooks/usePoll";
 import { api, explain, isBusy, needsMap } from "@/lib/api";
+import { useFiling } from "@/stores/filing";
 import { useJump } from "@/stores/jump";
 import { useNoteInbox } from "@/stores/noteInbox";
 import { useTrash } from "@/stores/trash";
@@ -109,6 +110,12 @@ export function LibraryPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [folder, setFolderState] = useState(ALL);
   const [kept, setKept] = useState<string[]>([]);
+  const filed = useFiling((s) => s.tick);
+  useEffect(() => {
+    if (!filed) return;
+    refresh();
+    api.folders().then(setKept, () => {});
+  }, [filed, refresh]);
   const [listing, setListingState] = useState<Listing>("table");
   const [sorting, setSortingState] = useState<Sorting>({ sort: "added", desc: true });
   const [pending, setPending] = useState<PaperRecord[]>([]);

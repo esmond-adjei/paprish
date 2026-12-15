@@ -224,6 +224,10 @@ export const api = {
     signal?: AbortSignal,
     spoken = false,
   ) => stream("/library/ask", { ...json("POST", { question, spoken }), signal }, onEvent),
+  applyProposal: (answerId: string) =>
+    call<LibraryAnswer>(`/library/answers/${answerId}/apply`, { method: "POST" }),
+  undoProposal: (answerId: string) =>
+    call<LibraryAnswer>(`/library/answers/${answerId}/undo`, { method: "POST" }),
   zotero: () => call<ZoteroStatus>("/zotero"),
   setZoteroFolder: (path: string) => call<ZoteroStatus>("/zotero/folder", json("PUT", { path })),
   resetZoteroFolder: () => call<ZoteroStatus>("/zotero/folder", { method: "DELETE" }),

@@ -164,3 +164,29 @@ async def test_the_model_is_told_to_answer_before_the_step_cap() -> None:
 async def test_a_model_without_tools_is_refused() -> None:
     with pytest.raises(ToolsUnsupportedError):
         await run(object())
+
+
+def test_changes_are_only_proposed_and_bad_ones_refused() -> None:
+    s = shelf()
+    s.list_papers("", "")
+    made = s.propose(
+        [
+            {"paper": 2, "action": "move_to_folder", "value": " Robotics /Arms "},
+            {"paper": 1, "action": "add_tag", "value": "to read"},
+            {"paper": 1, "action": "add_tag", "value": "to read"},
+            {"paper": 1, "action": "remove_tag", "value": "slow"},
+            {"paper": 1, "action": "delete_paper", "value": "x"},
+            {"paper": 9, "action": "add_tag", "value": "x"},
+            "not a change",
+        ]
+    )
+    assert [(c.paper_id, c.action, c.value) for c in s.proposed] == [
+        ("bbb", "move_to_folder", "Robotics / Arms"),
+        ("aaa", "add_tag", "to read"),
+    ]
+    assert made.result == "2 changes"
+    assert 'Proposed: Move "Heaps revisited" to Robotics / Arms.' in made.content
+    assert made.content.count("Refused") == 4
+    assert "it has no such tag" in made.content
+    assert s.propose([{"paper": 9, "action": "add_tag", "value": "x"}]).error
+    assert s.list_papers("", "").content.startswith("1. A faster sort")

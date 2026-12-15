@@ -503,12 +503,53 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
                 },
               },
             ];
+      if (question.startsWith("Move") && first) {
+        const answer = events.find((e) => e.kind === "answer") as
+          | { answer: LibraryAnswer }
+          | undefined;
+        if (answer)
+          answer.answer = {
+            ...(answer.answer as LibraryAnswer),
+            content: "I proposed moving it to Robotics.",
+            citations: [],
+            papers: 0,
+            proposal: {
+              changes: [
+                {
+                  paper_id: first.id,
+                  title: first.title,
+                  action: "move_to_folder",
+                  value: "Robotics",
+                },
+              ],
+            },
+          };
+      }
       const saved = events.find((e) => e.kind === "answer");
       if (saved && "answer" in saved) api.libraryAnswers.push(saved.answer as LibraryAnswer);
       return route.fulfill({
         contentType: "text/event-stream",
         body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
       });
+    }
+    const refile = pathname.match(/^\/library\/answers\/([^/]+)\/(apply|undo)$/);
+    if (refile && method === "POST") {
+      const at = api.libraryAnswers.findIndex((x) => x.id === refile[1]);
+      const answer = api.libraryAnswers[at];
+      if (!answer?.proposal) return route.fulfill({ status: 404 });
+      const before: Record<string, { collections: string[]; tags: string[] }> = {};
+      for (const c of answer.proposal.changes) {
+        const p = api.papers.find((x) => x.id === c.paper_id);
+        if (!p) continue;
+        if (refile[2] === "apply") {
+          before[p.id] = { collections: p.collections ?? [], tags: p.tags ?? [] };
+          p.collections = [c.value];
+        } else p.collections = answer.proposal.before?.[p.id]?.collections ?? [];
+      }
+      const state = refile[2] === "apply" ? ("applied" as const) : ("undone" as const);
+      const next = { ...answer, proposal: { ...answer.proposal, state, before } };
+      api.libraryAnswers[at] = next;
+      return json(next);
     }
     if (pathname === "/library/answers") {
       if (method === "DELETE") {

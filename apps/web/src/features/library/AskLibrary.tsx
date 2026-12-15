@@ -8,11 +8,13 @@ import { CopyButton } from "@/components/CopyButton";
 import { CITE_HREF, Markdown } from "@/components/Markdown";
 import { MathText } from "@/components/MathText";
 import { ModelPicker } from "@/components/ModelPicker";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
+import { useFiling } from "@/stores/filing";
 import { notify } from "@/stores/notices";
-import type { AssistantStep, LibraryAnswer, LibraryCitation } from "@/types/library";
+import type { AssistantStep, LibraryAnswer, LibraryChange, LibraryCitation } from "@/types/library";
 
 const RAW_MARKER = /\s*\[\d+:s\d{4}\]/g;
 const MARKER = /\s*\[([0-9a-z_-]+):(s\d{4})\]/g;
@@ -69,10 +71,12 @@ function Answered({
   answer,
   onOpen,
   onForget,
+  onChange,
 }: {
   answer: LibraryAnswer;
   onOpen: (c: LibraryCitation) => void;
   onForget: () => void;
+  onChange: (a: LibraryAnswer) => void;
 }) {
   const papers = [...new Map((answer.citations ?? []).map((c) => [c.paper_id, c])).values()];
   return (
@@ -99,6 +103,7 @@ function Answered({
           }}
         />
       </div>
+      {answer.proposal && <Proposal answer={answer} onChange={onChange} />}
       <div className="mt-3 text-caption text-muted">
         <div className="flex items-center gap-1">
           <CopyButton label="Copy answer" className="-ml-1" text={() => plain(answer)} />
@@ -106,8 +111,9 @@ function Answered({
             <IconButton icon={Trash2} size="sm" label="Forget this answer" onClick={onForget} />
           )}
           <p className="ml-1 min-w-0 flex-1">
-            From {answer.papers} {answer.papers === 1 ? "paper" : "papers"} that matched, by{" "}
-            {answer.model}.
+            {answer.papers > 0
+              ? `From ${answer.papers} ${answer.papers === 1 ? "paper" : "papers"} that matched, by ${answer.model}.`
+              : `By ${answer.model}.`}
           </p>
         </div>
         {papers.length > 0 && (
@@ -149,6 +155,82 @@ function Steps({ steps, running = false }: { steps: AssistantStep[]; running?: b
         </li>
       ))}
     </ol>
+  );
+}
+
+const said = ({ action, title, value }: LibraryChange) =>
+  ({
+    move_to_folder: `Move “${title}” to ${value}`,
+    add_to_folder: `Add “${title}” to ${value}`,
+    remove_from_folder: `Take “${title}” out of ${value}`,
+    add_tag: `Tag “${title}” ${value}`,
+    remove_tag: `Remove the tag ${value} from “${title}”`,
+  })[action];
+
+/** Changes the assistant proposed, made only when the reader applies them. */
+function Proposal({
+  answer,
+  onChange,
+}: {
+  answer: LibraryAnswer;
+  onChange: (a: LibraryAnswer) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const proposal = answer.proposal;
+  if (!proposal) return null;
+  const act = async (how: "apply" | "undo") => {
+    setBusy(true);
+    try {
+      const id = answer.id ?? "";
+      onChange(await (how === "apply" ? api.applyProposal(id) : api.undoProposal(id)));
+      useFiling.getState().changed();
+    } catch (err) {
+      notify({
+        text: `Could not ${how === "apply" ? "make" : "undo"} the changes: ${explain(err)}`,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const state = proposal.state ?? "proposed";
+  return (
+    <section
+      aria-label="Proposed changes"
+      className="mt-3 rounded-md border border-line bg-surface px-3 py-2.5"
+    >
+      <h3 className="text-caption font-medium text-ink">
+        {state === "applied"
+          ? "Changes made"
+          : state === "undone"
+            ? "Changes undone"
+            : "Proposed changes"}
+      </h3>
+      <ul className="mt-1.5 grid gap-1 text-ui text-ink">
+        {proposal.changes.map((c) => (
+          <li
+            key={`${c.paper_id}:${c.action}:${c.value}`}
+            className={state === "undone" ? "text-muted line-through" : undefined}
+          >
+            {said(c)}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2.5 flex items-center gap-2">
+        {state === "proposed" && (
+          <>
+            <Button variant="primary" size="sm" loading={busy} onClick={() => void act("apply")}>
+              Apply
+            </Button>
+            <span className="text-caption text-muted">Nothing changes until you apply.</span>
+          </>
+        )}
+        {state === "applied" && (
+          <Button size="sm" loading={busy} onClick={() => void act("undo")}>
+            Undo
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -292,6 +374,9 @@ export function AskLibrary({
             answer={a}
             onOpen={onOpen}
             onForget={() => void forget(a)}
+            onChange={(next) =>
+              setHistory((h) => (h ?? []).map((x) => (x.id === next.id ? next : x)))
+            }
           />
         ))}
         {asked && <Question text={asked} />}

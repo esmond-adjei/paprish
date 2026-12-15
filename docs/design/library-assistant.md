@@ -85,3 +85,15 @@ The tools that change anything only create proposals. Every change goes through 
   - Papers are numbered as the model first meets them. A citation survives only if the tools showed that sentence.
 - **Conversation:** the last three library answers go along as earlier turns, with their markers removed, so a follow-up can lean on them.
 - **Checked on the local qwen4:35b-a3b:** it took the tools, and made three searches in parallel on its first step, in 13 s.
+
+### Step 2: filing papers from the chat (15 December 2026)
+
+- **The tool:** `propose_changes` takes a list of changes, each a paper number, an action and a folder path or tag. The actions are move to a folder (out of its others), add to or take out of a folder, and add or remove a tag.
+  - Bad changes (no such paper, removing a tag the paper lacks, an unknown action) go back to the model as refused, and the rest stand.
+  - It changes nothing. The changes ride on the answer as a `LibraryProposal`.
+- **The card:** under the answer, the changes are listed in plain words with Apply. `POST /library/answers/{id}/apply` makes them, remembers each paper's folders and tags from just before, and the card then offers Undo (`.../undo`), which puts those back.
+  - A second Apply or Undo is refused with 409.
+  - Folders that do not exist yet are made.
+  - The library page fetches papers and folders again after either.
+- **Context:** `list_papers` now starts with the library's folders, so the model can pick an existing one.
+- **Not here yet:** renames, merging duplicates and fixing metadata, which the design lists under tier 3.

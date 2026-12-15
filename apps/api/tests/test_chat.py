@@ -387,3 +387,48 @@ def test_the_library_assistant_looks_things_up_before_it_answers(client: TestCli
     turns = answers["step_requests"][0].turns
     assert [t.role for t in turns] == ["user", "assistant", "user"]
     assert turns[1].content == "It sorts 40K items, not."
+
+
+def test_changes_the_assistant_proposes_are_made_only_on_apply_and_can_be_undone(client: TestClient) -> None:
+    pid = add(client)
+    client.post("/folders", json={"path": "Sorting"})
+    client.patch(f"/papers/{pid}", json={"collections": ["Sorting"]})
+    answers = _answers(client)
+    answers["steps"] = [
+        ("", [("list_papers", {})]),
+        (
+            "",
+            [
+                (
+                    "propose_changes",
+                    {
+                        "changes": [
+                            {"paper": 1, "action": "move_to_folder", "value": "Robotics"},
+                            {"paper": 1, "action": "add_tag", "value": "fast"},
+                        ]
+                    },
+                )
+            ],
+        ),
+        ("I proposed moving it to Robotics and tagging it fast.", []),
+    ]
+    sent = _events(client.post("/library/ask", json={"question": "Move the sorting paper to Robotics"}).text)
+    answer = sent[-1]["answer"]
+    assert answer["proposal"]["state"] == "proposed"
+    assert [c["action"] for c in answer["proposal"]["changes"]] == ["move_to_folder", "add_tag"]
+    assert client.get(f"/papers/{pid}").json()["collections"] == ["Sorting"]
+
+    applied = client.post(f"/library/answers/{answer['id']}/apply").json()
+    assert applied["proposal"]["state"] == "applied"
+    assert applied["proposal"]["before"] == {pid: {"collections": ["Sorting"], "tags": []}}
+    paper = client.get(f"/papers/{pid}").json()
+    assert (paper["collections"], paper["tags"]) == (["Robotics"], ["fast"])
+    assert "Robotics" in client.get("/folders").json()
+    assert client.post(f"/library/answers/{answer['id']}/apply").status_code == 409
+
+    assert client.post(f"/library/answers/{answer['id']}/undo").json()["proposal"]["state"] == "undone"
+    paper = client.get(f"/papers/{pid}").json()
+    assert (paper["collections"], paper["tags"]) == (["Sorting"], [])
+    assert client.get("/library/answers").json()[-1]["proposal"]["state"] == "undone"
+    assert client.post(f"/library/answers/{answer['id']}/undo").status_code == 409
+    assert client.post("/library/answers/nope/apply").status_code == 404

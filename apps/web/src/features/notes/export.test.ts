@@ -1,0 +1,31 @@
+import { expect, test } from "vitest";
+import type { Annotation } from "@/types/library";
+import { paperMarkdown } from "./export";
+
+const note = (over: Partial<Annotation>): Annotation => ({
+  id: "n1",
+  paper_id: "p",
+  page: 1,
+  bboxes: [],
+  quote: "A quote",
+  color: "green",
+  comment: "",
+  created_at: "",
+  updated_at: "",
+  ...over,
+});
+
+test("highlights come in page order, then the notebook", () => {
+  const list = [note({ id: "b", page: 4, quote: "Later" }), note({ id: "a", comment: "Why?" })];
+  expect(paperMarkdown("Paper", "http://x/p/p", list, "My *thoughts*\n")).toBe(
+    "# Paper\n\n[Open in Paprish](http://x/p/p)\n\n## Highlights\n\n" +
+      "> A quote (page 1)\n\nWhy?\n\n---\n\n> Later (page 4)\n\n## Notes\n\nMy *thoughts*\n",
+  );
+});
+
+test("empty parts are left out", () => {
+  expect(paperMarkdown("Paper", "l", [], "  ")).toBe("# Paper\n\n[Open in Paprish](l)\n");
+  expect(paperMarkdown("Paper", "l", [], "Only notes")).toBe(
+    "# Paper\n\n[Open in Paprish](l)\n\n## Notes\n\nOnly notes\n",
+  );
+});

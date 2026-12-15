@@ -1,13 +1,14 @@
 "use client";
 
-import { MessageSquareText, Plus, Sparkles, Trash2, Volume2, X } from "lucide-react";
+import { MessageSquareText, NotebookPen, Plus, Sparkles, Trash2, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
 import { IconButton } from "@/components/ui/IconButton";
+import { ink } from "@/lib/palette";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
-import { COLOURS, type Colour, ink } from "./highlights";
+import { COLOURS, type Colour } from "./highlights";
 import type { Selected } from "./pdfView";
 
 const Swatches = ({ value, onPick }: { value?: Colour; onPick: (colour: Colour) => void }) => (
@@ -33,18 +34,20 @@ const Swatches = ({ value, onPick }: { value?: Colour; onPick: (colour: Colour) 
 export function SelectionBar({
   selected,
   onHighlight,
+  onToNotes,
   onExplain,
   onListen,
 }: {
   selected: Selected;
   onHighlight: (colour: Colour, note: boolean) => void;
+  onToNotes: () => void;
   onExplain?: () => void;
   onListen?: () => void;
 }) {
   return (
     <Floating
       at={selected}
-      width={252 + (onExplain ? 84 : 0) + (onListen ? 84 : 0)}
+      width={252 + 92 + (onExplain ? 84 : 0) + (onListen ? 84 : 0)}
       role="toolbar"
       aria-label="Highlight the selection"
       // Keeps the text selected while a button is pressed.
@@ -58,6 +61,13 @@ export function SelectionBar({
           onClick={() => onHighlight("yellow", true)}
         >
           <MessageSquareText className="size-4" strokeWidth={1.75} /> Note
+        </button>
+        <button
+          type="button"
+          className="flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-caption text-ink hover:bg-hover"
+          onClick={onToNotes}
+        >
+          <NotebookPen className="size-4" strokeWidth={1.75} /> To notes
         </button>
         {onExplain && (
           <button

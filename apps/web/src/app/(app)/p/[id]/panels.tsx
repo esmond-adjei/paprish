@@ -11,11 +11,14 @@ import { MapPane } from "@/features/map/MapPane";
 import { Inspector } from "@/features/map/panels/Inspector";
 import { Outline } from "@/features/map/panels/Outline";
 import { useMap } from "@/features/map/store";
+import { exportPaperNotes } from "@/features/notes/export";
+import { NotesPanel } from "@/features/notes/NotesPanel";
 import type { GoTo } from "@/features/reader/Reader";
 import { Study } from "@/features/study/Study";
 import { isBusy } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
+import { useAnnotationStore } from "@/stores/annotations";
 import type { DocModel } from "@/types/docmodel";
 import type { PaperRecord } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
@@ -90,6 +93,9 @@ export function PdfPanel(_: IDockviewPanelProps) {
         onTopic={p.openTopic}
         picked={picked}
         hideFailed={hideFailed}
+        onExportNotes={() =>
+          exportPaperNotes(p.paper, useAnnotationStore.getState().byPaper[p.paper.id] ?? [])
+        }
       />
     </HeaderSlot>
   );
@@ -132,6 +138,16 @@ export function AskPanel(_: IDockviewPanelProps) {
   );
 }
 
+export function NotebookPanel(_: IDockviewPanelProps) {
+  const p = usePanels();
+  const header = useHeaderSlot("notes");
+  return (
+    <HeaderSlot value={header}>
+      <NotesPanel paper={p.paper} onOpenSource={p.onOpenSource} />
+    </HeaderSlot>
+  );
+}
+
 export function CardsPanel(_: IDockviewPanelProps) {
   const p = usePanels();
   return <Study paperId={p.paper.id} index={p.index} onOpenSource={p.onOpenSource} />;
@@ -143,6 +159,7 @@ export const COMPONENTS = {
   details: DetailsPanel,
   outline: OutlinePanel,
   chat: AskPanel,
+  notes: NotebookPanel,
   cards: CardsPanel,
 };
 

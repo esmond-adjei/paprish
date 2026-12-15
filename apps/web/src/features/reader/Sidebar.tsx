@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
 import { cleanSection } from "@/lib/describe";
+import { QUOTE_MIME, type QuoteAttrs } from "@/stores/noteInbox";
 import type { DocModel } from "@/types/docmodel";
 import type { Term } from "@/types/library";
 import { type Group, type Mark, OWN } from "./highlights";
@@ -44,6 +45,8 @@ export interface SidebarProps {
   onMark: (mark: Mark) => void;
   onGo: (page: number, y?: number) => void;
   onExport: () => void;
+  /** The notebook quote a highlight becomes when dragged out; null for map topics. */
+  quoteFor: (mark: Mark) => QuoteAttrs | null;
   /** Null until the terms have been looked for. */
   terms: Term[] | null;
   underline: boolean;
@@ -108,6 +111,7 @@ function Highlights({
   active,
   onMark,
   onExport,
+  quoteFor,
 }: SidebarProps) {
   const own = groups.find((g) => g.key === OWN);
   return (
@@ -165,6 +169,14 @@ function Highlights({
           <li key={m.key} className="border-b border-line">
             <button
               type="button"
+              draggable={m.kind === "own"}
+              onDragStart={(e) => {
+                const quote = quoteFor(m);
+                if (!quote) return;
+                e.dataTransfer.setData(QUOTE_MIME, JSON.stringify(quote));
+                e.dataTransfer.setData("text/plain", m.quote);
+                e.dataTransfer.effectAllowed = "copy";
+              }}
               aria-current={m.id === active ? "true" : undefined}
               className="flex w-full gap-2.5 px-3 py-2.5 text-left hover:bg-hover aria-[current]:bg-accent-pale"
               onClick={() => onMark(m)}

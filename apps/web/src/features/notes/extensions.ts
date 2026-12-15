@@ -1,0 +1,80 @@
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Mathematics } from "@tiptap/extension-mathematics";
+import { TableKit } from "@tiptap/extension-table";
+import { Placeholder } from "@tiptap/extensions";
+import { Markdown } from "@tiptap/markdown";
+import { type Editor, InputRule } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { QuoteBlock } from "./QuoteBlock";
+import { SlashCommands } from "./slash";
+
+// $x$ as in the chat; a space just inside either $ leaves prices as text.
+const INLINE_MATH = /(?:^|[^$\w])\$([^\s$](?:[^$\n]*[^\s$])?)\$$/;
+
+/** Puts a maths node's source back as text, cursor at its end, so typing the closing `$` remakes it. */
+function editSource(
+  editor: Editor | null,
+  pos: number,
+  size: number,
+  source: string,
+  block: boolean,
+) {
+  if (!editor) return;
+  const text = { type: "text", text: source };
+  editor
+    .chain()
+    .focus()
+    .insertContentAt(
+      { from: pos, to: pos + size },
+      block ? { type: "paragraph", content: [text] } : text,
+    )
+    .setTextSelection(pos + source.length + (block ? 1 : 0))
+    .run();
+}
+
+export function noteExtensions(getEditor: () => Editor | null) {
+  return [
+    StarterKit.configure({
+      link: { openOnClick: false, autolink: true },
+      undoRedo: { depth: 200 },
+    }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    TableKit.configure({ table: { resizable: false } }),
+    Mathematics.configure({
+      katexOptions: { throwOnError: false },
+      inlineOptions: {
+        onClick: (node, pos) =>
+          editSource(getEditor(), pos, node.nodeSize, `$${node.attrs.latex}`, false),
+      },
+      blockOptions: {
+        onClick: (node, pos) =>
+          editSource(getEditor(), pos, node.nodeSize, `$$$${node.attrs.latex}$$`, true),
+      },
+    }).extend({
+      addInputRules() {
+        return [
+          new InputRule({
+            find: INLINE_MATH,
+            handler: ({ state, range, match }) => {
+              const latex = match[1];
+              const type = state.schema.nodes.inlineMath;
+              if (!latex || !type) return;
+              const start = range.from + match[0].indexOf("$");
+              state.tr.replaceWith(start, range.to, type.create({ latex }));
+            },
+          }),
+        ];
+      },
+    }),
+    Placeholder.configure({
+      placeholder: ({ editor }) =>
+        editor.isEmpty
+          ? "Write about the paper. Type / for headings, lists, maths and more."
+          : "Type / for blocks",
+    }),
+    Markdown,
+    QuoteBlock,
+    SlashCommands,
+  ];
+}

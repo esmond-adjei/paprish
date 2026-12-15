@@ -1,12 +1,10 @@
 import { branchOf, type GraphIndex, isFailed } from "@/lib/graph";
-import { type BranchKey, branchKey } from "@/lib/palette";
+import { type BranchKey, branchKey, ink } from "@/lib/palette";
 import type { Annotation, BBox } from "@/types/library";
 
 export const COLOURS = ["yellow", "red", "green", "blue", "purple"] as const;
 export type Colour = NonNullable<Annotation["color"]>;
 
-/** Set per page colour in globals.css. */
-export const ink = (key: BranchKey | Colour) => `var(--hl-${key})`;
 const edge = (key: BranchKey | Colour) => `var(--hl-${key}-edge)`;
 
 export interface Mark {
@@ -111,13 +109,4 @@ export function groupsOf(marks: Mark[]): Group[] {
       });
   }
   return [...groups.values()];
-}
-
-/** The reader's highlights and notes as Markdown, in page order. */
-export function notesAsMarkdown(title: string, annotations: Annotation[]): string {
-  const parts = ownMarks(annotations).map((m) => {
-    const quote = m.quote ? `> ${m.quote} (page ${m.page})` : `Page ${m.page}`;
-    return m.label ? `${quote}\n\n${m.label}` : quote;
-  });
-  return `# ${title}\n\n${parts.join("\n\n---\n\n")}\n`;
 }

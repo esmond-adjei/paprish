@@ -11,6 +11,7 @@ import type {
   Lens,
   LibraryAnswer,
   MapEdit,
+  Note,
   PaperRecord,
   ProviderConnection,
   ProviderModel,
@@ -130,6 +131,8 @@ export const paper = (over: Partial<PaperRecord> = {}): PaperRecord => ({
 export interface FakeApi {
   papers: PaperRecord[];
   notes: Annotation[];
+  /** Each paper's notebook, as saved. */
+  notebooks: Record<string, Note>;
   edits: MapEdit[];
   libraryAnswers: LibraryAnswer[];
   /** The map reworded, once asked for; the POSTs that made them. */
@@ -170,6 +173,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
   const api: FakeApi = {
     papers,
     notes: [],
+    notebooks: {},
     edits: [],
     libraryAnswers: [],
     lenses: {},
@@ -679,6 +683,30 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           return route.fulfill({ status: 204 });
         }
         return json(api.edits);
+      }
+      case "notebook": {
+        const old = api.notebooks[p.id];
+        if (method === "PUT") {
+          const body = req.postDataJSON();
+          if ((old?.version ?? 0) !== body.version)
+            return json(
+              { detail: "These notes were changed in another window; showing that version." },
+              409,
+            );
+          const saved: Note = {
+            id: old?.id ?? `nb-${p.id}`,
+            paper_id: p.id,
+            title: body.title ?? "",
+            doc: body.doc,
+            text: body.text ?? "",
+            version: body.version + 1,
+            created_at: "",
+            updated_at: "",
+          };
+          api.notebooks[p.id] = saved;
+          return json(saved);
+        }
+        return json(old ?? null);
       }
       case "annotations": {
         const at = api.notes.findIndex((n) => n.id === sub);

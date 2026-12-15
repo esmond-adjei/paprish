@@ -12,6 +12,7 @@ import {
   Globe,
   Headphones,
   Network,
+  NotebookPen,
   SquareArrowOutUpRight,
 } from "lucide-react";
 import Link from "next/link";
@@ -44,6 +45,7 @@ import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
 import { editsFor, useEdits } from "@/stores/edits";
 import { useJump } from "@/stores/jump";
+import { useNoteInbox } from "@/stores/noteInbox";
 import { notify, useNotices } from "@/stores/notices";
 import { useTabs } from "@/stores/tabs";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
@@ -85,6 +87,7 @@ const ALL_PANELS: ReadonlySet<PanelId> = new Set([
   "details",
   "outline",
   "chat",
+  "notes",
   "cards",
 ]);
 
@@ -280,6 +283,13 @@ export function PaperPage({ id }: { id: string }) {
     setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
   }, [jump, active, dock, paper?.has_pdf, id]);
 
+  const quoting = useNoteInbox((s) =>
+    s.waiting.some((w) => w.paperId === id) ? s.tick : undefined,
+  );
+  useEffect(() => {
+    if (quoting !== undefined && dock && active) revealPanel(dock, "notes");
+  }, [quoting, dock, active]);
+
   const asking = useAsk((s) => s.pending?.tick);
   useEffect(() => {
     if (asking !== undefined && dock && active) revealPanel(dock, "chat");
@@ -365,6 +375,13 @@ export function PaperPage({ id }: { id: string }) {
               label="Test yourself with cards"
               pressed={present.has("cards")}
               onClick={() => dock && togglePanel(dock, "cards")}
+            />
+            <IconButton
+              size="tab"
+              icon={NotebookPen}
+              label="Notes on the paper"
+              pressed={present.has("notes")}
+              onClick={() => dock && togglePanel(dock, "notes")}
             />
             <IconButton
               size="tab"

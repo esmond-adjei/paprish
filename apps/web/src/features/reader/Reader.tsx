@@ -37,31 +37,22 @@ import { Stop } from "@/components/ui/Stop";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { readStored, useStored, useStoredFlag } from "@/hooks/useStored";
 import { api, explain } from "@/lib/api";
-import { download, safeName } from "@/lib/download";
 import type { GraphIndex } from "@/lib/graph";
+import { ink } from "@/lib/palette";
 import { noteRead } from "@/lib/readTo";
+import { useAnnotations } from "@/stores/annotations";
 import { useAsk } from "@/stores/ask";
+import { quoteOf, useNoteInbox } from "@/stores/noteInbox";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
 import type { BBox, PaperRecord, Term } from "@/types/library";
 import { CitationCard, NoteCard, SelectionBar, TermCard, TopicCard } from "./Cards";
 import { Cutter } from "./Cutter";
 import { inside } from "./geometry";
-import {
-  type Colour,
-  groupsOf,
-  ink,
-  MAIN,
-  type Mark,
-  mapMarks,
-  notesAsMarkdown,
-  OWN,
-  ownMarks,
-} from "./highlights";
+import { type Colour, groupsOf, MAIN, type Mark, mapMarks, OWN, ownMarks } from "./highlights";
 import { readable, startAt } from "./listen";
 import { type FindState, PdfView, type Selected } from "./pdfView";
 import { Sidebar, TABS, type Tab } from "./Sidebar";
-import { useAnnotations } from "./useAnnotations";
 
 type Hover = { at: Point } & ({ entry: BibEntry } | { term: Term });
 
@@ -86,6 +77,7 @@ export interface ReaderProps {
   picked: string | null;
   /** Leave out map topics that failed verification. */
   hideFailed: boolean;
+  onExportNotes: () => Promise<void>;
 }
 
 export function Reader({
@@ -97,6 +89,7 @@ export function Reader({
   onTopic,
   picked,
   hideFailed,
+  onExportNotes,
 }: ReaderProps) {
   const router = useRouter();
   const container = useRef<HTMLDivElement>(null);
@@ -350,7 +343,7 @@ export function Reader({
 
   const highlight = async (colour: Colour, note: boolean) => {
     const first = selected?.boxes[0];
-    if (!selected || !first) return;
+    if (!selected || !first) return null;
     setSelected(null);
     window.getSelection()?.removeAllRanges();
     const made = await add({
@@ -361,6 +354,12 @@ export function Reader({
       color: colour,
     });
     if (made && note) setOpenNote({ id: made.id, at: selected });
+    return made;
+  };
+
+  const toNotes = async () => {
+    const made = await highlight("yellow", false);
+    if (made) useNoteInbox.getState().send(id, quoteOf(made));
   };
 
   const remove = (ann: string) => {
@@ -429,11 +428,7 @@ export function Reader({
     if (!same) hoverTimer.current = window.setTimeout(() => setHover(next), 200);
   };
 
-  const exportNotes = () =>
-    download(
-      new Blob([notesAsMarkdown(paper.title, notes)], { type: "text/markdown" }),
-      `${safeName(paper.title, 80)}.md`,
-    );
+  const exportNotes = () => onExportNotes().catch((e) => setProblem(explain(e)));
 
   const addCited = async (arxivId: string) => {
     try {
@@ -648,6 +643,10 @@ export function Reader({
               }}
               onGo={(n, y) => (y === undefined ? view?.goToPage(n) : view?.goTo(n, y))}
               onExport={exportNotes}
+              quoteFor={(m) => {
+                const own = m.kind === "own" && notes.find((n) => n.id === m.id);
+                return own ? quoteOf(own) : null;
+              }}
               terms={terms}
               underline={underline}
               onUnderline={(on) => {
@@ -727,6 +726,7 @@ export function Reader({
         <SelectionBar
           selected={selected}
           onHighlight={highlight}
+          onToNotes={toNotes}
           onExplain={doc ? explainSelection : undefined}
           onListen={
             voice && doc

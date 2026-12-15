@@ -1,0 +1,192 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
+import { type FakeApi, fakeApi, paper } from "./fakeApi";
+
+const line = (page: Page, text: string) => page.locator(".textLayer span", { hasText: text });
+const editor = (page: Page) => page.getByRole("textbox", { name: "Notes on the paper" });
+
+async function selectLine(page: Page, text: string) {
+  const r = await line(page, text).boundingBox();
+  if (!r) throw new Error("no such line");
+  await page.mouse.move(r.x + 1, r.y + r.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(r.x + r.width - 1, r.y + r.height / 2, { steps: 6 });
+  await page.mouse.up();
+}
+
+test.describe("notes", () => {
+  let api: FakeApi;
+
+  test.beforeEach(async ({ page }) => {
+    api = await fakeApi(page, [paper({ graph_version: 2 })]);
+    await page.goto("/p/p1");
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+  });
+
+  test("the notebook saves as you type, with Markdown shortcuts, blocks and maths, and comes back", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Notes on the paper" }).click();
+    await editor(page).click();
+    await page.keyboard.type("# Ideas\nCost is $c_i$ here.\n- one\n");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/check");
+    await expect(page.getByRole("option", { name: "Checklist" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("read the proof");
+
+    await expect(editor(page).getByRole("heading", { name: "Ideas" })).toBeVisible();
+    await expect(editor(page).locator(".katex")).toBeVisible();
+    await expect(editor(page).getByRole("checkbox")).toBeVisible();
+    await expect.poll(() => api.notebooks.p1?.text).toContain("- [ ] read the proof");
+    expect(api.notebooks.p1?.text).toContain("# Ideas\n\nCost is $c_i$ here.\n\n- one");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+    const saved = api.notebooks.p1?.version;
+    await page.reload();
+    await expect(editor(page).getByRole("heading", { name: "Ideas" })).toBeVisible();
+    await expect(editor(page)).toContainText("read the proof");
+    // Opening the notes is not an edit.
+    await page.waitForTimeout(1200);
+    expect(api.notebooks.p1?.version).toBe(saved);
+  });
+
+  test("selected text goes into the notes as a quote that opens its passage and outlives its highlight", async ({
+    page,
+  }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "To notes" }).click();
+    const quote = page.locator(".note-quote");
+    await expect(quote).toContainText("Plain words for the reader");
+    await expect(quote).toContainText("Page 1");
+    expect(api.notes[0]).toMatchObject({ kind: "highlight", color: "yellow" });
+    await expect.poll(() => JSON.stringify(api.notebooks.p1?.doc ?? {})).toContain("paperQuote");
+    expect(api.notebooks.p1?.text).toContain("> Plain words for the reader");
+
+    await quote.getByRole("button").click();
+    await expect(page.locator(".mark-focus").first()).toBeVisible();
+
+    api.notes = [];
+    await page.reload();
+    await expect(page.locator(".note-quote")).toContainText("its highlight was deleted");
+    await expect(page.locator(".note-quote")).toContainText("Plain words for the reader");
+  });
+
+  test("a highlight dragged from the sidebar lands in the notes as a quote", async ({ page }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Highlight in green" }).click();
+    await page.getByRole("button", { name: "Highlights", exact: true }).click();
+    await page.getByRole("button", { name: "Notes on the paper" }).click();
+    await expect(editor(page)).toBeVisible();
+    await page
+      .getByRole("complementary")
+      .getByRole("button", { name: /Plain words/ })
+      .dragTo(editor(page));
+    await expect(page.locator(".note-quote")).toContainText("Plain words for the reader");
+    await expect.poll(() => api.notebooks.p1?.text).toContain("> Plain words for the reader");
+  });
+
+  test("a save from a window behind another is refused, and the newer notes shown", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Notes on the paper" }).click();
+    await editor(page).click();
+    await page.keyboard.type("Mine");
+    await expect.poll(() => api.notebooks.p1?.version).toBe(1);
+    const other = api.notebooks.p1;
+    if (!other) throw new Error("not saved");
+    api.notebooks.p1 = {
+      ...other,
+      version: 2,
+      doc: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Theirs" }] }],
+      },
+      text: "Theirs",
+    };
+    await page.keyboard.type(" and more");
+    await expect(page.getByText("These notes were changed in another window")).toBeVisible();
+    await expect(editor(page)).toHaveText("Theirs");
+    expect(api.notebooks.p1?.version).toBe(2);
+  });
+
+  test("the paper's highlights and notebook save together as Markdown", async ({ page }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "To notes" }).click();
+    await expect(page.locator(".note-quote")).toBeVisible();
+    // The cursor waits below the new quote.
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type("Worth a second read.");
+    await expect.poll(() => api.notebooks.p1?.text).toContain("Worth a second read.");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download the notes" }).click();
+    await page.getByRole("button", { name: "Highlights and notes (Markdown)" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("A small paper.md");
+    const text = await readFile((await file.path()) ?? "", "utf8");
+    expect(text).toMatch(/^# A small paper\n\n\[Open in Paprish\]\(http:\/\/[^)]+\/p\/p1\)/);
+    expect(text).toContain("## Highlights\n\n> Plain words for the reader");
+    expect(text).toContain("## Notes\n\n> Plain words for the reader");
+    expect(text).toContain("Worth a second read.");
+  });
+
+  test("the paper downloads with its highlights as PDF annotations", async ({ page }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Note", exact: true }).click();
+    await page.getByRole("textbox", { name: "Note" }).fill("Check this");
+    await page.getByRole("button", { name: "Close note" }).click();
+    await expect.poll(() => api.notes[0]?.comment).toBe("Check this");
+    await page.getByRole("button", { name: "Notes on the paper" }).click();
+    await expect(editor(page)).toBeVisible();
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download the notes" }).click();
+    await page.getByRole("button", { name: "Paper with my highlights (PDF)" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("A small paper - highlighted.pdf");
+    const pdf = await PDFDocument.load(await readFile((await file.path()) ?? ""));
+    const annots = (pdf.getPage(0).node.Annots()?.asArray() ?? []).map((ref) =>
+      pdf.context.lookup(ref, PDFDict),
+    );
+    expect(annots).toHaveLength(1);
+    expect(annots[0]?.get(PDFName.of("Subtype"))).toBe(PDFName.of("Highlight"));
+  });
+
+  test("the notes print as a page of their own, for saving as PDF", async ({ page }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "To notes" }).click();
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type("Cost is $c_i$ here.");
+    await page.evaluate(() => {
+      window.print = () => {
+        const root = document.querySelector(".print-root");
+        Object.assign(window, {
+          printed: {
+            text: root?.textContent,
+            maths: root?.querySelectorAll(".katex").length,
+            editable: root?.querySelectorAll("[contenteditable]").length,
+            title: document.title,
+            shown: root ? getComputedStyle(root).display : null,
+          },
+        });
+      };
+    });
+    await page.getByRole("button", { name: "Download the notes" }).click();
+    await page.getByRole("button", { name: "Notes as PDF…" }).click();
+    const printed = await page.evaluate(
+      () => (window as unknown as { printed: Record<string, unknown> }).printed,
+    );
+    expect(printed.text).toContain("Highlights");
+    expect(printed.text).toContain("Plain words for the reader");
+    expect(printed.text).toContain("Cost is");
+    expect(printed.maths).toBe(1);
+    expect(printed.editable).toBe(0);
+    expect(printed.title).toBe("A small paper - notes");
+    // On screen the copy stays hidden; only print shows it.
+    expect(printed.shown).toBe("none");
+  });
+});

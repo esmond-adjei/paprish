@@ -28,7 +28,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { usePresence } from "@/components/ui/Presence";
 import { notify } from "@/stores/notices";
 
-export type PanelId = "map" | "pdf" | "details" | "outline" | "chat" | "cards";
+export type PanelId = "map" | "pdf" | "details" | "outline" | "chat" | "notes" | "cards";
 export type Preset = "map" | "split" | "read";
 
 export const PANEL_TITLE: Record<PanelId, string> = {
@@ -37,11 +37,13 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   details: "Topic details",
   outline: "Outline",
   chat: "Ask",
+  notes: "Notes",
   cards: "Cards",
 };
-const ORDER: PanelId[] = ["map", "pdf", "details", "outline", "chat", "cards"];
+const ORDER: PanelId[] = ["map", "pdf", "details", "outline", "chat", "notes", "cards"];
 const WIDTH: Partial<Record<PanelId, number>> = {
   chat: 400,
+  notes: 420,
   cards: 380,
   details: 380,
   outline: 280,

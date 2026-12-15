@@ -119,6 +119,20 @@ Versions and the Markdown extension get checked against their releases when buil
 - **Export:** the annotated PDF matters most after Markdown per paper. The whole-library Markdown zip and JSON move to the last stage. Writing back to Zotero stays out.
 - **Panel:** the notes panel opens as a third column.
 
+## As built (stage 1, 15 December)
+
+Where the build differs from the plan above, and why:
+- **Routes:** a paper's notebook is `GET`, `PUT` and `DELETE /papers/{id}/notebook`, since a paper has exactly one. The general `/notes` routes wait for library notes. A stale save gets 409 with a message; the page then reads the notebook again, says so, and drops its own unsaved edit.
+- **Models:** `Note` and `NoteSave`, not `NoteIn` and `NotePatch`, because one `PUT` both makes and saves.
+- **Editor:** Tiptap 3.35.2, with `@tiptap/markdown` for the derived text. Maths is typed as `$x$` (as in the chat) or `$$$x$$$` for a block, and clicking it shows its source again.
+- **Drag handles left out for now:** Tiptap's drag handle needs its collaboration packages and Yjs. Quotes are dragged as blocks already; a light handle of our own can come later.
+- **Quotes** also keep the highlight's boxes, so one still opens its passage after its highlight is deleted.
+- **Downloads,** from one menu in the notes panel (asked for on 15 December):
+  - **Highlights and notes (Markdown):** stage 1's export.
+  - **Paper with my highlights (PDF):** the stage 2 annotated PDF, built early. pdf-lib, loaded only when asked for, adds a `Highlight` annotation per highlight, with quad points, its colour, its comment as the note, and an appearance stream so every viewer draws it.
+  - **Notes as PDF:** a copy of the notebook as drawn, maths and tables included, printed through the browser's own "Save as PDF". A PDF built by hand would lose the maths.
+- **Code:** each paper's highlights live in `stores/annotations.ts`, shared by the PDF and the notebook. Quotes sent from the PDF wait in `stores/noteInbox.ts` until the notes panel opens.
+
 ## Building it
 
 ### Stage 1, by 18 December: a notebook per paper

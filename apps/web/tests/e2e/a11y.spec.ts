@@ -70,6 +70,20 @@ for (const theme of ["light", "dark"])
       expect(await scan(page)).toEqual([]);
     });
 
+    test("the notes, with a quote, a checklist and the block menu, have no accessibility problems", async ({
+      page,
+    }) => {
+      await page.goto("/p/p1");
+      const line = page.locator(".textLayer span", { hasText: "faster sorting" });
+      await expect(line).toBeVisible();
+      await line.dblclick();
+      await page.getByRole("button", { name: "To notes" }).click();
+      await expect(page.locator(".note-quote")).toBeVisible();
+      await page.keyboard.type("[ ] read again\n/");
+      await expect(page.getByRole("listbox", { name: "Blocks" })).toBeVisible();
+      expect(await scan(page)).toEqual([]);
+    });
+
     test("settings have no accessibility problems", async ({ page }) => {
       await page.goto("/settings");
       await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();

@@ -1,0 +1,197 @@
+"use client";
+
+import { type Editor, EditorContent, useEditor } from "@tiptap/react";
+import { Copy, Download, FileDown, FileText, Printer, RotateCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Menu } from "@/components/Menu";
+import { PanelHeader } from "@/components/PanelHeader";
+import { IconButton } from "@/components/ui/IconButton";
+import { Spinner } from "@/components/ui/Loading";
+import { explain } from "@/lib/api";
+import { useAnnotationStore, useAnnotations } from "@/stores/annotations";
+import { QUOTE_MIME, type QuoteAttrs, useNoteInbox } from "@/stores/noteInbox";
+import { notify, useNotices } from "@/stores/notices";
+import type { PaperRecord } from "@/types/library";
+import type { SourceSpan } from "@/types/papergraph";
+import { exportPaperNotes, saveAnnotatedPdf } from "./export";
+import { noteExtensions } from "./extensions";
+import { printNotes } from "./printNotes";
+import { QuoteContext } from "./QuoteBlock";
+import { SlashMenu } from "./slash";
+import { useNotebook } from "./useNotebook";
+
+const ICON = "size-4 text-icon";
+const STATE_TEXT = { saved: "Saved", saving: "Saving…", failed: "Not saved" } as const;
+
+const quoteNode = (attrs: QuoteAttrs) => ({ type: "paperQuote", attrs });
+
+export function NotesPanel({
+  paper,
+  onOpenSource,
+}: {
+  paper: PaperRecord;
+  onOpenSource?: (spans: SourceSpan[]) => void;
+}) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const { list: annotations } = useAnnotations(paper.id, setProblem);
+  const highlightsIn = useAnnotationStore((s) => paper.id in s.byPaper);
+  const book = useNotebook(paper.id);
+  const editorRef = useRef<Editor | null>(null);
+  const extensions = useMemo(() => noteExtensions(() => editorRef.current), []);
+
+  const editor = useEditor({
+    extensions,
+    immediatelyRender: false,
+    editable: false,
+    editorProps: {
+      attributes: {
+        class: "note-editor md px-5 py-4 text-body",
+        "aria-label": "Notes on the paper",
+      },
+      handleDrop: (view, event) => {
+        const raw = event.dataTransfer?.getData(QUOTE_MIME);
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (!raw || !at) return false;
+        event.preventDefault();
+        editorRef.current
+          ?.chain()
+          .focus()
+          .insertContentAt(at.pos, quoteNode(JSON.parse(raw)))
+          .run();
+        return true;
+      },
+    },
+    onUpdate: ({ editor: e }) => book.change(e.getJSON(), e.getMarkdown()),
+  });
+  editorRef.current = editor;
+
+  useEffect(() => {
+    if (!editor || !book.loaded) return;
+    editor.commands.setContent(book.loaded.doc ?? "", { emitUpdate: false });
+    editor.setEditable(true, false);
+  }, [editor, book.loaded]);
+
+  const ready = editor !== null && book.loaded !== null;
+  const tick = useNoteInbox((s) => s.tick);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tick is the reason to look in the inbox
+  useEffect(() => {
+    if (!ready || !editor) return;
+    const quotes = useNoteInbox.getState().take(paper.id);
+    if (!quotes.length) return;
+    const end = editor.state.doc.content.size;
+    editor
+      .chain()
+      .insertContentAt(end, [...quotes.map(quoteNode), { type: "paragraph" }])
+      .scrollIntoView()
+      .run();
+    // After the dock has brought the panel forward, which moves focus itself.
+    requestAnimationFrame(() => editor.commands.focus("end"));
+  }, [ready, editor, tick, paper.id]);
+
+  const open = useCallback(
+    (quote: string, page: number, boxes: QuoteAttrs["boxes"]) =>
+      onOpenSource?.([{ quote, page, sentence_ids: [], bboxes: boxes }]),
+    [onOpenSource],
+  );
+  const quotes = useMemo(
+    () => ({ annotations: highlightsIn ? annotations : null, open: onOpenSource ? open : null }),
+    [annotations, highlightsIn, open, onOpenSource],
+  );
+
+  const copy = async () => {
+    if (!editor) return;
+    try {
+      await navigator.clipboard.writeText(editor.getMarkdown());
+      notify({ text: "Copied the notes as Markdown." });
+    } catch (e) {
+      setProblem(explain(e));
+    }
+  };
+
+  const run = (work: () => Promise<void> | void) => async () => {
+    try {
+      await work();
+    } catch (e) {
+      setProblem(explain(e));
+    }
+  };
+  const saveMarkdown = run(() => exportPaperNotes(paper, annotations));
+  const savePdf = run(async () => {
+    const making = notify({ text: "Making the PDF…", ms: 60_000 });
+    try {
+      await saveAnnotatedPdf(paper, annotations);
+    } finally {
+      useNotices.getState().dismiss(making, true);
+    }
+  });
+  const print = run(() => {
+    if (editor)
+      printNotes(
+        paper.title,
+        `${window.location.origin}/p/${paper.id}`,
+        annotations,
+        editor.view.dom,
+      );
+  });
+
+  const warning = book.problem ?? problem;
+  return (
+    <section aria-label="Notes" className="flex size-full flex-col bg-page">
+      <PanelHeader className="gap-1 pr-1 pl-3">
+        <span className="flex-1 truncate text-caption text-muted" aria-live="polite">
+          {ready ? STATE_TEXT[book.state] : ""}
+        </span>
+        {book.state === "failed" && (
+          <IconButton icon={RotateCw} label="Try saving again" onClick={book.retry} />
+        )}
+        <IconButton
+          icon={Copy}
+          label="Copy the notes as Markdown"
+          onClick={copy}
+          disabled={!ready}
+        />
+        {ready && (
+          <Menu label="Download the notes" icon={Download}>
+            {(item) => (
+              <>
+                <button type="button" className={item} onClick={saveMarkdown}>
+                  <FileText className={ICON} /> Highlights and notes (Markdown)
+                </button>
+                <button
+                  type="button"
+                  className={`${item} disabled:opacity-50`}
+                  disabled={!paper.has_pdf}
+                  onClick={savePdf}
+                >
+                  <FileDown className={ICON} /> Paper with my highlights (PDF)
+                </button>
+                <button type="button" className={item} onClick={print}>
+                  <Printer className={ICON} /> Notes as PDF…
+                </button>
+              </>
+            )}
+          </Menu>
+        )}
+      </PanelHeader>
+      {warning && (
+        <p
+          role="alert"
+          className="border-b border-line bg-surface px-4 py-2 text-caption text-danger"
+        >
+          {warning}
+        </p>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {!ready && (
+          <div className="grid h-full place-items-center">
+            <Spinner label="Opening the notes" />
+          </div>
+        )}
+        <QuoteContext value={quotes}>
+          <EditorContent editor={editor} className="h-full" hidden={!ready} />
+        </QuoteContext>
+      </div>
+      <SlashMenu editor={editor} />
+    </section>
+  );
+}

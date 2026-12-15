@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { mergeLines, toBoxes } from "@/features/reader/geometry";
-import { groupsOf, mapMarks, notesAsMarkdown, ownMarks } from "@/features/reader/highlights";
+import { groupsOf, mapMarks, ownMarks } from "@/features/reader/highlights";
 import { indexGraph } from "@/lib/graph";
 import { sample } from "@/testing/fixtures";
 import type { Annotation, BBox } from "@/types/library";
@@ -65,10 +65,7 @@ test("map marks follow the page, skip unplaced quotes and take their branch's gr
   expect(groupsOf(marks).map((g) => g.label)).toContain("Prior work");
 });
 
-test("notes export in page order with their quotes", () => {
+test("own marks run in page order", () => {
   const list = [note({ id: "b", page: 4, quote: "Later" }), note({ id: "a", comment: "Why?" })];
   expect(ownMarks(list).map((m) => m.id)).toEqual(["a", "b"]);
-  expect(notesAsMarkdown("Paper", list)).toBe(
-    "# Paper\n\n> A quote (page 1)\n\nWhy?\n\n---\n\n> Later (page 4)\n",
-  );
 });

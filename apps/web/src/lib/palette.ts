@@ -47,6 +47,9 @@ const BRANCH_OF: Partial<Record<NodeType, BranchKey>> = {
   definition: "definition",
 };
 
+/** A highlight colour, set per page colour in globals.css. */
+export const ink = (key: string) => `var(--hl-${key})`;
+
 export const branchKey = (type: NodeType | undefined): BranchKey =>
   (type && BRANCH_OF[type]) || "other";
 

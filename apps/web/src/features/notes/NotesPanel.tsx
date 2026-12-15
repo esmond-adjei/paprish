@@ -2,7 +2,19 @@
 
 import { Selection } from "@tiptap/pm/state";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
-import { Copy, Download, FileDown, FileText, Mic, Printer, RotateCw, Volume2 } from "lucide-react";
+import {
+  CloudCheck,
+  CloudOff,
+  CloudUpload,
+  Copy,
+  Download,
+  FileDown,
+  FileText,
+  Mic,
+  Printer,
+  RotateCw,
+  Volume2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "@/components/Menu";
 import { PanelHeader } from "@/components/PanelHeader";
@@ -26,7 +38,11 @@ import { useNotebook } from "./useNotebook";
 import { useNoteVoice } from "./useNoteVoice";
 
 const ICON = "size-4 text-icon";
-const STATE_TEXT = { saved: "Saved", saving: "Saving…", failed: "Not saved" } as const;
+const STATE = {
+  saved: { text: "Saved", icon: CloudCheck },
+  saving: { text: "Saving…", icon: CloudUpload },
+  failed: { text: "Not saved", icon: CloudOff },
+} as const;
 
 const quoteNode = (attrs: QuoteAttrs) => ({ type: "paperQuote", attrs });
 
@@ -50,6 +66,20 @@ function showBlock(editor: Editor, index: number) {
     const dom = editor.view.nodeDOM(pos);
     if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center" });
   });
+}
+
+function SaveState({ state }: { state: keyof typeof STATE }) {
+  const { text, icon: Icon } = STATE[state];
+  return (
+    <span
+      role="status"
+      title={text}
+      className={`grid size-6 place-items-center ${state === "failed" ? "text-ink" : "text-muted"}`}
+    >
+      <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+      <span className="sr-only">{text}</span>
+    </span>
+  );
 }
 
 export function NotesPanel({
@@ -233,8 +263,8 @@ export function NotesPanel({
   return (
     <section aria-label="Notes" className="flex size-full flex-col bg-page">
       <PanelHeader className="gap-1 pr-1 pl-3">
-        <span className="flex-1 truncate text-caption text-muted" aria-live="polite">
-          {ready ? STATE_TEXT[book.state] : ""}
+        <span className="flex flex-1 items-center">
+          {ready && <SaveState state={book.state} />}
         </span>
         {book.state === "failed" && (
           <IconButton icon={RotateCw} label="Try saving again" onClick={book.retry} />

@@ -44,7 +44,7 @@ test.describe("notes", () => {
     await expect(editor(page).getByRole("checkbox")).toBeVisible();
     await expect.poll(() => api.notebooks.p1?.text).toContain("- [ ] read the proof");
     expect(api.notebooks.p1?.text).toContain("# Ideas\n\nCost is $c_i$ here.\n\n- one");
-    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeAttached();
 
     const saved = api.notebooks.p1?.version;
     await page.reload();

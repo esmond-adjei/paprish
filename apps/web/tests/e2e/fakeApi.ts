@@ -70,6 +70,7 @@ const doc: DocModel = {
   pages: [1, 2].map((n) => ({ n, width: 612, height: 792 })),
   sections: [
     { id: "h1", title: "Introduction", n: "1", level: 1, page: 1, y: 80, sentence_ids: [] },
+    { id: "h1a", title: "Background", n: "1.1", level: 2, page: 1, y: 300, sentence_ids: [] },
     { id: "h2", title: "Results", n: "2", level: 1, page: 2, y: 80, sentence_ids: [] },
   ],
   sentences: [{ id: "s1", section_id: "h2", text: "", page: 2, bboxes: [lineBox(0, 2)] }],

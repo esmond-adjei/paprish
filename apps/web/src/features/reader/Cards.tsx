@@ -1,13 +1,28 @@
 "use client";
 
-import { MessageSquareText, NotebookPen, Plus, Sparkles, Trash2, Volume2, X } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Download,
+  type LucideIcon,
+  MessageSquareText,
+  MessagesSquare,
+  NotebookPen,
+  Plus,
+  Sparkles,
+  Trash2,
+  Volume2,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
+import { OnTop } from "@/components/OnTop";
 import { IconButton } from "@/components/ui/IconButton";
 import { ink } from "@/lib/palette";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
+import type { Box } from "./Cutter";
 import { COLOURS, type Colour } from "./highlights";
 import type { Selected } from "./pdfView";
 
@@ -31,6 +46,53 @@ const Swatches = ({ value, onPick }: { value?: Colour; onPick: (colour: Colour) 
   </>
 );
 
+/** One row of a floating menu: an icon and what it does. */
+function Action({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="flex h-8 w-full items-center gap-2.5 rounded-xs px-2.5 text-left text-ui text-ink hover:bg-hover"
+      onClick={onClick}
+    >
+      <Icon className="size-4 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
+      {label}
+    </button>
+  );
+}
+
+function CopyAction({ text, image }: { text?: string; image?: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  return (
+    <Action
+      icon={copied ? Check : Copy}
+      label={copied ? "Copied" : image ? "Copy image" : "Copy"}
+      onClick={() => {
+        const copying = image
+          ? fetch(image)
+              .then((r) => r.blob())
+              .then((blob) => navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]))
+          : navigator.clipboard.writeText(text ?? "");
+        void copying.then(() => setCopied(true));
+      }}
+    />
+  );
+}
+
+const MENU = 184;
+
 export function SelectionBar({
   selected,
   onHighlight,
@@ -47,48 +109,81 @@ export function SelectionBar({
   return (
     <Floating
       at={selected}
-      width={252 + 92 + (onExplain ? 84 : 0) + (onListen ? 84 : 0)}
+      width={MENU}
       role="toolbar"
       aria-label="Highlight the selection"
       // Keeps the text selected while a button is pressed.
       onMouseDown={(e) => e.preventDefault()}
     >
-      <div className="flex items-center p-1">
+      <div className="flex justify-between border-b border-line p-1">
         <Swatches onPick={(c) => onHighlight(c, false)} />
-        <button
-          type="button"
-          className="ml-1 flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-caption text-ink hover:bg-hover"
-          onClick={() => onHighlight("yellow", true)}
-        >
-          <MessageSquareText className="size-4" strokeWidth={1.75} /> Note
-        </button>
-        <button
-          type="button"
-          className="flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-caption text-ink hover:bg-hover"
-          onClick={onToNotes}
-        >
-          <NotebookPen className="size-4" strokeWidth={1.75} /> To notes
-        </button>
-        {onExplain && (
-          <button
-            type="button"
-            className="flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-caption text-ink hover:bg-hover"
-            onClick={onExplain}
-          >
-            <Sparkles className="size-4" strokeWidth={1.75} /> Explain
-          </button>
-        )}
-        {onListen && (
-          <button
-            type="button"
-            className="flex h-8 flex-1 items-center justify-center gap-1.5 border-l border-line text-caption text-ink hover:bg-hover"
-            onClick={onListen}
-          >
-            <Volume2 className="size-4" strokeWidth={1.75} /> Listen
-          </button>
-        )}
+      </div>
+      <div className="grid p-1">
+        <Action icon={MessageSquareText} label="Note" onClick={() => onHighlight("yellow", true)} />
+        <Action icon={NotebookPen} label="To notes" onClick={onToNotes} />
+        <CopyAction text={selected.quote} />
+        {onExplain && <Action icon={Sparkles} label="Explain" onClick={onExplain} />}
+        {onListen && <Action icon={Volume2} label="Listen" onClick={onListen} />}
       </div>
     </Floating>
+  );
+}
+
+/** What to do with a part of a page just cut out, with the part still outlined. */
+export function CutMenu({
+  box,
+  image,
+  onAsk,
+  onToNotes,
+  onDownload,
+  onClose,
+}: {
+  box: Box;
+  image: string;
+  onAsk?: () => void;
+  onToNotes: () => void;
+  onDownload: () => void;
+  onClose: () => void;
+}) {
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onDown = (e: PointerEvent) => {
+      if (!card.current?.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("wheel", onClose, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("wheel", onClose);
+    };
+  }, [onClose]);
+  return (
+    <>
+      <OnTop>
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-40 rounded-xs border-2 border-accent bg-accent/10"
+          style={{ left: box.x0, top: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 }}
+        />
+      </OnTop>
+      <Floating
+        at={{ x: (box.x0 + box.x1) / 2, y: box.y1 }}
+        above={box.y0}
+        width={MENU}
+        role="dialog"
+        aria-label="The part you cut out"
+      >
+        <div ref={card} className="grid p-1">
+          {onAsk && <Action icon={MessagesSquare} label="Ask in the chat" onClick={onAsk} />}
+          <Action icon={NotebookPen} label="To notes" onClick={onToNotes} />
+          <CopyAction image={image} />
+          <Action icon={Download} label="Download" onClick={onDownload} />
+        </div>
+      </Floating>
+    </>
   );
 }
 
@@ -98,6 +193,7 @@ export function NoteCard({
   onSave,
   onColour,
   onDelete,
+  onToNotes,
   onClose,
 }: {
   note: Annotation;
@@ -105,8 +201,10 @@ export function NoteCard({
   onSave: (comment: string) => void;
   onColour: (colour: Colour) => void;
   onDelete: () => void;
+  onToNotes: () => void;
   onClose: () => void;
 }) {
+  const [sent, setSent] = useState(false);
   const [text, setText] = useState(note.comment ?? "");
   const box = useRef<HTMLTextAreaElement>(null);
   const saved = useRef(note.comment ?? "");
@@ -139,6 +237,19 @@ export function NoteCard({
         />
         <IconButton icon={X} label="Close note" shortcut="Esc" onClick={onClose} />
       </div>
+      {note.quote && (
+        <div className="grid border-b border-line p-1">
+          <Action
+            icon={sent ? Check : NotebookPen}
+            label={sent ? "Added to the notes" : "To notes"}
+            onClick={() => {
+              onToNotes();
+              setSent(true);
+            }}
+          />
+          <CopyAction text={note.quote} />
+        </div>
+      )}
       <textarea
         ref={box}
         className="block h-24 w-full resize-none bg-transparent p-3 text-ui text-ink outline-none placeholder:text-muted"

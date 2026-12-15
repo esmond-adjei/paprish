@@ -6,11 +6,13 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  Download,
+  FileDown,
+  FileText,
   Highlighter,
   Minus,
   MoveHorizontal,
   Plus,
-  ScanSearch,
   Scissors,
   Search,
   SunMoon,
@@ -28,6 +30,7 @@ import {
 } from "react";
 import { useVoiceReady } from "whisper-live-client/react";
 import type { Point } from "@/components/Floating";
+import { Menu } from "@/components/Menu";
 import { PanelHeader } from "@/components/PanelHeader";
 import { SpeechControls } from "@/components/SpeechControls";
 import { IconButton } from "@/components/ui/IconButton";
@@ -38,17 +41,19 @@ import { Stop } from "@/components/ui/Stop";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { readStored, useStored, useStoredFlag } from "@/hooks/useStored";
 import { api, explain } from "@/lib/api";
+import { download, safeName } from "@/lib/download";
 import type { GraphIndex } from "@/lib/graph";
 import { ink } from "@/lib/palette";
 import { noteRead } from "@/lib/readTo";
 import { useAnnotations } from "@/stores/annotations";
 import { useAsk } from "@/stores/ask";
 import { quoteOf, useNoteInbox } from "@/stores/noteInbox";
+import { notify, useNotices } from "@/stores/notices";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
 import type { BBox, PaperRecord, Term } from "@/types/library";
-import { CitationCard, NoteCard, SelectionBar, TermCard, TopicCard } from "./Cards";
-import { Cutter } from "./Cutter";
+import { CitationCard, CutMenu, NoteCard, SelectionBar, TermCard, TopicCard } from "./Cards";
+import { type Box, Cutter } from "./Cutter";
 import { inside } from "./geometry";
 import { type Colour, groupsOf, MAIN, type Mark, mapMarks, OWN, ownMarks } from "./highlights";
 import { readable, startAt } from "./listen";
@@ -79,6 +84,8 @@ export interface ReaderProps {
   /** Leave out map topics that failed verification. */
   hideFailed: boolean;
   onExportNotes: () => Promise<void>;
+  /** Downloads the paper's PDF with the reader's highlights in it as annotations. */
+  onSavePdf: () => Promise<void>;
 }
 
 export function Reader({
@@ -91,6 +98,7 @@ export function Reader({
   picked,
   hideFailed,
   onExportNotes,
+  onSavePdf,
 }: ReaderProps) {
   const router = useRouter();
   const container = useRef<HTMLDivElement>(null);
@@ -109,8 +117,10 @@ export function Reader({
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [mainOnly, setMainOnly] = useStoredFlag("paprish.reader.main", false);
   const [showMarks, setShowMarks] = useStoredFlag("paprish.reader.marks", true);
-  const [cutting, setCutting] = useState<"ask" | "notes" | null>(null);
-  const stopCutting = useCallback(() => setCutting(null), []);
+  const [cutting, setCutting] = useState(false);
+  const stopCutting = useCallback(() => setCutting(false), []);
+  const [cut, setCut] = useState<{ image: string; page: number; box: Box } | null>(null);
+  const closeCut = useCallback(() => setCut(null), []);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [openNote, setOpenNote] = useState<{ id: string; at: Point } | null>(null);
   const [topic, setTopic] = useState<{ id: string; at: Point } | null>(null);
@@ -267,8 +277,8 @@ export function Reader({
   );
 
   useEffect(() => {
-    // Hidden highlights still let the one asked for, from the map or a list, show.
-    const shown = showMarks ? visible : [];
+    // The toggle hides only the map's highlights; the reader's own always show, as does the one asked for.
+    const shown = showMarks ? visible : visible.filter((m) => m.kind === "own");
     view?.setMarks(
       [...shown, ...marks.filter((m) => m.id === active && !shown.includes(m))],
       active,
@@ -430,6 +440,30 @@ export function Reader({
   };
 
   const exportNotes = () => onExportNotes().catch((e) => setProblem(explain(e)));
+  const savePdf = async () => {
+    const making = notify({ text: "Making the PDF…", ms: 60_000 });
+    try {
+      await onSavePdf();
+    } catch (e) {
+      setProblem(explain(e));
+    } finally {
+      useNotices.getState().dismiss(making, true);
+    }
+  };
+  const saveOriginal = async () => {
+    try {
+      const r = await fetch(api.pdfUrl(id));
+      if (!r.ok) throw new Error("The PDF could not be read.");
+      download(await r.blob(), `${safeName(paper.title, 80)}.pdf`);
+    } catch (e) {
+      setProblem(explain(e));
+    }
+  };
+  const withCut = (then: (c: { image: string; page: number }) => void) => () => {
+    if (!cut) return;
+    setCut(null);
+    then(cut);
+  };
 
   const addCited = async (arxivId: string) => {
     try {
@@ -457,25 +491,16 @@ export function Reader({
       {doc && (
         <IconButton
           tooltipSide="left"
-          icon={ScanSearch}
-          label="Ask about a figure or equation"
-          pressed={cutting === "ask"}
-          onClick={() => setCutting(cutting === "ask" ? null : "ask")}
-        />
-      )}
-      {doc && (
-        <IconButton
-          tooltipSide="left"
           icon={Scissors}
-          label="Cut out part of a page for the notes"
-          pressed={cutting === "notes"}
-          onClick={() => setCutting(cutting === "notes" ? null : "notes")}
+          label="Cut out part of a page"
+          pressed={cutting}
+          onClick={() => setCutting(!cutting)}
         />
       )}
       <IconButton
         tooltipSide="left"
         icon={Highlighter}
-        label="Show highlights"
+        label="Show the map's highlights"
         pressed={showMarks}
         onClick={() => {
           setShowMarks(!showMarks);
@@ -540,6 +565,18 @@ export function Reader({
           onClick={() => view?.fit("page-width")}
         />
         <span className="flex-1" />
+        <Menu label="Download the PDF" icon={Download}>
+          {(item) => (
+            <>
+              <button type="button" className={item} onClick={savePdf}>
+                <FileDown className="size-4 text-icon" /> PDF with my highlights
+              </button>
+              <button type="button" className={item} onClick={saveOriginal}>
+                <FileText className="size-4 text-icon" /> Original PDF
+              </button>
+            </>
+          )}
+        </Menu>
       </PanelHeader>
 
       {finding && (
@@ -637,6 +674,8 @@ export function Reader({
               onMainOnly={(on) => {
                 setMainOnly(on);
               }}
+              mapShown={showMarks}
+              onShowMap={() => setShowMarks(true)}
               groups={groups}
               hidden={hidden}
               onToggleGroup={(key) =>
@@ -699,19 +738,9 @@ export function Reader({
             <Cutter
               scroller={container}
               onCancel={stopCutting}
-              onCut={(image, page) => {
-                const purpose = cutting;
-                setCutting(null);
-                if (purpose === "notes") {
-                  useNoteInbox.getState().send(id, { picture: { image, page } });
-                  return;
-                }
-                useAsk.getState().request({
-                  kind: "picture",
-                  text: `page ${page}`,
-                  label: `the part of page ${page} you cut out`,
-                  image,
-                });
+              onCut={(image, page, box) => {
+                setCutting(false);
+                setCut({ image, page, box });
               }}
             />
           )}
@@ -763,7 +792,34 @@ export function Reader({
           onSave={(comment) => edit(note.id, { comment })}
           onColour={(color) => edit(note.id, { color })}
           onDelete={() => remove(note.id)}
+          onToNotes={() => useNoteInbox.getState().send(id, { quote: quoteOf(note) })}
           onClose={() => setOpenNote(null)}
+        />
+      )}
+      {cut && (
+        <CutMenu
+          box={cut.box}
+          image={cut.image}
+          onAsk={
+            doc
+              ? withCut(({ image, page }) =>
+                  useAsk.getState().request({
+                    kind: "picture",
+                    text: `page ${page}`,
+                    label: `the part of page ${page} you cut out`,
+                    image,
+                  }),
+                )
+              : undefined
+          }
+          onToNotes={withCut((picture) => useNoteInbox.getState().send(id, { picture }))}
+          onDownload={withCut(
+            ({ image, page }) =>
+              void fetch(image)
+                .then((r) => r.blob())
+                .then((blob) => download(blob, `${safeName(paper.title, 60)} - page ${page}.png`)),
+          )}
+          onClose={closeCut}
         />
       )}
       {node && topic && index && (

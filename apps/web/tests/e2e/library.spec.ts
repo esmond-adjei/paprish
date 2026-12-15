@@ -497,7 +497,9 @@ test("a question across the library cites papers, and a citation opens its paper
   await expect(panel.getByRole("article").getByTitle("local:small, from 1 paper")).toHaveText(
     "small",
   );
-  await expect(panel.getByRole("list", { name: "Papers cited" })).toHaveText("A small paper");
+  await expect(panel.getByRole("list", { name: "Papers cited" })).toContainText("A small paper");
+  const log = panel.locator("[aria-live]").first();
+  expect(await log.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   await expect(panel).not.toContainText("Let me look");
   await panel.getByText("Looked things up 1 time").click();
   const step = panel.getByRole("list", { name: "Look-ups" }).getByRole("button");

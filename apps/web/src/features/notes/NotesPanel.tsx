@@ -3,12 +3,12 @@
 import { Selection } from "@tiptap/pm/state";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import {
+  Check,
   CloudCheck,
   CloudOff,
   CloudUpload,
   Copy,
   Download,
-  FileDown,
   FileText,
   Mic,
   Printer,
@@ -25,10 +25,9 @@ import { Waveform } from "@/components/Waveform";
 import { api, explain } from "@/lib/api";
 import { useAnnotationStore, useAnnotations } from "@/stores/annotations";
 import { QUOTE_MIME, type QuoteAttrs, useNoteInbox } from "@/stores/noteInbox";
-import { notify, useNotices } from "@/stores/notices";
 import type { PaperRecord } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { exportPaperNotes, saveAnnotatedPdf } from "./export";
+import { exportPaperNotes } from "./export";
 import { noteExtensions } from "./extensions";
 import { flashBlock } from "./flash";
 import { printNotes } from "./printNotes";
@@ -223,11 +222,17 @@ export function NotesPanel({
     [annotations, highlightsIn, open, onOpenSource],
   );
 
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(t);
+  }, [copied]);
   const copy = async () => {
     if (!editor) return;
     try {
       await navigator.clipboard.writeText(editor.getMarkdown());
-      notify({ text: "Copied the notes as Markdown." });
+      setCopied(true);
     } catch (e) {
       setProblem(explain(e));
     }
@@ -241,14 +246,6 @@ export function NotesPanel({
     }
   };
   const saveMarkdown = run(() => exportPaperNotes(paper, annotations));
-  const savePdf = run(async () => {
-    const making = notify({ text: "Making the PDF…", ms: 60_000 });
-    try {
-      await saveAnnotatedPdf(paper, annotations);
-    } finally {
-      useNotices.getState().dismiss(making, true);
-    }
-  });
   const print = run(() => {
     if (editor)
       printNotes(
@@ -289,8 +286,8 @@ export function NotesPanel({
           />
         )}
         <IconButton
-          icon={Copy}
-          label="Copy the notes as Markdown"
+          icon={copied ? Check : Copy}
+          label={copied ? "Copied" : "Copy the notes as Markdown"}
           onClick={copy}
           disabled={!ready}
         />
@@ -299,15 +296,7 @@ export function NotesPanel({
             {(item) => (
               <>
                 <button type="button" className={item} onClick={saveMarkdown}>
-                  <FileText className={ICON} /> Highlights and notes (Markdown)
-                </button>
-                <button
-                  type="button"
-                  className={`${item} disabled:opacity-50`}
-                  disabled={!paper.has_pdf}
-                  onClick={savePdf}
-                >
-                  <FileDown className={ICON} /> Paper with my highlights (PDF)
+                  <FileText className={ICON} /> Notes as Markdown
                 </button>
                 <button type="button" className={item} onClick={print}>
                   <Printer className={ICON} /> Notes as PDF…

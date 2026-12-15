@@ -6,7 +6,7 @@ import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useS
 const LONGEST = 1600;
 const SMALLEST = 12;
 
-interface Box {
+export interface Box {
   x0: number;
   y0: number;
   x1: number;
@@ -63,7 +63,7 @@ export function Cutter({
   onCancel,
 }: {
   scroller: RefObject<HTMLDivElement | null>;
-  onCut: (image: string, page: number) => void;
+  onCut: (image: string, page: number, box: Box) => void;
   onCancel: () => void;
 }) {
   const [box, setBox] = useState<Box | null>(null);
@@ -95,9 +95,10 @@ export function Cutter({
         setBox(null);
         // The box is measured with this cover out of the way, so the page beneath can be found.
         e.currentTarget.style.pointerEvents = "none";
-        const cut = cutOut({ ...box, x1: e.clientX, y1: e.clientY });
+        const drawn = ordered({ ...box, x1: e.clientX, y1: e.clientY });
+        const cut = cutOut(drawn);
         e.currentTarget.style.pointerEvents = "";
-        if (cut) onCut(cut.image, cut.page);
+        if (cut) onCut(cut.image, cut.page, drawn);
       }}
     >
       {shown && (

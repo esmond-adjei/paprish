@@ -9,9 +9,9 @@ export const LENS_KEY = "paprish.lens";
 export type Wording = "map" | Lens["kind"];
 
 export const WORDINGS: { id: Wording; label: string; about: string }[] = [
-  { id: "map", label: "As the map words it", about: "Clear names, some of the field's terms" },
-  { id: "newcomer", label: "Plain words", about: "For a reader new to the field" },
-  { id: "expert", label: "Expert terms", about: "The paper's own names and numbers, terse" },
+  { id: "newcomer", label: "Layman", about: "For a reader new to the field" },
+  { id: "map", label: "Standard", about: "Clear names, some of the field's terms" },
+  { id: "expert", label: "Expert", about: "The paper's own names and numbers, terse" },
 ];
 
 type Held = Lens | "making";

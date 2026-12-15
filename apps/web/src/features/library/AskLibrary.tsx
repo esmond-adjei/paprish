@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
+import { paperMeta } from "@/lib/describe";
+import { useReadTo } from "@/lib/readTo";
 import { useFiling } from "@/stores/filing";
 import { notify } from "@/stores/notices";
 import type {
@@ -23,7 +25,10 @@ import type {
   LibraryChange,
   LibraryCitation,
   LibraryThread,
+  PaperRecord,
 } from "@/types/library";
+import { ReadBar } from "./PaperRow";
+import { MapReady } from "./parts";
 
 const RAW_MARKER = /\s*\[\d+:s\d{4}\]/g;
 const MARKER = /\s*\[([0-9a-z_-]+):(s\d{4})\]/g;
@@ -79,12 +84,14 @@ function plain(answer: LibraryAnswer): string {
 function Answered({
   answer,
   latest,
+  paperOf,
   onOpen,
   onRetry,
   onChange,
 }: {
   answer: LibraryAnswer;
   latest: boolean;
+  paperOf: (id: string) => PaperRecord | undefined;
   onOpen: (c: LibraryCitation) => void;
   onRetry?: () => void;
   onChange: (a: LibraryAnswer) => void;
@@ -113,17 +120,14 @@ function Answered({
       </div>
       {answer.proposal && <Proposal answer={answer} onChange={onChange} />}
       {papers.length > 0 && (
-        <ul className="mt-2 grid gap-0.5" aria-label="Papers cited">
+        <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Papers cited">
           {papers.map((c) => (
-            <li key={c.paper_id}>
-              <button
-                type="button"
-                className="text-left text-caption text-muted hover:text-ink hover:underline"
-                onClick={() => onOpen(c)}
-              >
-                {c.title}
-              </button>
-            </li>
+            <CitedPaper
+              key={c.paper_id}
+              cite={c}
+              paper={paperOf(c.paper_id)}
+              onOpen={() => onOpen(c)}
+            />
           ))}
         </ul>
       )}
@@ -147,6 +151,45 @@ function Answered({
         </span>
       </div>
     </article>
+  );
+}
+
+/** A cited paper as the library lists it: title, then who, when and where it is filed. */
+function CitedPaper({
+  cite,
+  paper,
+  onOpen,
+}: {
+  cite: LibraryCitation;
+  paper?: PaperRecord;
+  onOpen: () => void;
+}) {
+  const read = useReadTo(cite.paper_id, paper?.page_count);
+  const meta = paper
+    ? [paperMeta(paper), paper.collections?.length ? paper.collections.join(", ") : null]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const title = paper?.title ?? cite.title;
+  return (
+    <li className="min-w-0">
+      <button
+        type="button"
+        className="block w-full min-w-0 overflow-hidden rounded-md border border-line bg-surface px-3 py-2 text-left hover:border-line-strong hover:bg-hover"
+        onClick={onOpen}
+      >
+        <span className="line-clamp-2 text-ui font-medium text-ink" title={title}>
+          {title}
+        </span>
+        {meta && (
+          <span className="mt-0.5 flex min-w-0 items-center gap-2 text-caption text-muted">
+            <span className="min-w-0 flex-1 fade-end">{meta}</span>
+            {read && <ReadBar read={read} />}
+            {paper && <MapReady paper={paper} />}
+          </span>
+        )}
+      </button>
+    </li>
   );
 }
 
@@ -327,6 +370,8 @@ export function AskLibrary({
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const spoken = useRef(false);
+  const [papers, setPapers] = useState<Map<string, PaperRecord>>(new Map());
+  const filed = useFiling((s) => s.tick);
 
   const refreshThreads = useCallback(() => api.libraryThreads().then(setThreads, () => {}), []);
 
@@ -350,6 +395,14 @@ export function AskLibrary({
   }, []);
 
   useEffect(() => () => stop.current?.abort(), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refiled papers and new answers fetch the cards' details again
+  useEffect(() => {
+    if (!open) return;
+    api.papers().then(
+      (list) => setPapers(new Map(list.map((p) => [p.id, p]))),
+      () => {},
+    );
+  }, [open, filed, history?.length]);
   useEffect(() => {
     if (!open) return;
     input.current?.focus();
@@ -523,6 +576,7 @@ export function AskLibrary({
             key={a.id || a.question}
             answer={a}
             latest={i === history.length - 1 && !asked}
+            paperOf={(id) => papers.get(id)}
             onOpen={onOpen}
             onRetry={
               i === history.length - 1 && !busy && !a.proposal ? () => void again(a) : undefined

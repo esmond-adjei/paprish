@@ -82,6 +82,7 @@ export function SuggestMenu({ editor }: { editor: Editor | null }) {
   return (
     <Floating
       at={{ x: rect.left + WIDTH / 2, y: rect.bottom }}
+      above={rect.top}
       width={WIDTH}
       onMouseDown={(e) => e.preventDefault()}
     >

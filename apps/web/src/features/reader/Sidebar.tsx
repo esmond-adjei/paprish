@@ -16,6 +16,7 @@ import { MathText } from "@/components/MathText";
 import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { cleanSection } from "@/lib/describe";
 import { QUOTE_MIME, type QuoteAttrs } from "@/stores/noteInbox";
 import type { DocModel } from "@/types/docmodel";
@@ -38,6 +39,9 @@ export interface SidebarProps {
   marks: Mark[];
   mainOnly: boolean;
   onMainOnly: (on: boolean) => void;
+  /** Whether the map's highlights are drawn on the PDF; the reader's own always are. */
+  mapShown: boolean;
+  onShowMap: () => void;
   groups: Group[];
   hidden: Set<string>;
   onToggleGroup: (key: string) => void;
@@ -59,12 +63,16 @@ export interface SidebarProps {
 export function Sidebar(props: SidebarProps) {
   const { tab, pdf, doc, page, onGo } = props;
   const termTools = tab === "terms" && Boolean(props.terms?.length);
+  const canSave = tab === "highlights" && props.groups.some((g) => g.key === OWN);
   return (
     <div className="flex h-full flex-col" data-search-scope>
       <div className="flex h-control shrink-0 items-center gap-0.5 pr-1.5 pl-3">
-        <h2 className="flex-1 text-caption font-medium text-muted">
+        <h2 className="flex-1 font-sans text-caption font-medium text-muted">
           {TABS.find(([key]) => key === tab)?.[1]}
         </h2>
+        {canSave && (
+          <IconButton icon={Download} size="sm" label="Save my notes" onClick={props.onExport} />
+        )}
         {termTools && (
           <>
             <IconButton
@@ -107,56 +115,63 @@ function Highlights({
   hidden,
   mainOnly,
   onMainOnly,
+  mapShown,
+  onShowMap,
   onToggleGroup,
   active,
   onMark,
-  onExport,
   quoteFor,
 }: SidebarProps) {
-  const own = groups.find((g) => g.key === OWN);
+  const fromMap = groups.some((g) => g.key !== OWN);
   return (
     <>
-      <fieldset className="flex flex-wrap gap-1.5 border-b border-line p-3">
-        <legend className="sr-only">Show or hide highlights</legend>
-        {groups.map((g) => (
-          <button
-            key={g.key}
-            type="button"
-            aria-pressed={!hidden.has(g.key)}
-            className={`flex items-center gap-1.5 border px-2 py-0.5 text-caption ${hidden.has(g.key) ? "border-line text-muted" : "border-line-strong bg-surface text-ink"}`}
-            onClick={() => onToggleGroup(g.key)}
-          >
-            <span
-              className="size-2 rounded-full"
-              style={
-                hidden.has(g.key)
-                  ? { boxShadow: `inset 0 0 0 1px ${g.colour}` }
-                  : { background: g.colour }
-              }
-            />
-            {g.label}
-            <span className="font-mono text-muted">{g.count}</span>
-          </button>
-        ))}
-        <label className="flex w-full cursor-pointer items-center gap-2 pt-1 text-caption text-body">
-          <input
-            type="checkbox"
-            className="size-4 cursor-pointer"
-            checked={mainOnly}
-            onChange={(e) => onMainOnly(e.target.checked)}
+      <div className="grid gap-2.5 border-b border-line px-3 pt-1 pb-3">
+        <fieldset className="flex flex-wrap gap-1.5">
+          <legend className="sr-only">Show or hide highlights</legend>
+          {groups.map((g) => {
+            const on = !hidden.has(g.key);
+            return (
+              <button
+                key={g.key}
+                type="button"
+                aria-pressed={on}
+                className={`flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-caption transition-colors ${on ? "border-line-strong bg-surface text-ink" : "border-dashed border-line text-muted hover:text-ink"}`}
+                onClick={() => onToggleGroup(g.key)}
+              >
+                <span
+                  aria-hidden
+                  className="size-2 rounded-full"
+                  style={
+                    on ? { background: g.colour } : { boxShadow: `inset 0 0 0 1.5px ${g.colour}` }
+                  }
+                />
+                {g.label}
+                <span className="text-muted tabular-nums">{g.count}</span>
+              </button>
+            );
+          })}
+        </fieldset>
+        {fromMap && (
+          <SegmentedControl
+            label="Which of the map's points"
+            size="sm"
+            value={mainOnly ? "main" : "all"}
+            onChange={(v) => onMainOnly(v === "main")}
+            options={[
+              { value: "all", label: "All points" },
+              { value: "main", label: "Main points" },
+            ]}
           />
-          Main points only
-        </label>
-        {own && (
-          <button
-            type="button"
-            className="ml-auto flex items-center gap-1.5 px-1 text-caption text-accent hover:underline"
-            onClick={onExport}
-          >
-            <Download className="size-3.5" /> Save my notes
-          </button>
         )}
-      </fieldset>
+        {fromMap && !mapShown && (
+          <p className="text-caption text-muted">
+            The map's highlights are off in the PDF; yours still show.{" "}
+            <button type="button" className="text-accent hover:underline" onClick={onShowMap}>
+              Show them
+            </button>
+          </p>
+        )}
+      </div>
       {marks.length === 0 && (
         <p className="p-4 text-ui text-muted">
           {groups.length
@@ -361,31 +376,65 @@ function Outline({
   onGo: (page: number, y?: number) => void;
 }) {
   const sections = doc?.sections ?? [];
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
   if (!sections.length)
     return (
-      <p className="p-4 text-ui text-muted">
+      <p className="p-4 text-caption text-muted">
         {doc
           ? "No sections were found in this paper."
           : "The outline appears once the pages are read."}
       </p>
     );
   const at = sections.findLast((s) => s.page <= page)?.id;
+  const level = (i: number) => sections[i]?.level ?? 1;
+  const parents = sections.map((_, i) => {
+    const up: number[] = [];
+    let want = level(i);
+    for (let j = i - 1; j >= 0 && want > 1; j--)
+      if (level(j) < want) {
+        up.unshift(j);
+        want = level(j);
+      }
+    return up;
+  });
+  const hasKids = (i: number) => level(i + 1) > level(i) && i + 1 < sections.length;
+  const here = sections.findIndex((s) => s.id === at);
+  // Folded unless the reader opened it, or the page being read is inside it.
+  const open = (i: number) => {
+    const id = sections[i]?.id ?? "";
+    return toggled[id] ?? (i === here || (parents[here] ?? []).includes(i));
+  };
   return (
-    <ul className="py-2">
-      {sections.map((s) => (
-        <li key={s.id}>
-          <button
-            type="button"
-            aria-current={s.id === at ? "true" : undefined}
-            className="w-full py-1.5 pr-3 text-left text-ui text-body hover:bg-hover hover:text-ink aria-[current]:text-accent"
-            style={{ paddingLeft: 12 + 14 * ((s.level ?? 1) - 1) }}
-            onClick={() => onGo(s.page, s.y)}
-          >
-            {s.n && <span className="mr-2 font-mono text-caption text-muted">{s.n}</span>}
-            {cleanSection(s.title)}
-          </button>
-        </li>
-      ))}
+    <ul className="py-1.5">
+      {sections.map((s, i) => {
+        if (!parents[i]?.every(open)) return null;
+        const kids = hasKids(i);
+        const title = cleanSection(s.title);
+        return (
+          <li key={s.id} className="group/row flex items-center pr-1 hover:bg-hover">
+            <button
+              type="button"
+              aria-current={s.id === at ? "true" : undefined}
+              className="flex min-w-0 flex-1 items-baseline gap-1.5 py-1 text-left text-caption text-body group-hover/row:text-ink aria-[current]:font-medium aria-[current]:text-accent"
+              style={{ paddingLeft: 12 + 12 * (level(i) - 1) }}
+              onClick={() => onGo(s.page, s.y)}
+            >
+              {s.n && <span className="shrink-0 text-muted tabular-nums">{s.n}</span>}
+              <span className="min-w-0">{title}</span>
+            </button>
+            {kids && (
+              <IconButton
+                icon={ChevronRight}
+                size="sm"
+                label={`${open(i) ? "Fold" : "Unfold"} ${title}`}
+                aria-expanded={open(i)}
+                className={`shrink-0 [&>svg]:transition-transform ${open(i) ? "[&>svg]:rotate-90" : ""}`}
+                onClick={() => setToggled((t) => ({ ...t, [s.id]: !open(i) }))}
+              />
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

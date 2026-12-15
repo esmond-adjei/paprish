@@ -57,7 +57,7 @@ test.describe("reader", () => {
   test("highlights can be hidden, and stay hidden after a reload", async ({ page }) => {
     const toggle = page
       .getByRole("toolbar", { name: "PDF tools" })
-      .getByRole("button", { name: "Show highlights" });
+      .getByRole("button", { name: "Show the map's highlights" });
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await toggle.click();
     await expect(page.locator(".mark-map")).toHaveCount(0);
@@ -173,6 +173,38 @@ test.describe("reader", () => {
     expect(api.notes).toEqual([]);
   });
 
+  test("highlights copy from the menu, go to the notes later, and stay shown when the map's are off", async ({
+    page,
+  }) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await selectLine(page, "Plain words");
+    const bar = page.getByRole("toolbar", { name: "Highlight the selection" });
+    await bar.getByRole("button", { name: "Copy" }).click();
+    await expect(bar.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Plain words");
+    await bar.getByRole("button", { name: "Highlight in green" }).click();
+    await expect(page.locator(".mark-own")).toBeVisible();
+
+    await page
+      .getByRole("toolbar", { name: "PDF tools" })
+      .getByRole("button", { name: "Show the map's highlights" })
+      .click();
+    await expect(page.locator(".mark-map")).toHaveCount(0);
+    await expect(page.locator(".mark-own")).toBeVisible();
+    await page.getByRole("button", { name: "Highlights", exact: true }).click();
+    await page.getByRole("button", { name: "Show them" }).click();
+    await expect(page.locator(".mark-map").first()).toBeVisible();
+
+    await line(page, "Plain words").click();
+    const card = page.getByRole("dialog", { name: "Your note" });
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await card.getByRole("button", { name: "Copy" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Plain words");
+    await card.getByRole("button", { name: "To notes" }).click();
+    await expect(card.getByRole("button", { name: "Added to the notes" })).toBeVisible();
+    await expect(page.locator(".note-quote")).toContainText("Plain words for the reader");
+  });
+
   test("a citation shows the work it points to, ready to add", async ({ page }) => {
     const r = await line(page, "studied before").boundingBox();
     const scale = (r?.height ?? 12) / 12;
@@ -265,9 +297,17 @@ test.describe("reader", () => {
 
     await page.getByRole("button", { name: "Highlights", exact: true }).click();
     await page.getByRole("button", { name: /^Question/ }).click();
-    await expect(page.locator('[data-mark="q1"]')).toHaveCount(0);
+    // The topic clicked above may still be selected, and the selected one always shows.
+    await expect(page.locator('[data-mark="q1"]:not(.mark-active)')).toHaveCount(0);
     await page.getByRole("button", { name: "Outline", exact: true }).click();
-    await page.getByRole("button", { name: /Introduction/ }).click();
+    const background = page.getByRole("button", { name: /^1\.1\s*Background/ });
+    // Reading page 2, so the first section is folded.
+    await expect(background).toHaveCount(0);
+    await page.getByRole("button", { name: "Unfold Introduction" }).click();
+    await expect(background).toBeVisible();
+    await page.getByRole("button", { name: "Fold Introduction" }).click();
+    await expect(background).toHaveCount(0);
+    await page.getByRole("button", { name: /^1\s*Introduction/ }).click();
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
   });
 
@@ -389,14 +429,15 @@ test.describe("reader", () => {
       await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
     };
     await expect.poll(label).toBe("Method: the Transformer");
-    await choose("Plain words");
+    await choose("Layman");
     await expect.poll(label).toBe("How it works, in plain words");
+    await expect(page.getByRole("button", { name: "Wording: Layman" })).toBeVisible();
     await page.reload();
     await expect.poll(label).toBe("How it works, in plain words");
     expect(api.lensMade).toBe(1);
-    await choose("Expert terms");
+    await choose("Expert");
     await expect.poll(label).toBe("Transformer: stacked self-attention");
-    await choose("As the map words it");
+    await choose("Standard");
     await expect.poll(label).toBe("Method: the Transformer");
     expect(api.lensMade).toBe(2);
   });
@@ -1102,7 +1143,7 @@ test.describe("asking about the paper", () => {
   });
 
   test("a box dragged around part of a page asks about it as a picture", async ({ page }) => {
-    await page.getByRole("button", { name: "Ask about a figure or equation" }).click();
+    await page.getByRole("button", { name: "Cut out part of a page" }).click();
     const r = await line(page, "Plain words").boundingBox();
     if (!r) throw new Error("no such line");
     await page.mouse.move(r.x - 4, r.y - 4);
@@ -1110,6 +1151,15 @@ test.describe("asking about the paper", () => {
     await page.mouse.move(r.x + 120, r.y + r.height + 30, { steps: 4 });
     await page.mouse.up();
     await expect(page.getByTestId("cutter")).toHaveCount(0);
+    const menu = page.getByRole("dialog", { name: "The part you cut out" });
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await page.getByRole("button", { name: "Cut out part of a page" }).click();
+    await page.mouse.move(r.x - 4, r.y - 4);
+    await page.mouse.down();
+    await page.mouse.move(r.x + 120, r.y + r.height + 30, { steps: 4 });
+    await page.mouse.up();
+    await menu.getByRole("button", { name: "Ask in the chat" }).click();
     await expect(chat(page).getByText("the part of page 1 you cut out")).toBeVisible();
     const box = chat(page).getByRole("textbox", { name: "Your question" });
     await expect(box).toBeFocused();
@@ -1134,7 +1184,7 @@ test.describe("asking about the paper", () => {
   });
 
   test("Escape puts the cutting tool away", async ({ page }) => {
-    await page.getByRole("button", { name: "Ask about a figure or equation" }).click();
+    await page.getByRole("button", { name: "Cut out part of a page" }).click();
     await expect(page.getByTestId("cutter")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("cutter")).toHaveCount(0);

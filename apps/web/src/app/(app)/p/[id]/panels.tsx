@@ -11,7 +11,7 @@ import { MapPane } from "@/features/map/MapPane";
 import { Inspector } from "@/features/map/panels/Inspector";
 import { Outline } from "@/features/map/panels/Outline";
 import { useMap } from "@/features/map/store";
-import { exportPaperNotes } from "@/features/notes/export";
+import { exportPaperNotes, saveAnnotatedPdf } from "@/features/notes/export";
 import { NotesPanel } from "@/features/notes/NotesPanel";
 import type { GoTo } from "@/features/reader/Reader";
 import { Study } from "@/features/study/Study";
@@ -107,6 +107,9 @@ export function PdfPanel(_: IDockviewPanelProps) {
         hideFailed={hideFailed}
         onExportNotes={() =>
           exportPaperNotes(p.paper, useAnnotationStore.getState().byPaper[p.paper.id] ?? [])
+        }
+        onSavePdf={() =>
+          saveAnnotatedPdf(p.paper, useAnnotationStore.getState().byPaper[p.paper.id] ?? [])
         }
       />
     </HeaderSlot>

@@ -122,9 +122,13 @@ test.describe("notes", () => {
     await expect(editor(page)).toBeFocused();
     await page.keyboard.type("Worth a second read.");
     await expect.poll(() => api.notebooks.p1?.text).toContain("Worth a second read.");
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByRole("button", { name: "Copy the notes as Markdown" }).click();
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy the notes as Markdown" })).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download the notes" }).click();
-    await page.getByRole("button", { name: "Highlights and notes (Markdown)" }).click();
+    await page.getByRole("button", { name: "Notes as Markdown", exact: true }).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe("A small paper.md");
     const text = await readFile((await file.path()) ?? "", "utf8");
@@ -144,8 +148,8 @@ test.describe("notes", () => {
     await expect(editor(page)).toBeVisible();
 
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download the notes" }).click();
-    await page.getByRole("button", { name: "Paper with my highlights (PDF)" }).click();
+    await page.getByRole("button", { name: "Download the PDF" }).click();
+    await page.getByRole("button", { name: "PDF with my highlights" }).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe("A small paper - highlighted.pdf");
     const pdf = await PDFDocument.load(await readFile((await file.path()) ?? ""));
@@ -376,13 +380,28 @@ test("a part of a page cut out, or a picture pasted, goes into the notes", async
   const notes = page.getByRole("textbox", { name: "Notes on the paper" });
   await expect(notes).toBeEditable();
 
-  await page.getByRole("button", { name: "Cut out part of a page for the notes" }).click();
+  await page.getByRole("button", { name: "Cut out part of a page" }).click();
   const r = await page.locator(".textLayer span", { hasText: "Plain words" }).first().boundingBox();
   if (!r) throw new Error("no such line");
   await page.mouse.move(r.x - 4, r.y - 4);
   await page.mouse.down();
   await page.mouse.move(r.x + 120, r.y + r.height + 30, { steps: 4 });
   await page.mouse.up();
+  const menu = page.getByRole("dialog", { name: "The part you cut out" });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await menu.getByRole("button", { name: "Copy image" }).click();
+  await expect(menu.getByRole("button", { name: "Copied" })).toBeVisible();
+  const saved = page.waitForEvent("download");
+  await menu.getByRole("button", { name: "Download" }).click();
+  expect((await saved).suggestedFilename()).toBe("A small paper - page 1.png");
+  await expect(menu).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Cut out part of a page" }).click();
+  await page.mouse.move(r.x - 4, r.y - 4);
+  await page.mouse.down();
+  await page.mouse.move(r.x + 120, r.y + r.height + 30, { steps: 4 });
+  await page.mouse.up();
+  await menu.getByRole("button", { name: "To notes" }).click();
   const cut = notes.locator("img").first();
   await expect(cut).toHaveAttribute(
     "src",

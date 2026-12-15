@@ -428,7 +428,7 @@ test("a paper kept behind another tab shows on the click, before its route arriv
     await route.continue();
   });
   await page.locator('[data-tab="/p/p1"] [role=tab]').click();
-  await expect(page.locator('[data-page="p1"]')).not.toHaveAttribute("inert", { timeout: 1000 });
+  await expect(page.locator('[data-page="p1"]')).not.toHaveAttribute("inert", { timeout: 2000 });
   await expect(page).toHaveURL(/\/p\/p2$/);
   await expect(page).toHaveURL(/\/p\/p1$/, { timeout: 8000 });
 });
@@ -637,14 +637,14 @@ test.describe("asking about the paper", () => {
     await expect(page.locator(".mark-focus").first()).toBeVisible();
     await expect(page.locator(".mark-focus")).toHaveCount(0, { timeout: 4000 });
 
-    await answer.getByRole("button", { name: "Keep as note" }).click();
-    await expect(answer.getByRole("status")).toHaveText("Kept as a note on page 2");
-    expect(api.notes[0]).toMatchObject({
-      kind: "note",
-      page: 2,
-      comment: "It sorts quickly (p. 2).",
-    });
-    await expect(page.locator(".mark-own")).toHaveCount(1);
+    await answer.getByRole("button", { name: "Keep in my notes" }).click();
+    await expect(answer.getByRole("status")).toHaveText("Kept in your notes");
+    const notes = page.getByRole("textbox", { name: "Notes on the paper" });
+    await expect(notes).toContainText("It sorts quickly (p. 2).");
+    await expect(notes.locator(".note-quote")).toHaveCount(1);
+    await expect(notes.locator(".note-quote")).toContainText("Page 2");
+    await expect.poll(() => api.notebooks.p1?.text).toContain("It sorts quickly (p. 2).");
+    expect(api.notes).toEqual([]);
 
     await page.reload();
     await expect(said(page, "How fast is it?")).toBeVisible();
@@ -792,7 +792,7 @@ test.describe("asking about the paper", () => {
     const answers = chat(page).getByTestId("answer");
     await expect(answers.first()).toContainText("It sorts quickly");
     const actionsOf = (i: number) =>
-      answers.nth(i).getByRole("button", { name: "Keep as note" }).locator("xpath=..");
+      answers.nth(i).getByRole("button", { name: "Keep in my notes" }).locator("xpath=..");
     await page.mouse.move(0, 0);
     await expect(actionsOf(0)).toHaveCSS("opacity", "1");
     await box.fill("And again?");

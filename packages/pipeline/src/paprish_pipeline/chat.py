@@ -65,14 +65,30 @@ def dictated(question: str) -> str:
     return f"{prompt('dictated').strip()}\n\n{question}"
 
 
+NOTES_LIMIT = 12_000
+
+
+def with_notes(document: str, notes: str) -> str:
+    """The paper, then the reader's own notes on it, marked as theirs so they are never cited as the paper."""
+    if not notes.strip():
+        return document
+    head = "THE READER'S OWN NOTES ON THIS PAPER (theirs, not the paper's; they have no sentence ids):"
+    return f'{document}\n\n{head}\n"""\n{notes.strip()[:NOTES_LIMIT]}\n"""\n'
+
+
 def ask(
-    doc: DocModel, history: list[ChatTurn], question: str, selector: ModelSelector, image: str | None = None
+    doc: DocModel,
+    history: list[ChatTurn],
+    question: str,
+    selector: ModelSelector,
+    image: str | None = None,
+    notes: str = "",
 ) -> tuple[str, AsyncIterator[str | Thought]]:
     """The model that will answer, and its answer as it is written."""
     provider, spec = selector.for_stage(Stage.CHAT)
     system = prompt("chat")
     turns = [*history[-HISTORY:], ChatTurn("user", question, (image,) if image else ())]
-    request = ChatRequest(turns=turns, document=render_document(doc), system=system)
+    request = ChatRequest(turns=turns, document=with_notes(render_document(doc), notes), system=system)
     return str(spec.ref), provider.chat(request, spec)
 
 

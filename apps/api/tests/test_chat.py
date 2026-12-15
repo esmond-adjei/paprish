@@ -340,3 +340,19 @@ def test_a_dictated_question_warns_the_model_of_misheard_terms_but_is_saved_as_s
     _events(client.post("/library/ask", json={"question": "Which one sorts?", "spoken": True}).text)
     assert "dictated" in answers["chat_requests"][-1].turns[-1].content
     assert client.get("/library/answers").json()[-1]["question"] == "Which one sorts?"
+
+
+def test_the_chat_reads_the_readers_notes_after_the_paper(client: TestClient) -> None:
+    pid = add(client, build=False)
+    answers = _answers(client)
+    answers["chat"] = "Your notes say to check the proof."
+    doc = {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "x"}]}]}
+    client.put(f"/papers/{pid}/notebook", json={"version": 0, "doc": doc, "text": "- [ ] Check the proof"})
+    box = {"page": 1, "x0": 1, "y0": 2, "x1": 3, "y1": 4}
+    body = {"page": 1, "bboxes": [box], "quote": "Sorting is quick.", "comment": "Is it, though?"}
+    client.post(f"/papers/{pid}/annotations", json=body)
+    _events(client.post(f"/papers/{pid}/chat", json={"question": "What did I want to check?"}).text)
+    document = answers["chat_requests"][-1].document
+    paper_end = document.index("THE READER'S OWN NOTES")
+    assert "Check the proof" in document[paper_end:]
+    assert 'On "Sorting is quick." (page 1): Is it, though?' in document[paper_end:]

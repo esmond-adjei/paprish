@@ -89,7 +89,8 @@ class ChatTurns:
         if known:
             model, pieces = MAP_MODEL, _once(known)
         else:
-            model, pieces = chat.ask(doc, history, prompt, self.selector(), body.image)
+            notes = await self._notes(paper_id)
+            model, pieces = chat.ask(doc, history, prompt, self.selector(), body.image, notes)
             sources = chat.likely(doc, body.question)
         answer = await store.add(paper_id, chat_id, "assistant", "", status="writing", model=model)
         turn = Turn(question, answer)
@@ -98,6 +99,17 @@ class ChatTurns:
         self.running[chat_id] = turn
         turn.task = asyncio.create_task(self._run(turn, doc, model, pieces))
         return turn
+
+    async def _notes(self, paper_id: str) -> str:
+        """The paper's notebook, then each highlight the reader commented on."""
+        notebook = await self.stores.notes.for_paper(paper_id)
+        parts = [notebook.text] if notebook and notebook.text.strip() else []
+        parts += [
+            f'On "{a.quote}" (page {a.page}): {a.comment}'
+            for a in await self.stores.annotations.for_paper(paper_id)
+            if a.kind == "highlight" and a.comment
+        ]
+        return "\n\n".join(parts)
 
     def running_in(self, chat_id: str) -> Turn | None:
         return self.running.get(chat_id)

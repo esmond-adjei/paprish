@@ -22,11 +22,12 @@ import { Stop } from "@/components/ui/Stop";
 import { api, explain } from "@/lib/api";
 import { cleanSection } from "@/lib/describe";
 import { useAsk } from "@/stores/ask";
+import { useNoteInbox } from "@/stores/noteInbox";
 import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatMessage } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { BEYOND, noteText, prepare, sourcesOf } from "./answer";
+import { BEYOND, keptMarkdown, noteText, prepare, sourcesOf } from "./answer";
 
 const MAP_MODEL = "paprish:map";
 
@@ -158,7 +159,6 @@ export function Answer({
   }, [id]);
   const sources = sourcesOf(text, saved, doc);
   const md = prepare(text, sources);
-  const first = [...sources.values()][0];
 
   const open = (c: ChatCitation) =>
     onOpenSource?.([
@@ -182,26 +182,24 @@ export function Answer({
     );
   };
 
-  const keep = async () => {
-    if (!first) return;
-    try {
-      const note = await api.annotate(paperId, {
-        kind: "note",
-        page: first.page,
-        bboxes: first.bboxes ?? [],
-        quote: first.quote,
-        color: "blue",
-        comment: noteText(text, sources),
-      });
-      useAsk.getState().keep([note]);
-      setKept(`Kept as a note on page ${first.page}`);
-    } catch (e) {
-      setKept(explain(e));
-    }
-  };
-
   const [marked, setMarked] = useState(false);
   const cited = [...new Map([...sources.values()].map((c) => [c.sentence_id, c])).values()];
+  const keep = () => {
+    useNoteInbox.getState().send(
+      paperId,
+      { markdown: keptMarkdown(text, sources) },
+      ...cited.map((c) => ({
+        quote: {
+          annotationId: null,
+          quote: c.quote,
+          page: c.page,
+          color: "blue" as const,
+          boxes: c.bboxes ?? [],
+        },
+      })),
+    );
+    setKept("Kept in your notes");
+  };
   const highlight = async () => {
     try {
       const have = await api.annotations(paperId);
@@ -271,8 +269,8 @@ export function Answer({
             {onRetry && (
               <IconButton icon={RotateCcw} size="sm" label="Answer again" onClick={onRetry} />
             )}
-            {first && !kept && (
-              <IconButton icon={NotebookPen} size="sm" label="Keep as note" onClick={keep} />
+            {!kept && (
+              <IconButton icon={NotebookPen} size="sm" label="Keep in my notes" onClick={keep} />
             )}
             {onToggleMap && (
               <IconButton

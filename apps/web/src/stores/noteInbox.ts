@@ -23,21 +23,26 @@ export const quoteOf = (a: Annotation): QuoteAttrs => ({
   boxes: a.bboxes ?? [],
 });
 
-/** Quotes sent to a paper's notebook, and a block to show in it, held until its panel is open to take them. */
+export type Incoming = { quote: QuoteAttrs } | { markdown: string };
+
+/** What is sent to a paper's notebook, and a block to show in it, held until its panel is open to take them. */
 export const useNoteInbox = create<{
-  waiting: { paperId: string; quote: QuoteAttrs }[];
+  waiting: { paperId: string; item: Incoming }[];
   block: { paperId: string; index: number } | null;
   tick: number;
-  send: (paperId: string, quote: QuoteAttrs) => void;
-  take: (paperId: string) => QuoteAttrs[];
+  send: (paperId: string, ...items: Incoming[]) => void;
+  take: (paperId: string) => Incoming[];
   show: (paperId: string, index: number) => void;
   takeBlock: (paperId: string) => number | null;
 }>((set, get) => ({
   waiting: [],
   block: null,
   tick: 0,
-  send: (paperId, quote) =>
-    set((s) => ({ waiting: [...s.waiting, { paperId, quote }], tick: s.tick + 1 })),
+  send: (paperId, ...items) =>
+    set((s) => ({
+      waiting: [...s.waiting, ...items.map((item) => ({ paperId, item }))],
+      tick: s.tick + 1,
+    })),
   show: (paperId, index) => set((s) => ({ block: { paperId, index }, tick: s.tick + 1 })),
   takeBlock: (paperId) => {
     const b = get().block;
@@ -48,6 +53,6 @@ export const useNoteInbox = create<{
   take: (paperId) => {
     const mine = get().waiting.filter((w) => w.paperId === paperId);
     if (mine.length) set((s) => ({ waiting: s.waiting.filter((w) => w.paperId !== paperId) }));
-    return mine.map((w) => w.quote);
+    return mine.map((w) => w.item);
   },
 }));

@@ -74,10 +74,13 @@ export function prepare(text: string, sources: Map<string, ChatCitation>): Prepa
   };
 }
 
-/** The answer as a note's text: citation markers become page numbers. */
-export function noteText(text: string, sources: Map<string, ChatCitation>): string {
+/** The answer as plain text: citation markers become page numbers. */
+export const noteText = (text: string, sources: Map<string, ChatCitation>) =>
+  keptMarkdown(text.replace(/\*\*(.+?)\*\*/g, "$1"), sources);
+
+/** The answer as Markdown for the notebook, with page numbers for its citation markers. */
+export function keptMarkdown(text: string, sources: Map<string, ChatCitation>): string {
   return text
-    .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(CITE, (_, id: string) => {
       const s = sources.get(id);
       return s ? `(p. ${s.page})` : "";

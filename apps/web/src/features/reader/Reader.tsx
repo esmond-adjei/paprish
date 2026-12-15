@@ -359,7 +359,7 @@ export function Reader({
 
   const toNotes = async () => {
     const made = await highlight("yellow", false);
-    if (made) useNoteInbox.getState().send(id, quoteOf(made));
+    if (made) useNoteInbox.getState().send(id, { quote: quoteOf(made) });
   };
 
   const remove = (ann: string) => {

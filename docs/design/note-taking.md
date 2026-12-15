@@ -147,6 +147,15 @@ Where the build differs from the plan above, and why:
   - In the Notes view, typing filters at once. A quarter-second later the ranked hits replace that list, grouped by paper in the order of each paper's best hit. A notebook hit opens the paper's notes at its block, selected and flashed.
   - Passage vectors are made when first needed and kept in memory by model and text, not in files: notes change too often. A search waits up to 10 s for them, then answers by words alone, and the vectors are ready for the next search.
 
+## As built (stage 3, 15 December)
+
+- **Whole-library export,** from "Download every note" in the Notes view:
+  - **Markdown:** a zip with a folder "Paprish notes <date>" holding one file per paper that has notes or highlights. Each file is the same Markdown as a single paper's export. Papers with the same title get "(2)" and so on. The zip is made in the browser with fflate (MIT, loaded only when asked for), so the format stays in one place: `lib/notesMarkdown.ts`.
+  - **JSON:** every such paper with its id, title, authors, year, DOI, arXiv id and link, its notebook (Markdown and the editor's document), and its highlights with page, quote, comment, colour and boxes.
+- **Copy as Markdown** is the copy button in a paper's notes panel, from stage 1.
+- **Chat answers into the notebook:** "Keep in my notes" on an answer adds it to the end of the notebook as Markdown, with page numbers for its citations, followed by each cited sentence as a blue quote. It no longer makes a note on the PDF; "Highlight the cited sentences" still marks the PDF.
+- **The chat reads your notes:** the paper chat's document gets, after the paper, a section marked as the reader's own notes: the notebook's Markdown, then each commented highlight as `On "quote" (page N): comment`, up to 12,000 characters. The chat prompt says to call them "your notes" and never cite them as the paper.
+
 ## Building it
 
 ### Stage 1, by 18 December: a notebook per paper

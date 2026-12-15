@@ -312,3 +312,59 @@ test("a notes search ranks the hits and opens the notebook at the block it found
     "Radix beats comparison sorts here",
   );
 });
+
+test("every note in the library downloads as a Markdown zip and as JSON", async ({ page }) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  api.notes = [
+    {
+      id: "h1",
+      paper_id: "p1",
+      page: 2,
+      bboxes: [{ page: 2, x0: 1, y0: 2, x1: 3, y1: 4 }],
+      quote: "A result worth keeping",
+      color: "green",
+      comment: "",
+      created_at: "",
+      updated_at: "",
+    },
+  ];
+  api.notebooks.p1 = {
+    id: "nb",
+    paper_id: "p1",
+    title: "",
+    doc: { type: "doc", content: [] },
+    text: "# Ideas",
+    version: 1,
+    created_at: "",
+    updated_at: "",
+  };
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Folders" })
+    .getByRole("button", { name: "Notes" })
+    .click();
+  const view = page.getByRole("main", { name: "Notes" });
+
+  await view.getByRole("button", { name: "Download every note" }).click();
+  const [zipped] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /Markdown, zip/ }).click(),
+  ]);
+  expect(zipped.suggestedFilename()).toMatch(/^Paprish notes \d{4}-\d\d-\d\d\.zip$/);
+  const { strFromU8, unzipSync } = await import("fflate");
+  const files = unzipSync(new Uint8Array(await readFile(await zipped.path())));
+  const [name, bytes] = Object.entries(files)[0] ?? [];
+  expect(name).toMatch(/^Paprish notes [\d-]+\/A small paper\.md$/);
+  const md = strFromU8(bytes ?? new Uint8Array());
+  expect(md).toContain("> A result worth keeping (page 2)");
+  expect(md).toContain("## Notes\n\n# Ideas");
+
+  await view.getByRole("button", { name: "Download every note" }).click();
+  const [json] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Everything (JSON)" }).click(),
+  ]);
+  const everything = JSON.parse(await readFile(await json.path(), "utf8"));
+  expect(everything.papers[0].notebook.markdown).toBe("# Ideas");
+  expect(everything.papers[0].highlights[0].color).toBe("green");
+});

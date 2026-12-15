@@ -50,6 +50,9 @@ importers:
       dockview-react:
         specifier: 8.11.1
         version: 8.11.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       katex:
         specifier: ^0.19.1
         version: 0.19.1

@@ -97,12 +97,15 @@ export function NotesPanel({
     if (!ready || !editor) return;
     const index = useNoteInbox.getState().takeBlock(paper.id);
     if (index !== null) showBlock(editor, index);
-    const quotes = useNoteInbox.getState().take(paper.id);
-    if (!quotes.length) return;
+    const items = useNoteInbox.getState().take(paper.id);
+    if (!items.length) return;
+    const nodes = items.flatMap((i) =>
+      "quote" in i ? [quoteNode(i.quote)] : (editor.markdown?.parse(i.markdown).content ?? []),
+    );
     const end = editor.state.doc.content.size;
     editor
       .chain()
-      .insertContentAt(end, [...quotes.map(quoteNode), { type: "paragraph" }])
+      .insertContentAt(end, [...nodes, { type: "paragraph" }])
       .scrollIntoView()
       .run();
     // After the dock has brought the panel forward, which moves focus itself.

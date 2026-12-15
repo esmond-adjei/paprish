@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Annotation } from "@/types/library";
-import { paperMarkdown } from "./export";
+import { paperMarkdown } from "./notesMarkdown";
 
 const note = (over: Partial<Annotation>): Annotation => ({
   id: "n1",

@@ -1,5 +1,5 @@
+import { inPageOrder } from "@/lib/notesMarkdown";
 import type { Annotation } from "@/types/library";
-import { inPageOrder } from "./export";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className = "") {
   const el = document.createElement(tag);

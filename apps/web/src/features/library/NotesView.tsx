@@ -1,14 +1,16 @@
 "use client";
 
-import { NotebookPen } from "lucide-react";
+import { Braces, Download, FileArchive, NotebookPen } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "@/components/Markdown";
+import { Menu } from "@/components/Menu";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchField } from "@/components/ui/Field";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { ink } from "@/lib/palette";
 import type { Annotation, BBox, Note, NoteHit, PaperRecord } from "@/types/library";
+import { gather, saveLibraryJson, saveLibraryMarkdown } from "./exportLibrary";
 
 type Colour = NonNullable<Annotation["color"]>;
 const COLOURS: Colour[] = ["yellow", "red", "green", "blue", "purple"];
@@ -194,7 +196,7 @@ export function NotesView({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-1">
           <select
             aria-label="Paper"
             className="h-control-sm max-w-64 rounded-sm border border-line bg-surface px-2 text-caption text-ink"
@@ -208,6 +210,32 @@ export function NotesView({
               </option>
             ))}
           </select>
+          {notes && marks && entries && entries.length > 0 && (
+            <Menu label="Download every note" icon={Download}>
+              {(item) => (
+                <>
+                  <button
+                    type="button"
+                    className={item}
+                    onClick={() =>
+                      saveLibraryMarkdown(gather(papers, notes, marks)).catch((e) =>
+                        setProblem(explain(e)),
+                      )
+                    }
+                  >
+                    <FileArchive className="size-4 text-icon" /> Every paper's notes (Markdown, zip)
+                  </button>
+                  <button
+                    type="button"
+                    className={item}
+                    onClick={() => saveLibraryJson(gather(papers, notes, marks))}
+                  >
+                    <Braces className="size-4 text-icon" /> Everything (JSON)
+                  </button>
+                </>
+              )}
+            </Menu>
+          )}
         </div>
       </div>
 

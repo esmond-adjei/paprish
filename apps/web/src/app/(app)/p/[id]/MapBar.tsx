@@ -25,12 +25,12 @@ export function MapBar({
   return (
     <div className="flex items-center gap-4 border-b border-line px-4 py-2 text-caption text-muted">
       {isBusy(paper) && (
-        <div className="w-80">
+        <div className="w-80 shrink-0">
           <Progress paper={paper} />
         </div>
       )}
       {isBusy(paper) && draft && (
-        <span data-testid="draft-note">
+        <span data-testid="draft-note" className="min-w-0">
           The map is ready to read. Checks against the paper and the works it cites fill in as they
           finish.
         </span>

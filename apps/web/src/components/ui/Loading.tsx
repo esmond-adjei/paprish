@@ -84,9 +84,11 @@ export interface ProgressProps {
 export function Progress({ label, value, stage }: ProgressProps) {
   const pct = value === undefined ? undefined : Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-caption">
-        <span className="fade-end text-body">{stage ?? label}</span>
+        <span className="fade-end min-w-0 flex-1 overflow-hidden whitespace-nowrap text-body">
+          {stage ?? label}
+        </span>
         {pct !== undefined && <span className="font-mono text-muted tabular-nums">{pct}%</span>}
       </div>
       <div

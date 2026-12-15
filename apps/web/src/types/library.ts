@@ -972,9 +972,14 @@ export interface LibraryAsk {
  * via the `definition` "LibraryEvent".
  */
 export interface LibraryEvent {
-  kind: "thinking" | "text" | "answer" | "error";
+  kind: "thinking" | "text" | "step" | "answer" | "error";
   text?: string;
   answer?: LibraryAnswer | null;
+  /**
+   * With kind step: a look-up starting (no result yet) or finished, by index
+   */
+  step?: AssistantStep | null;
+  index?: number;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -997,6 +1002,10 @@ export interface LibraryAnswer {
    */
   papers: number;
   model: string;
+  /**
+   * The look-ups made before answering
+   */
+  steps?: AssistantStep[];
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -1012,4 +1021,21 @@ export interface LibraryCitation {
   quote: string;
   page: number;
   bboxes?: BBox[];
+}
+/**
+ * One look-up the library assistant made, in plain words.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AssistantStep".
+ */
+export interface AssistantStep {
+  /**
+   * What it did, e.g. 'Searched the papers for "edge offloading"'
+   */
+  label: string;
+  /**
+   * What came back, e.g. '12 sentences from 5 papers'; empty while running
+   */
+  result?: string;
+  error?: boolean;
 }

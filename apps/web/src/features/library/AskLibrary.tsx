@@ -1,6 +1,6 @@
 "use client";
 
-import { BrushCleaning, Trash2, X } from "lucide-react";
+import { BrushCleaning, Search, Trash2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
 import { Composer } from "@/components/Composer";
@@ -12,7 +12,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { notify } from "@/stores/notices";
-import type { LibraryAnswer, LibraryCitation } from "@/types/library";
+import type { AssistantStep, LibraryAnswer, LibraryCitation } from "@/types/library";
 
 const RAW_MARKER = /\s*\[\d+:s\d{4}\]/g;
 const MARKER = /\s*\[([0-9a-z_-]+):(s\d{4})\]/g;
@@ -78,6 +78,16 @@ function Answered({
   return (
     <article className="group/answer mb-6" aria-label={answer.question || "Answer"}>
       {answer.question && <Question text={answer.question} />}
+      {!!answer.steps?.length && (
+        <details className="mb-3 text-caption text-muted">
+          <summary className="cursor-default">
+            Looked things up {answer.steps.length} {answer.steps.length === 1 ? "time" : "times"}
+          </summary>
+          <div className="mt-2">
+            <Steps steps={answer.steps} />
+          </div>
+        </details>
+      )}
       <div className="md text-reading leading-relaxed text-ink" data-testid="library-answer">
         <Markdown
           text={markdownOf(answer)}
@@ -120,6 +130,28 @@ function Answered({
   );
 }
 
+/** The look-ups the assistant made, one quiet line each. */
+function Steps({ steps, running = false }: { steps: AssistantStep[]; running?: boolean }) {
+  return (
+    <ol className="mb-3 grid gap-1 text-caption text-muted" aria-label="Look-ups">
+      {steps.map((s, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: steps only ever grow, in order
+        <li key={i} className="flex items-start gap-1.5">
+          {s.error ? (
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
+          ) : (
+            <Search className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
+          )}
+          <span>
+            {s.label}
+            {s.result ? ` · ${s.result}` : running ? "…" : ""}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const Question = ({ text }: { text: string }) => (
   <p className="mb-4 ml-auto w-fit max-w-[85%] rounded-md border border-line bg-surface px-3 py-2 text-reading whitespace-pre-wrap text-ink">
     {text}
@@ -140,6 +172,7 @@ export function AskLibrary({
   const [history, setHistory] = useState<LibraryAnswer[] | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
   const [written, setWritten] = useState("");
+  const [steps, setSteps] = useState<AssistantStep[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const stop = useRef<AbortController | null>(null);
@@ -168,6 +201,7 @@ export function AskLibrary({
     setAsked(question);
     setDraft("");
     setWritten("");
+    setSteps([]);
     setProblem(null);
     setBusy(true);
     try {
@@ -175,11 +209,17 @@ export function AskLibrary({
         question,
         (ev) => {
           if (ev.kind === "text") setWritten((w) => w + ev.text);
-          else if (ev.kind === "answer" && ev.answer) {
+          else if (ev.kind === "step" && ev.step) {
+            const { step, index = 0 } = ev;
+            // Text written before a look-up was the model thinking aloud, not the answer.
+            setWritten("");
+            setSteps((all) => Object.assign([...all], { [index]: step }));
+          } else if (ev.kind === "answer" && ev.answer) {
             const done = { ...ev.answer, question: ev.answer.question || question };
             setHistory((h) => [...(h ?? []), done]);
             setAsked(null);
             setWritten("");
+            setSteps([]);
           } else if (ev.kind === "error") setProblem(ev.text ?? "Something went wrong.");
         },
         stop.current.signal,
@@ -241,9 +281,9 @@ export function AskLibrary({
       <div ref={log} className="min-h-0 flex-1 overflow-y-auto px-gutter py-4" aria-live="polite">
         {empty && (
           <p className="text-ui text-muted">
-            Ask about anything across your papers. The answer comes from the passages that best
-            match your words or their meaning, and cites the sentences it rests on. Answers are kept
-            here until you clear them.
+            Ask about anything across your papers. The assistant searches them, reads their maps and
+            passages, and cites the sentences its answer rests on. Answers are kept here until you
+            clear them.
           </p>
         )}
         {history?.map((a) => (
@@ -255,6 +295,7 @@ export function AskLibrary({
           />
         ))}
         {asked && <Question text={asked} />}
+        {asked && steps.length > 0 && <Steps steps={steps} running={busy} />}
         {busy && !written && <Working label="Searching the library" />}
         {problem && (
           <p role="alert" className="text-ui text-ink">

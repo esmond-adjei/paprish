@@ -1,6 +1,6 @@
 # The library assistant
 
-Date: 13 December 2026. Status: shelved on 13 December 2026; not to be built unless Esmond picks it up again.
+Date: 13 December 2026. Status: shelved on 13 December 2026, picked up again on 15 December 2026 from the task "Library agent ui update", whose screenshot asks the library chat to move a paper into a folder.
 
 The paper chat answers about one paper and cites its exact sentences. The library assistant is a second chat, for the whole library: it reads across papers, helps think, finds new papers and helps keep the library in order. The paper chat stays as it is.
 
@@ -68,3 +68,20 @@ The tools that change anything only create proposals. Every change goes through 
 
 - Whether qwen4 at 35B-A3B plans tool calls well enough over many steps. To be measured on library questions before tier 2.
 - How much of a paper's map fits in one `paper_overview` result before it crowds out the rest. Start with the brief's selection (`briefOf`), about a dozen topics.
+
+## As built
+
+### Step 1: tools in the model layer, and the tier 1 loop (15 December 2026)
+
+- **Model layer:** `paprish_llm` has `Tool`, `ToolCall`, `ToolResult`, `Step` and `ToolRequest`, and the Anthropic and OpenAI-compatible providers have `step()`.
+  - A step streams reasoning and text, then returns the whole turn with the provider's own replay: Anthropic's content blocks, thinking included, or the OpenAI assistant message with its `tool_calls`.
+  - A server that rejects tools raises `ToolsUnsupportedError`, and `/library/ask` then answers once, as before. ACP agents take that path until the MCP step.
+  - Tool inputs are small (a query, a number, some sentence ids), so Anthropic's eager input streaming stays off and the API validates them.
+- **The loop** (`paprish_pipeline/assistant.py`):
+  - Up to 8 model turns. The last tool results tell the model to answer now.
+  - Each call shows as a quiet line ("Searched the papers for …" · "12 sentences from 5 papers"), sent while it runs and kept with the answer.
+  - Arguments that are not JSON, and unknown tools, go back to the model as errors.
+- **Tools:** `list_papers` (words in the title, a folder), `search_passages`, `paper_overview` (abstract, gist and up to 14 main points of the map, each with sentence markers) and `read_sentences`.
+  - Papers are numbered as the model first meets them. A citation survives only if the tools showed that sentence.
+- **Conversation:** the last three library answers go along as earlier turns, with their markers removed, so a follow-up can lean on them.
+- **Checked on the local qwen4:35b-a3b:** it took the tools, and made three searches in parallel on its first step, in 13 s.

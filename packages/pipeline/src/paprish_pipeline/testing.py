@@ -20,8 +20,12 @@ from paprish_llm import (
     Provider,
     Stage,
     StageSpec,
+    Step,
     StructuredRequest,
     Thought,
+    ToolCall,
+    ToolRequest,
+    ToolsUnsupportedError,
 )
 from paprish_pipeline.parse.tei import tei_to_docmodel
 
@@ -149,6 +153,19 @@ class FakeSelector(ModelSelector):
         for i in range(0, len(answer), 7):
             await asyncio.sleep(delay)
             yield answer[i : i + 7]
+
+    async def step(self, request: ToolRequest, spec: StageSpec) -> AsyncIterator[str | Thought | Step]:
+        """Plays answers["steps"] in turn, each (text, [(tool, arguments)]); without it, takes no tools."""
+        script = self.answers.get("steps")
+        if script is None:
+            raise ToolsUnsupportedError("The fake model takes no tools")
+        requests = self.answers.setdefault("step_requests", [])
+        requests.append(request)
+        text, calls = script[len(requests) - 1]
+        if text:
+            yield text
+        made = tuple(ToolCall(f"call{len(requests)}_{i}", name, args) for i, (name, args) in enumerate(calls))
+        yield Step(text, made, replay={"role": "assistant", "content": text})
 
 
 def small_paper_answers() -> dict[str, Any]:

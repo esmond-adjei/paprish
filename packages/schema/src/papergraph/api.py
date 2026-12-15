@@ -471,6 +471,16 @@ class LibraryCitation(Strict):
     bboxes: list[BBox] = Field(default_factory=list)
 
 
+class AssistantStep(Strict):
+    """One look-up the library assistant made, in plain words."""
+
+    label: str = Field(description="What it did, e.g. 'Searched the papers for \"edge offloading\"'")
+    result: str = Field(
+        default="", description="What came back, e.g. '12 sentences from 5 papers'; empty while running"
+    )
+    error: bool = False
+
+
 class LibraryAnswer(Strict):
     id: str = Field(default="", description="Set once saved")
     question: str = ""
@@ -479,14 +489,19 @@ class LibraryAnswer(Strict):
     citations: list[LibraryCitation] = Field(default_factory=list)
     papers: int = Field(description="How many papers the passages given to the model came from")
     model: str
+    steps: list[AssistantStep] = Field(default_factory=list, description="The look-ups made before answering")
 
 
 class LibraryEvent(Strict):
     """A piece of an answer across the library: reasoning and text as written, then the checked answer or an error."""
 
-    kind: Literal["thinking", "text", "answer", "error"]
+    kind: Literal["thinking", "text", "step", "answer", "error"]
     text: str = ""
     answer: LibraryAnswer | None = None
+    step: AssistantStep | None = Field(
+        default=None, description="With kind step: a look-up starting (no result yet) or finished, by index"
+    )
+    index: int = 0
 
 
 class LibraryContract(Strict):

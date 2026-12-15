@@ -1,7 +1,8 @@
+import json
 from collections.abc import AsyncIterator
 from typing import Any, Literal, cast
 
-from openai import NOT_GIVEN, AsyncOpenAI, AsyncStream, LengthFinishReasonError, OpenAIError
+from openai import NOT_GIVEN, AsyncOpenAI, AsyncStream, BadRequestError, LengthFinishReasonError, OpenAIError
 from openai.types.chat import ChatCompletionChunk
 from pydantic import BaseModel
 
@@ -14,8 +15,12 @@ from paprish_llm.types import (
     LLMResult,
     LLMTruncatedError,
     StageSpec,
+    Step,
     StructuredRequest,
     Thought,
+    ToolCall,
+    ToolRequest,
+    ToolsUnsupportedError,
     Usage,
 )
 
@@ -51,6 +56,24 @@ def build_chat(request: ChatRequest) -> list[dict[str, Any]]:
         pictures = [{"type": "image_url", "image_url": {"url": url}} for url in t.images]
         messages.append({"role": t.role, "content": [{"type": "text", "text": t.content}, *pictures]})
     return messages
+
+
+def build_steps(request: ToolRequest) -> list[dict[str, Any]]:
+    messages = build_chat(ChatRequest(turns=request.turns, system=request.system))
+    for step, results in request.steps:
+        messages.append(step.replay)
+        messages += [{"role": "tool", "tool_call_id": r.call_id, "content": r.content} for r in results]
+    return messages
+
+
+def _call(index: int, part: dict[str, str]) -> ToolCall:
+    raw = part["arguments"] or "{}"
+    try:
+        args = json.loads(raw)
+    except json.JSONDecodeError:
+        args = None
+    # Some local servers send no id; the replay only needs one that matches its result.
+    return ToolCall(part["id"] or f"call_{index}", part["name"], args if isinstance(args, dict) else None, raw=raw)
 
 
 class OpenAICompatibleProvider:
@@ -140,3 +163,62 @@ class OpenAICompatibleProvider:
             raise LLMError(f"{self.name}: {e}") from e
         if finish == "length":
             raise LLMTruncatedError(f"{model} hit max_tokens={spec.max_tokens}")
+
+    async def step(self, request: ToolRequest, spec: StageSpec) -> AsyncIterator[str | Thought | Step]:
+        extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
+        tools = [
+            {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}
+            for t in request.tools
+        ]
+        finish = None
+        model = spec.ref.model
+        text: list[str] = []
+        parts: dict[int, dict[str, str]] = {}
+        try:
+            stream = cast(
+                AsyncStream[ChatCompletionChunk],
+                await self._client.chat.completions.create(
+                    model=spec.ref.model,
+                    messages=build_steps(request),  # type: ignore[arg-type]
+                    tools=tools,  # type: ignore[arg-type]
+                    max_completion_tokens=spec.max_tokens,
+                    stream=True,
+                    **extra,
+                ),
+            )
+            async for chunk in stream:
+                model = chunk.model or model
+                if not chunk.choices:
+                    continue
+                choice = chunk.choices[0]
+                if choice.delta.refusal:
+                    raise LLMRefusalError(model)
+                more = choice.delta.model_extra or {}
+                reasoning = more.get("reasoning") or more.get("reasoning_content")
+                if isinstance(reasoning, str) and reasoning:
+                    yield Thought(reasoning)
+                if choice.delta.content:
+                    text.append(choice.delta.content)
+                    yield choice.delta.content
+                for tc in choice.delta.tool_calls or []:
+                    part = parts.setdefault(tc.index, {"id": "", "name": "", "arguments": ""})
+                    part["id"] = tc.id or part["id"]
+                    if tc.function:
+                        part["name"] += tc.function.name or ""
+                        part["arguments"] += tc.function.arguments or ""
+                finish = choice.finish_reason or finish
+        except BadRequestError as e:
+            if "tool" in str(e).lower():
+                raise ToolsUnsupportedError(f"{self.name}: {e}") from e
+            raise LLMError(f"{self.name}: {e}") from e
+        except OpenAIError as e:
+            raise LLMError(f"{self.name}: {e}") from e
+        if finish == "length":
+            raise LLMTruncatedError(f"{model} hit max_tokens={spec.max_tokens}")
+        calls = tuple(_call(i, parts[i]) for i in sorted(parts))
+        replay: dict[str, Any] = {"role": "assistant", "content": "".join(text) or None}
+        if calls:
+            replay["tool_calls"] = [
+                {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.raw}} for c in calls
+            ]
+        yield Step("".join(text), calls, replay=replay)

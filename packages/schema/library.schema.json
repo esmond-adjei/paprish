@@ -555,6 +555,33 @@
       "title": "ArxivRequest",
       "type": "object"
     },
+    "AssistantStep": {
+      "additionalProperties": false,
+      "description": "One look-up the library assistant made, in plain words.",
+      "properties": {
+        "label": {
+          "description": "What it did, e.g. 'Searched the papers for \"edge offloading\"'",
+          "title": "Label",
+          "type": "string"
+        },
+        "result": {
+          "default": "",
+          "description": "What came back, e.g. '12 sentences from 5 papers'; empty while running",
+          "title": "Result",
+          "type": "string"
+        },
+        "error": {
+          "default": false,
+          "title": "Error",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "AssistantStep",
+      "type": "object"
+    },
     "AutoMapUpdate": {
       "additionalProperties": false,
       "properties": {
@@ -1272,6 +1299,14 @@
         "model": {
           "title": "Model",
           "type": "string"
+        },
+        "steps": {
+          "description": "The look-ups made before answering",
+          "items": {
+            "$ref": "#/$defs/AssistantStep"
+          },
+          "title": "Steps",
+          "type": "array"
         }
       },
       "required": [
@@ -1355,6 +1390,7 @@
           "enum": [
             "thinking",
             "text",
+            "step",
             "answer",
             "error"
           ],
@@ -1376,6 +1412,23 @@
             }
           ],
           "default": null
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssistantStep"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "With kind step: a look-up starting (no result yet) or finished, by index"
+        },
+        "index": {
+          "default": 0,
+          "title": "Index",
+          "type": "integer"
         }
       },
       "required": [

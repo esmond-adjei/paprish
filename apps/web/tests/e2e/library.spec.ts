@@ -495,6 +495,11 @@ test("a question across the library cites papers, and a citation opens its paper
   await expect(panel.getByTestId("library-answer")).toHaveText(/One paper sorts fast\s*1/);
   expect(api.asked).toContainEqual({ library: "Which paper sorts fastest?" });
   await expect(panel).toContainText("From 1 paper that matched, by local:small.");
+  await expect(panel).not.toContainText("Let me look");
+  await panel.getByText("Looked things up 1 time").click();
+  await expect(panel.getByRole("list", { name: "Look-ups" })).toHaveText(
+    'Searched the papers for "sort" · 3 sentences from 1 paper',
+  );
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await panel.getByRole("button", { name: "Copy answer" }).click();
   await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();

@@ -191,3 +191,144 @@ def test_a_picture_travels_with_its_question_in_each_provider_format() -> None:
     blocks = anthropic.build_chat(request)[0]["content"]
     assert blocks[1] == {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AAQ"}}
     assert blocks[-1] == {"type": "text", "text": "What is this?"}
+
+
+def _tool_request(steps: Any = ()) -> Any:
+    from paprish_llm import ChatTurn, Tool, ToolRequest
+
+    find = Tool("find", "Finds things.", {"type": "object", "properties": {"q": {"type": "string"}}})
+    return ToolRequest(turns=[ChatTurn("user", "Where is it?")], tools=[find], system="sys", steps=list(steps))
+
+
+class StreamingAnthropic(FakeAnthropic):
+    def __init__(self, message: Any, events: list[Any]) -> None:
+        super().__init__(message)
+        self._events = events
+
+    @asynccontextmanager
+    async def _stream(self, **kwargs: Any) -> Any:
+        self.calls.append(kwargs)
+        events = self._events
+
+        class Stream:
+            def __aiter__(self) -> Any:
+                async def gen() -> Any:
+                    for e in events:
+                        yield e
+
+                return gen()
+
+            async def get_final_message(self) -> Any:
+                return message
+
+        message = self._message
+        yield Stream()
+
+
+async def test_anthropic_step_offers_tools_and_returns_calls_with_their_replay() -> None:
+    from paprish_llm import Step, ToolResult
+
+    thinking = SimpleNamespace(type="thinking", thinking="hm", signature="sig")
+    use = SimpleNamespace(type="tool_use", id="toolu_1", name="find", input={"q": "edge"})
+    message = SimpleNamespace(
+        model="claude-opus-5-5", stop_reason="tool_use", stop_details=None, content=[thinking, use]
+    )
+    delta = SimpleNamespace(type="content_block_delta", delta=SimpleNamespace(type="thinking_delta", thinking="hm"))
+    fake = StreamingAnthropic(message, [delta])
+    provider = AnthropicProvider("anthropic", ProviderConfig(kind="anthropic"), client=fake)  # type: ignore[arg-type]
+    out = [x async for x in provider.step(_tool_request(), spec("anthropic:claude-opus-5-5"))]
+    step = out[-1]
+    assert isinstance(step, Step)
+    assert [(c.id, c.name, c.arguments) for c in step.calls] == [("toolu_1", "find", {"q": "edge"})]
+    assert step.replay == [thinking, use]
+    assert fake.calls[0]["tools"][0]["input_schema"]["properties"] == {"q": {"type": "string"}}
+
+    later = _tool_request([(step, [ToolResult("toolu_1", "nothing found", error=True)])])
+    [x async for x in provider.step(later, spec("anthropic:claude-opus-5-5"))]
+    _, assistant, results = fake.calls[1]["messages"]
+    assert assistant == {"role": "assistant", "content": [thinking, use]}
+    assert results["content"] == [
+        {"type": "tool_result", "tool_use_id": "toolu_1", "content": "nothing found", "is_error": True}
+    ]
+
+
+async def test_anthropic_step_runs_no_tool_cut_off_by_the_token_cap() -> None:
+    use = SimpleNamespace(type="tool_use", id="toolu_1", name="find", input={"q": "ed"})
+    message = SimpleNamespace(model="claude-opus-5-5", stop_reason="max_tokens", stop_details=None, content=[use])
+    fake = StreamingAnthropic(message, [])
+    provider = AnthropicProvider("anthropic", ProviderConfig(kind="anthropic"), client=fake)  # type: ignore[arg-type]
+    with pytest.raises(LLMTruncatedError):
+        [x async for x in provider.step(_tool_request(), spec("anthropic:claude-opus-5-5"))]
+
+
+class StreamingOpenAI:
+    def __init__(self, chunks: list[Any] | Exception) -> None:
+        self.calls: list[dict[str, Any]] = []
+        self._chunks = chunks
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    async def _create(self, **kwargs: Any) -> Any:
+        self.calls.append(kwargs)
+        if isinstance(self._chunks, Exception):
+            raise self._chunks
+        chunks = self._chunks
+
+        async def gen() -> Any:
+            for c in chunks:
+                yield c
+
+        return gen()
+
+
+def chunk(content: str | None = None, calls: list[Any] | None = None, finish: str | None = None) -> Any:
+    delta = SimpleNamespace(content=content, refusal=None, tool_calls=calls, model_extra={})
+    return SimpleNamespace(model="qwen4", choices=[SimpleNamespace(delta=delta, finish_reason=finish)])
+
+
+def fragment(index: int, id: str | None = None, name: str | None = None, args: str | None = None) -> Any:
+    return SimpleNamespace(index=index, id=id, function=SimpleNamespace(name=name, arguments=args))
+
+
+async def test_openai_step_gathers_tool_calls_streamed_in_pieces() -> None:
+    from paprish_llm import Step, ToolResult
+
+    fake = StreamingOpenAI(
+        [
+            chunk("Looking."),
+            chunk(calls=[fragment(0, "c1", "find", '{"q": "ed'), fragment(1, None, "find", "{bad")]),
+            chunk(calls=[fragment(0, args='ge"}')], finish="tool_calls"),
+        ]
+    )
+    cfg = ProviderConfig(kind="openai_compatible", base_url="http://x/v1")
+    provider = OpenAICompatibleProvider("local", cfg, client=fake)  # type: ignore[arg-type]
+    out = [x async for x in provider.step(_tool_request(), spec("local:qwen4"))]
+    assert out[0] == "Looking."
+    step = out[-1]
+    assert isinstance(step, Step)
+    assert [(c.id, c.arguments) for c in step.calls] == [("c1", {"q": "edge"}), ("call_1", None)]
+    assert fake.calls[0]["tools"][0]["function"]["name"] == "find"
+
+    later = _tool_request([(step, [ToolResult("c1", "two papers"), ToolResult("call_1", "bad input", True)])])
+    [x async for x in provider.step(later, spec("local:qwen4"))]
+    messages = fake.calls[1]["messages"]
+    assert messages[-3]["tool_calls"][0] == {
+        "id": "c1",
+        "type": "function",
+        "function": {"name": "find", "arguments": '{"q": "edge"}'},
+    }
+    assert messages[-2:] == [
+        {"role": "tool", "tool_call_id": "c1", "content": "two papers"},
+        {"role": "tool", "tool_call_id": "call_1", "content": "bad input"},
+    ]
+
+
+async def test_openai_step_says_when_the_server_will_not_take_tools() -> None:
+    from paprish_llm import ToolsUnsupportedError
+
+    response = httpx2.Response(400, request=httpx2.Request("POST", "http://x/v1"))
+    error = openai_sdk.BadRequestError("this model does not support tools", response=response, body=None)
+    fake = StreamingOpenAI(error)
+    cfg = ProviderConfig(kind="openai_compatible", base_url="http://x/v1")
+    provider = OpenAICompatibleProvider("local", cfg, client=fake)  # type: ignore[arg-type]
+    with pytest.raises(ToolsUnsupportedError):
+        [x async for x in provider.step(_tool_request(), spec("local:qwen4"))]

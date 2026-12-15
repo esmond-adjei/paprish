@@ -356,3 +356,34 @@ def test_the_chat_reads_the_readers_notes_after_the_paper(client: TestClient) ->
     paper_end = document.index("THE READER'S OWN NOTES")
     assert "Check the proof" in document[paper_end:]
     assert 'On "Sorting is quick." (page 1): Is it, though?' in document[paper_end:]
+
+
+def test_the_library_assistant_looks_things_up_before_it_answers(client: TestClient) -> None:
+    pid = add(client)
+    answers = _answers(client)
+    answers["steps"] = [
+        ("Let me look.", [("list_papers", {}), ("search_passages", {"query": "items sorted"})]),
+        ("", [("paper_overview", {"paper": 1})]),
+        ("It sorts 40K items [1:s0005], not [1:s0999].", []),
+    ]
+    sent = _events(client.post("/library/ask", json={"question": "How many items get sorted?"}).text)
+    steps = [(e["index"], e["step"]["label"], e["step"]["result"]) for e in sent if e["kind"] == "step"]
+    assert [s[:2] for s in steps[::2]] == [
+        (0, "Listed the papers"),
+        (1, 'Searched the papers for "items sorted"'),
+        (2, f'Read the map of "{client.get(f"/papers/{pid}").json()["title"]}"'),
+    ]
+    assert all(result for _, _, result in steps[1::2])
+    final = sent[-1]
+    assert final["kind"] == "answer"
+    assert final["answer"]["content"] == f"It sorts 40K items [{pid}:s0005], not."
+    assert [c["sentence_id"] for c in final["answer"]["citations"]] == ["s0005"]
+    assert final["answer"]["steps"][0]["label"] == "Listed the papers"
+    assert client.get("/library/answers").json()[-1]["steps"] == final["answer"]["steps"]
+
+    answers["steps"] = [("Still the same paper [1:s0005].", [])]
+    answers.pop("step_requests")
+    _events(client.post("/library/ask", json={"question": "And again?"}).text)
+    turns = answers["step_requests"][0].turns
+    assert [t.role for t in turns] == ["user", "assistant", "user"]
+    assert turns[1].content == "It sorts 40K items, not."

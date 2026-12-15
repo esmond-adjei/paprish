@@ -12,8 +12,11 @@ from paprish_llm.types import (
     LLMResult,
     LLMTruncatedError,
     StageSpec,
+    Step,
     StructuredRequest,
     Thought,
+    ToolCall,
+    ToolRequest,
     Usage,
     image_parts,
 )
@@ -42,6 +45,23 @@ def build_chat(request: ChatRequest) -> list[dict[str, Any]]:
             content.append({"type": "image", "source": {"type": "base64", "media_type": media, "data": data}})
         content.append({"type": "text", "text": turn.content})
         messages.append({"role": turn.role, "content": content})
+    return messages
+
+
+def build_steps(request: ToolRequest) -> list[dict[str, Any]]:
+    """The conversation, then each earlier step replayed with its thinking and its tool results."""
+    messages = build_chat(ChatRequest(turns=request.turns))
+    for step, results in request.steps:
+        messages.append({"role": "assistant", "content": step.replay})
+        messages.append(
+            {
+                "role": "user",
+                "content": [
+                    {"type": "tool_result", "tool_use_id": r.call_id, "content": r.content, "is_error": r.error}
+                    for r in results
+                ],
+            }
+        )
     return messages
 
 
@@ -112,3 +132,38 @@ class AnthropicProvider:
             raise LLMRefusalError(message.model, getattr(message.stop_details, "category", None))
         if message.stop_reason == "max_tokens":
             raise LLMTruncatedError(f"{message.model} hit max_tokens={spec.max_tokens}")
+
+    async def step(self, request: ToolRequest, spec: StageSpec) -> AsyncIterator[str | Thought | Step]:
+        fallback = spec.ref.model in FALLBACK_MODELS
+        tools = [{"name": t.name, "description": t.description, "input_schema": t.parameters} for t in request.tools]
+        async with self._client.beta.messages.stream(
+            model=spec.ref.model,
+            max_tokens=spec.max_tokens,
+            system=request.system or "",
+            messages=build_steps(request),  # type: ignore[arg-type]
+            tools=tools,  # type: ignore[arg-type]
+            thinking={"type": "adaptive", "display": "summarized"},
+            output_config={"effort": spec.effort},
+            betas=[FALLBACK_BETA] if fallback else omit,
+            fallbacks="default" if fallback else omit,
+        ) as stream:
+            async for event in stream:
+                if event.type != "content_block_delta":
+                    continue
+                if event.delta.type == "thinking_delta":
+                    yield Thought(event.delta.thinking)
+                elif event.delta.type == "text_delta":
+                    yield event.delta.text
+            message = await stream.get_final_message()
+        # Checked before any call runs: a refusal or the token cap can cut a tool call off mid-input.
+        if message.stop_reason == "refusal":
+            raise LLMRefusalError(message.model, getattr(message.stop_details, "category", None))
+        if message.stop_reason == "max_tokens":
+            raise LLMTruncatedError(f"{message.model} hit max_tokens={spec.max_tokens}")
+        calls = tuple(
+            ToolCall(b.id, b.name, b.input if isinstance(b.input, dict) else None, raw=str(b.input))
+            for b in message.content
+            if b.type == "tool_use"
+        )
+        text = "".join(b.text for b in message.content if b.type == "text")
+        yield Step(text, calls, replay=message.content)

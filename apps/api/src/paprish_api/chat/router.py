@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections import defaultdict
 from collections.abc import AsyncIterator
 from typing import Annotated
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse
 
 from papergraph import (
+    AssistantStep,
     ChatAsk,
     ChatEvent,
     ChatMessage,
@@ -21,16 +23,22 @@ from papergraph import (
     LibraryAnswer,
     LibraryAsk,
     LibraryEvent,
+    PaperGraph,
 )
 from paprish_api.chat.turns import ChatTurns, StillAnsweringError, Turn, UnknownChatError
 from paprish_api.deps import Db, Existing, Lib
-from paprish_llm import Thought
+from paprish_llm import ChatTurn, Thought, ToolsUnsupportedError
+from paprish_pipeline import assistant
 from paprish_pipeline import chat as one_paper
 from paprish_pipeline import library as across
 
 log = structlog.get_logger()
 
 router = APIRouter(tags=["chat"])
+
+# Earlier library answers sent as the conversation, so a follow-up question can lean on them.
+HISTORY = 3
+CITED = re.compile(r"\s*\[[0-9a-z_-]+:s\d{4}\]")
 
 # One model call per paper at a time, however many panels ask at once.
 _suggesting: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
@@ -151,18 +159,73 @@ async def ask(turns: Turns, turn: Annotated[Turn, Depends(started)]) -> AsyncIte
 
 @router.post("/library/ask", response_class=EventSourceResponse)
 async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[LibraryEvent]:
-    """Finds the best passages across every read paper and streams an answer from them, then saves it."""
+    """The assistant looks things up with tools and streams its answer; a model without tools answers once."""
+    question = one_paper.dictated(body.question) if body.spoken else body.question
+    records = await db.papers.search()
+
+    async def graph(paper_id: str) -> PaperGraph | None:
+        raw = await db.maps.get(paper_id)
+        return PaperGraph.model_validate(raw) if raw else None
+
+    shelf = assistant.Shelf(assistant.Source(records, db.papers.document, graph, library.nearest))
+    history = [
+        turn
+        for a in (await db.library_answers.recent())[-HISTORY:]
+        for turn in (ChatTurn("user", a.question), ChatTurn("assistant", CITED.sub("", a.content)))
+    ]
+    steps: list[AssistantStep] = []
+    written: list[str] = []
+    try:
+        async for event in assistant.answer(question, history, shelf, library.selector):
+            match event:
+                case Thought():
+                    yield LibraryEvent(kind="thinking", text=event.text)
+                case str():
+                    written.append(event)
+                    yield LibraryEvent(kind="text", text=event)
+                case assistant.Using():
+                    steps.append(AssistantStep(label=event.label))
+                    written.clear()
+                    yield LibraryEvent(kind="step", step=steps[-1], index=event.index)
+                case assistant.Used():
+                    steps[event.index] = AssistantStep(label=event.label, result=event.result, error=event.error)
+                    yield LibraryEvent(kind="step", step=steps[event.index], index=event.index)
+                case assistant.Done():
+                    if not event.text:
+                        yield LibraryEvent(kind="error", text="The model gave no answer. Try asking again.")
+                        return
+                    answer = LibraryAnswer(
+                        content=event.text,
+                        citations=shelf.citations(event.text),
+                        papers=len({pid for pid, _ in shelf.shown}),
+                        model=event.model,
+                        steps=steps,
+                    )
+                    yield LibraryEvent(kind="answer", answer=await db.library_answers.add(body.question, answer))
+        return
+    except ToolsUnsupportedError as exc:
+        if steps or written:
+            yield LibraryEvent(kind="error", text=f"The model could not answer: {exc}")
+            return
+        log.info("library answer without tools", reason=str(exc))
+    except Exception as exc:
+        yield LibraryEvent(kind="error", text=f"The model could not answer: {exc}")
+        return
+    async for once in _answer_once(db, library, body.question, question):
+        yield once
+
+
+async def _answer_once(db: Db, library: Lib, asked: str, question: str) -> AsyncIterator[LibraryEvent]:
+    """One search, one answer: for models that cannot call tools."""
     papers = []
     for p in await db.papers.search():
         if p.has_document and (doc := await db.papers.document(p.id)):
             papers.append(across.Paper(p.id, p.title, doc))
-    passages = across.search(papers, body.question, meaning=await library.nearest(papers, body.question))
+    passages = across.search(papers, question, meaning=await library.nearest(papers, question))
     if not passages.papers:
         yield LibraryEvent(kind="error", text="No paper in the library mentions those words. Try other words.")
         return
-    model, pieces = across.ask(
-        passages, one_paper.dictated(body.question) if body.spoken else body.question, library.selector
-    )
+    model, pieces = across.ask(passages, question, library.selector)
     written: list[str] = []
     try:
         async for piece in pieces:
@@ -181,7 +244,7 @@ async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[L
     answer = LibraryAnswer(
         content=text, citations=across.citations(text, papers), papers=len(passages.papers), model=model
     )
-    yield LibraryEvent(kind="answer", answer=await db.library_answers.add(body.question, answer))
+    yield LibraryEvent(kind="answer", answer=await db.library_answers.add(asked, answer))
 
 
 @router.get("/library/answers")

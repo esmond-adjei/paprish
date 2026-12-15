@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
@@ -85,6 +85,49 @@ class ChatRequest:
 
 
 @dataclass(frozen=True)
+class Tool:
+    name: str
+    description: str
+    parameters: dict[str, Any]
+    """JSON schema of the arguments."""
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any] | None
+    """None when the model's arguments were not a JSON object; `raw` holds what it sent."""
+    raw: str = ""
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    call_id: str
+    content: str
+    error: bool = False
+
+
+@dataclass(frozen=True)
+class Step:
+    """One model turn in a tool loop: its text, the tools it called, and what the provider needs replayed."""
+
+    text: str
+    calls: tuple[ToolCall, ...]
+    replay: Any = None
+
+
+@dataclass(frozen=True)
+class ToolRequest:
+    """A conversation with tools on offer; `steps` holds this question's earlier turns and their results."""
+
+    turns: list[ChatTurn]
+    tools: list[Tool]
+    system: str | None = None
+    steps: list[tuple[Step, list[ToolResult]]] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
@@ -113,6 +156,10 @@ class LLMTruncatedError(LLMError):
     pass
 
 
+class ToolsUnsupportedError(LLMError):
+    """The model or its server refused a request that offered tools."""
+
+
 class Provider(Protocol):
     name: str
 
@@ -120,4 +167,11 @@ class Provider(Protocol):
 
     def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
         """Yields reasoning and answer as written; raises LLMRefusalError or LLMTruncatedError at the end."""
+        ...
+
+
+@runtime_checkable
+class ToolProvider(Protocol):
+    def step(self, request: ToolRequest, spec: StageSpec) -> AsyncIterator[str | Thought | Step]:
+        """Yields reasoning and text as written, then the whole Step last."""
         ...

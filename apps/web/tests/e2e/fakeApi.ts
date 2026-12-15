@@ -467,6 +467,16 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
         typeof api.reply !== "string" || !first
           ? [{ kind: "error", text: typeof api.reply === "string" ? "No papers" : api.reply.error }]
           : [
+              { kind: "text", text: "Let me look in the papers." },
+              { kind: "step", index: 0, step: { label: 'Searched the papers for "sort"' } },
+              {
+                kind: "step",
+                index: 0,
+                step: {
+                  label: 'Searched the papers for "sort"',
+                  result: "3 sentences from 1 paper",
+                },
+              },
               { kind: "text", text: "One paper sorts fast [1:s0007]." },
               {
                 kind: "answer",
@@ -487,6 +497,9 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
                   ],
                   papers: 1,
                   model: "local:small",
+                  steps: [
+                    { label: 'Searched the papers for "sort"', result: "3 sentences from 1 paper" },
+                  ],
                 },
               },
             ];

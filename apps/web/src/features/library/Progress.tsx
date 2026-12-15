@@ -1,5 +1,6 @@
 import { Progress as Bar } from "@/components/ui/Loading";
 import type { PaperRecord } from "@/types/library";
+import { workPercent } from "./parts";
 
 const STAGE: Partial<Record<PaperRecord["status"], string>> = {
   fetching: "Downloading the PDF",
@@ -14,7 +15,7 @@ export function Progress({ paper }: { paper: PaperRecord }) {
   return (
     <Bar
       label={label}
-      value={(paper.progress?.percent ?? 0) / 100}
+      value={workPercent(paper) / 100}
       stage={detail && detail !== label ? `${label}. ${detail}` : label}
     />
   );

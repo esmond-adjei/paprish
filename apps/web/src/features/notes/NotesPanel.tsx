@@ -248,7 +248,7 @@ export function NotesPanel({
   const saveMarkdown = run(() => exportPaperNotes(paper, annotations));
   const print = run(() => {
     if (editor)
-      printNotes(
+      void printNotes(
         paper.title,
         `${window.location.origin}/p/${paper.id}`,
         annotations,

@@ -8,8 +8,11 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, c
   return el;
 }
 
+/** The longest the print dialog waits for the notebook's pictures to arrive. */
+const PICTURES_MS = 5000;
+
 /** Opens the print dialog on the paper's highlights and a copy of the notebook as drawn, for saving as PDF. */
-export function printNotes(
+export async function printNotes(
   title: string,
   link: string,
   annotations: Annotation[],
@@ -40,7 +43,7 @@ export function printNotes(
   copy.removeAttribute("contenteditable");
   for (const el of copy.querySelectorAll("[contenteditable]"))
     el.removeAttribute("contenteditable");
-  if (copy.textContent?.trim()) {
+  if (copy.textContent?.trim() || copy.querySelector("img")) {
     root.append(element("h2", "Notes"));
     root.append(...copy.childNodes);
   }
@@ -57,5 +60,11 @@ export function printNotes(
     window.removeEventListener("afterprint", done);
   };
   window.addEventListener("afterprint", done);
+  // A copied picture starts loading only once it is in the page; printing sooner leaves a blank.
+  const pictures = [...root.querySelectorAll("img")].map((img) => {
+    img.loading = "eager";
+    return img.decode().catch(() => {});
+  });
+  await Promise.race([Promise.all(pictures), new Promise((wait) => setTimeout(wait, PICTURES_MS))]);
   window.print();
 }

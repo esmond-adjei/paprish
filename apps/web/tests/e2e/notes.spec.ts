@@ -423,6 +423,18 @@ test("a part of a page cut out, or a picture pasted, goes into the notes", async
   });
   await expect(notes.locator("img")).toHaveCount(2);
   expect(api.pictures).toBe(2);
+
+  await page.evaluate(() => {
+    window.print = () => {
+      const shots = [...document.querySelectorAll(".print-root img")] as HTMLImageElement[];
+      Object.assign(window, { printed: shots.map((i) => i.complete && i.naturalWidth > 0) });
+    };
+  });
+  await page.getByRole("button", { name: "Download the notes" }).click();
+  await page.getByRole("button", { name: "Notes as PDF…" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { printed?: boolean[] }).printed))
+    .toEqual([true, true]);
 });
 
 test("typing @ links a topic on the map, which shows a badge back to the notes", async ({

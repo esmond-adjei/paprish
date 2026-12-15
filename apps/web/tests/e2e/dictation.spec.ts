@@ -80,6 +80,20 @@ test("spoken words fill the question box, and sending ends the dictation", async
   await expect.poll(() => cues(page)).toEqual([660, 880, 880, 660]);
 });
 
+test("Send now stops the dictation and sends what was said at once", async ({ page }) => {
+  const hear = await chat(page);
+  const box = page.getByRole("textbox", { name: "Your question" });
+  await page.getByRole("button", { name: "Dictate" }).click();
+  await expect(page.getByRole("button", { name: "Stop dictating" })).toBeEnabled();
+  const text = "Why does it work?";
+  await hear({ type: "final", text, segment: { text, start: 0, end: 1 } });
+  await expect(box).toHaveValue(text);
+  await page.getByRole("button", { name: "Send now" }).click();
+  await expect.poll(() => hear.asked.at(-1)).toMatchObject({ question: text, spoken: true });
+  await expect(box).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Stop dictating" })).toHaveCount(0);
+});
+
 test("dictating shows the microphone's level, and throwing the words away puts the box back", async ({
   page,
 }) => {

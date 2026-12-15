@@ -1522,6 +1522,11 @@ dialog.overlay[open]::backdrop {
   html.printing .print-root .is-empty::before {
     content: none;
   }
+  html.printing .print-root img {
+    max-width: 100%;
+    height: auto;
+    break-inside: avoid;
+  }
 }
 
 /* The notebook editor: the chat's markdown look, plus what only an editor has. */
@@ -1869,6 +1874,29 @@ dialog.overlay[open]::backdrop {
   .voice-orb[data-playing],
   .voice-orb[data-playing]::after,
   .voice-bar {
+    animation: none;
+  }
+}
+
+/* A sheen sweeping along a progress bar's fill, so work under way reads as alive between updates. */
+.progress-live {
+  overflow: hidden;
+}
+.progress-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  transform: translateX(-100%);
+  animation: progress-sheen 1.6s ease-in-out infinite;
+}
+@keyframes progress-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-live::after {
     animation: none;
   }
 }

@@ -12,6 +12,16 @@ export const isReading = (p: PaperRecord) => isBusy(p) && !p.has_document;
 
 const mapping = (p: PaperRecord) => p.status === "extracting" || p.status === "verifying";
 
+/** Where the map stage starts in the job's percent; a map built for a read paper counts from there. */
+const MAP_FROM = 32;
+
+/** How far the work has got: within the map stage once it is building, so a rebuild starts at 0. */
+export function workPercent(p: PaperRecord): number {
+  const pct = p.progress?.percent ?? 0;
+  if (!mapping(p)) return pct;
+  return Math.max(0, Math.min(100, ((pct - MAP_FROM) / (100 - MAP_FROM)) * 100));
+}
+
 /** Only states worth noticing get a badge; a paper with no map shows nothing. */
 export function mapBadge(p: PaperRecord): [Tone, string] | null {
   if (mapping(p)) return ["accent", "Mapping"];
@@ -27,7 +37,7 @@ export function MapBadge({ paper }: { paper: PaperRecord }) {
     <Badge tone={badge[0]}>
       {badge[1]}
       {mapping(paper) && (
-        <span className="font-mono tabular-nums">{Math.round(paper.progress?.percent ?? 0)}%</span>
+        <span className="font-mono tabular-nums">{Math.round(workPercent(paper))}%</span>
       )}
     </Badge>
   );

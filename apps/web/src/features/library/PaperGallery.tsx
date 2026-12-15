@@ -1,5 +1,6 @@
 "use client";
 
+import { Network } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Menu } from "@/components/Menu";
 import { api, isBusy } from "@/lib/api";
@@ -33,12 +34,20 @@ function Thumbnail({ paper, pick }: { paper: PaperRecord; pick: ReactNode }) {
       <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-surface shadow-(--overlay-shadow)">
         {pick}
       </span>
-      {/* A ready map is the norm here, so only work under way or a failure is marked. */}
+      {/* Work under way or a failure gets a badge; a ready map, a quiet icon facing the type's. */}
       {!paper.graph_version || isBusy(paper) || paper.status === "failed" ? (
         <span className="absolute right-1.5 bottom-1.5">
           <MapBadge paper={paper} />
         </span>
-      ) : null}
+      ) : (
+        <span
+          title="Map ready"
+          className="absolute right-1.5 bottom-1.5 grid size-control-sm place-items-center rounded-sm bg-surface text-success shadow-(--overlay-shadow)"
+        >
+          <Network className="size-4" strokeWidth={2} aria-hidden />
+          <span className="sr-only">Map ready</span>
+        </span>
+      )}
     </div>
   );
 }

@@ -128,15 +128,25 @@ export function Composer({
       />
       {/* Keyed apart: a button reused across the swap would take the click's default, and submit. */}
       {dictating ? (
-        <div key="dictating" className="flex items-center gap-1 pr-1.5 pb-1.5 pl-3">
-          <Waveform analyser={voice.analyser} className="h-6 min-w-0 flex-1 text-muted" />
+        <div key="dictating" className="flex items-center gap-1 pr-1.5 pb-1.5 pl-1.5">
           <IconButton icon={X} label="Throw away what was said" onClick={voice.discard} />
+          <Waveform analyser={voice.analyser} className="mx-1 h-6 min-w-0 flex-1 text-muted" />
           <IconButton
             icon={Check}
             label="Stop dictating"
             disabled={voice.status === "finishing"}
-            className="bg-active! text-ink!"
             onClick={voice.dictate}
+          />
+          <IconButton
+            icon={ArrowUp}
+            label="Send now"
+            disabled={voice.status === "finishing" || busy}
+            className="bg-accent! text-on-accent! hover:bg-accent-hover!"
+            onClick={async () => {
+              await voice.finish();
+              // After the box has taken the last words.
+              window.setTimeout(onSend, 50);
+            }}
           />
         </div>
       ) : (

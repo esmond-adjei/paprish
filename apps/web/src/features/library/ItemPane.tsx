@@ -8,7 +8,6 @@ import {
   FileText,
   Info,
   Network,
-  Pencil,
   RefreshCw,
   Sparkles,
   X,
@@ -71,7 +70,7 @@ function MapAction({
   return null;
 }
 
-/** The title, renamed in place from a pencil that shows on hover, or by a double click. */
+/** The title, renamed in place by clicking it. */
 function Title({ title, onSave }: { title: string; onSave: (title: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
@@ -114,21 +113,16 @@ function Title({ title, onSave }: { title: string; onSave: (title: string) => vo
       />
     );
   return (
-    <div className="group/title flex min-w-0 items-start gap-1">
-      <h2
-        className="fade-lines-3 min-w-0 font-sans text-title font-medium text-ink"
-        onDoubleClick={edit}
+    <h2 className="min-w-0 font-sans text-title font-medium text-ink">
+      <button
+        type="button"
+        title="Click to rename"
+        className="fade-lines-3 -mx-1.5 -my-0.5 cursor-text rounded-sm px-1.5 py-0.5 text-left hover:bg-hover"
+        onClick={edit}
       >
         {title}
-      </h2>
-      <IconButton
-        icon={Pencil}
-        label="Rename"
-        size="sm"
-        className="opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100"
-        onClick={edit}
-      />
-    </div>
+      </button>
+    </h2>
   );
 }
 
@@ -173,8 +167,8 @@ export function ItemPane({
   });
 
   return (
-    <div data-presence="open" className="h-full min-h-0 overflow-y-auto">
-      <div className="sticky top-0 z-10 grid gap-3 border-b border-line bg-page py-3 pr-2 pl-gutter">
+    <div data-presence="open" className="flex h-full min-h-0 flex-col">
+      <div className="grid shrink-0 gap-3 border-b border-line bg-page py-3 pr-2 pl-gutter">
         <div className="flex items-start gap-1">
           <div className="grid min-w-0 flex-1 gap-1 pt-1">
             <Title title={paper.title} onSave={(t) => actions.retitle(paper, t)} />
@@ -208,7 +202,7 @@ export function ItemPane({
           </p>
         )}
       </div>
-      <div className="py-2">
+      <div className="min-h-0 flex-1 overflow-y-auto py-2">
         <Section title="Details" icon={Info} {...section("details")}>
           <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-ui [&>dt]:text-right">
             {(paper.authors?.length ?? 0) > 0 && (

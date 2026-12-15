@@ -581,6 +581,31 @@ test("a library question the model fails on says why", async ({ page }) => {
   ).toContainText("No paper in the library mentions those words");
 });
 
+test("a paper is renamed by clicking its title, and the pane's header stays out of the scroll", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/");
+  const details = page.locator('aside[aria-label="Paper details"]');
+  await rows(page).first().click();
+  const title = details.getByRole("heading", { name: "A small paper" });
+  await expect(title).toBeVisible();
+  const scrolls = (el: Element | null): boolean => {
+    for (let at = el; at; at = at.parentElement)
+      if (getComputedStyle(at).overflowY === "auto") return true;
+    return false;
+  };
+  expect(await title.evaluate(scrolls)).toBe(false);
+  expect(await details.getByText("Authors", { exact: true }).evaluate(scrolls)).toBe(true);
+
+  await title.getByRole("button").click();
+  const box = details.getByRole("textbox", { name: "Title" });
+  await box.fill("A better name");
+  await box.press("Enter");
+  await expect(details.getByRole("heading", { name: "A better name" })).toBeVisible();
+  await expect.poll(() => api.papers[0]?.title).toBe("A better name");
+});
+
 test("the details pane closes from its own button and opens again from the list", async ({
   page,
 }) => {

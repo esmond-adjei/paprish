@@ -122,6 +122,10 @@ export function useVoiceInput({
       else listen();
       focus();
     },
+    /** Stops listening and waits until the last words are in the box. */
+    finish: async () => {
+      if (on) await stop();
+    },
     /** Throws away what was said and puts the box back as it was. */
     discard: () => {
       cancel();

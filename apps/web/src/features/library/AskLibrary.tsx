@@ -1,6 +1,15 @@
 "use client";
 
-import { ChevronRight, RotateCcw, Search, SquarePen, Trash2, TriangleAlert, X } from "lucide-react";
+import {
+  ChevronRight,
+  LibraryBig,
+  RotateCcw,
+  Search,
+  SquarePen,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ChatList } from "@/components/ChatList";
 import { Cite } from "@/components/Cite";
@@ -506,7 +515,10 @@ export function AskLibrary({
     <section aria-label="Ask the library" className="flex h-full min-h-0 flex-col bg-page">
       {/* Drawn as a dock window's title row, so it reads as one of them. */}
       <div className="flex h-[calc(var(--control)+8px)] shrink-0 items-center gap-1 border-b border-line pr-2 pl-2.5">
-        <h2 className="shrink-0 font-sans text-caption font-medium text-ink">Ask the library</h2>
+        <h2 className="shrink-0" title="Ask the library">
+          <LibraryBig className="size-4 text-icon" strokeWidth={1.75} aria-hidden />
+          <span className="sr-only">Ask the library</span>
+        </h2>
         <div className="flex min-w-0 flex-1">
           <ChatList
             threads={threads}

@@ -101,7 +101,7 @@ export function Progress({ label, value, stage }: ProgressProps) {
         className="relative h-1 overflow-hidden bg-hover"
       >
         <span
-          className={`absolute inset-y-0 left-0 bg-accent ${pct === undefined ? "w-1/3 motion-safe:animate-[indeterminate_1.4s_ease-in-out_infinite]" : "transition-[width] duration-300"}`}
+          className={`absolute inset-y-0 left-0 bg-accent ${pct === undefined ? "w-1/3 motion-safe:animate-[indeterminate_1.4s_ease-in-out_infinite]" : `transition-[width] duration-300 ${pct < 100 ? "progress-live" : ""}`}`}
           style={pct === undefined ? undefined : { width: `${pct}%` }}
         />
       </div>

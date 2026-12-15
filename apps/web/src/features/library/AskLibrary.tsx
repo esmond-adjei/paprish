@@ -198,7 +198,7 @@ function Proposal({
       aria-label="Proposed changes"
       className="mt-3 rounded-md border border-line bg-surface px-3 py-2.5"
     >
-      <h3 className="text-caption font-medium text-ink">
+      <h3 className="font-sans text-caption font-medium text-ink">
         {state === "applied"
           ? "Changes made"
           : state === "undone"

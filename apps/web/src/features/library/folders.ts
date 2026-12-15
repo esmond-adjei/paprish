@@ -3,6 +3,8 @@ import type { PaperRecord } from "@/types/library";
 export const SEP = " / ";
 export const ALL = "";
 export const UNFILED = "\u0000unfiled";
+/** Not a folder: the view of every notebook and highlight. */
+export const NOTES = "\u0000notes";
 export const PAPER_DRAG = "application/x-paprish-paper";
 
 export const within = (path: string, folder: string) =>

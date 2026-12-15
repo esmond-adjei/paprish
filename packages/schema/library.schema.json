@@ -1721,6 +1721,60 @@
       "title": "Note",
       "type": "object"
     },
+    "NoteHit": {
+      "additionalProperties": false,
+      "description": "A passage of a notebook, or a highlight, found by a notes search.",
+      "properties": {
+        "paper_id": {
+          "title": "Paper Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "notebook",
+            "highlight"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "block": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The notebook's top-level block the passage is",
+          "title": "Block"
+        },
+        "annotation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Annotation Id"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "paper_id",
+        "kind",
+        "block",
+        "annotation_id",
+        "text"
+      ],
+      "title": "NoteHit",
+      "type": "object"
+    },
     "NoteSave": {
       "additionalProperties": false,
       "properties": {
@@ -2673,6 +2727,9 @@
     "note_save": {
       "$ref": "#/$defs/NoteSave"
     },
+    "note_hit": {
+      "$ref": "#/$defs/NoteHit"
+    },
     "map_edit": {
       "$ref": "#/$defs/MapEdit"
     },
@@ -2792,6 +2849,7 @@
     "annotation_patch",
     "note",
     "note_save",
+    "note_hit",
     "map_edit",
     "map_edit_in",
     "added_topic",

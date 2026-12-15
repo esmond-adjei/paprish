@@ -127,25 +127,45 @@ def rank(
     return sorted(fused.values(), key=lambda r: -r[0])[:top]
 
 
+def bm25(texts: list[list[str]], wanted: set[str]) -> tuple[list[float], dict[str, float]]:
+    """Okapi BM25 of each tokenised text for the wanted terms, and each term's idf."""
+    if not wanted or not texts:
+        return [0.0] * len(texts), {}
+    df: Counter[str] = Counter()
+    for words in texts:
+        df.update(set(words) & wanted)
+    n = len(texts)
+    avg = sum(len(w) for w in texts) / n or 1
+    idf = {t: math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5)) for t in wanted}
+
+    def score(words: list[str]) -> float:
+        tf = Counter(w for w in words if w in wanted)
+        return sum(idf[t] * f * (K1 + 1) / (f + K1 * (1 - B + B * len(words) / avg)) for t, f in tf.items())
+
+    return [score(w) for w in texts], idf
+
+
+def fuse(*rankings: list[str]) -> list[str]:
+    """Reciprocal rank fusion of ranked keys, best first."""
+    fused: dict[str, float] = {}
+    for ranked in rankings:
+        for place, key in enumerate(ranked):
+            fused[key] = fused.get(key, 0.0) + 1 / (RRF + place)
+    return sorted(fused, key=lambda k: -fused[k])
+
+
 def _bm25(papers: list[Paper], question: str) -> list[tuple[float, Paper, int]]:
     wanted = set(terms(question))
     rows = [(p, i, terms(s.text)) for p in papers for i, s in enumerate(p.doc.sentences)]
-    if not wanted or not rows:
-        return []
-    df: Counter[str] = Counter()
-    for _, _, words in rows:
-        df.update(set(words) & wanted)
-    n = len(rows)
-    avg = sum(len(w) for _, _, w in rows) / n
-    idf = {t: math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5)) for t in wanted}
+    scores, idf = bm25([w for _, _, w in rows], wanted)
     title_terms = {p.id: set(terms(p.title)) for p in papers}
-
-    def score(p: Paper, words: list[str]) -> float:
-        tf = Counter(w for w in words if w in wanted)
-        s = sum(idf[t] * f * (K1 + 1) / (f + K1 * (1 - B + B * len(words) / avg)) for t, f in tf.items())
-        return s + 0.2 * sum(idf[t] for t in wanted & title_terms[p.id]) if s else 0.0
-
-    scored = sorted(((score(p, w), p, i) for p, i, w in rows), key=lambda r: -r[0])
+    scored = sorted(
+        (
+            (sc + 0.2 * sum(idf[t] for t in wanted & title_terms[p.id]) if sc else 0.0, p, i)
+            for sc, (p, i, _) in zip(scores, rows, strict=True)
+        ),
+        key=lambda r: -r[0],
+    )
     return [(sc, p, i) for sc, p, i in scored if sc > 0]
 
 

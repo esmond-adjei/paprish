@@ -26,12 +26,14 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { usePoll } from "@/hooks/usePoll";
 import { api, explain, isBusy, needsMap } from "@/lib/api";
+import { useJump } from "@/stores/jump";
 import { useTrash } from "@/stores/trash";
 import type { PaperRecord } from "@/types/library";
 import { AddPapers } from "./AddPapers";
 import { Folders } from "./Folders";
-import { ALL, inFolder, movedTo, SEP, UNFILED } from "./folders";
+import { ALL, inFolder, movedTo, NOTES, SEP, UNFILED } from "./folders";
 import { ItemPane } from "./ItemPane";
+import { NotesView } from "./NotesView";
 import { PaperGallery } from "./PaperGallery";
 import { PaperMenuItems, PaperRow } from "./PaperRow";
 import { nextSorting, PaperTable, type Sorting, sortPapers } from "./PaperTable";
@@ -156,7 +158,7 @@ export function LibraryPage() {
     setPending((was) => (was.some((p) => ids.has(p.id)) ? was.filter((p) => !ids.has(p.id)) : was));
   }, [papers.data, all]);
 
-  const realFolder = folder !== ALL && folder !== UNFILED ? folder : null;
+  const realFolder = folder !== ALL && folder !== UNFILED && folder !== NOTES ? folder : null;
   const open = (p: PaperRecord, show?: "pdf" | "map") => {
     if (!p.id.startsWith(PENDING)) router.push(`/p/${p.id}${show ? `?show=${show}` : ""}`);
   };
@@ -218,7 +220,8 @@ export function LibraryPage() {
   };
 
   const folders = withParents([...kept, ...all.flatMap((p) => p.collections ?? [])]);
-  const known = folder === ALL || folder === UNFILED || folders.includes(folder);
+  const known =
+    folder === ALL || folder === UNFILED || folder === NOTES || folders.includes(folder);
   const arriving = pending.filter((p) => !all.some((a) => a.id === p.id));
   const here = inFolder([...arriving, ...all], known ? folder : ALL);
   const shown = sortPapers(
@@ -302,183 +305,195 @@ export function LibraryPage() {
         </div>
       </Pane>
 
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
-        <div className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(12rem,22rem)_minmax(0,1fr)] items-center gap-3 px-gutter">
-          <div className="flex min-w-0 items-center gap-2">
-            <TitleIcon className="size-4.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
-            <h1 className="fade-end font-sans text-title font-medium text-ink">{title}</h1>
-            <span className="font-mono text-caption text-muted tabular-nums">{shown.length}</span>
+      {folder === NOTES ? (
+        <NotesView
+          papers={all}
+          onOpenNotes={(p) => router.push(`/p/${p.id}?show=notes`)}
+          onOpenAt={(p, boxes) => {
+            if (boxes.length) useJump.getState().go(p.id, boxes);
+            router.push(`/p/${p.id}`);
+          }}
+        />
+      ) : (
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+          <div className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(12rem,22rem)_minmax(0,1fr)] items-center gap-3 px-gutter">
+            <div className="flex min-w-0 items-center gap-2">
+              <TitleIcon className="size-4.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
+              <h1 className="fade-end font-sans text-title font-medium text-ink">{title}</h1>
+              <span className="font-mono text-caption text-muted tabular-nums">{shown.length}</span>
+            </div>
+            <div className="flex min-w-0 items-center gap-1">
+              <SearchField
+                ref={search}
+                label="Find a paper"
+                plain
+                className="min-w-0 flex-1"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
+            </div>
+            <div className="flex items-center justify-end gap-1">
+              {listing !== "table" && <SortMenu sorting={sorting} onChange={setSorting} />}
+              <SegmentedControl
+                label="Show papers as"
+                size="icon"
+                value={listing}
+                onChange={setListing}
+                options={[
+                  { value: "list", label: "List", icon: List },
+                  { value: "table", label: "Table", icon: Table },
+                  { value: "gallery", label: "Gallery", icon: LayoutGrid },
+                ]}
+              />
+            </div>
           </div>
-          <div className="flex min-w-0 items-center gap-1">
-            <SearchField
-              ref={search}
-              label="Find a paper"
-              plain
-              className="min-w-0 flex-1"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
-          </div>
-          <div className="flex items-center justify-end gap-1">
-            {listing !== "table" && <SortMenu sorting={sorting} onChange={setSorting} />}
-            <SegmentedControl
-              label="Show papers as"
-              size="icon"
-              value={listing}
-              onChange={setListing}
-              options={[
-                { value: "list", label: "List", icon: List },
-                { value: "table", label: "Table", icon: Table },
-                { value: "gallery", label: "Gallery", icon: LayoutGrid },
-              ]}
-            />
-          </div>
-        </div>
 
-        {notice && (
-          <p
-            role="alert"
-            className="border-y border-line bg-subtle px-gutter py-2 text-caption text-ink"
-          >
-            {notice}
-          </p>
-        )}
-
-        {(selecting || unmapped.length > 0) && (
-          <div className="relative h-control-lg shrink-0">
-            <Presence show={selecting} className="absolute inset-0">
-              <Toolbar label="Chosen papers" className="h-full gap-1 bg-selected px-gutter">
-                <span className="mr-2 text-ui text-ink">{picked.length} chosen</span>
-                <IconButton
-                  icon={Sparkles}
-                  label="Build maps"
-                  size="sm"
-                  disabled={!picked.some(needsMap)}
-                  onClick={() => void buildMaps(picked.filter(needsMap).map((p) => p.id))}
-                />
-                <IconButton
-                  icon={FolderInput}
-                  label="Move to a folder"
-                  size="sm"
-                  onClick={() => actions.move(picked)}
-                />
-                <IconButton
-                  icon={Trash2}
-                  label="Delete"
-                  size="sm"
-                  danger
-                  onClick={() => actions.remove(picked)}
-                />
-                <IconButton
-                  icon={X}
-                  label="Clear the choice"
-                  shortcut="Esc"
-                  size="sm"
-                  className="ml-auto"
-                  onClick={() => setChosen(new Set())}
-                />
-              </Toolbar>
-            </Presence>
-            <Presence show={!selecting && unmapped.length > 0} className="absolute inset-0">
-              <div
-                className="flex h-full items-center gap-2 bg-subtle px-gutter text-caption text-body"
-                data-testid="build-bar"
-              >
-                {unmapped.length} {unmapped.length === 1 ? "paper has" : "papers have"} no map yet.
-                <IconButton
-                  icon={Sparkles}
-                  label={unmapped.length === 1 ? "Build its map" : "Build all their maps"}
-                  size="sm"
-                  onClick={() => void buildMaps(unmapped.map((p) => p.id))}
-                />
-              </div>
-            </Presence>
-          </div>
-        )}
-
-        <div className="no-hscrollbar min-h-0 flex-1 overflow-auto">
-          {papers.data === null ? (
-            !papers.error && (
-              <Delayed>
-                <Loading label="Opening your library">
-                  <div className="grid">
-                    {SKELETON_ROWS.map((w) => (
-                      <div
-                        key={w}
-                        className="flex h-row items-center gap-4 border-b border-line px-gutter"
-                      >
-                        <Skeleton className="size-4" />
-                        <Skeleton className="h-3" style={{ width: `${w}%` }} />
-                        <Skeleton className="ml-auto h-3 w-20" />
-                        <Skeleton className="h-3 w-16" />
-                      </div>
-                    ))}
-                  </div>
-                </Loading>
-              </Delayed>
-            )
-          ) : !shown.length ? (
-            <EmptyState
-              icon={FileDown}
-              title={
-                !all.length && !arriving.length
-                  ? "Nothing here yet"
-                  : query.trim()
-                    ? "No paper matches."
-                    : "No papers in this folder yet."
-              }
+          {notice && (
+            <p
+              role="alert"
+              className="border-y border-line bg-subtle px-gutter py-2 text-caption text-ink"
             >
-              {!all.length && !arriving.length && "Drop PDFs here, or use Add papers."}
-            </EmptyState>
-          ) : listing === "gallery" ? (
-            <PaperGallery
-              papers={shown}
-              chosen={chosen}
-              onChoose={toggle}
-              selected={selected}
-              onSelect={setSelected}
-              onOpen={open}
-              menu={menu}
-            />
-          ) : listing === "table" ? (
-            <PaperTable
-              papers={shown}
-              sorting={sorting}
-              onSort={(key) => setSorting(nextSorting(sorting, key))}
-              chosen={chosen}
-              onChoose={toggle}
-              onChooseAll={(on) =>
-                setChosen(
-                  on
-                    ? new Set(shown.filter((p) => !p.id.startsWith(PENDING)).map((p) => p.id))
-                    : new Set(),
-                )
-              }
-              selected={selected}
-              onSelect={setSelected}
-              onOpen={open}
-              menu={menu}
-            />
-          ) : (
-            <ul data-testid="papers">
-              {shown.map((p) => (
-                <PaperRow
-                  key={p.id}
-                  paper={p}
-                  actions={actions}
-                  chosen={chosen.has(p.id)}
-                  selecting={selecting}
-                  onChoose={() => toggle(p.id)}
-                  selected={selected === p.id}
-                  onSelect={() => setSelected(p.id)}
-                  onOpen={() => open(p)}
-                />
-              ))}
-            </ul>
+              {notice}
+            </p>
           )}
-        </div>
-      </main>
+
+          {(selecting || unmapped.length > 0) && (
+            <div className="relative h-control-lg shrink-0">
+              <Presence show={selecting} className="absolute inset-0">
+                <Toolbar label="Chosen papers" className="h-full gap-1 bg-selected px-gutter">
+                  <span className="mr-2 text-ui text-ink">{picked.length} chosen</span>
+                  <IconButton
+                    icon={Sparkles}
+                    label="Build maps"
+                    size="sm"
+                    disabled={!picked.some(needsMap)}
+                    onClick={() => void buildMaps(picked.filter(needsMap).map((p) => p.id))}
+                  />
+                  <IconButton
+                    icon={FolderInput}
+                    label="Move to a folder"
+                    size="sm"
+                    onClick={() => actions.move(picked)}
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    label="Delete"
+                    size="sm"
+                    danger
+                    onClick={() => actions.remove(picked)}
+                  />
+                  <IconButton
+                    icon={X}
+                    label="Clear the choice"
+                    shortcut="Esc"
+                    size="sm"
+                    className="ml-auto"
+                    onClick={() => setChosen(new Set())}
+                  />
+                </Toolbar>
+              </Presence>
+              <Presence show={!selecting && unmapped.length > 0} className="absolute inset-0">
+                <div
+                  className="flex h-full items-center gap-2 bg-subtle px-gutter text-caption text-body"
+                  data-testid="build-bar"
+                >
+                  {unmapped.length} {unmapped.length === 1 ? "paper has" : "papers have"} no map
+                  yet.
+                  <IconButton
+                    icon={Sparkles}
+                    label={unmapped.length === 1 ? "Build its map" : "Build all their maps"}
+                    size="sm"
+                    onClick={() => void buildMaps(unmapped.map((p) => p.id))}
+                  />
+                </div>
+              </Presence>
+            </div>
+          )}
+
+          <div className="no-hscrollbar min-h-0 flex-1 overflow-auto">
+            {papers.data === null ? (
+              !papers.error && (
+                <Delayed>
+                  <Loading label="Opening your library">
+                    <div className="grid">
+                      {SKELETON_ROWS.map((w) => (
+                        <div
+                          key={w}
+                          className="flex h-row items-center gap-4 border-b border-line px-gutter"
+                        >
+                          <Skeleton className="size-4" />
+                          <Skeleton className="h-3" style={{ width: `${w}%` }} />
+                          <Skeleton className="ml-auto h-3 w-20" />
+                          <Skeleton className="h-3 w-16" />
+                        </div>
+                      ))}
+                    </div>
+                  </Loading>
+                </Delayed>
+              )
+            ) : !shown.length ? (
+              <EmptyState
+                icon={FileDown}
+                title={
+                  !all.length && !arriving.length
+                    ? "Nothing here yet"
+                    : query.trim()
+                      ? "No paper matches."
+                      : "No papers in this folder yet."
+                }
+              >
+                {!all.length && !arriving.length && "Drop PDFs here, or use Add papers."}
+              </EmptyState>
+            ) : listing === "gallery" ? (
+              <PaperGallery
+                papers={shown}
+                chosen={chosen}
+                onChoose={toggle}
+                selected={selected}
+                onSelect={setSelected}
+                onOpen={open}
+                menu={menu}
+              />
+            ) : listing === "table" ? (
+              <PaperTable
+                papers={shown}
+                sorting={sorting}
+                onSort={(key) => setSorting(nextSorting(sorting, key))}
+                chosen={chosen}
+                onChoose={toggle}
+                onChooseAll={(on) =>
+                  setChosen(
+                    on
+                      ? new Set(shown.filter((p) => !p.id.startsWith(PENDING)).map((p) => p.id))
+                      : new Set(),
+                  )
+                }
+                selected={selected}
+                onSelect={setSelected}
+                onOpen={open}
+                menu={menu}
+              />
+            ) : (
+              <ul data-testid="papers">
+                {shown.map((p) => (
+                  <PaperRow
+                    key={p.id}
+                    paper={p}
+                    actions={actions}
+                    chosen={chosen.has(p.id)}
+                    selecting={selecting}
+                    onChoose={() => toggle(p.id)}
+                    selected={selected === p.id}
+                    onSelect={() => setSelected(p.id)}
+                    onOpen={() => open(p)}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+        </main>
+      )}
 
       <Pane
         label="paper details"
@@ -487,7 +502,7 @@ export function LibraryPage() {
         min={300}
         max={560}
         edge="left"
-        open={Boolean(paper)}
+        open={Boolean(paper) && folder !== NOTES}
       >
         <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
           {paper && (

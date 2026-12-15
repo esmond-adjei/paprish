@@ -19,6 +19,7 @@ export interface LibraryContract {
   annotation_patch: AnnotationPatch;
   note: Note;
   note_save: NoteSave;
+  note_hit: NoteHit;
   map_edit: MapEdit;
   map_edit_in: MapEditIn;
   added_topic: AddedTopic;
@@ -240,6 +241,22 @@ export interface NoteSave {
    * Markdown made from doc, for search and export
    */
   text?: string;
+}
+/**
+ * A passage of a notebook, or a highlight, found by a notes search.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "NoteHit".
+ */
+export interface NoteHit {
+  paper_id: string;
+  kind: "notebook" | "highlight";
+  /**
+   * The notebook's top-level block the passage is
+   */
+  block: number | null;
+  annotation_id: string | null;
+  text: string;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

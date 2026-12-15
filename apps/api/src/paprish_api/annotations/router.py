@@ -8,6 +8,11 @@ from paprish_api.deps import Db, Existing
 router = APIRouter(tags=["annotations"])
 
 
+@router.get("/annotations")
+async def all_annotations(db: Db) -> list[Annotation]:
+    return await db.annotations.all()
+
+
 @router.get("/papers/{paper_id}/annotations")
 async def list_annotations(db: Db, paper: Existing) -> list[Annotation]:
     return await db.annotations.for_paper(paper.id)

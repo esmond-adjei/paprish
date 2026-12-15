@@ -23,7 +23,7 @@ class Vectors:
     matrix: np.ndarray
 
 
-def _unit(rows: list[list[float]]) -> np.ndarray:
+def unit(rows: list[list[float]]) -> np.ndarray:
     m = np.asarray(rows, dtype=np.float32)
     return m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
 
@@ -33,11 +33,11 @@ async def embed_document(doc: DocModel, selector: ModelSelector) -> Vectors:
     rows: list[list[float]] = []
     for i in range(0, len(texts), BATCH):
         rows += await selector.embed(texts[i : i + BATCH])
-    return Vectors(selector.embedding_model or "", [s.id for s in doc.sentences], _unit(rows))
+    return Vectors(selector.embedding_model or "", [s.id for s in doc.sentences], unit(rows))
 
 
 async def embed_question(question: str, selector: ModelSelector) -> np.ndarray:
-    row: np.ndarray = _unit(await selector.embed([QUERY + question]))[0]
+    row: np.ndarray = unit(await selector.embed([QUERY + question]))[0]
     return row
 
 

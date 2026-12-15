@@ -1,12 +1,27 @@
 """The reader's notebook for each paper."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 
-from papergraph import Note, NoteSave
-from paprish_api.deps import Db, Existing
+from papergraph import Note, NoteHit, NoteSave
+from paprish_api.deps import Db, Existing, Lib
+from paprish_api.notes import search
 from paprish_api.notes.store import ConflictError
 
 router = APIRouter(tags=["notes"])
+
+
+@router.get("/notes")
+async def list_notebooks(db: Db) -> list[Note]:
+    return await db.notes.all_papers()
+
+
+@router.get("/notes/search")
+async def search_notes(request: Request, library: Lib, q: str = Query(min_length=1, max_length=500)) -> list[NoteHit]:
+    state = request.app.state
+    if not hasattr(state, "note_vectors"):
+        state.note_vectors = search.Vectors()
+    notes, annotations = await library.stores.notes.all_papers(), await library.stores.annotations.all()
+    return await search.search(q, notes, annotations, library.selector, state.note_vectors)
 
 
 @router.get("/papers/{paper_id}/notebook")

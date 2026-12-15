@@ -133,6 +133,18 @@ Where the build differs from the plan above, and why:
   - **Notes as PDF:** a copy of the notebook as drawn, maths and tables included, printed through the browser's own "Save as PDF". A PDF built by hand would lose the maths.
 - **Code:** each paper's highlights live in `stores/annotations.ts`, shared by the PDF and the notebook. Quotes sent from the PDF wait in `stores/noteInbox.ts` until the notes panel opens.
 
+## As built (stage 2, 15 December)
+
+- **Notes view:** a "Notes" entry under All papers in the library's sidebar. It is not a folder, so papers can't be dropped on it.
+  - It lists each paper with notes, most recently touched first: the notebook as rendered Markdown, then its highlights.
+  - Filters: paper, highlight colour, and `#tags` found in notebooks and comments. A `#` that starts a word is a tag, so a Markdown heading is not one.
+  - A paper's title opens it on its notes (`/p/{id}?show=notes`); a highlight opens the PDF at its passage.
+  - Its data comes from two new routes, `GET /notes` (every paper's notebook) and `GET /annotations` (every highlight).
+- **Search** is `GET /notes/search?q=`, which returns `NoteHit`s.
+  - Its passages are each highlight (quote and comment), and each top-level block of a notebook, so a hit names the block for the editor to show.
+  - BM25 over the passages is fused with nearest-in-meaning by reciprocal rank, as in the library chat. The BM25 maths is shared with it as `paprish_pipeline.library.bm25`.
+  - Passage vectors are made when first needed and kept in memory by model and text, not in files: notes change too often. A search waits up to 10 s for them, then answers by words alone, and the vectors are ready for the next search.
+
 ## Building it
 
 ### Stage 1, by 18 December: a notebook per paper

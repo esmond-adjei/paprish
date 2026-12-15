@@ -15,6 +15,10 @@ class NoteStore:
     def _note(self, row: asyncpg.Record) -> Note:
         return Note.model_validate(dict(row))
 
+    async def all_papers(self) -> list[Note]:
+        rows = await self.pool.fetch("select * from notes where paper_id is not null order by updated_at desc")
+        return [self._note(r) for r in rows]
+
     async def for_paper(self, paper_id: str) -> Note | None:
         row = await self.pool.fetchrow("select * from notes where paper_id = $1", paper_id)
         return self._note(row) if row else None

@@ -1412,9 +1412,15 @@ dialog.overlay[open]::backdrop {
 .md li > :is(ul, ol) {
   margin-block: 0.2rem 0;
 }
-.md ul.contains-task-list {
+.md li.task-list-item {
   list-style: none;
+}
+.md ul.contains-task-list:not(:has(> li:not(.task-list-item))) {
   padding-left: 0.1rem;
+}
+/* Adjacent bullet and task lists merge into one in Markdown; keep the bullets and line the boxes up with them. */
+.md ul:has(> li:not(.task-list-item)) > li.task-list-item {
+  margin-left: -1.25rem;
 }
 .md .task-list-item input[type="checkbox"] {
   width: 0.95em;

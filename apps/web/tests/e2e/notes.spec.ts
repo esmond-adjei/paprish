@@ -190,3 +190,81 @@ test.describe("notes", () => {
     expect(printed.shown).toBe("none");
   });
 });
+
+test("the library gathers every notebook and highlight, with filters, and opens each", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [
+    paper({ graph_version: 2 }),
+    paper({ id: "p2", title: "Another paper", graph_version: null }),
+  ]);
+  const box = { page: 2, x0: 72, y0: 90, x1: 300, y1: 102 };
+  api.notes = [
+    {
+      id: "h1",
+      paper_id: "p1",
+      page: 2,
+      bboxes: [box],
+      quote: "A result worth keeping",
+      color: "green",
+      comment: "Check this #later",
+      created_at: "",
+      updated_at: "2026-12-14T10:00:00Z",
+    },
+    {
+      id: "h2",
+      paper_id: "p2",
+      page: 1,
+      bboxes: [box],
+      quote: "Something red",
+      color: "red",
+      comment: "",
+      created_at: "",
+      updated_at: "2026-12-13T10:00:00Z",
+    },
+  ];
+  api.notebooks.p1 = {
+    id: "nb",
+    paper_id: "p1",
+    title: "",
+    doc: { type: "doc", content: [] },
+    text: "# Ideas\n\nSorting is $O(n)$ here. #method",
+    version: 1,
+    created_at: "",
+    updated_at: "2026-12-15T10:00:00Z",
+  };
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Folders" })
+    .getByRole("button", { name: "Notes" })
+    .click();
+  const view = page.getByRole("main", { name: "Notes" });
+  await expect(view.getByRole("region")).toHaveCount(2);
+  await expect(view.getByRole("region").first()).toHaveAccessibleName("A small paper");
+  await expect(view.locator(".katex")).toBeVisible();
+
+  await view.getByRole("button", { name: "Only red highlights" }).click();
+  await expect(view.getByRole("region")).toHaveCount(1);
+  await expect(view).toContainText("Something red");
+  await view.getByRole("button", { name: "Only red highlights" }).click();
+
+  await view.getByRole("button", { name: "#later", exact: true }).click();
+  await expect(view.getByRole("region")).toHaveCount(1);
+  await expect(view).toContainText("A result worth keeping");
+  await expect(view).not.toContainText("Sorting is");
+  await view.getByRole("button", { name: "#later", exact: true }).click();
+
+  await view.getByRole("searchbox", { name: "Find in notes" }).fill("sorting");
+  await expect(view).toContainText("Sorting is");
+  await expect(view).not.toContainText("A result worth keeping");
+  await view.getByRole("searchbox", { name: "Find in notes" }).fill("");
+
+  await view.getByRole("button", { name: /A result worth keeping/ }).click();
+  await expect(page).toHaveURL(/\/p\/p1$/);
+  await expect(page.locator(".mark-focus").first()).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "A small paper", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/p\/p1$/);
+  await expect(page.getByRole("textbox", { name: "Notes on the paper" })).toBeVisible();
+});

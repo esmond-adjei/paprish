@@ -108,6 +108,16 @@ class Note(Strict):
     updated_at: datetime
 
 
+class NoteHit(Strict):
+    """A passage of a notebook, or a highlight, found by a notes search."""
+
+    paper_id: str
+    kind: Literal["notebook", "highlight"]
+    block: int | None = Field(description="The notebook's top-level block the passage is")
+    annotation_id: str | None
+    text: str
+
+
 class AnnotationPatch(Strict):
     color: HighlightColor | None = None
     comment: str | None = None
@@ -487,6 +497,7 @@ class LibraryContract(Strict):
     annotation_patch: AnnotationPatch
     note: Note
     note_save: NoteSave
+    note_hit: NoteHit
     map_edit: MapEdit
     map_edit_in: MapEditIn
     added_topic: AddedTopic

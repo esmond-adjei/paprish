@@ -13,6 +13,10 @@ class AnnotationStore:
     def _annotation(self, row: asyncpg.Record) -> Annotation:
         return Annotation.model_validate(dict(row))
 
+    async def all(self) -> list[Annotation]:
+        rows = await self.pool.fetch("select * from annotations order by paper_id, page, created_at")
+        return [self._annotation(r) for r in rows]
+
     async def for_paper(self, paper_id: str) -> list[Annotation]:
         rows = await self.pool.fetch(
             "select * from annotations where paper_id = $1 order by page, created_at", paper_id

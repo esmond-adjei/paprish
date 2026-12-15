@@ -116,12 +116,13 @@ export function PaperPage({ id }: { id: string }) {
   const picked = useStore(map, (s) => s.selected.at(-1) ?? null);
   const active = useTabActive();
 
-  // The library opens a paper on its PDF or its map with ?show=, taken once and then dropped from the address.
+  // The library opens a paper on its PDF, map or notes with ?show=, taken once and then dropped from the address.
   useEffect(() => {
     if (!dock || !active) return;
     const show = new URLSearchParams(window.location.search).get("show");
-    if (show !== "pdf" && show !== "map") return;
-    applyPreset(dock, show === "pdf" ? "read" : "map");
+    if (show === "notes") revealPanel(dock, "notes");
+    else if (show === "pdf" || show === "map") applyPreset(dock, show === "pdf" ? "read" : "map");
+    else return;
     router.replace(`/p/${id}`);
   }, [dock, active, id, router]);
 

@@ -1,6 +1,14 @@
 "use client";
 
-import { ChevronRight, Folder, FolderOpen, FolderPlus, Inbox, Library } from "lucide-react";
+import {
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  Inbox,
+  Library,
+  NotebookPen,
+} from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useState } from "react";
 import { Dialog, field } from "@/components/Dialog";
 import { Menu, menuDanger } from "@/components/Menu";
@@ -8,7 +16,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
 import { notify } from "@/stores/notices";
 import type { PaperRecord } from "@/types/library";
-import { ALL, inFolder, PAPER_DRAG, SEP, UNFILED, within } from "./folders";
+import { ALL, inFolder, NOTES, PAPER_DRAG, SEP, UNFILED, within } from "./folders";
 
 const nameOf = (path: string) => path.split(SEP).at(-1) ?? path;
 const parentOf = (path: string) => path.split(SEP).slice(0, -1).join(SEP);
@@ -279,6 +287,17 @@ export function Folders({
       <ul className="grid gap-0.5 px-1.5">
         <li>{row(ALL, null, Library, "All papers", papers.length, 0)}</li>
         {folders.length > 0 && <li>{row(UNFILED, null, Inbox, "Library", count(UNFILED), 0)}</li>}
+        <li>
+          <button
+            type="button"
+            aria-current={selected === NOTES ? "page" : undefined}
+            onClick={() => onSelect(NOTES)}
+            className="flex h-row w-full min-w-0 items-center gap-2 rounded-sm pl-1.5 text-left text-ui text-body hover:bg-hover hover:text-ink aria-[current=page]:bg-selected aria-[current=page]:text-accent"
+          >
+            <NotebookPen className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+            Notes
+          </button>
+        </li>
       </ul>
       <ul className="mt-3 grid gap-0.5 px-1.5">{kids("").map((f) => branch(f, 0))}</ul>
       {problem && !ask && (

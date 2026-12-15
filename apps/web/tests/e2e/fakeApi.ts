@@ -429,6 +429,8 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       return json([...api.folders].sort());
     }
     if (pathname === "/papers" && method === "GET") return json(api.papers);
+    if (pathname === "/notes") return json(Object.values(api.notebooks));
+    if (pathname === "/annotations") return json(api.notes);
     if (pathname === "/library/ask") {
       const question: string = req.postDataJSON().question;
       api.asked.push({ library: question });

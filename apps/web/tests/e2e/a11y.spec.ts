@@ -32,6 +32,42 @@ for (const theme of ["light", "dark"])
       expect(await scan(page)).toEqual([]);
     });
 
+    test("the library's notes, with filters, have no accessibility problems", async ({ page }) => {
+      const api = await fakeApi(page, PAPERS());
+      const box = { page: 1, x0: 72, y0: 90, x1: 300, y1: 102 };
+      api.notes = [
+        {
+          id: "h1",
+          paper_id: "p1",
+          page: 1,
+          bboxes: [box],
+          quote: "A passage",
+          color: "green",
+          comment: "Why? #later",
+          created_at: "",
+          updated_at: "2026-12-15T10:00:00Z",
+        },
+      ];
+      api.notebooks.p1 = {
+        id: "nb",
+        paper_id: "p1",
+        title: "",
+        doc: { type: "doc", content: [] },
+        text: "# Ideas\n\n- [ ] Check the proof #method",
+        version: 1,
+        created_at: "",
+        updated_at: "2026-12-15T11:00:00Z",
+      };
+      await page.goto("/");
+      await page
+        .getByRole("navigation", { name: "Folders" })
+        .getByRole("button", { name: "Notes" })
+        .click();
+      await page.getByRole("button", { name: "#later", exact: true }).click();
+      await expect(page.getByRole("main", { name: "Notes" }).getByRole("region")).toHaveCount(1);
+      expect(await scan(page)).toEqual([]);
+    });
+
     test("the paper page has no accessibility problems", async ({ page }) => {
       await page.goto("/p/p1");
       await expect(page.locator(".mark-map").first()).toBeVisible();

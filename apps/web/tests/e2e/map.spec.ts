@@ -199,6 +199,12 @@ test.describe("mind map", () => {
   test("selecting a topic leaves the details shut; the toggle opens them for whatever is chosen", async ({
     page,
   }) => {
+    await openDetails(page);
+    const drawer = page.getByRole("complementary", { name: "Details" });
+    await expect(drawer).toContainText("Select a topic on the map");
+    await drawer.getByRole("button", { name: "Collapse details" }).click();
+    await expect(drawer).toHaveCount(0);
+
     const q1 = await centreOf(page, "q1");
     await page.mouse.click(q1.x, q1.y);
     expect((await probe(page)).selected).toEqual(["q1"]);
@@ -287,6 +293,26 @@ test.describe("mind map", () => {
     expect(Math.abs(k.x + k.width - (b.x + b.width))).toBeLessThan(60);
     const drawer = await page.getByRole("complementary", { name: "Details" }).boundingBox();
     expect(k.x + k.width).toBeLessThanOrEqual(drawer?.x ?? 0);
+  });
+
+  test("exports the view as a picture and the map as an outline", async ({ page }) => {
+    const save = async (name: string) => {
+      await page.getByRole("button", { name: "Export the map" }).click();
+      const [file] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name }).click(),
+      ]);
+      return file;
+    };
+    const png = await save("Picture (PNG)");
+    expect(png.suggestedFilename()).toMatch(/ - Mind map\.png$/);
+    const bytes = await (await png.createReadStream()).toArray();
+    expect(Buffer.concat(bytes).subarray(1, 4).toString()).toBe("PNG");
+
+    const md = await save("Outline (Markdown)");
+    const text = Buffer.concat(await (await md.createReadStream()).toArray()).toString();
+    expect(text).toMatch(/^# /);
+    expect(text).toContain("- **Results: better translation, less training**");
   });
 
   test("the key explains the marks and can show failed claims", async ({ page }) => {

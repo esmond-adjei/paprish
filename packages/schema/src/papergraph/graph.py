@@ -152,6 +152,7 @@ class Provenance(Strict):
     prompt_version: str | None = None
     created_at: datetime | None = None
     hand_built: bool = False
+    draft: bool = Field(default=False, description="Organised but not yet checked or linked to cited works")
 
 
 class PaperGraph(Strict):

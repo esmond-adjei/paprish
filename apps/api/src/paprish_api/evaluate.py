@@ -19,6 +19,7 @@ from paprish_api.stores import Stores
 from paprish_llm import ModelSelector, Stage
 from paprish_pipeline.evaluate import PaperResult, QuestionSet, evaluate_paper, generate_questions
 from paprish_pipeline.evaluate.models import CATEGORIES, Graded, Question
+from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.run import extract_graph
 from paprish_pipeline.rules.nli import MODEL_FOLDER as NLI_FOLDER
 from paprish_pipeline.rules.nli import load as load_entailment
@@ -167,7 +168,9 @@ def full_text_grades(previous: tuple[str, list[PaperResult]] | None, qset: Quest
     return {}
 
 
-async def main(paper_ids: list[str], new_questions: bool, per_category: int, fresh: bool = False) -> Path:
+async def main(
+    paper_ids: list[str], new_questions: bool, per_category: int, fresh: bool = False, shortlist: bool = False
+) -> Path:
     settings = get_settings()
     pool = await db.connect(settings.database_url)
     stores = Stores.open(pool, settings.data_dir)
@@ -208,8 +211,10 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int, fre
                 known: dict[str, Graded] = {}
                 if fresh and graph_model != HAND_BUILT:
                     print(f"{p.title}: building a fresh map", flush=True)
-                    graph = await fresh_map(p, doc, selector, entail)
-                    graph_model = f"{graph.provenance.model} (fresh)"
+                    graph = await fresh_map(
+                        p, doc, selector, entail, StageCache(settings.data_dir / "cache" / "stages"), shortlist
+                    )
+                    graph_model = f"{graph.provenance.model} (fresh{', shortlist' if shortlist else ''})"
                     known = full_text_grades(text_from, qset)
                 print(f"{p.title}: {len(qset.questions)} questions, answering and grading", flush=True)
                 result = await evaluate_paper(doc, graph, qset, selector, graph_model, known)
@@ -234,7 +239,14 @@ async def main(paper_ids: list[str], new_questions: bool, per_category: int, fre
     return stem.with_suffix(".md")
 
 
-async def fresh_map(paper: PaperRecord, doc: DocModel, selector: ModelSelector, entail: Entail | None) -> PaperGraph:
+async def fresh_map(
+    paper: PaperRecord,
+    doc: DocModel,
+    selector: ModelSelector,
+    entail: Entail | None,
+    cache: StageCache | None = None,
+    shortlist: bool = False,
+) -> PaperGraph:
     meta = PaperMeta(
         id=paper.id,
         title=paper.title,
@@ -248,7 +260,7 @@ async def fresh_map(paper: PaperRecord, doc: DocModel, selector: ModelSelector, 
     async def quiet(stage: str, percent: float, message: str) -> None:
         pass
 
-    return await extract_graph(doc, meta, selector, quiet, entail)
+    return await extract_graph(doc, meta, selector, quiet, entail, cache, shortlist=shortlist)
 
 
 def review_question(q: Question, quotes: list[str], ask: Callable[[str], str] = input) -> Question | None:
@@ -306,11 +318,18 @@ def cli() -> None:
     parser.add_argument("--per-category", type=int, default=8)
     parser.add_argument("--review", action="store_true", help="review saved questions instead of running")
     parser.add_argument("--fresh", action="store_true", help="score maps built now by the working pipeline, unsaved")
+    parser.add_argument(
+        "--shortlist", action="store_true", help="with --fresh, the section pass reads code-ranked sentences only"
+    )
     args = parser.parse_args()
     if args.review:
         asyncio.run(review(args.papers))
     else:
-        print(asyncio.run(main(args.papers, args.new_questions, args.per_category, args.fresh)))
+        print(
+            asyncio.run(
+                main(args.papers, args.new_questions, args.per_category, args.fresh or args.shortlist, args.shortlist)
+            )
+        )
 
 
 if __name__ == "__main__":

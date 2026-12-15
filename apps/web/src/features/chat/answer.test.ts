@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocksOf, noteText, sourcesOf } from "@/features/chat/answer";
+import { noteText, prepare, sourcesOf } from "@/features/chat/answer";
 import { parseEvents } from "@/lib/api";
 import type { DocModel } from "@/types/docmodel";
 
@@ -13,26 +13,23 @@ const doc = {
 describe("answers", () => {
   it("numbers cited sentences in order and drops ids the paper does not have", () => {
     const text = "Fast [s0002] and [s0001], again [s0002]. Not [s9999].";
-    const blocks = blocksOf(text, sourcesOf(text, undefined, doc));
-    const cites = (blocks[0]?.items[0] ?? []).flatMap((p) =>
-      typeof p === "string" ? [] : [p.cite],
-    );
-    expect(cites).toEqual([1, 2, 1]);
-    expect(blocks[0]?.items[0]?.filter((p) => typeof p === "string").join("")).toBe(
-      "Fast  and , again . Not .",
+    expect(prepare(text, sourcesOf(text, undefined, doc)).main).toBe(
+      "Fast [1](#cite-s0002) and [2](#cite-s0001), again [1](#cite-s0002). Not.",
     );
   });
 
-  it("keeps lists and the background paragraph apart", () => {
+  it("keeps the background paragraph apart, without its marks, and code as written", () => {
     const text =
-      "Two costs:\n\n- memory [s0002]\n- time\n\nBeyond the paper: heaps are old [s0001].";
-    const blocks = blocksOf(text, sourcesOf(text, undefined, doc));
-    expect(blocks[2]?.items[0]?.every((p) => typeof p === "string")).toBe(true);
-    expect(blocks.map((b) => [b.list, b.beyond, b.items.length])).toEqual([
-      [false, false, 1],
-      [true, false, 2],
-      [false, true, 1],
-    ]);
+      "Two costs:\n\n- [ ] memory [s0002]\n\nBeyond the paper: heaps are old [s0001].\n\n```py\nx = a[s0001]\n```";
+    const out = prepare(text, sourcesOf(text, undefined, doc));
+    expect(out.main).toBe("Two costs:\n\n- [ ] memory [1](#cite-s0002)\n\n");
+    expect(out.beyond).toBe("heaps are old.");
+    expect(out.after).toBe("\n\n```py\nx = a[s0001]\n```");
+  });
+
+  it("turns LaTeX brackets into dollar signs and leaves prices alone", () => {
+    expect(prepare("Loss \\(x^2\\) and \\[y\\]", new Map()).main).toBe("Loss $x^2$ and $$y$$");
+    expect(prepare("It cost $5 and $10.", new Map()).main).toBe("It cost \\$5 and \\$10.");
   });
 
   it("writes a note with page numbers in place of markers", () => {

@@ -1,0 +1,79 @@
+"use client";
+
+import { isValidElement, type ReactNode } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
+import rehypeKatex from "rehype-katex";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import { CopyButton } from "@/components/CopyButton";
+
+/** Links an answer's citations are written as; the rest of the href names the source. */
+export const CITE_HREF = "#cite-";
+
+const textOf = (node: ReactNode): string => {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  return "";
+};
+
+/** A fenced block: its language, a copy button, and the code as written. */
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const code = isValidElement<{ className?: string; children?: ReactNode }>(children)
+    ? children
+    : null;
+  const language = /language-([\w+-]+)/.exec(code?.props.className ?? "")?.[1];
+  return (
+    <div className="md-code group/code">
+      <div className="flex min-h-control-sm items-center gap-2 border-b border-line pr-1 pl-3 text-caption text-muted">
+        <span className="flex-1 font-mono">{language ?? "text"}</span>
+        <CopyButton
+          label="Copy code"
+          text={() => textOf(code?.props.children).replace(/\n$/, "")}
+        />
+      </div>
+      <pre>{children}</pre>
+    </div>
+  );
+}
+
+/** An answer's markdown, its `#cite-` links drawn by `cite`. */
+export function Markdown({
+  text,
+  cite,
+}: {
+  text: string;
+  cite: (id: string, n: number) => ReactNode;
+}) {
+  const components: Components = {
+    a: ({ href, children }) =>
+      href?.startsWith(CITE_HREF) ? (
+        cite(href.slice(CITE_HREF.length), Number(textOf(children)))
+      ) : (
+        <a href={href} target="_blank" rel="noreferrer">
+          {children}
+        </a>
+      ),
+    pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+    table: ({ children }) => (
+      <div className="md-table">
+        <table>{children}</table>
+      </div>
+    ),
+  };
+  return (
+    <div className="md">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: true }]]}
+        rehypePlugins={[
+          [rehypeKatex, { throwOnError: false, strict: "ignore" }],
+          [rehypeHighlight, { detect: true, ignoreMissing: true }],
+        ]}
+        components={components}
+      >
+        {text}
+      </ReactMarkdown>
+    </div>
+  );
+}

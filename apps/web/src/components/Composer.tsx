@@ -196,7 +196,7 @@ function Live({ value, busy, voice }: { value: string; busy: boolean; voice: Voi
               ? "Thinking…"
               : "Listening…";
   return (
-    <div className="relative">
+    <div>
       <Glow analyser={voice.status === "listening" ? voice.analyser : null} />
       {/* biome-ignore lint/a11y/useSemanticElements: a labelled group of controls, not a form field set */}
       <div
@@ -219,7 +219,7 @@ function Live({ value, busy, voice }: { value: string; busy: boolean; voice: Voi
         <button
           type="button"
           onClick={voice.endTalk}
-          className="flex h-control items-center gap-2 rounded-full bg-active px-3 text-ui font-medium text-ink hover:bg-pressed"
+          className="flex h-control items-center gap-2 rounded-sm bg-active px-3 text-ui font-medium text-ink hover:bg-pressed"
         >
           <span className="live-dots" aria-hidden>
             <span />

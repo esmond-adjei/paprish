@@ -213,4 +213,8 @@ export interface Provenance {
   prompt_version?: string | null;
   created_at?: string | null;
   hand_built?: boolean;
+  /**
+   * Organised but not yet checked or linked to cited works
+   */
+  draft?: boolean;
 }

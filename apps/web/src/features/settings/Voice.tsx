@@ -9,6 +9,28 @@ import { Row } from "./parts";
 import { ACCENTS, VoicePicker } from "./VoicePicker";
 
 const seconds = (ms: number) => `${ms / 1000} s`;
+const names = new Intl.DisplayNames(["en"], { type: "language" });
+const nameOf = (code: string) => names.of(code) ?? code;
+/** Offered when the speech model takes any language. */
+const COMMON = [
+  "ar",
+  "de",
+  "en",
+  "es",
+  "fr",
+  "hi",
+  "it",
+  "ja",
+  "ko",
+  "nl",
+  "pl",
+  "pt",
+  "ru",
+  "sv",
+  "tr",
+  "uk",
+  "zh",
+];
 
 export function VoiceSettings() {
   const voice = useVoice();
@@ -26,6 +48,10 @@ export function VoiceSettings() {
   const speech = health?.speech;
   const voices = (speech?.voices ?? []).filter((v) => v[0] && v[0] in ACCENTS);
   const chosen = voice.voice ?? speech?.voice ?? "";
+  const languages = health?.languages ?? null;
+  // A saved choice the server no longer hears falls back to detecting, as dictation itself would refuse it.
+  const heard =
+    voice.language && (!languages || languages.includes(voice.language)) ? voice.language : "";
   const playing = voice.reading?.startsWith("sample:") ? voice.reading.slice(7) : null;
 
   return (
@@ -91,6 +117,37 @@ export function VoiceSettings() {
             value={String(voice.quietMs)}
             onChange={(ms) => voice.setQuiet(Number(ms))}
           />
+        </Row>
+        <Row label="Language">
+          <div className="grid gap-1">
+            <select
+              aria-label="Dictation language"
+              className="h-control w-56 rounded-sm border border-line-strong bg-surface px-2 text-ui text-ink disabled:opacity-60"
+              value={heard}
+              disabled={!health || languages?.length === 1}
+              onChange={(e) => voice.setLanguage(e.target.value || null)}
+            >
+              {languages?.length === 1 ? (
+                <option value="">{nameOf(languages[0] ?? "en")}</option>
+              ) : (
+                <>
+                  <option value="">Tell from the speech</option>
+                  {(languages ?? COMMON).map((code) => (
+                    <option key={code} value={code}>
+                      {nameOf(code)}
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+            {languages?.length === 1 && (
+              <p className="max-w-prose text-caption text-muted">
+                This speech model hears {nameOf(languages[0] ?? "en")} only. Start whisper-live with{" "}
+                <code>PARAKEET_MODEL=v3</code> for 25 European languages, or{" "}
+                <code>ASR_BACKEND=whisper</code> for about 100.
+              </p>
+            )}
+          </div>
         </Row>
         <Row label="Sounds">
           <Checkbox checked={voice.cues} onChange={(e) => voice.setCues(e.target.checked)}>

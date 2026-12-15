@@ -8,6 +8,7 @@ import {
   type IDockviewHeaderActionsProps,
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
+  type IWatermarkPanelProps,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import {
@@ -16,13 +17,16 @@ import {
   ArrowRight,
   ArrowUp,
   PanelsTopLeft,
+  PanelTopOpen,
   RotateCcw,
+  SquareArrowOutUpRight,
   X,
 } from "lucide-react";
 import { type FunctionComponent, useCallback, useEffect, useRef, useState } from "react";
 import { createSlots, SlotsContext, useSetHeaderSlot } from "@/components/PanelHeader";
 import { IconButton } from "@/components/ui/IconButton";
 import { usePresence } from "@/components/ui/Presence";
+import { notify } from "@/stores/notices";
 
 export type PanelId = "map" | "pdf" | "details" | "outline" | "chat" | "cards";
 export type Preset = "map" | "split" | "read";
@@ -68,20 +72,97 @@ function Slot({ activePanel }: IDockviewHeaderActionsProps) {
   return <div ref={ref} className="@container flex h-full min-w-0 flex-1 overflow-hidden" />;
 }
 
-/** Closes the window's showing panel; round on a soft fill so it reads as the window's, not the panel's. */
-function Close({ activePanel, containerApi }: IDockviewHeaderActionsProps) {
+/** The window's own controls: pop it out to a window of its own or back, and close its showing panel. */
+function Close({ activePanel, containerApi, group }: IDockviewHeaderActionsProps) {
+  const [location, setLocation] = useState(group.api.location.type);
+  useEffect(() => {
+    const sub = group.api.onDidLocationChange((e) => setLocation(e.location.type));
+    return () => sub.dispose();
+  }, [group]);
   if (!activePanel) return null;
+  const title = activePanel.title ?? "window";
   return (
-    <div className="flex h-full items-center pr-2 pl-1">
+    <div className="flex h-full items-center gap-1 pr-2 pl-1">
+      {location === "popout" ? (
+        <IconButton
+          icon={PanelTopOpen}
+          size="sm"
+          label={`Put ${title} back`}
+          onClick={() => {
+            const where = group.api.location;
+            if (where.type === "popout") where.getWindow().close();
+          }}
+        />
+      ) : (
+        <IconButton
+          icon={SquareArrowOutUpRight}
+          size="sm"
+          label={`Pop ${title} out`}
+          onClick={() => void popOut(containerApi, activePanel.id as PanelId)}
+        />
+      )}
       <IconButton
         icon={X}
         size="sm"
-        label={`Close ${activePanel.title ?? "window"}`}
+        label={`Close ${title}`}
         className="size-5! rounded-full! bg-hover hover:bg-pressed"
         onClick={() => containerApi.removePanel(activePanel)}
       />
     </div>
   );
+}
+
+/** What the main window shows with no panel in it. */
+function Empty({ containerApi, group }: IWatermarkPanelProps) {
+  const away = containerApi.getPopouts();
+  if (group) return null;
+  return (
+    <div className="grid size-full place-items-center bg-page p-gutter text-center">
+      <div className="grid justify-items-center gap-3">
+        <p className="text-ui text-muted">
+          {away.length ? "Every panel is in a window of its own." : "No panel is open."}
+        </p>
+        <button
+          type="button"
+          className="h-control rounded-sm border border-line-strong px-3 text-ui text-ink hover:bg-hover"
+          onClick={() => {
+            if (away.length) for (const p of away) p.window.close();
+            else applyPreset(containerApi, "split");
+          }}
+        >
+          {away.length ? "Bring them back" : "Reset layout"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Copies the page's theme, density and fonts onto a popped-out window, and keeps them in step. */
+function mirrorRoot(win: Window) {
+  const copy = () => {
+    const from = document.documentElement;
+    const to = win.document.documentElement;
+    to.className = from.className;
+    for (const key of Object.keys(to.dataset)) delete to.dataset[key];
+    Object.assign(to.dataset, from.dataset);
+    win.document.body.className = document.body.className;
+  };
+  copy();
+  const watch = new MutationObserver(copy);
+  watch.observe(document.documentElement, { attributes: true });
+  win.addEventListener("pagehide", () => watch.disconnect(), { once: true });
+}
+
+/** Moves a panel into a window of its own; false when the browser blocked the window. */
+export async function popOut(api: DockviewApi, id: PanelId) {
+  const panel = api.getPanel(id);
+  if (!panel) return false;
+  const opened = await api.addPopoutGroup(panel, { popoutUrl: "/popout.html" });
+  if (!opened)
+    notify({
+      text: "The browser blocked the new window. Allow pop-ups for Paprish, then try again.",
+    });
+  return opened;
 }
 
 type Edge = "left" | "right" | "top" | "bottom";
@@ -170,7 +251,11 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
     try {
       const saved = localStorage.getItem(SAVED);
       if (saved) {
-        api.fromJSON(JSON.parse(saved));
+        // A browser opens no window without a click, so panels that were popped out come back docked.
+        const { popoutGroups, ...layout } = JSON.parse(saved);
+        api.fromJSON(layout);
+        for (const id of Object.keys(layout.panels ?? {}) as PanelId[])
+          if (!api.getPanel(id) && id in PANEL_TITLE) openAt(api, id, "right");
         restored = api.panels.length > 0;
       }
     } catch {
@@ -185,6 +270,7 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
       for (const group of api.groups) group.header.hidden = false;
       onPanels(new Set(api.panels.map((p) => p.id as PanelId)));
     };
+    api.onDidAddPopoutGroup(({ window }) => mirrorRoot(window));
     api.onDidLayoutChange(() => {
       localStorage.setItem(SAVED, JSON.stringify(api.toJSON()));
       report();
@@ -203,6 +289,7 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
         defaultTabComponent={Title}
         leftHeaderActionsComponent={Slot}
         rightHeaderActionsComponent={Close}
+        watermarkComponent={Empty}
         disableFloatingGroups
       />
     </SlotsContext>
@@ -219,7 +306,7 @@ export function PanelsMenu({
   api: DockviewApi | null;
   present: ReadonlySet<PanelId>;
   available: ReadonlySet<PanelId>;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "tab";
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -276,7 +363,7 @@ export function PanelsMenu({
               <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-ink">
                 <input
                   type="checkbox"
-                  className="size-4 accent-(--accent)"
+                  className="size-4"
                   checked={present.has(id)}
                   onChange={() => toggle(id)}
                 />

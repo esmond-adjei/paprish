@@ -1,8 +1,22 @@
 "use client";
 
-import { Check, FileText, type LucideIcon, MessagesSquare, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  EyeOff,
+  FileText,
+  type LucideIcon,
+  MessagesSquare,
+  Pencil,
+  RotateCcw,
+  StickyNote,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { MathText } from "@/components/MathText";
+import { Menu, menuDanger } from "@/components/Menu";
 import { PanelHeader } from "@/components/PanelHeader";
 import { Badge } from "@/components/ui/Badge";
 import { IconButton } from "@/components/ui/IconButton";
@@ -12,6 +26,8 @@ import type { ViewLayout } from "@/features/map/views/types";
 import { formatNumber, spanPlace, statusText } from "@/lib/describe";
 import { branchOf, EDGE_LABEL, type GraphIndex, isUnverified, TYPE_LABEL } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
+import { type Change, useEdits } from "@/stores/edits";
+import { notify } from "@/stores/notices";
 import type { Edge, Node, SourceSpan } from "@/types/papergraph";
 import { nodeColour } from "./colour";
 
@@ -39,12 +55,60 @@ export function Inspector({
   const focusTick = useMap((s) => s.inspectorFocusTick);
   const heading = useRef<HTMLHeadingElement>(null);
   const n = id ? index.byId.get(id) : undefined;
+  const store = useMapStore();
+  const [renaming, setRenaming] = useState(false);
+  const [noting, setNoting] = useState(false);
+  const nameBox = useRef<HTMLInputElement>(null);
+  const noteBox = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (focusTick > 0) heading.current?.focus();
   }, [focusTick]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a different topic closes what was open for the last one
+  useEffect(() => {
+    setRenaming(false);
+    setNoting(false);
+  }, [id]);
+  useEffect(() => {
+    if (renaming) nameBox.current?.select();
+  }, [renaming]);
+  useEffect(() => {
+    if (noting) noteBox.current?.focus();
+  }, [noting]);
 
   if (!n) return null;
+
+  const paperId = index.paperId;
+  const edit = index.edits?.get(n.id);
+  const change = (c: Change) => {
+    if (paperId) void useEdits.getState().change(paperId, index.built?.get(n.id) ?? n, c, edit);
+  };
+  const step = (by: number) =>
+    change({ importance: Math.min(1, Math.max(0, Math.round((n.importance + by) * 100) / 100)) });
+  const hide = () => {
+    const key = edit?.node_id ?? n.id;
+    change({ hidden: true });
+    store.getState().select(null);
+    notify({
+      text: `Hid “${n.label}” from the map.`,
+      action: {
+        label: "Undo",
+        run: () => {
+          if (!paperId) return;
+          const landed = useEdits.getState().byPaper[paperId]?.find((e) => e.node_id === key);
+          void useEdits
+            .getState()
+            .change(paperId, index.built?.get(n.id) ?? n, { hidden: false }, landed);
+        },
+      },
+    });
+  };
+  const rename = (value: string) => {
+    setRenaming(false);
+    const v = value.trim();
+    if (v && v !== n.label) change({ label: v });
+  };
+  const changed = edit && !edit.added && (edit.label || edit.importance != null);
 
   const status = statusText(n);
   const verified = status !== null && n.verification?.status === "verified";
@@ -115,13 +179,31 @@ export function Inspector({
             </p>
           )}
           <div className="flex items-start gap-2">
-            <h2
-              ref={heading}
-              tabIndex={-1}
-              className="min-w-0 flex-1 font-sans text-heading leading-snug font-medium outline-none"
-            >
-              <MathText text={n.label} />
-            </h2>
+            {renaming ? (
+              <input
+                ref={nameBox}
+                aria-label="Topic name"
+                defaultValue={n.label}
+                maxLength={300}
+                className="min-w-0 flex-1 rounded-sm border border-accent bg-surface px-2 py-1 font-sans text-heading leading-snug font-medium text-ink outline-none"
+                onBlur={(e) => rename(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") rename(e.currentTarget.value);
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    setRenaming(false);
+                  }
+                }}
+              />
+            ) : (
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                className="min-w-0 flex-1 font-sans text-heading leading-snug font-medium outline-none"
+              >
+                <MathText text={n.label} />
+              </h2>
+            )}
             <IconButton
               icon={MessagesSquare}
               label="Ask about this topic"
@@ -136,6 +218,61 @@ export function Inspector({
                 })
               }
             />
+            {paperId && (
+              <Menu label="Change this topic" className="shrink-0">
+                {(item) => (
+                  <>
+                    <button type="button" className={item} onClick={() => setRenaming(true)}>
+                      <Pencil className="size-4 text-icon" /> Rename
+                    </button>
+                    <button
+                      type="button"
+                      className={item}
+                      disabled={n.importance >= 1}
+                      onClick={() => step(0.1)}
+                    >
+                      <ArrowUp className="size-4 text-icon" /> More central
+                    </button>
+                    <button
+                      type="button"
+                      className={item}
+                      disabled={n.importance <= 0}
+                      onClick={() => step(-0.1)}
+                    >
+                      <ArrowDown className="size-4 text-icon" /> Less central
+                    </button>
+                    {!edit?.note && (
+                      <button type="button" className={item} onClick={() => setNoting(true)}>
+                        <StickyNote className="size-4 text-icon" /> Add a note
+                      </button>
+                    )}
+                    {edit?.added && (
+                      <button
+                        type="button"
+                        className={menuDanger(item)}
+                        onClick={() => void useEdits.getState().reset(paperId, edit.node_id)}
+                      >
+                        <Trash2 className="size-4 text-icon" /> Remove from the map
+                      </button>
+                    )}
+                    {n.id !== index.graph.root_id && !edit?.added && (
+                      <button type="button" className={menuDanger(item)} onClick={hide}>
+                        <EyeOff className="size-4 text-icon" /> Hide from the map
+                      </button>
+                    )}
+                    {edit && !edit.added && (
+                      <button
+                        type="button"
+                        className={item}
+                        onClick={() => void useEdits.getState().reset(paperId, edit.node_id)}
+                      >
+                        <RotateCcw className="size-4 text-icon" /> Undo my changes
+                      </button>
+                    )}
+                  </>
+                )}
+              </Menu>
+            )}
           </div>
           {ref && (
             <p className="mt-1.5 text-caption text-muted">
@@ -173,6 +310,15 @@ export function Inspector({
               {Math.round(n.importance * 100)}%
             </span>
             {n.contribution && <Badge tone="accent">new in this paper</Badge>}
+            {edit?.added && <span className="text-muted">Added by you from the chat</span>}
+            {changed && (
+              <span
+                className="text-muted"
+                title={edit.label ? `The map called it “${edit.anchor_label}”` : undefined}
+              >
+                Changed by you
+              </span>
+            )}
           </div>
           {n.summary && (
             <p className="mt-4 text-reading leading-relaxed text-body">
@@ -180,6 +326,25 @@ export function Inspector({
             </p>
           )}
         </div>
+
+        {(edit?.note || noting) && (
+          <Section title="Your note">
+            <textarea
+              ref={noteBox}
+              key={edit?.updated_at ?? n.id}
+              aria-label="Your note on this topic"
+              defaultValue={edit?.note ?? ""}
+              rows={3}
+              maxLength={4000}
+              className="w-full resize-y rounded-sm border border-edge bg-surface px-2.5 py-1.5 text-reading leading-relaxed text-ink outline-none focus:border-accent"
+              onBlur={(e) => {
+                setNoting(false);
+                if (e.currentTarget.value !== (edit?.note ?? ""))
+                  change({ note: e.currentTarget.value });
+              }}
+            />
+          </Section>
+        )}
 
         {n.spans && n.spans.length > 0 && (
           <Section title={n.spans.length > 1 ? "Citations" : "Citation"}>

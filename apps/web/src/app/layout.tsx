@@ -22,9 +22,20 @@ export const metadata: Metadata = {
   description: "Research papers as interactive, verifiable maps.",
 };
 
+// Runs before the first paint, so a chosen look or theme never flashes the default first.
+const EARLY = `try{var r=document.documentElement,l=JSON.parse(localStorage.getItem("paprish.look")||"{}"),d={corners:"soft",font:"inter",accent:"cobalt",tint:"neutral",motion:"full"};for(var k in d)if(typeof l[k]==="string"&&l[k]!==d[k]&&/^[a-z]+$/.test(l[k]))r.dataset[k]=l[k];var t=localStorage.getItem("paprish.theme");if(t==="light"||t==="dark")r.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${plexMono.variable} ${sourceSerif.variable}`}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${plexMono.variable} ${sourceSerif.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed script of ours, no user input */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY }} />
+      </head>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

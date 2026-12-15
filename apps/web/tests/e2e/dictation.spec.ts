@@ -23,7 +23,7 @@ async function chat(page: Page, ready = true, voice = false) {
       start.call(this, when);
     };
   });
-  await fakeApi(page, [paper({ graph_version: 2 })]);
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   const { read } = await fakeSpeech(page, ready, voice);
   // Each recording is its own socket; the latest one is the one being spoken into.
   const sockets: WebSocketRoute[] = [];
@@ -54,7 +54,7 @@ async function chat(page: Page, ready = true, voice = false) {
     if (message.type === "final" && message.text) heard.push(message.text);
     sockets.at(-1)?.send(JSON.stringify(message));
   };
-  return Object.assign(hear, { read, opens: () => sockets.length });
+  return Object.assign(hear, { read, opens: () => sockets.length, asked: api.asked });
 }
 
 test("spoken words fill the question box, and sending ends the dictation", async ({ page }) => {
@@ -73,6 +73,10 @@ test("spoken words fill the question box, and sending ends the dictation", async
   await box.press("Enter");
   await expect(box).toHaveValue("");
   await expect(page.getByRole("button", { name: "Stop dictating" })).toHaveCount(0);
+  // The model is told the question was spoken, so it can read misheard terms as the paper's.
+  await expect
+    .poll(() => hear.asked.at(-1))
+    .toMatchObject({ question: `In short, ${text}`, spoken: true });
   await expect.poll(() => cues(page)).toEqual([660, 880, 880, 660]);
 });
 
@@ -127,6 +131,7 @@ test.describe("reading answers aloud", () => {
     await box(page).press("Enter");
     await expect(answer(page)).toContainText("It sorts quickly");
     expect(hear.read).toEqual([]);
+    expect(hear.asked.at(-1)).toMatchObject({ question: "How fast is it?", spoken: false });
 
     await answer(page).hover();
     await answer(page).getByRole("button", { name: "Listen" }).click();
@@ -195,4 +200,40 @@ test.describe("reading answers aloud", () => {
     await expect(live).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Dictate" })).toBeVisible();
   });
+});
+
+test("dictation listens in the language chosen from those the speech model hears", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await fakeSpeech(page);
+  let languages = ["en"];
+  await page.route("**/localhost:8100/health", (r) =>
+    r.fulfill({ json: { ready: true, status: "ok", languages } }),
+  );
+  const starts: unknown[] = [];
+  await page.routeWebSocket(/:8100\/ws\/transcribe/, (ws) => {
+    ws.onMessage((m) => {
+      if (typeof m !== "string") return;
+      const message = JSON.parse(m);
+      if (message.type !== "start") return;
+      starts.push(message.language);
+      ws.send(JSON.stringify({ type: "ready" }));
+    });
+  });
+
+  await page.goto("/settings#voice");
+  const choice = page.getByRole("combobox", { name: "Dictation language" });
+  await expect(choice).toBeDisabled();
+  await expect(page.getByText("This speech model hears English only.")).toBeVisible();
+
+  languages = ["en", "fr", "de"];
+  await page.reload();
+  await expect(choice).toBeEnabled();
+  await choice.selectOption({ label: "French" });
+
+  await page.goto("/p/p1");
+  await page.getByRole("button", { name: "Ask about the paper" }).click();
+  await page.getByRole("button", { name: "Dictate" }).click();
+  await expect.poll(() => starts).toEqual(["fr"]);
 });

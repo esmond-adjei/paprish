@@ -65,6 +65,13 @@ class OpenAICompatibleProvider:
             api_key=key or "unused", base_url=config.base_url, timeout=config.timeout or NOT_GIVEN
         )
 
+    async def embed(self, texts: list[str], model: str, dimensions: int) -> list[list[float]]:
+        try:
+            out = await self._client.embeddings.create(model=model, input=texts, dimensions=dimensions)
+        except OpenAIError as exc:
+            raise LLMError(f"{self.name} could not embed: {exc}") from exc
+        return [d.embedding for d in sorted(out.data, key=lambda d: d.index)]
+
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
         extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
         try:

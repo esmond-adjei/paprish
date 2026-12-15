@@ -1,15 +1,10 @@
+import { CITE_HREF } from "@/components/Markdown";
+import { splitMath } from "@/lib/math";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation } from "@/types/library";
 
 export const BEYOND = "Beyond the paper:";
 const CITE = /\[(s\d{4})\]/g;
-
-export type Piece = string | { cite: number; source: ChatCitation };
-export interface Block {
-  list: boolean;
-  beyond: boolean;
-  items: Piece[][];
-}
 
 /** Sources for an answer: its saved citations, or while it is still being written, sentences from the document. */
 export function sourcesOf(
@@ -31,42 +26,52 @@ export function sourcesOf(
   return out;
 }
 
-/** Paragraphs and short lists, with each cited sentence numbered in order of first mention. */
-export function blocksOf(text: string, sources: Map<string, ChatCitation>): Block[] {
-  const numbers = new Map<string, number>();
-  const pieces = (line: string, cites: boolean): Piece[] => {
-    const out: Piece[] = [];
-    let last = 0;
-    for (const m of line.matchAll(CITE)) {
-      const id = m[1] ?? "";
-      const source = sources.get(id);
-      if (m.index > last) out.push(line.slice(last, m.index));
-      last = m.index + m[0].length;
-      if (!source || !cites) continue;
-      if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
-      out.push({ cite: numbers.get(id) ?? 0, source });
-    }
-    if (last < line.length) out.push(line.slice(last));
-    return out;
-  };
+export interface Prepared {
+  /** Markdown with each cited sentence as a `[n](#cite-id)` link, numbered in order of first mention. */
+  main: string;
+  /** The paragraph on what the paper does not say, its marks dropped, and what follows it. */
+  beyond: string | null;
+  after: string;
+}
+
+/** Runs `fn` on the text outside fenced code, so a mark-like string in code is left as written. */
+function outsideCode(text: string, fn: (prose: string) => string): string {
   return text
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .split(/\n\s*\n/)
-    .map((b) => b.trim())
-    .filter(Boolean)
-    .map((b) => {
-      const lines = b.split("\n").map((l) => l.trim());
-      const list = lines.every((l) => /^([-*]|\d+[.)])\s/.test(l));
-      const beyond = b.startsWith(BEYOND);
-      return {
-        list,
-        beyond,
-        items: (list
-          ? lines.map((l) => l.replace(/^([-*]|\d+[.)])\s+/, ""))
-          : [lines.join(" ")]
-        ).map((l) => pieces(l, !beyond)),
-      };
+    .split(/(^```[^\n]*\n[\s\S]*?(?:^```[ \t]*$|(?![\s\S])))/m)
+    .map((part, i) => (i % 2 ? part : fn(part)))
+    .join("");
+}
+
+/** The answer as markdown for the renderer, with its math in the delimiters remark-math reads. */
+export function prepare(text: string, sources: Map<string, ChatCitation>): Prepared {
+  const numbers = new Map<string, number>();
+  const cited = (prose: string, cites: boolean) =>
+    prose.replace(/\s*\[(s\d{4})\]/g, (_, id: string) => {
+      if (!cites || !sources.has(id)) return "";
+      if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
+      return ` [${numbers.get(id)}](${CITE_HREF}${id})`;
     });
+  // splitMath already tells math from prices, so remark-math only sees the math and every other $ is escaped.
+  const marks = (prose: string, cites: boolean) =>
+    splitMath(prose)
+      .map((p) =>
+        p.math
+          ? p.display
+            ? `$$${p.tex}$$`
+            : `$${p.tex}$`
+          : cited(p.text, cites).replaceAll("$", "\\$"),
+      )
+      .join("");
+  const at = text.search(new RegExp(`(^|\\n\\s*\\n)${BEYOND}`));
+  if (at < 0) return { main: outsideCode(text, (t) => marks(t, true)), beyond: null, after: "" };
+  const start = text.indexOf(BEYOND, at);
+  const rest = text.slice(start + BEYOND.length);
+  const end = rest.search(/\n\s*\n/);
+  return {
+    main: outsideCode(text.slice(0, start), (t) => marks(t, true)),
+    beyond: outsideCode(end < 0 ? rest : rest.slice(0, end), (t) => marks(t, false)).trim(),
+    after: end < 0 ? "" : outsideCode(rest.slice(end), (t) => marks(t, true)),
+  };
 }
 
 /** The answer as a note's text: citation markers become page numbers. */

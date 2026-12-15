@@ -151,16 +151,18 @@ async def ask(turns: Turns, turn: Annotated[Turn, Depends(started)]) -> AsyncIte
 
 @router.post("/library/ask", response_class=EventSourceResponse)
 async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[LibraryEvent]:
-    """Finds the best passages across every read paper and streams an answer from them; it is not saved."""
+    """Finds the best passages across every read paper and streams an answer from them, then saves it."""
     papers = []
     for p in await db.papers.search():
         if p.has_document and (doc := await db.papers.document(p.id)):
             papers.append(across.Paper(p.id, p.title, doc))
-    passages = across.search(papers, body.question)
+    passages = across.search(papers, body.question, meaning=await library.nearest(papers, body.question))
     if not passages.papers:
         yield LibraryEvent(kind="error", text="No paper in the library mentions those words. Try other words.")
         return
-    model, pieces = across.ask(passages, body.question, library.selector)
+    model, pieces = across.ask(
+        passages, one_paper.dictated(body.question) if body.spoken else body.question, library.selector
+    )
     written: list[str] = []
     try:
         async for piece in pieces:
@@ -179,4 +181,20 @@ async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[L
     answer = LibraryAnswer(
         content=text, citations=across.citations(text, papers), papers=len(passages.papers), model=model
     )
-    yield LibraryEvent(kind="answer", answer=answer)
+    yield LibraryEvent(kind="answer", answer=await db.library_answers.add(body.question, answer))
+
+
+@router.get("/library/answers")
+async def library_answers(db: Db) -> list[LibraryAnswer]:
+    return await db.library_answers.recent()
+
+
+@router.delete("/library/answers/{answer_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def forget_library_answer(db: Db, answer_id: str) -> None:
+    if not await db.library_answers.delete(answer_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such answer")
+
+
+@router.delete("/library/answers", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_library_answers(db: Db) -> None:
+    await db.library_answers.clear()

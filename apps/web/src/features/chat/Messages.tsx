@@ -1,21 +1,34 @@
 "use client";
 
-import { ChevronRight, Highlighter, NotebookPen, Pencil, RotateCcw, Volume2 } from "lucide-react";
+import {
+  ChevronRight,
+  GitBranchPlus,
+  Highlighter,
+  Network,
+  NotebookPen,
+  Pencil,
+  RotateCcw,
+  Volume2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
 import { CopyButton } from "@/components/CopyButton";
+import { Markdown } from "@/components/Markdown";
 import { MathText } from "@/components/MathText";
 import { answerLogo, ProviderLogo, shortModel } from "@/components/ProviderLogo";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots } from "@/components/ui/Loading";
 import { Stop } from "@/components/ui/Stop";
 import { api, explain } from "@/lib/api";
+import { cleanSection } from "@/lib/describe";
 import { useAsk } from "@/stores/ask";
 import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatMessage } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { BEYOND, blocksOf, noteText, type Piece, sourcesOf } from "./answer";
+import { BEYOND, noteText, prepare, sourcesOf } from "./answer";
+
+const MAP_MODEL = "paprish:map";
 
 export function Question({
   message,
@@ -104,6 +117,9 @@ export function Answer({
   doc,
   onOpenSource,
   listen = false,
+  latest = false,
+  onToggleMap,
+  onMap = false,
   onRetry,
 }: {
   /** The saved message's id; a live answer has none. */
@@ -118,6 +134,11 @@ export function Answer({
   onOpenSource?: (spans: SourceSpan[]) => void;
   /** Offer to read it aloud. */
   listen?: boolean;
+  /** The conversation's last answer keeps its actions in view. */
+  latest?: boolean;
+  /** Puts the answer on the map as a topic of its own, or takes it off again. */
+  onToggleMap?: () => void;
+  onMap?: boolean;
   /** Asks its question again for a fresh answer; only the latest answer offers it. */
   onRetry?: () => void;
 }) {
@@ -136,7 +157,7 @@ export function Answer({
     };
   }, [id]);
   const sources = sourcesOf(text, saved, doc);
-  const blocks = blocksOf(text, sources);
+  const md = prepare(text, sources);
   const first = [...sources.values()][0];
 
   const open = (c: ChatCitation) =>
@@ -144,19 +165,22 @@ export function Answer({
       { quote: c.quote, page: c.page, sentence_ids: [c.sentence_id], bboxes: c.bboxes },
     ]);
 
-  const sectionOf = (id: string) => doc?.sentences.find((s) => s.id === id)?.section ?? null;
-  const piece = (p: Piece, i: number) =>
-    typeof p === "string" ? (
-      <MathText key={i} text={p} />
-    ) : (
+  const sectionOf = (id: string) => {
+    const section = doc?.sentences.find((s) => s.id === id)?.section;
+    return section ? cleanSection(section) : null;
+  };
+  const cite = (id: string, n: number) => {
+    const source = sources.get(id);
+    if (!source) return null;
+    return (
       <Cite
-        key={i}
-        cite={p.cite}
-        source={p.source}
-        section={sectionOf(p.source.sentence_id)}
-        onOpen={onOpenSource ? () => open(p.source) : undefined}
+        cite={n}
+        source={source}
+        section={sectionOf(id)}
+        onOpen={onOpenSource ? () => open(source) : undefined}
       />
     );
+  };
 
   const keep = async () => {
     if (!first) return;
@@ -212,43 +236,20 @@ export function Answer({
   return (
     <div className="group/answer mb-5 text-reading leading-relaxed text-ink" data-testid="answer">
       {thinking && <Thinking text={thinking} live={live && !text} />}
-      {blocks.map((b, bi) => {
-        const key = `${bi}-${b.items.length}`;
-        const items = b.items.map((it, ii) => it.map((p, pi) => piece(p, ii * 1000 + pi)));
-        if (b.list)
-          return (
-            <ul key={key} className="mb-3 list-disc pl-5">
-              {items.map((it, ii) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: list items have no identity beyond their order
-                <li key={ii}>{it}</li>
-              ))}
-            </ul>
-          );
-        if (b.beyond)
-          return (
-            <p
-              key={key}
-              className="mb-3 border-l-2 border-dashed border-line-strong pl-3 text-ui text-muted"
-            >
-              <span className="text-ink">{BEYOND}</span>
-              {(b.items[0] ?? []).map((p, pi) =>
-                piece(typeof p === "string" ? p.replace(BEYOND, "") : p, pi),
-              )}
-            </p>
-          );
-        return (
-          <p key={key} className="mb-3">
-            {items[0]}
-          </p>
-        );
-      })}
+      {md.main.trim() && <Markdown text={md.main} cite={cite} />}
+      {md.beyond !== null && (
+        <div className="mb-3 border-l-2 border-dashed border-line-strong pl-3 text-ui text-muted">
+          <Markdown text={`**${BEYOND}** ${md.beyond}`} cite={cite} />
+        </div>
+      )}
+      {md.after.trim() && <Markdown text={md.after} cite={cite} />}
       {saved !== undefined && (
         <div className="flex min-h-control-sm items-center gap-2 text-caption text-muted">
           {kept && <span role="status">{kept}</span>}
           {saved.length === 0 && <span>No sentence of the paper cited.</span>}
           {/* Actions stay out of the way until the answer is pointed at or focused. */}
           <div
-            className={`flex min-w-0 flex-1 items-center gap-2 ${reading ? "" : "opacity-0"} transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100`}
+            className={`flex min-w-0 flex-1 items-center gap-2 ${reading || latest ? "" : "opacity-0"} transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100`}
           >
             {listen && id && (
               <IconButton
@@ -273,6 +274,15 @@ export function Answer({
             {first && !kept && (
               <IconButton icon={NotebookPen} size="sm" label="Keep as note" onClick={keep} />
             )}
+            {onToggleMap && (
+              <IconButton
+                icon={GitBranchPlus}
+                size="sm"
+                label={onMap ? "Take it off the map" : "Add to the map"}
+                pressed={onMap}
+                onClick={onToggleMap}
+              />
+            )}
             {cited.length > 0 && !marked && (
               <IconButton
                 icon={Highlighter}
@@ -285,13 +295,23 @@ export function Answer({
                 onClick={highlight}
               />
             )}
-            {model && (
-              <span className="ml-auto flex min-w-0 items-center gap-1.5">
-                <ProviderLogo id={answerLogo(model)} name={model} />
-                <span className="fade-end" title={model}>
-                  {shortModel(model)}
-                </span>
+            {model === MAP_MODEL ? (
+              <span
+                className="ml-auto flex min-w-0 items-center gap-1.5"
+                title="Read from the map's numbers; no model was asked"
+              >
+                <Network className="size-4 text-success" aria-hidden />
+                <span className="fade-end">From the map</span>
               </span>
+            ) : (
+              model && (
+                <span className="ml-auto flex min-w-0 items-center gap-1.5">
+                  <ProviderLogo id={answerLogo(model)} name={model} />
+                  <span className="fade-end" title={model}>
+                    {shortModel(model)}
+                  </span>
+                </span>
+              )
             )}
           </div>
         </div>

@@ -17,6 +17,10 @@ export interface LibraryContract {
   annotation: Annotation;
   annotation_in: AnnotationIn;
   annotation_patch: AnnotationPatch;
+  map_edit: MapEdit;
+  map_edit_in: MapEditIn;
+  added_topic: AddedTopic;
+  lens: Lens;
   paper_patch: PaperPatch;
   folder_in: FolderIn;
   folder_rename: FolderRename;
@@ -37,6 +41,7 @@ export interface LibraryContract {
   auto_map_update: AutoMapUpdate;
   zotero_status: ZoteroStatus;
   zotero_folder: ZoteroFolder;
+  zotero_web_key: ZoteroWebKey;
   zotero_import: ZoteroImport;
   zotero_result: ZoteroImportResult;
   build: BuildRequest;
@@ -193,6 +198,142 @@ export interface AnnotationPatch {
   color?: ("yellow" | "red" | "green" | "blue" | "purple" | "orange" | "gray") | null;
   comment?: string | null;
   node_id?: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "MapEdit".
+ */
+export interface MapEdit {
+  /**
+   * A new name; null keeps the map's
+   */
+  label?: string | null;
+  /**
+   * A new rank; null keeps the map's
+   */
+  importance?: number | null;
+  /**
+   * Left off the map, with everything inside it
+   */
+  hidden?: boolean;
+  note?: string;
+  /**
+   * The topic's type when edited, to find it again after a rebuild
+   */
+  anchor_type: string;
+  /**
+   * The topic's built name when edited
+   */
+  anchor_label: string;
+  /**
+   * The sentences the topic came from
+   */
+  anchor_sentences?: string[];
+  /**
+   * A new topic; the anchor then names where it hangs
+   */
+  added?: AddedTopic | null;
+  paper_id: string;
+  node_id: string;
+  updated_at: string;
+}
+/**
+ * A topic the reader put on the map, such as a chat answer.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "AddedTopic".
+ */
+export interface AddedTopic {
+  label: string;
+  summary?: string;
+  spans?: SourceSpan[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "SourceSpan".
+ */
+export interface SourceSpan {
+  /**
+   * Verbatim text from the parsed document, copied by code
+   */
+  quote: string;
+  page: number;
+  section?: string | null;
+  /**
+   * Ids from the parsed document, e.g. 's0142'
+   */
+  sentence_ids?: string[];
+  /**
+   * For highlighting in the PDF reader
+   */
+  bboxes?: BBox[];
+  /**
+   * e.g. 'Table 2', 'Equation 1'
+   */
+  figure_ref?: string | null;
+  char_start?: number | null;
+  char_end?: number | null;
+}
+/**
+ * The reader's change to one topic, kept apart from the built map so a rebuild never loses it.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "MapEditIn".
+ */
+export interface MapEditIn {
+  /**
+   * A new name; null keeps the map's
+   */
+  label?: string | null;
+  /**
+   * A new rank; null keeps the map's
+   */
+  importance?: number | null;
+  /**
+   * Left off the map, with everything inside it
+   */
+  hidden?: boolean;
+  note?: string;
+  /**
+   * The topic's type when edited, to find it again after a rebuild
+   */
+  anchor_type: string;
+  /**
+   * The topic's built name when edited
+   */
+  anchor_label: string;
+  /**
+   * The sentences the topic came from
+   */
+  anchor_sentences?: string[];
+  /**
+   * A new topic; the anchor then names where it hangs
+   */
+  added?: AddedTopic | null;
+}
+/**
+ * The map's topics reworded for one kind of reader; the built map is left as it was.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Lens".
+ */
+export interface Lens {
+  kind: "newcomer" | "expert";
+  /**
+   * The map version it rewords
+   */
+  version: number;
+  topics: LensTopic[];
+  model: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "LensTopic".
+ */
+export interface LensTopic {
+  node_id: string;
+  label: string;
+  summary?: string | null;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -547,6 +688,14 @@ export interface ZoteroStatus {
    * Items already in the library
    */
   imported?: number;
+  /**
+   * The zotero.org user whose library this is, for the web
+   */
+  account?: string | null;
+  /**
+   * Whether PDFs can be fetched; a web key may read only the records
+   */
+  files?: boolean;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -573,9 +722,20 @@ export interface ZoteroFolder {
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ZoteroWebKey".
+ */
+export interface ZoteroWebKey {
+  /**
+   * A private key made at zotero.org/settings/keys
+   */
+  key: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
  * via the `definition` "ZoteroImport".
  */
 export interface ZoteroImport {
+  source?: "computer" | "web";
   /**
    * Collection keys; empty means the whole library
    */
@@ -661,6 +821,10 @@ export interface ChatCitation {
 export interface ChatAsk {
   question: string;
   /**
+   * Dictated, so terms may be misheard
+   */
+  spoken?: boolean;
+  /**
    * Leave out to start a new conversation
    */
   chat_id?: string | null;
@@ -672,15 +836,19 @@ export interface ChatAsk {
   image?: string | null;
 }
 /**
- * A piece of an answer: the text so far, then reasoning and text as written, then the saved message or an error.
+ * A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.
  *
  * This interface was referenced by `LibraryContract`'s JSON-Schema
  * via the `definition` "ChatEvent".
  */
 export interface ChatEvent {
-  kind: "question" | "writing" | "thinking" | "text" | "answer" | "error";
+  kind: "question" | "writing" | "sources" | "thinking" | "text" | "answer" | "error";
   text?: string;
   message?: ChatMessage | null;
+  /**
+   * With kind sources: the sentences most likely to answer, found before the model starts
+   */
+  sources?: ChatCitation[];
 }
 /**
  * One conversation about a paper; a paper can have several.
@@ -722,6 +890,10 @@ export interface ChatSuggestions {
  */
 export interface LibraryAsk {
   question: string;
+  /**
+   * Dictated, so terms may be misheard
+   */
+  spoken?: boolean;
 }
 /**
  * A piece of an answer across the library: reasoning and text as written, then the checked answer or an error.
@@ -739,6 +911,12 @@ export interface LibraryEvent {
  * via the `definition` "LibraryAnswer".
  */
 export interface LibraryAnswer {
+  /**
+   * Set once saved
+   */
+  id?: string;
+  question?: string;
+  created_at?: string | null;
   /**
    * Citations are written [paper_id:s0042]
    */

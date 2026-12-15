@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowUpRight, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUpRight, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVoiceReady } from "whisper-live-client/react";
 import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
@@ -14,10 +14,13 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
+import { editsFor, useEdits } from "@/stores/edits";
+import { notify } from "@/stores/notices";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
-import type { ChatEvent, ChatMessage, ChatThread } from "@/types/library";
+import type { ChatCitation, ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
+import { noteText } from "./answer";
 import { ChatList } from "./ChatList";
 import { Answer, Question } from "./Messages";
 
@@ -29,7 +32,8 @@ const SUGGESTIONS = [
 ];
 
 /** An answer being written in the open conversation. */
-type Live = { text: string; thinking: string };
+/** The answer being written, with the sentences found for it before the model began. */
+type Live = { text: string; thinking: string; sources?: ChatCitation[] };
 
 // Pictures are sent to the model but never saved, so the question shows its own only while the page stays open.
 const pictures = new Map<string, string>();
@@ -66,6 +70,25 @@ export function ChatPanel({
   const openId = useRef<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
+  const [footHeight, setFootHeight] = useState(0);
+  // Far enough from the end that the latest turn is out of sight.
+  const [far, setFar] = useState(false);
+  // Measured when the reader scrolls, not after text lands, so a big chunk never stops the follow.
+  const following = useRef(true);
+  const measure = () => {
+    const el = log.current;
+    if (!el) return;
+    const left = el.scrollHeight - el.scrollTop - el.clientHeight;
+    following.current = left < 160;
+    setFar(left > el.clientHeight * 0.75);
+  };
+  // A callback ref, as the footer mounts only once the panel has loaded.
+  const foot = useCallback((el: HTMLFormElement | null) => {
+    if (!el) return;
+    const watch = new ResizeObserver(() => setFootHeight(el.offsetHeight));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   // Whether the question in the box was dictated; its answer is then read aloud.
   const spoken = useRef(false);
   const voice = useVoiceReady(SPEECH_URL);
@@ -126,10 +149,12 @@ export function ChatPanel({
         void refreshThreads();
       } else if (e.kind === "writing" && m) {
         setLive({ text: m.content, thinking: m.thinking ?? "" });
+      } else if (e.kind === "sources") {
+        setLive((l) => ({ text: l?.text ?? "", thinking: l?.thinking ?? "", sources: e.sources }));
       } else if (e.kind === "thinking") {
-        setLive((l) => ({ text: l?.text ?? "", thinking: (l?.thinking ?? "") + e.text }));
+        setLive((l) => ({ ...l, text: l?.text ?? "", thinking: (l?.thinking ?? "") + e.text }));
       } else if (e.kind === "text") {
-        setLive((l) => ({ text: (l?.text ?? "") + e.text, thinking: l?.thinking ?? "" }));
+        setLive((l) => ({ ...l, text: (l?.text ?? "") + e.text, thinking: l?.thinking ?? "" }));
       } else if (e.kind === "answer" && m) {
         setMessages((list) => [...(list ?? []).filter((x) => x.id !== m.id), m]);
         setLive(null);
@@ -170,6 +195,7 @@ export function ChatPanel({
       reading.current = null;
       setLive(null);
       openId.current = id;
+      following.current = true;
       setChatId(id);
       setProblem(null);
       setDeleting(false);
@@ -210,8 +236,7 @@ export function ChatPanel({
 
   useEffect(() => {
     const el = log.current;
-    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160)
-      el.scrollTop = el.scrollHeight;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
   });
 
   const send = useCallback(
@@ -223,6 +248,7 @@ export function ChatPanel({
       reading.current = controller;
       setProblem(null);
       setLive({ text: "", thinking: "" });
+      following.current = true;
       setDraft("");
       setContext(null);
       let asked: string | null = null;
@@ -233,6 +259,7 @@ export function ChatPanel({
           paperId,
           {
             question: text,
+            spoken: said,
             chat_id: openId.current,
             context_kind: about?.kind ?? null,
             context: about?.text ?? null,
@@ -284,6 +311,35 @@ export function ChatPanel({
     },
     [paperId, apply, writingId],
   );
+
+  const edits = useEdits(editsFor(paperId));
+  const onMap = useMemo(() => new Set(edits.filter((e) => e.added).map((e) => e.node_id)), [edits]);
+  const toggleMap = (answer: ChatMessage, question: ChatMessage | undefined) => {
+    const nodeId = `yours-${answer.id}`;
+    const store = useEdits.getState();
+    if (onMap.has(nodeId)) {
+      void store.reset(paperId, nodeId);
+      return;
+    }
+    const asked = question?.role === "user" ? question.content.trim() : "";
+    void store.add(paperId, nodeId, {
+      label: (asked || "An answer from the chat").slice(0, 300),
+      summary: noteText(
+        answer.content,
+        new Map((answer.citations ?? []).map((c) => [c.sentence_id, c])),
+      ).slice(0, 8000),
+      spans: (answer.citations ?? []).map((c) => ({
+        quote: c.quote,
+        page: c.page,
+        sentence_ids: [c.sentence_id],
+        bboxes: c.bboxes,
+      })),
+    });
+    notify({
+      text: "Added to the map.",
+      action: { label: "Undo", run: () => void useEdits.getState().reset(paperId, nodeId) },
+    });
+  };
 
   /** Takes back a question and what followed, then asks `text` in its place with the same context. */
   const retake = async (question: ChatMessage, text: string) => {
@@ -389,12 +445,15 @@ export function ChatPanel({
         )}
       </PanelHeader>
 
+      {/* The footer floats over the conversation, which fades out behind it down to the panel's edge. */}
       <div className="relative min-h-0 flex-1">
         <div
           ref={log}
           role="log"
           aria-label="Conversation"
-          className="size-full overflow-y-auto px-4 pt-4 pb-14"
+          className="size-full overflow-y-auto px-4 pt-4"
+          style={{ paddingBottom: footHeight + 48 }}
+          onScroll={measure}
         >
           {messages?.length === 0 && !busy && (
             <Starters questions={suggested} onAsk={(q) => void send(q, null)} />
@@ -413,6 +472,13 @@ export function ChatPanel({
                 <Answer
                   key={m.id}
                   id={m.id}
+                  latest={!busy && i === messages.length - 1}
+                  onMap={onMap.has(`yours-${m.id}`)}
+                  onToggleMap={
+                    m.citations?.length || m.content.trim()
+                      ? () => toggleMap(m, messages[i - 1])
+                      : undefined
+                  }
                   listen={voice}
                   paperId={paperId}
                   text={m.content}
@@ -432,6 +498,9 @@ export function ChatPanel({
                 />
               ),
             )}
+            {live?.sources?.length ? (
+              <Likely sources={live.sources} onOpenSource={onOpenSource} />
+            ) : null}
             {live &&
               (live.text || live.thinking ? (
                 <Answer
@@ -448,64 +517,118 @@ export function ChatPanel({
               ))}
           </div>
         </div>
-        {readingHere && (
-          <SpeechControls className="absolute bottom-2 left-1/2 z-10 -translate-x-1/2 shadow-overlay" />
-        )}
-      </div>
-
-      <form onSubmit={submit} className="px-3 pb-3">
-        <div className={READING}>
-          {problem && (
-            <p role="alert" className="mb-2 text-caption text-ink">
-              {problem}
-            </p>
-          )}
-          {context && (
-            <div className="mb-2 flex items-start gap-2 border-l-2 border-accent bg-surface py-1.5 pr-1 pl-2.5">
-              {context.image && (
-                // biome-ignore lint/performance/noImgElement: a data URL made in the browser, which next/image cannot optimise
-                <img
-                  src={context.image}
-                  alt=""
-                  className="max-h-16 max-w-24 shrink-0 rounded-xs border border-edge bg-white object-contain"
-                />
-              )}
-              <p className="fade-lines-2 min-w-0 flex-1 text-caption text-body">
-                <span className="text-muted">
-                  {context.kind === "topic" ? "About the topic: " : "About: "}
-                </span>
-                {context.label}
-              </p>
-              <IconButton
-                icon={X}
-                size="sm"
-                label="Do not ask about this"
-                onClick={() => setContext(null)}
-              />
-            </div>
-          )}
-          <Composer
-            inputRef={input}
-            value={draft}
-            placeholder={context ? "What would you like to know about it?" : "Ask about the paper"}
-            busy={busy}
-            canStop={chatId !== null}
-            onChange={(text) => {
-              if (!text.trim()) spoken.current = false;
-              setDraft(text);
-            }}
-            onSend={() => void send(draftNow.current, context, spoken.current)}
-            talk
-            onDictate={() => {
-              spoken.current = true;
-            }}
-            onStop={() => chatId && void api.stopAnswer(paperId, chatId).catch(() => {})}
+        {far && (
+          <IconButton
+            icon={ArrowDown}
+            label="Go to the latest"
+            className="absolute left-1/2 z-20 -translate-x-1/2 border border-line-strong bg-surface text-ink shadow-overlay backdrop-blur-sm hover:bg-active"
+            style={{ bottom: footHeight + (readingHere ? 64 : 8) }}
+            onClick={() =>
+              log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" })
+            }
           />
-          <div className="mt-1 flex">
-            <ModelPicker />
+        )}
+        {readingHere && (
+          <SpeechControls
+            className="absolute left-1/2 z-20 -translate-x-1/2 shadow-overlay"
+            style={{ bottom: footHeight + 8 }}
+          />
+        )}
+
+        <form
+          ref={foot}
+          onSubmit={submit}
+          className="absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-page from-60% to-transparent px-3 pt-8 pb-3"
+        >
+          <div className={READING}>
+            {problem && (
+              <p role="alert" className="mb-2 text-caption text-ink">
+                {problem}
+              </p>
+            )}
+            {context && (
+              <div className="mb-2 flex items-start gap-2 border-l-2 border-accent bg-surface py-1.5 pr-1 pl-2.5">
+                {context.image && (
+                  // biome-ignore lint/performance/noImgElement: a data URL made in the browser, which next/image cannot optimise
+                  <img
+                    src={context.image}
+                    alt=""
+                    className="max-h-16 max-w-24 shrink-0 rounded-xs border border-edge bg-white object-contain"
+                  />
+                )}
+                <p className="fade-lines-2 min-w-0 flex-1 text-caption text-body">
+                  <span className="text-muted">
+                    {context.kind === "topic" ? "About the topic: " : "About: "}
+                  </span>
+                  {context.label}
+                </p>
+                <IconButton
+                  icon={X}
+                  size="sm"
+                  label="Do not ask about this"
+                  onClick={() => setContext(null)}
+                />
+              </div>
+            )}
+            <Composer
+              inputRef={input}
+              value={draft}
+              placeholder={
+                context ? "What would you like to know about it?" : "Ask about the paper"
+              }
+              busy={busy}
+              canStop={chatId !== null}
+              onChange={(text) => {
+                if (!text.trim()) spoken.current = false;
+                setDraft(text);
+              }}
+              onSend={() => void send(draftNow.current, context, spoken.current)}
+              talk
+              onDictate={() => {
+                spoken.current = true;
+              }}
+              onStop={() => chatId && void api.stopAnswer(paperId, chatId).catch(() => {})}
+            />
+            <div className="mt-1 flex">
+              <ModelPicker />
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+/** Sentences that probably answer the question, shown at once while the model reads and writes. */
+function Likely({
+  sources,
+  onOpenSource,
+}: {
+  sources: ChatCitation[];
+  onOpenSource?: (spans: SourceSpan[]) => void;
+}) {
+  return (
+    <section aria-label="Likely in the paper" className="mb-4">
+      <h3 className="mb-1.5 font-mono text-caption text-muted uppercase">Likely in the paper</h3>
+      <ul className="grid gap-1">
+        {sources.map((c) => (
+          <li key={c.sentence_id}>
+            <button
+              type="button"
+              disabled={!onOpenSource}
+              onClick={() =>
+                onOpenSource?.([
+                  { quote: c.quote, page: c.page, sentence_ids: [c.sentence_id], bboxes: c.bboxes },
+                ])
+              }
+              className="flex w-full items-baseline gap-2 rounded-sm border-l-2 border-line-strong px-2.5 py-1 text-left text-ui text-body enabled:hover:border-accent enabled:hover:bg-hover enabled:hover:text-ink"
+            >
+              <span className="fade-lines-2 min-w-0 flex-1">{c.quote}</span>
+              <span className="shrink-0 text-caption text-muted">p. {c.page}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -18,6 +18,7 @@ const VOICE_KEY = "paprish.voice";
 const PAUSE_KEY = "paprish.voice-pause";
 const QUIET_KEY = "paprish.voice-quiet";
 const CUES_KEY = "paprish.voice-cues";
+const LANGUAGE_KEY = "paprish.dictation-language";
 
 interface VoiceState {
   /** What is being read: an answer's message id, or a paper's key. */
@@ -34,6 +35,8 @@ interface VoiceState {
   quietMs: number;
   /** Notes when the microphone opens and closes. */
   cues: boolean;
+  /** The language dictation listens for; null lets the speech server tell. */
+  language: string | null;
   /** The composer holding a hands-free conversation, if any. */
   talking: string | null;
   /** Bumped to open the microphone again for the next turn. */
@@ -46,6 +49,7 @@ interface VoiceState {
   setPause: (ms: number) => void;
   setQuiet: (ms: number) => void;
   setCues: (on: boolean) => void;
+  setLanguage: (code: string | null) => void;
   /** Reads a line in a voice, to hear it before choosing it. */
   sample: (voice: string) => void;
   /** `paper` lets its glossary's short forms be spelled out. */
@@ -93,6 +97,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
     pauseMs: 1500,
     quietMs: 10_000,
     cues: true,
+    language: null,
     talking: null,
     listenTick: 0,
     setTalking: (talking) => set({ talking }),
@@ -119,6 +124,11 @@ export const useVoice = create<VoiceState>()((set, get) => {
     setQuiet: (quietMs) => {
       localStorage.setItem(QUIET_KEY, String(quietMs));
       set({ quietMs });
+    },
+    setLanguage: (code) => {
+      if (code) localStorage.setItem(LANGUAGE_KEY, code);
+      else localStorage.removeItem(LANGUAGE_KEY);
+      set({ language: code });
     },
     setCues: (on) => {
       localStorage.setItem(CUES_KEY, on ? "on" : "off");
@@ -207,6 +217,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
       set({
         speakSpoken: localStorage.getItem(SPOKEN_KEY) !== "off",
         cues: localStorage.getItem(CUES_KEY) !== "off",
+        language: localStorage.getItem(LANGUAGE_KEY),
         voice,
         ...(PAUSES.includes(pauseMs) ? { pauseMs } : {}),
         ...(QUIETS.includes(quietMs) ? { quietMs } : {}),

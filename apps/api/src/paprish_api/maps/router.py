@@ -4,8 +4,9 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 
-from papergraph import BuildRequest, MapVersion, PaperCreated, PaperRecord
+from papergraph import BuildRequest, Lens, LensKind, MapEdit, MapEditIn, MapVersion, PaperCreated, PaperRecord
 from paprish_api.deps import Db, Existing, Lib, paper_or_404
+from paprish_llm import LLMError
 
 router = APIRouter(tags=["maps"])
 
@@ -46,3 +47,36 @@ async def get_view_state(db: Db, paper: Existing, view: str) -> dict[str, Any]:
 @router.put("/papers/{paper_id}/views/{view}", status_code=status.HTTP_204_NO_CONTENT)
 async def put_view_state(db: Db, paper: Existing, view: str, body: dict[str, Any]) -> None:
     await db.maps.put_view_state(paper.id, view, body)
+
+
+@router.get("/papers/{paper_id}/edits")
+async def list_edits(db: Db, paper: Existing) -> list[MapEdit]:
+    return await db.edits.for_paper(paper.id)
+
+
+@router.put("/papers/{paper_id}/edits/{node_id}")
+async def put_edit(db: Db, paper: Existing, node_id: str, body: MapEditIn) -> MapEdit:
+    return await db.edits.put(paper.id, node_id, body)
+
+
+@router.delete("/papers/{paper_id}/edits/{node_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_edit(db: Db, paper: Existing, node_id: str) -> None:
+    """Puts the topic back as the map built it."""
+    if not await db.edits.delete(paper.id, node_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such edit")
+
+
+@router.get("/papers/{paper_id}/lens/{kind}")
+async def get_lens(db: Db, paper: Existing, kind: LensKind, version: int) -> Lens | None:
+    """Null until the map version has been reworded."""
+    return await db.lenses.get(paper.id, version, kind)
+
+
+@router.post("/papers/{paper_id}/lens/{kind}")
+async def make_lens(library: Lib, paper: Existing, kind: LensKind, version: int) -> Lens:
+    try:
+        return await library.make_lens(paper.id, version, kind)
+    except KeyError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map version") from exc
+    except LLMError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model could not reword the map: {exc}") from exc

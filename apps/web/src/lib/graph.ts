@@ -1,3 +1,4 @@
+import type { MapEdit } from "@/types/library";
 import type { Edge, Node, PaperGraph } from "@/types/papergraph";
 
 export interface GraphIndex {
@@ -6,6 +7,16 @@ export interface GraphIndex {
   children: Map<string, string[]>;
   parent: Map<string, string>;
   edgesOf: Map<string, Edge[]>;
+  /** The paper whose map this is; absent on the demo, which cannot be changed. */
+  paperId?: string;
+  /** The map version shown. */
+  version?: number;
+  /** The map as built, before any lens or edit, whose names anchor the reader's edits. */
+  built?: Map<string, Node>;
+  /** The reader's changes, by the topic each landed on. */
+  edits?: Map<string, MapEdit>;
+  /** Topics the reader hid, as the map built them. */
+  hidden?: { edit: MapEdit; node: Node }[];
 }
 
 export function indexGraph(graph: PaperGraph): GraphIndex {

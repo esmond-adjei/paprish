@@ -4,7 +4,7 @@ from paprish_llm.config import LLMSettings, ProviderConfig
 from paprish_llm.providers.acp import AcpProvider
 from paprish_llm.providers.anthropic import AnthropicProvider
 from paprish_llm.providers.openai_compat import OpenAICompatibleProvider
-from paprish_llm.types import ModelRef, Provider, Stage, StageSpec
+from paprish_llm.types import LLMError, ModelRef, Provider, Stage, StageSpec
 
 
 @dataclass(frozen=True)
@@ -46,6 +46,22 @@ class ModelSelector:
     def for_stage(self, stage: Stage, override: str | None = None) -> tuple[Provider, StageSpec]:
         spec = self.spec(stage, override)
         return self.provider(spec.ref.provider), spec
+
+    @property
+    def embedding_model(self) -> str | None:
+        return self.settings.embedding_model
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        """Raises LLMError when there is no embedding model or its server cannot do it."""
+        if not self.settings.embedding_model:
+            raise LLMError("No embedding model is set")
+        ref = ModelRef.parse(self.settings.embedding_model)
+        if ref.provider not in self.settings.providers:
+            raise LLMError(f"Unknown provider for embeddings: {ref.provider}")
+        provider = self.provider(ref.provider)
+        if not isinstance(provider, OpenAICompatibleProvider):
+            raise LLMError(f"{ref.provider} cannot embed")
+        return await provider.embed(texts, ref.model, self.settings.embedding_dimensions)
 
     def describe(self) -> tuple[list[ProviderInfo], dict[Stage, StageSpec]]:
         """Safe to expose: names whether a key is present, never the key."""

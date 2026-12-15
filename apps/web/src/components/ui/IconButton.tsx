@@ -6,6 +6,8 @@ import { useTooltip } from "./Tooltip";
 
 const SIZE = {
   sm: ["size-control-sm", "size-3.5"],
+  /** A small box with a full-size glyph, to sit beside a `tab` segmented control. */
+  tab: ["size-control-sm", "size-4"],
   md: ["size-control", "size-4"],
   lg: ["size-control-lg", "size-[18px]"],
 } as const;

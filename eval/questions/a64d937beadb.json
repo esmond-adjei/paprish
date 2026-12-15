@@ -14,7 +14,7 @@
         "s0092",
         "s0123"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q02",
@@ -26,7 +26,7 @@
         "s0044",
         "s0045"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q03",
@@ -39,7 +39,7 @@
         "s0146",
         "s0294"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q04",
@@ -52,7 +52,7 @@
         "s1291",
         "s1292"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q05",
@@ -63,7 +63,7 @@
         "s0201",
         "s0880"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q06",
@@ -78,7 +78,7 @@
         "s0690",
         "s0691"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q07",
@@ -89,7 +89,7 @@
         "s1230",
         "s1231"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q08",
@@ -105,7 +105,7 @@
         "s1562",
         "s1563"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q09",
@@ -115,7 +115,7 @@
       "evidence": [
         "s0018"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q10",
@@ -125,7 +125,7 @@
       "evidence": [
         "s0288"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q11",
@@ -136,7 +136,7 @@
         "s0773",
         "s0778"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q12",
@@ -146,7 +146,7 @@
       "evidence": [
         "s0977"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q13",
@@ -156,7 +156,7 @@
       "evidence": [
         "s0698"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q14",
@@ -167,7 +167,7 @@
         "s1102",
         "s1103"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q15",
@@ -178,7 +178,7 @@
         "s0047",
         "s0048"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q16",
@@ -189,7 +189,7 @@
         "s0346",
         "s0349"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q17",
@@ -200,7 +200,7 @@
         "s0444",
         "s0445"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q18",
@@ -212,7 +212,7 @@
         "s0604",
         "s0605"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q19",
@@ -228,7 +228,7 @@
         "s0692",
         "s0693"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q20",
@@ -239,7 +239,7 @@
         "s1269",
         "s1270"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q21",
@@ -250,7 +250,7 @@
         "s1230",
         "s1231"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q22",
@@ -262,7 +262,7 @@
         "s1402",
         "s1406"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q23",
@@ -275,7 +275,7 @@
         "s1513",
         "s1515"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q24",
@@ -288,7 +288,7 @@
         "s1567",
         "s1568"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q25",
@@ -301,7 +301,7 @@
         "s0044",
         "s0045"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q26",
@@ -314,7 +314,7 @@
         "s0062",
         "s0063"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q27",
@@ -327,7 +327,7 @@
         "s0066",
         "s0067"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q28",
@@ -342,7 +342,7 @@
         "s0499",
         "s0505"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q29",
@@ -354,7 +354,7 @@
         "s0293",
         "s0294"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q30",
@@ -366,7 +366,7 @@
         "s0444",
         "s0445"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q31",
@@ -380,7 +380,7 @@
         "s1230",
         "s1231"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q32",
@@ -395,7 +395,7 @@
         "s1343",
         "s1348"
       ],
-      "reviewed": false
+      "reviewed": true
     }
   ]
 }

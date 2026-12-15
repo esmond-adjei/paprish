@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 from paprish_api.config import Settings
 from paprish_api.testing import finish
 from paprish_api.zotero import importer
-from paprish_pipeline.testing import make_pdf, make_zotero
+from paprish_pipeline.sources import zotero_web
+from paprish_pipeline.testing import make_pdf, make_zotero, zotero_org
 
 
 def test_zotero_import_brings_papers_highlights_and_skips_repeats(
@@ -95,3 +96,47 @@ def test_the_zotero_folder_can_be_chosen_changed_and_reset(
 
     assert client.delete("/zotero/folder").json()["path"] == str(tmp_path / "none")
     assert client.get("/zotero").json()["found"] is False
+
+
+def test_a_zotero_org_library_connects_by_key_and_imports(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    key = "k" * 24
+    items = [
+        {"key": "P1", "data": {"key": "P1", "itemType": "journalArticle", "title": "From the web", "collections": []}},
+        {
+            "key": "A1",
+            "data": {
+                "key": "A1",
+                "itemType": "attachment",
+                "parentItem": "P1",
+                "contentType": "application/pdf",
+                "linkMode": "imported_url",
+            },
+        },
+        {"key": "P2", "data": {"key": "P2", "itemType": "book", "title": "No file", "collections": []}},
+    ]
+    transport, _ = zotero_org(key, items, [], {"A1": make_pdf(["A web paper."])})
+    monkeypatch.setattr(zotero_web, "transport", transport)
+
+    assert client.get("/zotero/web").json()["found"] is False
+    assert client.post("/zotero/import", json={"source": "web"}).status_code == 409
+    refused = client.put("/zotero/web", json={"key": "not-the-key"})
+    assert refused.status_code == 422
+    assert "does not know" in refused.json()["detail"]
+
+    connected = client.put("/zotero/web", json={"key": key}).json()
+    assert (connected["found"], connected["account"], connected["with_pdf"], connected["without_pdf"]) == (
+        True,
+        "grace",
+        1,
+        1,
+    )
+    assert key not in client.get("/zotero/web").text
+
+    result = client.post("/zotero/import", json={"source": "web"}).json()
+    assert (result["added"], result["without_pdf"], result["failed"]) == (1, 1, [])
+    paper = next(p for p in client.get("/papers").json() if p["title"] == "From the web")
+    assert paper["source"] == "zotero"
+    assert client.get("/zotero/web").json()["imported"] == 1
+
+    assert client.delete("/zotero/web").status_code == 204
+    assert client.get("/zotero/web").json()["found"] is False

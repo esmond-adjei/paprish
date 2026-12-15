@@ -15,7 +15,7 @@
         "s0066",
         "s0078"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q02",
@@ -28,7 +28,7 @@
         "s0072",
         "s0075"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q03",
@@ -42,7 +42,7 @@
         "s0100",
         "s0103"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q04",
@@ -55,7 +55,7 @@
         "s0538",
         "s0539"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q05",
@@ -69,7 +69,7 @@
         "s0629",
         "s0632"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q06",
@@ -83,7 +83,7 @@
         "s0388",
         "s0644"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q07",
@@ -96,7 +96,7 @@
         "s0582",
         "s0583"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q08",
@@ -109,7 +109,7 @@
         "s0082",
         "s0083"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q09",
@@ -121,7 +121,7 @@
         "s0583",
         "s3191"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q10",
@@ -134,7 +134,7 @@
         "s0386",
         "s0387"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q11",
@@ -146,7 +146,7 @@
         "s0389",
         "s0390"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q12",
@@ -160,7 +160,7 @@
         "s0547",
         "s0548"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q13",
@@ -175,7 +175,7 @@
         "s0539",
         "s0540"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q14",
@@ -187,7 +187,7 @@
         "s0910",
         "s0926"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q15",
@@ -200,7 +200,7 @@
         "s0645",
         "s0646"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q16",
@@ -213,7 +213,7 @@
         "s0058",
         "s0078"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q17",
@@ -224,7 +224,7 @@
         "s0056",
         "s0057"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q18",
@@ -234,7 +234,7 @@
       "evidence": [
         "s0058"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q19",
@@ -246,7 +246,7 @@
         "s0159",
         "s0160"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q20",
@@ -256,7 +256,7 @@
       "evidence": [
         "s0081"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q21",
@@ -267,7 +267,7 @@
         "s0082",
         "s0083"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q22",
@@ -282,7 +282,7 @@
         "s0548",
         "s0549"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q23",
@@ -292,7 +292,7 @@
       "evidence": [
         "s0801"
       ],
-      "reviewed": false
+      "reviewed": true
     },
     {
       "id": "q24",
@@ -302,7 +302,7 @@
       "evidence": [
         "s0184"
       ],
-      "reviewed": false
+      "reviewed": true
     }
   ]
 }

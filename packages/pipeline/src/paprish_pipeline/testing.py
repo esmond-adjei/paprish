@@ -8,10 +8,21 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+import httpx2
 from pydantic import BaseModel
 
 from papergraph import DocModel, PageInfo
-from paprish_llm import ChatRequest, LLMResult, ModelSelector, Provider, Stage, StageSpec, StructuredRequest, Thought
+from paprish_llm import (
+    ChatRequest,
+    LLMError,
+    LLMResult,
+    ModelSelector,
+    Provider,
+    Stage,
+    StageSpec,
+    StructuredRequest,
+    Thought,
+)
 from paprish_pipeline.parse.tei import tei_to_docmodel
 
 TEI = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -115,6 +126,14 @@ class FakeSelector(ModelSelector):
         if isinstance(answer, Exception):
             raise answer
         return LLMResult(output=request.output.model_validate(answer), served_by="fake")
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        """answers["embed"] maps texts to vectors; without it there are no embeddings, as with no server."""
+        make = self.answers.get("embed")
+        if make is None:
+            raise LLMError("No embedding model in tests")
+        rows: list[list[float]] = make(texts)
+        return rows
 
     async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
         """Streams answers["chat_thinking"] then answers["chat"] in small pieces, waiting answers["chat_delay"] seconds
@@ -266,3 +285,36 @@ def make_zotero(folder: Path, papers: list[dict[str, Any]]) -> Path:
     conn.commit()
     conn.close()
     return folder
+
+
+def zotero_org(
+    key: str, items: list[dict[str, Any]], collections: list[dict[str, Any]], files: dict[str, bytes], version: int = 7
+) -> tuple[httpx2.MockTransport, list[str]]:
+    """A fake zotero.org for one user, 42, as the web API answers; also the paths it was asked for."""
+    asked: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        asked.append(request.url.path)
+        if request.headers.get("Zotero-API-Key") != key:
+            return httpx2.Response(403)
+        path = request.url.path
+        if path == "/keys/current":
+            return httpx2.Response(
+                200, json={"userID": 42, "username": "grace", "access": {"user": {"library": True, "files": True}}}
+            )
+        start = int(request.url.params.get("start", 0))
+        limit = int(request.url.params.get("limit", 100))
+        listed = {"/users/42/collections": collections, "/users/42/items": items}
+        if path in listed:
+            rows = listed[path]
+            return httpx2.Response(
+                200,
+                json=rows[start : start + limit],
+                headers={"Total-Results": str(len(rows)), "Last-Modified-Version": str(version)},
+            )
+        if path.startswith("/users/42/items/") and path.endswith("/file"):
+            data = files.get(path.split("/")[4])
+            return httpx2.Response(200, content=data) if data else httpx2.Response(404)
+        return httpx2.Response(404)
+
+    return httpx2.MockTransport(answer), asked

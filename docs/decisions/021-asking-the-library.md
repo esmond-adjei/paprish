@@ -16,3 +16,8 @@ The chat (decision 013) sees one paper. Esmond's backlog asked for questions acr
 - **Keyword search, not embeddings.** It needs no embedding model, no index to keep up to date, and is instant for a library of tens of papers. It misses synonyms: a question about "speed" does not find a paper that only says "latency". Embeddings can come later if that bites.
 - **Answers are not saved.** A library answer lives in the panel and ends if the page goes away. Saving them would need conversations that belong to no single paper; the paper chat already covers the long reading sessions where history matters.
 - **The chat stage's model**, the one chosen in Settings, so it costs nothing on a local model.
+
+## Update, 2026-12-14
+
+- **Meaning as well as keywords.** Each paper's sentences are embedded once with `qwen3-embedding:8b` (1024 dimensions, kept in `data/embeddings/`). A question's nearest sentences, above a 0.4 cosine floor, are fused with the BM25 ranking by reciprocal rank. With no vectors or no embedding server, questions fall back to keywords alone.
+- **Answers are kept.** The last 50 library answers are saved with their questions and shown in the panel, each with a way to forget it, and the whole list can be cleared.

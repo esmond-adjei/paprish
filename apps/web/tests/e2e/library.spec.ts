@@ -245,7 +245,7 @@ test("a Zotero collection imports from settings and can be filtered in the libra
   await zotero.getByLabel("Bring my Zotero highlights and notes").uncheck();
   await zotero.getByRole("button", { name: "Import" }).click();
   await expect(zotero.getByRole("status")).toContainText("Added 4 papers, 2 highlights and notes");
-  expect(api.imports).toEqual([{ collections: ["C2"], annotations: false }]);
+  expect(api.imports).toEqual([{ source: "computer", collections: ["C2"], annotations: false }]);
 
   await zotero.getByRole("link", { name: "Open the library" }).click();
   await expect(rows(page)).toHaveCount(2);
@@ -256,6 +256,34 @@ test("a Zotero collection imports from settings and can be filtered in the libra
   await folders.getByRole("button", { name: /^Library/ }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).not.toContainText("From Zotero");
+});
+
+test("a library on zotero.org connects with a private key, imports, and disconnects", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper()]);
+  await page.goto("/settings#zotero");
+  await page.getByText("On zotero.org", { exact: true }).click();
+  const zotero = page.getByTestId("zotero");
+  const key = zotero.getByLabel("Private key");
+  await expect(key).toHaveAttribute("type", "password");
+  await key.fill("wrong-key-1");
+  await zotero.getByRole("button", { name: "Connect" }).click();
+  await expect(zotero.getByRole("alert")).toContainText("Zotero does not know this key.");
+  await key.fill("right-key-123");
+  await zotero.getByRole("button", { name: "Connect" }).click();
+  await expect(zotero).toContainText("Connected as grace");
+  await expect(zotero).toContainText("30 papers with a PDF");
+  await zotero.getByRole("button", { name: "Import" }).click();
+  await expect(zotero.getByRole("status")).toContainText("Added 4 papers");
+  expect(api.imports).toEqual([{ source: "web", collections: [], annotations: true }]);
+
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "On zotero.org" })).toBeChecked();
+  await expect(zotero).toContainText("Connected as grace");
+  await zotero.getByRole("button", { name: "Disconnect" }).click();
+  await expect(zotero.getByLabel("Private key")).toBeVisible();
+  expect(api.zoteroKey).toBeNull();
 });
 
 test("papers can be filed in folders by menu or by dragging, and new papers land in the open folder", async ({
@@ -297,6 +325,16 @@ test("papers can be filed in folders by menu or by dragging, and new papers land
   });
   await expect(rows(page).filter({ hasText: "new" })).toBeVisible();
   await expect.poll(() => api.papers.find((p) => p.id === "new")?.collections).toEqual(["Reading"]);
+
+  // Deleting a folder asks nothing; its notice can put the folder and its papers back.
+  await folders.getByRole("button", { name: "Actions for folder Reading" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect.poll(() => api.folders).toEqual([]);
+  expect(api.papers.find((p) => p.id === "a")?.collections).toEqual([]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => api.folders).toEqual(["Reading"]);
+  await expect.poll(() => api.papers.find((p) => p.id === "a")?.collections).toEqual(["Reading"]);
+  await expect(folders.getByRole("button", { name: "Reading", exact: true })).toBeVisible();
 });
 
 test("the table view sorts by any column, remembers it, and opens a paper on double-click", async ({
@@ -467,6 +505,33 @@ test("a question across the library cites papers, and a citation opens its paper
   await panel.getByTestId("library-answer").getByRole("button", { name: /1/ }).click();
   await expect(page).toHaveURL(/\/p\/p1$/);
   await expect(page.locator(".mark-focus").first()).toBeVisible();
+});
+
+test("library answers are kept, and can be forgotten one by one or all at once", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  const panel = page.getByRole("region", { name: "Ask the library" });
+  for (const q of ["Which sorts fastest?", "Which uses least memory?"]) {
+    await panel.getByRole("textbox", { name: "Your question" }).fill(q);
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("article", { name: q })).toBeVisible();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  await expect(panel.getByTestId("library-answer")).toHaveCount(2);
+
+  await panel
+    .getByRole("article", { name: "Which sorts fastest?" })
+    .getByRole("button", { name: "Forget this answer" })
+    .click();
+  await expect(panel.getByRole("article")).toHaveCount(1);
+  expect(api.libraryAnswers.map((a) => a.question)).toEqual(["Which uses least memory?"]);
+  await panel.getByRole("button", { name: "Clear every answer" }).click();
+  await expect(panel.getByRole("article")).toHaveCount(0);
+  expect(api.libraryAnswers).toEqual([]);
 });
 
 test("a library question the model fails on says why", async ({ page }) => {

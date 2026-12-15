@@ -65,3 +65,11 @@ Every rule was measured against the maps and glossaries the local model had alre
   - Retrieve the sentences that answer best and show them at once, before the model's answer streams in.
   - Answer "what was the score on X" style questions straight from the metric table the map already holds.
 - **Cache by content.** Key each stage's output by a hash of its input and prompt version. Rebuilding a map after a small change, or retrying after a failure, then skips the stages whose input did not change.
+
+## Update, 2026-12-15: a draft first
+
+Measured on 7 papers with the local model, output tokens split: section pass 61%, synthesis 19%, verify 12%, cited works 8%. The views (mind map, layers, argument, depth stack, citations) all read one graph, so building one view alone saves nothing. Instead the map is saved as a draft (`provenance.draft`) as soon as it is organised, about 80% of the way through, and the reader can open it while checking and cited works run. The finished map replaces the draft under the same version, so edits and wordings made on the draft stay.
+
+## Update, 2026-12-15: the extractive section pass, measured
+
+Built as an option (`extract_graph(shortlist=True)`, `python -m paprish_api.evaluate --shortlist`), not adopted. Code ranks each part's sentences (TextRank, cue phrases, numbers and comparisons, figure mentions, position, length and rarity) and the model reads only the top 40%. On the 20 papers with maps, that keeps 63% of the sentences the current section pass cites, against 53% for a random 40%; a search over 400 weightings did no better. Input falls to about 3% of today's, but locally most input is already served from the prompt cache and output tokens dominate the time. Losing a third of the cited points runs against the 0.90 coverage goal, so the full read stays the default until an eval run says otherwise.

@@ -1,0 +1,1 @@
+This question was dictated, so a technical term may be written as similar-sounding words. Read it as the closest term in the paper that fits. If you read a term differently from how it is written, say so in a few words at the start. If two readings are plausible, ask which was meant.

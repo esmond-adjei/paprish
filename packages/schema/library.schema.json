@@ -1,5 +1,34 @@
 {
   "$defs": {
+    "AddedTopic": {
+      "additionalProperties": false,
+      "description": "A topic the reader put on the map, such as a chat answer.",
+      "properties": {
+        "label": {
+          "maxLength": 300,
+          "title": "Label",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 8000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "spans": {
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          },
+          "title": "Spans",
+          "type": "array"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "AddedTopic",
+      "type": "object"
+    },
     "AgentCheck": {
       "additionalProperties": false,
       "properties": {
@@ -605,6 +634,12 @@
           "title": "Question",
           "type": "string"
         },
+        "spoken": {
+          "default": false,
+          "description": "Dictated, so terms may be misheard",
+          "title": "Spoken",
+          "type": "boolean"
+        },
         "chat_id": {
           "anyOf": [
             {
@@ -705,12 +740,13 @@
     },
     "ChatEvent": {
       "additionalProperties": false,
-      "description": "A piece of an answer: the text so far, then reasoning and text as written, then the saved message or an error.",
+      "description": "A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.",
       "properties": {
         "kind": {
           "enum": [
             "question",
             "writing",
+            "sources",
             "thinking",
             "text",
             "answer",
@@ -734,6 +770,14 @@
             }
           ],
           "default": null
+        },
+        "sources": {
+          "description": "With kind sources: the sentences most likely to answer, found before the model starts",
+          "items": {
+            "$ref": "#/$defs/ChatCitation"
+          },
+          "title": "Sources",
+          "type": "array"
         }
       },
       "required": [
@@ -1110,9 +1154,104 @@
       "title": "JobEvent",
       "type": "object"
     },
+    "Lens": {
+      "additionalProperties": false,
+      "description": "The map's topics reworded for one kind of reader; the built map is left as it was.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "newcomer",
+            "expert"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "version": {
+          "description": "The map version it rewords",
+          "title": "Version",
+          "type": "integer"
+        },
+        "topics": {
+          "items": {
+            "$ref": "#/$defs/LensTopic"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "version",
+        "topics",
+        "model"
+      ],
+      "title": "Lens",
+      "type": "object"
+    },
+    "LensTopic": {
+      "additionalProperties": false,
+      "properties": {
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 300,
+          "title": "Label",
+          "type": "string"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        }
+      },
+      "required": [
+        "node_id",
+        "label"
+      ],
+      "title": "LensTopic",
+      "type": "object"
+    },
     "LibraryAnswer": {
       "additionalProperties": false,
       "properties": {
+        "id": {
+          "default": "",
+          "description": "Set once saved",
+          "title": "Id",
+          "type": "string"
+        },
+        "question": {
+          "default": "",
+          "title": "Question",
+          "type": "string"
+        },
+        "created_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created At"
+        },
         "content": {
           "description": "Citations are written [paper_id:s0042]",
           "title": "Content",
@@ -1151,6 +1290,12 @@
           "minLength": 1,
           "title": "Question",
           "type": "string"
+        },
+        "spoken": {
+          "default": false,
+          "description": "Dictated, so terms may be misheard",
+          "title": "Spoken",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1237,6 +1382,187 @@
         "kind"
       ],
       "title": "LibraryEvent",
+      "type": "object"
+    },
+    "MapEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A new name; null keeps the map's",
+          "title": "Label"
+        },
+        "importance": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A new rank; null keeps the map's",
+          "title": "Importance"
+        },
+        "hidden": {
+          "default": false,
+          "description": "Left off the map, with everything inside it",
+          "title": "Hidden",
+          "type": "boolean"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Note",
+          "type": "string"
+        },
+        "anchor_type": {
+          "description": "The topic's type when edited, to find it again after a rebuild",
+          "title": "Anchor Type",
+          "type": "string"
+        },
+        "anchor_label": {
+          "description": "The topic's built name when edited",
+          "title": "Anchor Label",
+          "type": "string"
+        },
+        "anchor_sentences": {
+          "description": "The sentences the topic came from",
+          "items": {
+            "type": "string"
+          },
+          "title": "Anchor Sentences",
+          "type": "array"
+        },
+        "added": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AddedTopic"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A new topic; the anchor then names where it hangs"
+        },
+        "paper_id": {
+          "title": "Paper Id",
+          "type": "string"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "anchor_type",
+        "anchor_label",
+        "paper_id",
+        "node_id",
+        "updated_at"
+      ],
+      "title": "MapEdit",
+      "type": "object"
+    },
+    "MapEditIn": {
+      "additionalProperties": false,
+      "description": "The reader's change to one topic, kept apart from the built map so a rebuild never loses it.",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A new name; null keeps the map's",
+          "title": "Label"
+        },
+        "importance": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A new rank; null keeps the map's",
+          "title": "Importance"
+        },
+        "hidden": {
+          "default": false,
+          "description": "Left off the map, with everything inside it",
+          "title": "Hidden",
+          "type": "boolean"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Note",
+          "type": "string"
+        },
+        "anchor_type": {
+          "description": "The topic's type when edited, to find it again after a rebuild",
+          "title": "Anchor Type",
+          "type": "string"
+        },
+        "anchor_label": {
+          "description": "The topic's built name when edited",
+          "title": "Anchor Label",
+          "type": "string"
+        },
+        "anchor_sentences": {
+          "description": "The sentences the topic came from",
+          "items": {
+            "type": "string"
+          },
+          "title": "Anchor Sentences",
+          "type": "array"
+        },
+        "added": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AddedTopic"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A new topic; the anchor then names where it hangs"
+        }
+      },
+      "required": [
+        "anchor_type",
+        "anchor_label"
+      ],
+      "title": "MapEditIn",
       "type": "object"
     },
     "MapVersion": {
@@ -1877,6 +2203,93 @@
       "title": "ProvidersOut",
       "type": "object"
     },
+    "SourceSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "description": "Verbatim text from the parsed document, copied by code",
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "section": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Section"
+        },
+        "sentence_ids": {
+          "description": "Ids from the parsed document, e.g. 's0142'",
+          "items": {
+            "type": "string"
+          },
+          "title": "Sentence Ids",
+          "type": "array"
+        },
+        "bboxes": {
+          "description": "For highlighting in the PDF reader",
+          "items": {
+            "$ref": "#/$defs/BBox"
+          },
+          "title": "Bboxes",
+          "type": "array"
+        },
+        "figure_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. 'Table 2', 'Equation 1'",
+          "title": "Figure Ref"
+        },
+        "char_start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Char Start"
+        },
+        "char_end": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Char End"
+        }
+      },
+      "required": [
+        "quote",
+        "page"
+      ],
+      "title": "SourceSpan",
+      "type": "object"
+    },
     "Term": {
       "additionalProperties": false,
       "properties": {
@@ -1971,6 +2384,15 @@
     "ZoteroImport": {
       "additionalProperties": false,
       "properties": {
+        "source": {
+          "default": "computer",
+          "enum": [
+            "computer",
+            "web"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
         "collections": {
           "description": "Collection keys; empty means the whole library",
           "items": {
@@ -2079,6 +2501,25 @@
           "description": "Items already in the library",
           "title": "Imported",
           "type": "integer"
+        },
+        "account": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The zotero.org user whose library this is, for the web",
+          "title": "Account"
+        },
+        "files": {
+          "default": true,
+          "description": "Whether PDFs can be fetched; a web key may read only the records",
+          "title": "Files",
+          "type": "boolean"
         }
       },
       "required": [
@@ -2086,6 +2527,23 @@
         "path"
       ],
       "title": "ZoteroStatus",
+      "type": "object"
+    },
+    "ZoteroWebKey": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "description": "A private key made at zotero.org/settings/keys",
+          "maxLength": 100,
+          "minLength": 8,
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "ZoteroWebKey",
       "type": "object"
     }
   },
@@ -2112,6 +2570,18 @@
     },
     "annotation_patch": {
       "$ref": "#/$defs/AnnotationPatch"
+    },
+    "map_edit": {
+      "$ref": "#/$defs/MapEdit"
+    },
+    "map_edit_in": {
+      "$ref": "#/$defs/MapEditIn"
+    },
+    "added_topic": {
+      "$ref": "#/$defs/AddedTopic"
+    },
+    "lens": {
+      "$ref": "#/$defs/Lens"
     },
     "paper_patch": {
       "$ref": "#/$defs/PaperPatch"
@@ -2173,6 +2643,9 @@
     "zotero_folder": {
       "$ref": "#/$defs/ZoteroFolder"
     },
+    "zotero_web_key": {
+      "$ref": "#/$defs/ZoteroWebKey"
+    },
     "zotero_import": {
       "$ref": "#/$defs/ZoteroImport"
     },
@@ -2215,6 +2688,10 @@
     "annotation",
     "annotation_in",
     "annotation_patch",
+    "map_edit",
+    "map_edit_in",
+    "added_topic",
+    "lens",
     "paper_patch",
     "folder_in",
     "folder_rename",
@@ -2235,6 +2712,7 @@
     "auto_map_update",
     "zotero_status",
     "zotero_folder",
+    "zotero_web_key",
     "zotero_import",
     "zotero_result",
     "build",

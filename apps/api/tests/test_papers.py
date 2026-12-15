@@ -40,7 +40,9 @@ def test_upload_is_read_now_and_mapped_on_request(client: TestClient) -> None:
     assert client.post(f"/papers/{pid}/extract").status_code == 200
     assert '"stage":"extracting"' in client.get(f"/papers/{pid}/events").text
     assert client.get(f"/papers/{pid}").json()["graph_version"] == 1
-    PaperGraph.model_validate(client.get(f"/papers/{pid}/graph").json())
+    # The draft is filled in where it stands rather than becoming a version of its own.
+    assert [v["version"] for v in client.get(f"/papers/{pid}/versions").json()] == [1]
+    assert PaperGraph.model_validate(client.get(f"/papers/{pid}/graph").json()).provenance.draft is False
 
 
 FOUND = Found(

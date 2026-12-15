@@ -15,7 +15,11 @@ import type {
   ChatThread,
   ConnectionIn,
   Glossary,
+  Lens,
+  LibraryAnswer,
   LibraryEvent,
+  MapEdit,
+  MapEditIn,
   MapVersion,
   PaperCreated,
   PaperRecord,
@@ -132,6 +136,15 @@ export const api = {
   findTerms: (id: string) => call<Glossary>(`${paper(id)}/terms`, { method: "POST" }),
   graph: (id: string, version: number) => call<PaperGraph>(`${paper(id)}/graph?version=${version}`),
   versions: (id: string) => call<MapVersion[]>(`${paper(id)}/versions`),
+  lens: (id: string, kind: Lens["kind"], version: number) =>
+    call<Lens | null>(`${paper(id)}/lens/${kind}?version=${version}`),
+  makeLens: (id: string, kind: Lens["kind"], version: number) =>
+    call<Lens>(`${paper(id)}/lens/${kind}?version=${version}`, { method: "POST" }),
+  edits: (id: string) => call<MapEdit[]>(`${paper(id)}/edits`),
+  putEdit: (id: string, node: string, e: MapEditIn) =>
+    call<MapEdit>(`${paper(id)}/edits/${encodeURIComponent(node)}`, json("PUT", e)),
+  removeEdit: (id: string, node: string) =>
+    call<void>(`${paper(id)}/edits/${encodeURIComponent(node)}`, { method: "DELETE" }),
   annotations: (id: string) => call<Annotation[]>(`${paper(id)}/annotations`),
   annotate: (id: string, a: AnnotationIn) =>
     call<Annotation>(`${paper(id)}/annotations`, json("POST", a)),
@@ -186,11 +199,21 @@ export const api = {
   ask: (id: string, body: ChatAsk, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) =>
     stream(`${paper(id)}/chat`, { ...json("POST", body), signal }, onEvent),
   /** Answered from the best passages across every read paper; not saved. */
-  askLibrary: (question: string, onEvent: (e: LibraryEvent) => void, signal?: AbortSignal) =>
-    stream("/library/ask", { ...json("POST", { question }), signal }, onEvent),
+  libraryAnswers: () => call<LibraryAnswer[]>("/library/answers"),
+  forgetLibraryAnswer: (id: string) => call<void>(`/library/answers/${id}`, { method: "DELETE" }),
+  clearLibraryAnswers: () => call<void>("/library/answers", { method: "DELETE" }),
+  askLibrary: (
+    question: string,
+    onEvent: (e: LibraryEvent) => void,
+    signal?: AbortSignal,
+    spoken = false,
+  ) => stream("/library/ask", { ...json("POST", { question, spoken }), signal }, onEvent),
   zotero: () => call<ZoteroStatus>("/zotero"),
   setZoteroFolder: (path: string) => call<ZoteroStatus>("/zotero/folder", json("PUT", { path })),
   resetZoteroFolder: () => call<ZoteroStatus>("/zotero/folder", { method: "DELETE" }),
+  zoteroWeb: () => call<ZoteroStatus>("/zotero/web"),
+  connectZoteroWeb: (key: string) => call<ZoteroStatus>("/zotero/web", json("PUT", { key })),
+  disconnectZoteroWeb: () => call<void>("/zotero/web", { method: "DELETE" }),
   importZotero: (body: ZoteroImport) =>
     call<ZoteroImportResult>("/zotero/import", json("POST", body)),
 };

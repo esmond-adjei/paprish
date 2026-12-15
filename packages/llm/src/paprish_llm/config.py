@@ -73,6 +73,9 @@ class LLMSettings(BaseSettings):
     )
 
     default_model: str = "local:qwen4:35b-a3b"
+    # Finds sentences by meaning; null turns it off and questions use keywords alone.
+    embedding_model: str | None = "local:qwen3-embedding:8b"
+    embedding_dimensions: int = 1024
     providers: dict[str, ProviderConfig] = Field(default_factory=_default_providers)
     stages: dict[Stage, StageConfig] = Field(default_factory=_default_stages)
 

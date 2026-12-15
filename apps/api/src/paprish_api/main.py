@@ -49,6 +49,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         await library.restore_settings()
         await library.resume_interrupted()
+        library.embed_missing()
         turns = ChatTurns(library.stores, lambda: library.selector)
         await turns.recover()
         app.state.turns = turns

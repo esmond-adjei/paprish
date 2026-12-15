@@ -2,9 +2,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from paprish_api.annotations.store import AnnotationStore
+from paprish_api.chat.library_store import LibraryAnswerStore
 from paprish_api.chat.store import ChatStore
 from paprish_api.db import Pool
 from paprish_api.folders.store import FolderStore
+from paprish_api.maps.edits import EditStore
+from paprish_api.maps.lens import LensStore
 from paprish_api.maps.store import MapStore
 from paprish_api.papers.store import PaperStore
 from paprish_api.settings.connections import ConnectionStore
@@ -17,9 +20,12 @@ class Stores:
 
     papers: PaperStore
     maps: MapStore
+    edits: EditStore
+    lenses: LensStore
     folders: FolderStore
     annotations: AnnotationStore
     chat: ChatStore
+    library_answers: LibraryAnswerStore
     settings: SettingStore
     connections: ConnectionStore
 
@@ -28,9 +34,12 @@ class Stores:
         return cls(
             PaperStore(pool, data_dir),
             MapStore(pool),
+            EditStore(pool),
+            LensStore(pool),
             FolderStore(pool),
             AnnotationStore(pool),
             ChatStore(pool),
+            LibraryAnswerStore(pool),
             SettingStore(pool),
             ConnectionStore(data_dir / "providers.json"),
         )

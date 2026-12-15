@@ -7,10 +7,11 @@ from dataclasses import dataclass, field
 
 import structlog
 
-from papergraph import ChatAsk, ChatEvent, ChatMessage, DocModel
+from papergraph import ChatAsk, ChatCitation, ChatEvent, ChatMessage, DocModel
 from paprish_api.stores import Stores
 from paprish_llm import ChatTurn, ModelSelector, Thought
 from paprish_pipeline import chat
+from paprish_pipeline.mapanswer import MAP_MODEL, answer_from_map
 
 log = structlog.get_logger()
 
@@ -48,6 +49,10 @@ class Turn:
             queue.put_nowait(event)
 
 
+async def _once(text: str) -> AsyncIterator[str | Thought]:
+    yield text
+
+
 class ChatTurns:
     def __init__(self, stores: Stores, selector: Callable[[], ModelSelector]) -> None:
         self.stores = stores
@@ -74,9 +79,22 @@ class ChatTurns:
             ]
         question = await store.add(paper_id, chat_id, "user", body.question, context=body.context)
         prompt = chat.question_with_context(body.question, body.context_kind, body.context)
-        model, pieces = chat.ask(doc, history, prompt, self.selector(), body.image)
+        if body.spoken:
+            prompt = chat.dictated(prompt)
+        # A plain question for a number the map already holds needs no model.
+        known = (
+            None if body.image or body.context else answer_from_map(body.question, await self.stores.maps.get(paper_id))
+        )
+        sources: list[ChatCitation] = []
+        if known:
+            model, pieces = MAP_MODEL, _once(known)
+        else:
+            model, pieces = chat.ask(doc, history, prompt, self.selector(), body.image)
+            sources = chat.likely(doc, body.question)
         answer = await store.add(paper_id, chat_id, "assistant", "", status="writing", model=model)
         turn = Turn(question, answer)
+        if sources:
+            turn.publish(ChatEvent(kind="sources", sources=sources))
         self.running[chat_id] = turn
         turn.task = asyncio.create_task(self._run(turn, doc, model, pieces))
         return turn
@@ -96,7 +114,7 @@ class ChatTurns:
                     kind="writing", message=turn.answer.model_copy(update={"content": content, "thinking": thinking})
                 )
             ]
-            backlog += [e for e in turn.log if e.kind in ("answer", "error")]
+            backlog += [e for e in turn.log if e.kind in ("sources", "answer", "error")]
         if not turn.finished:
             turn.listeners.add(queue)
         try:

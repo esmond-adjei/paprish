@@ -225,7 +225,7 @@ function Pick({
         aria-label={`Choose ${paper.title}`}
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className={`size-4 cursor-pointer accent-(--accent) transition-opacity duration-150 ${show}`}
+        className={`size-4 cursor-pointer transition-opacity duration-150 ${show}`}
       />
       {!selecting && (
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-icon transition-opacity duration-150 group-hover/pick:opacity-0 group-has-focus-visible/pick:opacity-0">

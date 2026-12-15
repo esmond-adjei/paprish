@@ -12,10 +12,13 @@ export function MapBar({
   paper,
   version,
   onVersion,
+  draft = false,
 }: {
   paper: PaperRecord;
   version: number | null;
   onVersion: (version: number | null) => void;
+  /** The map shown is readable but not yet checked against the paper. */
+  draft?: boolean;
 }) {
   const newest = paper.graph_version ?? 0;
   if (!newest || (newest < 2 && !isBusy(paper) && paper.status !== "failed")) return null;
@@ -25,6 +28,12 @@ export function MapBar({
         <div className="w-80">
           <Progress paper={paper} />
         </div>
+      )}
+      {isBusy(paper) && draft && (
+        <span data-testid="draft-note">
+          The map is ready to read. Checks against the paper and the works it cites fill in as they
+          finish.
+        </span>
       )}
       {paper.status === "failed" && <span>The new map could not be built. {paper.error}</span>}
       {newest > 1 && (

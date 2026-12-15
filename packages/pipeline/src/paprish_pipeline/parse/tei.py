@@ -74,6 +74,22 @@ def _bib(bibl: etree._Element) -> BibEntry:
     )
 
 
+# A first-page footnote GROBID folds into a heading, such as "I. INTRODUCTION This paper has been submitted to...".
+_PUBLICATION_NOTE = re.compile(
+    r"\s+(?:This (?:paper|work|article|manuscript|research)\b|Manuscript received\b|Accepted\b|Submitted to\b|"
+    r"Preprint\b|Copyright\b|©|\*?Corresponding author\b|Published in\b|To appear in\b).*$",
+    re.IGNORECASE,
+)
+
+
+def clean_heading(title: str) -> str:
+    m = _PUBLICATION_NOTE.search(title)
+    # A note is a sentence; a short tail such as "Why This Work Matters" is the heading itself.
+    if not m or len(m.group(0).split()) < 6 or not title[: m.start()].strip():
+        return title
+    return title[: m.start()].strip()
+
+
 def _heading_level(n: str | None) -> int:
     return n.count(".") + 1 if n else 1
 
@@ -87,7 +103,7 @@ def _divs(root: etree._Element) -> Iterator[tuple[etree._Element, str | None, st
         return
     for div in body.findall("t:div", NS):
         head = div.find("t:head", NS)
-        yield div, (_text(head) or None), (head.get("n") if head is not None else None)
+        yield div, (clean_heading(_text(head)) or None), (head.get("n") if head is not None else None)
 
 
 def tei_to_docmodel(tei: bytes, pages: list[PageInfo]) -> DocModel:

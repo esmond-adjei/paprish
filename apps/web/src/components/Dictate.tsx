@@ -27,10 +27,11 @@ export function useVoiceInput({
   const me = useId();
   const ready = useSpeechReady(SPEECH);
   const voiceReady = useVoiceReady(SPEECH);
+  const language = useVoice((s) => s.language);
   const { status, error, text, partial, analyser, toggle, stop, cancel } = useDictatedInput(
     value,
     onChange,
-    { url: SPEECH },
+    { url: SPEECH, language },
   );
   const talking = useVoice((s) => s.talking === me);
   const reading = useVoice((s) => s.reading);

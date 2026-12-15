@@ -6,6 +6,7 @@ from typing import Any
 
 from papergraph import ChatCitation, DocModel
 from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage, Thought
+from paprish_pipeline import library
 from paprish_pipeline.extract.render import render_document
 from paprish_pipeline.prompts import prompt
 
@@ -24,6 +25,18 @@ def citations(answer: str, doc: DocModel) -> list[ChatCitation]:
         if s and sid not in out:
             out[sid] = ChatCitation(sentence_id=sid, quote=s.text, page=s.page, bboxes=list(s.bboxes))
     return list(out.values())
+
+
+LIKELY = 3
+
+
+def likely(doc: DocModel, question: str) -> list[ChatCitation]:
+    """The paper's sentences most likely to hold the answer, by keyword match, to show while the model reads."""
+    paper = library.Paper(id="", title=doc.title or "", doc=doc)
+    return [
+        ChatCitation(sentence_id=s.id, quote=s.text, page=s.page, bboxes=list(s.bboxes))
+        for s in (doc.sentences[i] for _, _, i in library.rank([paper], question, LIKELY))
+    ]
 
 
 def clean(answer: str, doc: DocModel) -> str:
@@ -45,6 +58,11 @@ def question_with_context(question: str, kind: str | None, text: str | None) -> 
         return question
     what = "map topic they are looking at" if kind == "topic" else "passage they selected"
     return f'The reader asks about this {what}:\n"""\n{text.strip()}\n"""\n\n{question}'
+
+
+def dictated(question: str) -> str:
+    """The question as the model reads it when it was spoken: speech recognition mishears technical terms."""
+    return f"{prompt('dictated').strip()}\n\n{question}"
 
 
 def ask(

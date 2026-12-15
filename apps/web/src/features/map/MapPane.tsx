@@ -414,7 +414,7 @@ export function MapPane({
                 onReset={() => setSheetHeight(0)}
               />
             )}
-            {selected.length ? (
+            {selected.some((id) => index.byId.has(id)) ? (
               <Inspector
                 index={index}
                 layout={layout}
@@ -425,19 +425,20 @@ export function MapPane({
               />
             ) : (
               <div className="flex h-full flex-col">
+                {/* The way out stays even with nothing selected; beside the map it sits where a topic's kind would. */}
                 <div
                   className={
                     beside
-                      ? "sr-only"
+                      ? "flex min-h-control-sm shrink-0 items-center pt-4 pr-2 pl-gutter"
                       : "flex h-control-lg shrink-0 items-center border-b border-line pr-1 pl-gutter"
                   }
                 >
                   <p className="flex-1 text-caption text-muted">Details</p>
                   <IconButton
                     icon={docked ? ChevronDown : ChevronRight}
+                    size={beside ? "sm" : "md"}
                     label="Collapse details"
                     shortcut="Esc"
-                    hidden={beside}
                     onClick={() => map.getState().setDetails(false)}
                   />
                 </div>
@@ -474,6 +475,8 @@ export function MapPane({
             <ViewBar
               index={index}
               layout={layout}
+              scene={scene}
+              palette={palette}
               outlineToggle={!detachedOutline && !outlineOpen}
               detailsToggle={detachedDetails ? null : docked ? "below" : "side"}
             />
@@ -485,6 +488,8 @@ export function MapPane({
                 <ViewBar
                   index={index}
                   layout={layout}
+                  scene={scene}
+                  palette={palette}
                   outlineToggle={!detachedOutline}
                   detailsToggle={detachedDetails ? null : docked ? "below" : "side"}
                   inline

@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from papergraph.base import BBox, Strict
+from papergraph.graph import SourceSpan
 from papergraph.kinds import PaperKind, guess
 
 
@@ -93,6 +94,51 @@ class AnnotationPatch(Strict):
     color: HighlightColor | None = None
     comment: str | None = None
     node_id: str | None = None
+
+
+class LensTopic(Strict):
+    node_id: str
+    label: str = Field(max_length=300)
+    summary: str | None = Field(default=None, max_length=2000)
+
+
+LensKind = Literal["newcomer", "expert"]
+
+
+class Lens(Strict):
+    """The map's topics reworded for one kind of reader; the built map is left as it was."""
+
+    kind: LensKind
+    version: int = Field(description="The map version it rewords")
+    topics: list[LensTopic]
+    model: str
+
+
+class AddedTopic(Strict):
+    """A topic the reader put on the map, such as a chat answer."""
+
+    label: str = Field(max_length=300)
+    summary: str = Field(default="", max_length=8000)
+    spans: list[SourceSpan] = Field(default_factory=list)
+
+
+class MapEditIn(Strict):
+    """The reader's change to one topic, kept apart from the built map so a rebuild never loses it."""
+
+    label: str | None = Field(default=None, max_length=300, description="A new name; null keeps the map's")
+    importance: float | None = Field(default=None, ge=0, le=1, description="A new rank; null keeps the map's")
+    hidden: bool = Field(default=False, description="Left off the map, with everything inside it")
+    note: str = Field(default="", max_length=4000)
+    anchor_type: str = Field(description="The topic's type when edited, to find it again after a rebuild")
+    anchor_label: str = Field(description="The topic's built name when edited")
+    anchor_sentences: list[str] = Field(default_factory=list, description="The sentences the topic came from")
+    added: AddedTopic | None = Field(default=None, description="A new topic; the anchor then names where it hangs")
+
+
+class MapEdit(MapEditIn):
+    paper_id: str
+    node_id: str
+    updated_at: datetime
 
 
 class Term(Strict):
@@ -277,13 +323,20 @@ class ZoteroStatus(Strict):
     with_pdf: int = Field(default=0, description="Items with a PDF that can be imported")
     without_pdf: int = 0
     imported: int = Field(default=0, description="Items already in the library")
+    account: str | None = Field(default=None, description="The zotero.org user whose library this is, for the web")
+    files: bool = Field(default=True, description="Whether PDFs can be fetched; a web key may read only the records")
 
 
 class ZoteroFolder(Strict):
     path: str = Field(min_length=1, max_length=4096, description="Zotero's data folder, the one holding zotero.sqlite")
 
 
+class ZoteroWebKey(Strict):
+    key: str = Field(min_length=8, max_length=100, description="A private key made at zotero.org/settings/keys")
+
+
 class ZoteroImport(Strict):
+    source: Literal["computer", "web"] = "computer"
     collections: list[str] = Field(default_factory=list, description="Collection keys; empty means the whole library")
     annotations: bool = Field(default=True, description="Bring Zotero highlights and notes across")
 
@@ -348,6 +401,7 @@ class ChatMessage(Strict):
 
 class ChatAsk(Strict):
     question: str = Field(min_length=1, max_length=4000)
+    spoken: bool = Field(default=False, description="Dictated, so terms may be misheard")
     chat_id: str | None = Field(default=None, description="Leave out to start a new conversation")
     context_kind: Literal["selection", "topic", "picture"] | None = None
     context: str | None = Field(default=None, max_length=8000)
@@ -360,15 +414,20 @@ class ChatAsk(Strict):
 
 
 class ChatEvent(Strict):
-    """A piece of an answer: the text so far, then reasoning and text as written, then the saved message or an error."""
+    """A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error."""
 
-    kind: Literal["question", "writing", "thinking", "text", "answer", "error"]
+    kind: Literal["question", "writing", "sources", "thinking", "text", "answer", "error"]
     text: str = ""
     message: ChatMessage | None = None
+    sources: list[ChatCitation] = Field(
+        default_factory=list,
+        description="With kind sources: the sentences most likely to answer, found before the model starts",
+    )
 
 
 class LibraryAsk(Strict):
     question: str = Field(min_length=1, max_length=4000)
+    spoken: bool = Field(default=False, description="Dictated, so terms may be misheard")
 
 
 class LibraryCitation(Strict):
@@ -381,6 +440,9 @@ class LibraryCitation(Strict):
 
 
 class LibraryAnswer(Strict):
+    id: str = Field(default="", description="Set once saved")
+    question: str = ""
+    created_at: datetime | None = None
     content: str = Field(description="Citations are written [paper_id:s0042]")
     citations: list[LibraryCitation] = Field(default_factory=list)
     papers: int = Field(description="How many papers the passages given to the model came from")
@@ -405,6 +467,10 @@ class LibraryContract(Strict):
     annotation: Annotation
     annotation_in: AnnotationIn
     annotation_patch: AnnotationPatch
+    map_edit: MapEdit
+    map_edit_in: MapEditIn
+    added_topic: AddedTopic
+    lens: Lens
     paper_patch: PaperPatch
     folder_in: FolderIn
     folder_rename: FolderRename
@@ -425,6 +491,7 @@ class LibraryContract(Strict):
     auto_map_update: AutoMapUpdate
     zotero_status: ZoteroStatus
     zotero_folder: ZoteroFolder
+    zotero_web_key: ZoteroWebKey
     zotero_import: ZoteroImport
     zotero_result: ZoteroImportResult
     build: BuildRequest

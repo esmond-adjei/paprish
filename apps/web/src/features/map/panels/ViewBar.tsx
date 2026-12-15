@@ -22,7 +22,11 @@ import { useMap, useMapStore } from "@/features/map/store";
 import { closedAtDepth } from "@/features/map/views/layers";
 import { VIEWS, type ViewId, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
+import type { Palette } from "@/lib/palette";
+import type { Scene } from "../canvas/scene";
+import { ExportMenu } from "./ExportMenu";
 import { MapSearch } from "./MapTools";
+import { WordingMenu } from "./WordingMenu";
 
 const FLOATING =
   "flex max-w-full flex-wrap rounded-md border border-line bg-surface shadow-overlay";
@@ -48,9 +52,13 @@ export function ViewBar({
   outlineToggle = false,
   detailsToggle = null,
   inline = false,
+  scene = null,
+  palette = null,
 }: {
   index: GraphIndex;
   layout: ViewLayout | null;
+  scene?: Scene | null;
+  palette?: Palette | null;
   /** Offers to open the outline, which then closes from its own header. */
   outlineToggle?: boolean;
   /** Where the details drawer opens, or null when details live in their own panel. */
@@ -153,6 +161,15 @@ export function ViewBar({
       )}
       <div className={`${group} ml-auto gap-0.5`}>
         <MapSearch />
+        {index.paperId && index.version != null && (
+          <WordingMenu paperId={index.paperId} version={index.version} />
+        )}
+        <ExportMenu
+          index={index}
+          scene={scene}
+          palette={palette}
+          view={VIEWS.find((v) => v.id === view)?.label ?? "Map"}
+        />
         <IconButton
           icon={Grip}
           label={dots ? "Hide the dot grid" : "Show a dot grid"}

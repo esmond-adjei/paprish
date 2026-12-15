@@ -1,15 +1,17 @@
 "use client";
 
-import { X } from "lucide-react";
+import { BrushCleaning, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cite } from "@/components/Cite";
 import { Composer } from "@/components/Composer";
 import { CopyButton } from "@/components/CopyButton";
+import { CITE_HREF, Markdown } from "@/components/Markdown";
 import { MathText } from "@/components/MathText";
 import { ModelPicker } from "@/components/ModelPicker";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
+import { notify } from "@/stores/notices";
 import type { LibraryAnswer, LibraryCitation } from "@/types/library";
 
 const RAW_MARKER = /\s*\[\d+:s\d{4}\]/g;
@@ -34,6 +36,18 @@ function pieces(answer: LibraryAnswer): (string | { n: number; c: LibraryCitatio
   return out;
 }
 
+const byKey = (answer: LibraryAnswer) =>
+  new Map((answer.citations ?? []).map((c) => [`${c.paper_id}:${c.sentence_id}`, c]));
+
+/** The answer as markdown, its citations as numbered `#cite-` links the renderer draws. */
+function markdownOf(answer: LibraryAnswer): string {
+  return pieces(answer)
+    .map((p) =>
+      typeof p === "string" ? p : ` [${p.n}](${CITE_HREF}${p.c.paper_id}:${p.c.sentence_id})`,
+    )
+    .join("");
+}
+
 /** The answer as plain text: numbered citations, then the sentences they point to. */
 function plain(answer: LibraryAnswer): string {
   const cited = new Map<number, LibraryCitation>();
@@ -50,7 +64,69 @@ function plain(answer: LibraryAnswer): string {
   return `${body}\n\nSources\n${sources.join("\n")}`;
 }
 
-/** Questions across every paper, from a pane the window keeps beside any tab. */
+/** One saved answer: its question, the answer with numbered citations, and what can be done with it. */
+function Answered({
+  answer,
+  onOpen,
+  onForget,
+}: {
+  answer: LibraryAnswer;
+  onOpen: (c: LibraryCitation) => void;
+  onForget: () => void;
+}) {
+  const papers = [...new Map((answer.citations ?? []).map((c) => [c.paper_id, c])).values()];
+  return (
+    <article className="group/answer mb-6" aria-label={answer.question || "Answer"}>
+      {answer.question && <Question text={answer.question} />}
+      <div className="md text-reading leading-relaxed text-ink" data-testid="library-answer">
+        <Markdown
+          text={markdownOf(answer)}
+          cite={(key, n) => {
+            const c = byKey(answer).get(key);
+            return c ? (
+              <Cite cite={n} source={c} section={c.title} onOpen={() => onOpen(c)} />
+            ) : null;
+          }}
+        />
+      </div>
+      <div className="mt-3 text-caption text-muted">
+        <div className="flex items-center gap-1">
+          <CopyButton label="Copy answer" className="-ml-1" text={() => plain(answer)} />
+          {answer.id && (
+            <IconButton icon={Trash2} size="sm" label="Forget this answer" onClick={onForget} />
+          )}
+          <p className="ml-1 min-w-0 flex-1">
+            From {answer.papers} {answer.papers === 1 ? "paper" : "papers"} that matched, by{" "}
+            {answer.model}.
+          </p>
+        </div>
+        {papers.length > 0 && (
+          <ul className="mt-2 grid gap-1">
+            {papers.map((c) => (
+              <li key={c.paper_id}>
+                <button
+                  type="button"
+                  className="text-left text-ui text-ink hover:underline"
+                  onClick={() => onOpen(c)}
+                >
+                  {c.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </article>
+  );
+}
+
+const Question = ({ text }: { text: string }) => (
+  <p className="mb-4 ml-auto w-fit max-w-[85%] rounded-md border border-line bg-surface px-3 py-2 text-reading whitespace-pre-wrap text-ink">
+    {text}
+  </p>
+);
+
+/** Questions across every paper, from a pane the window keeps beside any tab; answers are kept. */
 export function AskLibrary({
   open,
   onClose,
@@ -61,27 +137,37 @@ export function AskLibrary({
   onOpen: (c: LibraryCitation) => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [history, setHistory] = useState<LibraryAnswer[] | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
   const [written, setWritten] = useState("");
-  const [answer, setAnswer] = useState<LibraryAnswer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const stop = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const spoken = useRef(false);
 
   useEffect(() => () => stop.current?.abort(), []);
   useEffect(() => {
-    if (open) input.current?.focus();
+    if (!open) return;
+    input.current?.focus();
+    api.libraryAnswers().then(setHistory, () => setHistory((h) => h ?? []));
   }, [open]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new answer or piece of one scrolls to the end
+  useEffect(() => {
+    const el = log.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [history?.length, written, asked]);
 
   const ask = async () => {
     const question = draft.trim();
     if (!question || busy) return;
     stop.current = new AbortController();
+    const said = spoken.current;
+    spoken.current = false;
     setAsked(question);
     setDraft("");
     setWritten("");
-    setAnswer(null);
     setProblem(null);
     setBusy(true);
     try {
@@ -89,10 +175,15 @@ export function AskLibrary({
         question,
         (ev) => {
           if (ev.kind === "text") setWritten((w) => w + ev.text);
-          else if (ev.kind === "answer" && ev.answer) setAnswer(ev.answer);
-          else if (ev.kind === "error") setProblem(ev.text ?? "Something went wrong.");
+          else if (ev.kind === "answer" && ev.answer) {
+            const done = { ...ev.answer, question: ev.answer.question || question };
+            setHistory((h) => [...(h ?? []), done]);
+            setAsked(null);
+            setWritten("");
+          } else if (ev.kind === "error") setProblem(ev.text ?? "Something went wrong.");
         },
         stop.current.signal,
+        said,
       );
     } catch (err) {
       if (!stop.current.signal.aborted) setProblem(explain(err));
@@ -101,98 +192,94 @@ export function AskLibrary({
     }
   };
 
-  const papers = answer
-    ? [...new Map((answer.citations ?? []).map((c) => [c.paper_id, c])).values()]
-    : [];
+  const forget = async (a: LibraryAnswer) => {
+    setHistory((h) => (h ?? []).filter((x) => x.id !== a.id));
+    try {
+      await api.forgetLibraryAnswer(a.id ?? "");
+    } catch (err) {
+      setHistory((h) =>
+        [...(h ?? []), a].sort((x, y) => (x.created_at ?? "").localeCompare(y.created_at ?? "")),
+      );
+      notify({ text: `Could not forget the answer: ${explain(err)}` });
+    }
+  };
+
+  const clear = async () => {
+    const before = history ?? [];
+    setHistory([]);
+    try {
+      await api.clearLibraryAnswers();
+    } catch (err) {
+      setHistory(before);
+      notify({ text: `Could not clear the answers: ${explain(err)}` });
+    }
+  };
+
+  const empty = !history?.length && !asked;
 
   return (
     <section aria-label="Ask the library" className="flex h-full min-h-0 flex-col bg-page">
       <div className="flex h-control-lg shrink-0 items-center border-b border-line pr-1 pl-gutter">
         <h2 className="flex-1 text-caption text-muted">Ask the library</h2>
+        {!!history?.length && !busy && (
+          <IconButton
+            icon={BrushCleaning}
+            label="Clear every answer"
+            onClick={() => void clear()}
+          />
+        )}
         <IconButton icon={X} label="Close" onClick={onClose} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-gutter py-4" aria-live="polite">
-        {!asked && (
+      <div ref={log} className="min-h-0 flex-1 overflow-y-auto px-gutter py-4" aria-live="polite">
+        {empty && (
           <p className="text-ui text-muted">
             Ask about anything across your papers. The answer comes from the passages that best
-            match your words, and cites the sentences it rests on.
+            match your words or their meaning, and cites the sentences it rests on. Answers are kept
+            here until you clear them.
           </p>
         )}
-        {asked && (
-          <p className="mb-4 ml-auto w-fit max-w-[85%] rounded-md border border-line bg-surface px-3 py-2 text-reading whitespace-pre-wrap text-ink">
-            {asked}
-          </p>
-        )}
+        {history?.map((a) => (
+          <Answered
+            key={a.id || a.question}
+            answer={a}
+            onOpen={onOpen}
+            onForget={() => void forget(a)}
+          />
+        ))}
+        {asked && <Question text={asked} />}
         {busy && !written && <Working label="Searching the library" />}
         {problem && (
           <p role="alert" className="text-ui text-ink">
             {problem}
           </p>
         )}
-        <div
-          className="text-reading leading-relaxed whitespace-pre-wrap text-ink"
-          data-testid="library-answer"
-        >
-          {answer
-            ? pieces(answer).map((p, i) =>
-                typeof p === "string" ? (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: pieces have no identity beyond their order
-                  <MathText key={i} text={p} />
-                ) : (
-                  <Cite
-                    // biome-ignore lint/suspicious/noArrayIndexKey: the same citation may appear twice
-                    key={i}
-                    cite={p.n}
-                    source={p.c}
-                    section={p.c.title}
-                    onOpen={() => onOpen(p.c)}
-                  />
-                ),
-              )
-            : written && <MathText text={written.replace(RAW_MARKER, "")} />}
-        </div>
-        {busy && written && !answer && <Dots className="mt-3 text-muted" />}
-        {answer && (
-          <div className="mt-4 text-caption text-muted">
-            <div className="flex items-center gap-2">
-              <CopyButton label="Copy answer" className="-ml-1" text={() => plain(answer)} />
-              <p>
-                From {answer.papers} {answer.papers === 1 ? "paper" : "papers"} that matched, by{" "}
-                {answer.model}.
-              </p>
-            </div>
-            {papers.length > 0 && (
-              <ul className="mt-2 grid gap-1">
-                {papers.map((c) => (
-                  <li key={c.paper_id}>
-                    <button
-                      type="button"
-                      className="text-left text-ui text-ink hover:underline"
-                      onClick={() => onOpen(c)}
-                    >
-                      {c.title}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+        {asked && written && (
+          <div className="text-reading leading-relaxed whitespace-pre-wrap text-ink">
+            <MathText text={written.replace(RAW_MARKER, "")} />
           </div>
         )}
+        {busy && written && <Dots className="mt-3 text-muted" />}
       </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void ask();
         }}
-        className="shrink-0 p-gutter pt-0"
+        className="relative isolate shrink-0 p-gutter pt-0"
       >
         <Composer
           inputRef={input}
           value={draft}
           placeholder="Ask across your papers"
           busy={busy}
-          onChange={setDraft}
+          onChange={(text) => {
+            if (!text.trim()) spoken.current = false;
+            setDraft(text);
+          }}
           onSend={() => void ask()}
+          onDictate={() => {
+            spoken.current = true;
+          }}
           onStop={() => stop.current?.abort()}
         />
         <div className="mt-1 flex">

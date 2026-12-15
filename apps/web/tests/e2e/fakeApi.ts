@@ -8,6 +8,9 @@ import type {
   ChatMessage,
   ChatThread,
   Glossary,
+  Lens,
+  LibraryAnswer,
+  MapEdit,
   PaperRecord,
   ProviderConnection,
   ProviderModel,
@@ -19,7 +22,7 @@ import type { PaperGraph } from "@/types/papergraph";
 const LINE = "We present a faster sorting method today.";
 const CITING = "Sorting was studied before [1] at length.";
 // 12 pt text on a 14 pt grid from y 700, matching the PDF below.
-const lineBox = (line: number, page = 1) => ({
+export const lineBox = (line: number, page = 1) => ({
   page,
   x0: 72,
   y0: 81 + 14 * line,
@@ -127,9 +130,17 @@ export const paper = (over: Partial<PaperRecord> = {}): PaperRecord => ({
 export interface FakeApi {
   papers: PaperRecord[];
   notes: Annotation[];
+  edits: MapEdit[];
+  libraryAnswers: LibraryAnswer[];
+  /** The map reworded, once asked for; the POSTs that made them. */
+  lenses: Partial<Record<Lens["kind"], Lens>>;
+  lensMade: number;
   glossary: Glossary | null;
   status: AppStatus;
   zotero: ZoteroStatus;
+  zoteroKey: string | null;
+  /** Serve maps as drafts not yet checked. */
+  draft: boolean;
   imports: ZoteroImport[];
   folders: string[];
   chat: ChatMessage[];
@@ -142,6 +153,7 @@ export interface FakeApi {
   reply: string | { error: string };
   /** Reasoning streamed before the next answer, if any. */
   thinking: string;
+
   asked: unknown[];
   connections: ProviderConnection[];
   agents: AgentConnection[];
@@ -158,6 +170,10 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
   const api: FakeApi = {
     papers,
     notes: [],
+    edits: [],
+    libraryAnswers: [],
+    lenses: {},
+    lensMade: 0,
     glossary: null,
     status: {
       database: true,
@@ -180,6 +196,8 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       imported: 0,
     },
     imports: [],
+    zoteroKey: null,
+    draft: false,
     folders: [],
     chat: [],
     chats: [],
@@ -371,6 +389,22 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       api.zotero = { ...api.zotero, path, found: true, with_pdf: 3 };
       return json(api.zotero);
     }
+    if (pathname === "/zotero/web") {
+      if (method === "DELETE") {
+        api.zoteroKey = null;
+        return route.fulfill({ status: 204 });
+      }
+      if (method === "PUT") {
+        const key: string = req.postDataJSON().key;
+        if (key !== "right-key-123") return json({ detail: "Zotero does not know this key." }, 422);
+        api.zoteroKey = key;
+      }
+      return json(
+        api.zoteroKey
+          ? { ...api.zotero, path: "", account: "grace", with_pdf: 30 }
+          : { found: false, path: "", default_path: "/home/me/Zotero" },
+      );
+    }
     if (pathname === "/zotero/import") {
       const body: ZoteroImport = req.postDataJSON();
       api.imports.push(body);
@@ -385,6 +419,8 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       if (method === "DELETE") {
         const gone = searchParams.get("path") ?? "";
         api.folders = api.folders.filter((f) => f !== gone && !f.startsWith(`${gone} / `));
+        const kept = (c: string) => c !== gone && !c.startsWith(`${gone} / `);
+        for (const p of api.papers) p.collections = (p.collections ?? []).filter(kept);
       }
       return json([...api.folders].sort());
     }
@@ -401,6 +437,9 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
               {
                 kind: "answer",
                 answer: {
+                  id: `la${api.libraryAnswers.length + 1}`,
+                  question,
+                  created_at: `2026-01-01T00:00:0${api.libraryAnswers.length}Z`,
                   content: `One paper sorts fast [${first.id}:s0007].`,
                   citations: [
                     {
@@ -417,10 +456,24 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
                 },
               },
             ];
+      const saved = events.find((e) => e.kind === "answer");
+      if (saved && "answer" in saved) api.libraryAnswers.push(saved.answer as LibraryAnswer);
       return route.fulfill({
         contentType: "text/event-stream",
         body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
       });
+    }
+    if (pathname === "/library/answers") {
+      if (method === "DELETE") {
+        api.libraryAnswers = [];
+        return route.fulfill({ status: 204 });
+      }
+      return json(api.libraryAnswers);
+    }
+    if (pathname.startsWith("/library/answers/") && method === "DELETE") {
+      const id = pathname.split("/").at(-1);
+      api.libraryAnswers = api.libraryAnswers.filter((a) => a.id !== id);
+      return route.fulfill({ status: 204 });
     }
     if (pathname === "/papers/build") {
       const ids: string[] = req.postDataJSON().ids;
@@ -460,8 +513,15 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
         return route.fulfill({ contentType: "application/pdf", body: pdf() });
       case "document":
         return json(doc);
-      case "graph":
-        return json(graph(Number(searchParams.get("version"))));
+      case "graph": {
+        const g = graph(Number(searchParams.get("version")));
+        if (api.draft) {
+          g.provenance = { ...g.provenance, draft: true };
+          const root = g.nodes.find((n) => n.id === g.root_id);
+          if (root) root.label = `Draft ${root.label}`;
+        }
+        return json(g);
+      }
       case "terms":
         if (method === "POST") api.glossary = glossary;
         return json(api.glossary);
@@ -584,6 +644,41 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           contentType: "text/event-stream",
           body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
         });
+      }
+      case "lens": {
+        const kind = sub as Lens["kind"];
+        if (method === "POST") {
+          api.lensMade += 1;
+          api.lenses[kind] = {
+            kind,
+            version: Number(new URL(req.url()).searchParams.get("version")),
+            model: "local:small",
+            topics: [
+              {
+                node_id: "m1",
+                label:
+                  kind === "newcomer"
+                    ? "How it works, in plain words"
+                    : "Transformer: stacked self-attention",
+                summary: "Simply put.",
+              },
+            ],
+          };
+        }
+        return json(api.lenses[kind] ?? null);
+      }
+      case "edits": {
+        const node = sub ? decodeURIComponent(sub) : null;
+        if (method === "PUT" && node) {
+          const made = { ...req.postDataJSON(), paper_id: p.id, node_id: node, updated_at: "" };
+          api.edits = [...api.edits.filter((e) => e.node_id !== node), made];
+          return json(made);
+        }
+        if (method === "DELETE" && node) {
+          api.edits = api.edits.filter((e) => e.node_id !== node);
+          return route.fulfill({ status: 204 });
+        }
+        return json(api.edits);
       }
       case "annotations": {
         const at = api.notes.findIndex((n) => n.id === sub);

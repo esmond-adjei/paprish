@@ -33,6 +33,8 @@ export interface Palette {
   onAccent: string;
   onBranch: string;
   branch: Record<BranchKey, BranchColour>;
+  /** How round topics are, from the Look setting: 0 square, 1 as designed. */
+  corner?: number;
 }
 
 const BRANCH_OF: Partial<Record<NodeType, BranchKey>> = {
@@ -78,5 +80,6 @@ export function readPalette(el: Element = document.documentElement): Palette {
   for (const [key, v] of Object.entries(VARS) as [keyof typeof VARS, string][]) out[key] = get(v);
   const branch = {} as Palette["branch"];
   for (const b of BRANCHES) branch[b] = { line: get(`--b-${b}-line`), fill: get(`--b-${b}-fill`) };
-  return { ...out, branch };
+  const corner = Number.parseFloat(css.getPropertyValue("--corner-scale"));
+  return { ...out, branch, corner: Number.isFinite(corner) ? corner : 1 };
 }

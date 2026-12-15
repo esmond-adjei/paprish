@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquareText, Settings } from "lucide-react";
+import { LibraryBig, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -14,10 +14,12 @@ import { TabBar, type TabItem } from "@/components/ui/TabBar";
 import { AskLibrary } from "@/features/library/AskLibrary";
 import { kindOf } from "@/features/library/kinds";
 import { LibraryPage } from "@/features/library/LibraryPage";
+import { useLens } from "@/features/map/lens/store";
 import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
 import { savedDensity, useDensity } from "@/stores/density";
 import { useJump } from "@/stores/jump";
+import { useLook } from "@/stores/look";
 import { useTabs } from "@/stores/tabs";
 import { useVoice } from "@/stores/voice";
 import type { LibraryCitation } from "@/types/library";
@@ -69,6 +71,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     useTabs.getState().load();
     useDensity.setState({ density: savedDensity() });
+    useLook.getState().load();
+    useLens.getState().load();
     useVoice.getState().restore();
   }, []);
   useEffect(() => {
@@ -121,7 +125,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <div ref={setSlot} className="ml-auto flex shrink-0 items-center gap-1 pl-4" />
         <div className="flex shrink-0 items-center gap-1 pr-2 pl-1">
           <IconButton
-            icon={MessageSquareText}
+            icon={LibraryBig}
             label="Ask the library"
             pressed={asking}
             onClick={toggleAsk}

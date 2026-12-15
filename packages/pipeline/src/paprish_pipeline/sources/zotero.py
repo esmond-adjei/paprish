@@ -60,7 +60,12 @@ class ZoteroItem:
     tags: list[str] = field(default_factory=list)
     collections: list[str] = field(default_factory=list)
     pdf: Path | None = None
+    file: str | None = None  # the PDF attachment's key on zotero.org
     annotations: list[ZoteroAnnotation] = field(default_factory=list)
+
+    @property
+    def has_pdf(self) -> bool:
+        return self.pdf is not None or self.file is not None
 
 
 _ANNOTATION_KIND = {1: "highlight", 2: "note", 5: "underline", 6: "text"}

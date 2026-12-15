@@ -7,10 +7,10 @@ import {
   Columns2,
   Copy,
   Download,
+  FileQuestionMark,
   GalleryVerticalEnd,
   Globe,
   Headphones,
-  MessagesSquare,
   Network,
   SquareArrowOutUpRight,
 } from "lucide-react";
@@ -30,7 +30,10 @@ import { Stop } from "@/components/ui/Stop";
 import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
 import { briefOf } from "@/features/map/brief";
+import { applyEdits } from "@/features/map/edits/apply";
+import { applyLens, lensKey, useLens } from "@/features/map/lens/store";
 import { showGraph } from "@/features/map/MapPane";
+import { ExportItems } from "@/features/map/panels/ExportMenu";
 import { createMapStore, MapStoreProvider } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
 import { usePoll } from "@/hooks/usePoll";
@@ -38,6 +41,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { ApiError, api, explain, isBusy } from "@/lib/api";
 import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
+import { editsFor, useEdits } from "@/stores/edits";
 import { useJump } from "@/stores/jump";
 import { notify, useNotices } from "@/stores/notices";
 import { useTabs } from "@/stores/tabs";
@@ -144,8 +148,10 @@ export function PaperPage({ id }: { id: string }) {
     };
   }, [id, hasDocument, last]);
 
+  // A draft is filled in under the same version once its paper is no longer being mapped.
+  const filled = shown?.graph.provenance.draft === true && paper != null && !isBusy(paper);
   useEffect(() => {
-    if (wanted === null || shown?.version === wanted) return;
+    if (wanted === null || (shown?.version === wanted && !filled)) return;
     let alive = true;
     api
       .graph(id, wanted)
@@ -154,14 +160,39 @@ export function PaperPage({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, wanted, shown?.version]);
+  }, [id, wanted, shown?.version, filled]);
+
+  useEffect(() => {
+    void useEdits.getState().load(id);
+  }, [id]);
+  const edits = useEdits(editsFor(id));
+  const wording = useLens((s) => s.wording);
+  const lens = useLens((s) =>
+    shown && wording !== "map" ? s.byMap[lensKey(id, wording, shown.version)] : undefined,
+  );
+  useEffect(() => {
+    if (wording !== "map" && shown) void useLens.getState().ensure(id, wording, shown.version);
+  }, [wording, id, shown]);
+  const worded = lens && lens !== "making" ? lens : null;
+  // The lens rewords first, so the reader's own renames still win.
+  const edited = useMemo(
+    () => (shown ? applyEdits(applyLens(shown.graph, worded), edits) : null),
+    [shown, worded, edits],
+  );
 
   const index = useMemo(() => {
-    if (!shown) return null;
-    const known = indexes.get(shown.graph) ?? indexGraph(shown.graph);
-    indexes.set(shown.graph, known);
+    if (!edited) return null;
+    const known = indexes.get(edited.graph) ?? {
+      ...indexGraph(edited.graph),
+      paperId: id,
+      version: shown?.version,
+      built: shown ? new Map(shown.graph.nodes.map((n) => [n.id, n])) : undefined,
+      edits: edited.byNode,
+      hidden: edited.hidden,
+    };
+    indexes.set(edited.graph, known);
     return known;
-  }, [shown]);
+  }, [edited, id, shown]);
 
   useEffect(() => {
     if (paper) seen.set(id, { paper, doc, shown });
@@ -311,12 +342,12 @@ export function PaperPage({ id }: { id: string }) {
               options={LAYOUTS}
             />
             <span aria-hidden className="mx-0.5 h-4 w-px bg-line" />
-            <PanelsMenu api={dock} present={present} available={ALL_PANELS} size="sm" />
+            <PanelsMenu api={dock} present={present} available={ALL_PANELS} size="tab" />
           </div>
           <div className={FRAME}>
             {voice && brief.length > 1 && (
               <IconButton
-                size="sm"
+                size="tab"
                 icon={briefing ? Stop : Headphones}
                 label={briefing ? "Stop the brief" : "Listen to a brief of the paper"}
                 pressed={briefing}
@@ -332,15 +363,15 @@ export function PaperPage({ id }: { id: string }) {
               />
             )}
             <IconButton
-              size="sm"
+              size="tab"
               icon={GalleryVerticalEnd}
               label="Test yourself with cards"
               pressed={present.has("cards")}
               onClick={() => dock && togglePanel(dock, "cards")}
             />
             <IconButton
-              size="sm"
-              icon={MessagesSquare}
+              size="tab"
+              icon={FileQuestionMark}
               label="Ask about the paper"
               pressed={present.has("chat")}
               onClick={() => dock && togglePanel(dock, "chat")}
@@ -384,6 +415,11 @@ export function PaperPage({ id }: { id: string }) {
                     )}
                   </SubMenu>
                 )}
+                {index && (
+                  <SubMenu label="Export the map" icon={Download} item={item}>
+                    {(sub) => <ExportItems index={index} item={sub} />}
+                  </SubMenu>
+                )}
                 <PaperMenuItems paper={paper} actions={actions} item={item} />
               </>
             )}
@@ -398,7 +434,12 @@ export function PaperPage({ id }: { id: string }) {
             {notice}
           </p>
         )}
-        <MapBar paper={paper} version={wanted} onVersion={setVersion} />
+        <MapBar
+          paper={paper}
+          version={wanted}
+          onVersion={setVersion}
+          draft={shown?.graph.provenance.draft === true}
+        />
 
         <div className="min-h-0 flex-1">
           <PanelsContext

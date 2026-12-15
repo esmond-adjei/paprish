@@ -200,7 +200,7 @@ export function buildScene(input: SceneInput): Scene {
       farText: isSel ? p.accent : p.ink,
       alpha: dim(rect.id),
       dashed: isUnverified(n),
-      radius: ROLES[rect.role].radius,
+      radius: ROLES[rect.role].radius * (p.corner ?? 1),
       contribution: Boolean(n.contribution),
       importance: n.importance,
       selected: isSel,

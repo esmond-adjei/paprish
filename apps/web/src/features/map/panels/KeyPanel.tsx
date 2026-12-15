@@ -7,6 +7,7 @@ import { mindChildren, mindPivot } from "@/features/map/views/mind/layout";
 import type { ViewId } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 import { branchKey, branchVar } from "@/lib/palette";
+import { useEdits } from "@/stores/edits";
 
 const LINE: Record<string, string> = {
   solid: "border-t-[1.5px] border-solid",
@@ -155,12 +156,35 @@ export function KeyPanel({
       <label className="mt-3 flex cursor-pointer items-center gap-2 border-t border-line pt-2.5">
         <input
           type="checkbox"
-          className="size-3.5 cursor-pointer accent-(--accent)"
+          className="size-3.5 cursor-pointer"
           checked={!hideFailed}
           onChange={(e) => map.getState().setHideFailed(!e.target.checked)}
         />
         Show claims that failed verification
       </label>
+      {index.paperId && index.hidden && index.hidden.length > 0 && (
+        <>
+          <h2 className={`${HEADING} mt-3 border-t border-line pt-2.5`}>Hidden by you</h2>
+          <ul className="space-y-0.5">
+            {index.hidden.map(({ edit, node }) => (
+              <li key={edit.node_id} className="flex items-center gap-2">
+                <ClipText className="flex-1">{node.label}</ClipText>
+                <button
+                  type="button"
+                  className="shrink-0 rounded-sm px-1.5 py-0.5 text-accent hover:bg-hover"
+                  aria-label={`Show “${node.label}” again`}
+                  onClick={() =>
+                    index.paperId &&
+                    void useEdits.getState().change(index.paperId, node, { hidden: false }, edit)
+                  }
+                >
+                  Show
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

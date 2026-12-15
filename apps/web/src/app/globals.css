@@ -153,6 +153,333 @@
   color-scheme: dark;
 }
 
+/* Look: corners, typeface, accent, tint and motion, chosen in Settings and set on <html> or a preview card. */
+:root {
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --corner-scale: 1;
+  --font-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+:is(:root, [data-look])[data-corners="sharp"] {
+  --r-xs: 0px;
+  --r-sm: 0px;
+  --r-md: 0px;
+  --r-lg: 0px;
+  --corner-scale: 0;
+}
+
+:is(:root, [data-look])[data-corners="round"] {
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --corner-scale: 1.6;
+}
+
+:is(:root, [data-look])[data-font="serif"] {
+  --font-ui: var(--font-source-serif), ui-serif, Georgia, serif;
+}
+
+:is(:root, [data-look])[data-font="mono"] {
+  --font-ui: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+:is(:root, [data-look])[data-font="system"] {
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+}
+
+:is(:root, [data-look])[data-accent="teal"] {
+  --accent: #0b7a6f;
+  --accent-pale: #e3f4f1;
+  --accent-hover: #08665d;
+  --on-accent: #ffffff;
+}
+
+:is(:root, [data-look])[data-accent="teal"][data-theme="dark"],
+[data-theme="dark"] [data-look][data-accent="teal"] {
+  --accent: #4fd1c0;
+  --accent-pale: #0c2724;
+  --accent-hover: #7fe0d3;
+  --on-accent: #06201d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(:root, [data-look])[data-accent="teal"]:not([data-theme="light"]) {
+    --accent: #4fd1c0;
+    --accent-pale: #0c2724;
+    --accent-hover: #7fe0d3;
+    --on-accent: #06201d;
+  }
+}
+
+:is(:root, [data-look])[data-accent="rose"] {
+  --accent: #c8264f;
+  --accent-pale: #fdebf0;
+  --accent-hover: #a71e41;
+  --on-accent: #ffffff;
+}
+
+:is(:root, [data-look])[data-accent="rose"][data-theme="dark"],
+[data-theme="dark"] [data-look][data-accent="rose"] {
+  --accent: #ff7d9c;
+  --accent-pale: #38111d;
+  --accent-hover: #ff9fb6;
+  --on-accent: #1d060c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(:root, [data-look])[data-accent="rose"]:not([data-theme="light"]) {
+    --accent: #ff7d9c;
+    --accent-pale: #38111d;
+    --accent-hover: #ff9fb6;
+    --on-accent: #1d060c;
+  }
+}
+
+:is(:root, [data-look])[data-accent="amber"] {
+  --accent: #9a5300;
+  --accent-pale: #fcf1df;
+  --accent-hover: #7e4400;
+  --on-accent: #ffffff;
+}
+
+:is(:root, [data-look])[data-accent="amber"][data-theme="dark"],
+[data-theme="dark"] [data-look][data-accent="amber"] {
+  --accent: #f5b54a;
+  --accent-pale: #32230a;
+  --accent-hover: #ffc96f;
+  --on-accent: #1d1400;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(:root, [data-look])[data-accent="amber"]:not([data-theme="light"]) {
+    --accent: #f5b54a;
+    --accent-pale: #32230a;
+    --accent-hover: #ffc96f;
+    --on-accent: #1d1400;
+  }
+}
+
+:is(:root, [data-look])[data-accent="violet"] {
+  --accent: #6d3ae0;
+  --accent-pale: #f1ebff;
+  --accent-hover: #5a2bc4;
+  --on-accent: #ffffff;
+}
+
+:is(:root, [data-look])[data-accent="violet"][data-theme="dark"],
+[data-theme="dark"] [data-look][data-accent="violet"] {
+  --accent: #b197ff;
+  --accent-pale: #21173d;
+  --accent-hover: #c5b2ff;
+  --on-accent: #120a26;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(:root, [data-look])[data-accent="violet"]:not([data-theme="light"]) {
+    --accent: #b197ff;
+    --accent-pale: #21173d;
+    --accent-hover: #c5b2ff;
+    --on-accent: #120a26;
+  }
+}
+
+:is(:root, [data-look])[data-accent="graphite"] {
+  --accent: #262626;
+  --accent-pale: #eeeeee;
+  --accent-hover: #000000;
+  --on-accent: #ffffff;
+}
+
+:is(:root, [data-look])[data-accent="graphite"][data-theme="dark"],
+[data-theme="dark"] [data-look][data-accent="graphite"] {
+  --accent: #e8e8e8;
+  --accent-pale: #262626;
+  --accent-hover: #ffffff;
+  --on-accent: #0c0c0c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(:root, [data-look])[data-accent="graphite"]:not([data-theme="light"]) {
+    --accent: #e8e8e8;
+    --accent-pale: #262626;
+    --accent-hover: #ffffff;
+    --on-accent: #0c0c0c;
+  }
+}
+
+:is(:root, [data-look])[data-tint="paper"] {
+  --g1: #f7f4ec;
+  --g2: #fffdf7;
+  --g3: #f0ebe0;
+  --g4: #e8e1d3;
+  --g5: #dcd3c1;
+  --g6: #ccc1ac;
+  --g7: #8a8170;
+  --g8: #6d6555;
+  --g9: #5c5547;
+  --g10: #3a352b;
+  --g11: #1b1812;
+}
+
+:is(:root, [data-look])[data-tint="paper"][data-theme="dark"],
+[data-theme="dark"] [data-look][data-tint="paper"] {
+  --g1: #11100c;
+  --g2: #1a1813;
+  --g3: #1e1b16;
+  --g4: #28241d;
+  --g5: #332e25;
+  --g6: #4f4839;
+  --g7: #6f6754;
+  --g8: #958c78;
+  --g9: #b3aa96;
+  --g10: #dfd8c8;
+  --g11: #faf6ec;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(:root, [data-look])[data-tint="paper"]:not([data-theme="light"]) {
+    --g1: #11100c;
+    --g2: #1a1813;
+    --g3: #1e1b16;
+    --g4: #28241d;
+    --g5: #332e25;
+    --g6: #4f4839;
+    --g7: #6f6754;
+    --g8: #958c78;
+    --g9: #b3aa96;
+    --g10: #dfd8c8;
+    --g11: #faf6ec;
+  }
+}
+
+:is(:root, [data-look])[data-tint="slate"] {
+  --g1: #f8f9fb;
+  --g2: #ffffff;
+  --g3: #f1f3f7;
+  --g4: #e9edf3;
+  --g5: #dae0e9;
+  --g6: #cad2de;
+  --g7: #828c9b;
+  --g8: #646e7d;
+  --g9: #556070;
+  --g10: #333b47;
+  --g11: #131821;
+}
+
+:is(:root, [data-look])[data-tint="slate"][data-theme="dark"],
+[data-theme="dark"] [data-look][data-tint="slate"] {
+  --g1: #0b0d11;
+  --g2: #14171d;
+  --g3: #181c23;
+  --g4: #21262e;
+  --g5: #2b313a;
+  --g6: #465060;
+  --g7: #646f80;
+  --g8: #8a95a6;
+  --g9: #a9b3c2;
+  --g10: #d7dde6;
+  --g11: #f8fafc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(:root, [data-look])[data-tint="slate"]:not([data-theme="light"]) {
+    --g1: #0b0d11;
+    --g2: #14171d;
+    --g3: #181c23;
+    --g4: #21262e;
+    --g5: #2b313a;
+    --g6: #465060;
+    --g7: #646f80;
+    --g8: #8a95a6;
+    --g9: #a9b3c2;
+    --g10: #d7dde6;
+    --g11: #f8fafc;
+  }
+}
+
+/* A preview of a default choice resets what the page's own look overrides. */
+[data-look][data-corners="soft"] {
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+}
+
+[data-look][data-font="inter"] {
+  --font-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+[data-look][data-accent="cobalt"] {
+  --accent: #1240e0;
+  --accent-pale: #eef2ff;
+  --accent-hover: #0e33b8;
+  --on-accent: #ffffff;
+}
+
+[data-theme="dark"] [data-look][data-accent="cobalt"] {
+  --accent: #7d97ff;
+  --accent-pale: #141b38;
+  --accent-hover: #9aaeff;
+  --on-accent: #0c0c0c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-look][data-accent="cobalt"] {
+    --accent: #7d97ff;
+    --accent-pale: #141b38;
+    --accent-hover: #9aaeff;
+    --on-accent: #0c0c0c;
+  }
+}
+
+[data-look][data-tint="neutral"] {
+  --g1: #fbfbfb;
+  --g2: #ffffff;
+  --g3: #f5f5f5;
+  --g4: #eeeeee;
+  --g5: #e0e0e0;
+  --g6: #d2d2d2;
+  --g7: #888888;
+  --g8: #6b6b6b;
+  --g9: #5c5c5c;
+  --g10: #3a3a3a;
+  --g11: #161616;
+}
+
+[data-theme="dark"] [data-look][data-tint="neutral"] {
+  --g1: #0c0c0c;
+  --g2: #161616;
+  --g3: #1a1a1a;
+  --g4: #242424;
+  --g5: #2e2e2e;
+  --g6: #4b4b4b;
+  --g7: #6a6a6a;
+  --g8: #8f8f8f;
+  --g9: #aeaeae;
+  --g10: #dbdbdb;
+  --g11: #fafafa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-look][data-tint="neutral"] {
+    --g1: #0c0c0c;
+    --g2: #161616;
+    --g3: #1a1a1a;
+    --g4: #242424;
+    --g5: #2e2e2e;
+    --g6: #4b4b4b;
+    --g7: #6a6a6a;
+    --g8: #8f8f8f;
+    --g9: #aeaeae;
+    --g10: #dbdbdb;
+    --g11: #fafafa;
+  }
+}
+
 /* Roles. Custom CSS reads primitives, not these, because a role variable resolves at :root and would ignore a nested data-theme. */
 @theme inline {
   --color-page: var(--g1);
@@ -201,15 +528,15 @@
   --spacing-row: var(--row);
   --spacing-gutter: var(--gutter);
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-ui);
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
 
   --radius-*: initial;
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-xs: var(--r-xs);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
   --radius-full: 9999px;
   --shadow-*: initial;
   --shadow-overlay: var(--overlay-shadow);
@@ -237,6 +564,11 @@
   --control-lg: 32px;
   --row: 28px;
   --gutter: 12px;
+}
+
+:root {
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 @layer base {
@@ -268,6 +600,153 @@
     outline-offset: 2px;
   }
 
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 28%, transparent);
+  }
+
+  input:is([type="checkbox"], [type="radio"]) {
+    appearance: none;
+    display: inline-grid;
+    flex-shrink: 0;
+    margin: 0;
+    border: 1.5px solid var(--g7);
+    border-radius: var(--radius-xs);
+    background: var(--g2);
+    transition:
+      background-color var(--motion-fast) var(--ease),
+      border-color var(--motion-fast) var(--ease);
+  }
+
+  input[type="radio"] {
+    border-radius: var(--radius-full);
+  }
+
+  input:is([type="checkbox"], [type="radio"])::before {
+    content: "";
+    background: var(--on-accent);
+    scale: 0;
+    transition: scale var(--motion-fast) var(--ease);
+  }
+
+  input[type="checkbox"]::before {
+    mask: var(--tick) center / 85% no-repeat;
+  }
+
+  input[type="radio"]::before {
+    margin: 25%;
+    border-radius: var(--radius-full);
+  }
+
+  input:is([type="checkbox"], [type="radio"]):checked {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  input:is([type="checkbox"], [type="radio"]):checked::before {
+    scale: 1;
+  }
+
+  input:is([type="checkbox"], [type="radio"]):disabled {
+    opacity: 0.5;
+  }
+
+  input:is([type="checkbox"], [type="radio"]):hover:not(:disabled, :checked) {
+    border-color: var(--g8);
+  }
+
+  /* Chrome draws the select's list from our styles; other browsers keep their own. */
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+
+    select {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--g5);
+      cursor: pointer;
+    }
+
+    select::picker-icon {
+      content: "";
+      width: 14px;
+      height: 14px;
+      background: var(--g7);
+      mask: var(--chevron) center / contain no-repeat;
+      transition: rotate var(--motion-fast) var(--ease);
+    }
+
+    select:open::picker-icon {
+      rotate: 180deg;
+    }
+
+    ::picker(select) {
+      min-width: anchor-size(width);
+      max-height: 18rem;
+      margin: 6px 0;
+      padding: 4px;
+      border: 1px solid var(--g5);
+      border-radius: var(--radius-md);
+      background: var(--g2);
+      box-shadow: var(--overlay-shadow);
+      position-try-fallbacks: flip-block;
+      opacity: 0;
+      translate: 0 -3px;
+      transition:
+        opacity var(--motion-fast) var(--ease),
+        translate var(--motion-fast) var(--ease),
+        display var(--motion-fast) allow-discrete,
+        overlay var(--motion-fast) allow-discrete;
+    }
+
+    select:open::picker(select) {
+      opacity: 1;
+      translate: 0 0;
+    }
+
+    @starting-style {
+      select:open::picker(select) {
+        opacity: 0;
+        translate: 0 -3px;
+      }
+    }
+
+    option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: var(--control-sm);
+      padding: 4px 8px;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--g9);
+      cursor: pointer;
+    }
+
+    option:is(:hover, :focus-visible) {
+      outline: none;
+      background: var(--g4);
+      color: var(--g11);
+    }
+
+    option:checked {
+      color: var(--accent);
+    }
+
+    option::checkmark {
+      content: "";
+      order: 1;
+      width: 14px;
+      height: 14px;
+      margin-left: auto;
+      background: currentColor;
+      mask: var(--tick) center / contain no-repeat;
+    }
+  }
+
   :root {
     interpolate-size: allow-keywords;
   }
@@ -290,6 +769,13 @@
       /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component transition */
       transition-duration: 0.01ms !important;
     }
+  }
+
+  :root[data-motion="calm"] :is(*, *::before, *::after) {
+    /* biome-ignore lint/complexity/noImportantStyles: calm motion must beat every component transition */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: calm motion must beat every component transition */
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -892,11 +1378,158 @@ dialog.overlay[open]::backdrop {
 }
 
 /* Hands-free talk: light rising behind the composer, brighter as the person speaks. */
+/* A chat answer's markdown. */
+.md > :first-child {
+  margin-top: 0;
+}
+.md :is(p, ul, ol, blockquote, .md-code, .md-table, .katex-display) {
+  margin-block: 0 0.75rem;
+}
+.md :is(h1, h2, h3, h4) {
+  margin-block: 1.1rem 0.4rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--g11);
+}
+.md h1 {
+  font-size: 1.2em;
+}
+.md h2 {
+  font-size: 1.1em;
+}
+.md :is(h3, h4) {
+  font-size: 1em;
+}
+.md ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.md ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+.md li + li {
+  margin-top: 0.2rem;
+}
+.md li > :is(ul, ol) {
+  margin-block: 0.2rem 0;
+}
+.md ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.1rem;
+}
+.md .task-list-item input[type="checkbox"] {
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.5rem 0 0;
+  vertical-align: -0.12em;
+}
+.md strong {
+  font-weight: 600;
+  color: var(--g11);
+}
+.md a:not([data-cite]) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md blockquote {
+  border-left: 2px solid var(--g6);
+  padding-left: 0.75rem;
+  color: var(--g9);
+}
+.md hr {
+  margin-block: 1rem;
+  border-color: var(--g5);
+}
+.md :not(pre) > code {
+  border-radius: var(--r-xs);
+  background: var(--g3);
+  padding: 0.05em 0.35em;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+.md-code {
+  overflow: hidden;
+  border: 1px solid var(--g5);
+  border-radius: var(--r-md);
+  background: var(--g2);
+}
+.md-code pre {
+  overflow-x: auto;
+  padding: 0.65rem 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1.55;
+}
+.md-table {
+  overflow-x: auto;
+  border: 1px solid var(--g5);
+  border-radius: var(--r-md);
+}
+.md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.md-table :is(th, td) {
+  border-bottom: 1px solid var(--g5);
+  padding: 0.35rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+}
+.md-table th {
+  background: var(--g2);
+  font-weight: 600;
+}
+.md-table tr:last-child td {
+  border-bottom: 0;
+}
+.md .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Code colours from the palette, so they follow the theme and accent. */
+.hljs-comment,
+.hljs-quote {
+  color: var(--g8);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-type,
+.hljs-meta {
+  color: var(--accent);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-symbol {
+  color: var(--b-result-line);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-variable.language_ {
+  color: var(--b-method-line);
+}
+.hljs-title,
+.hljs-section,
+.hljs-attr,
+.hljs-property {
+  color: var(--b-claim-line);
+}
+.hljs-deletion {
+  color: var(--danger);
+}
+
+/* Spans the whole floating footer it sits in, under the footer's content and down to the panel's edge. */
 .live-glow {
   --level: 0;
   position: absolute;
-  inset: -5rem -1rem -1rem;
-  z-index: 0;
+  inset: -3rem 0 0;
+  z-index: -1;
   pointer-events: none;
   background:
     radial-gradient(

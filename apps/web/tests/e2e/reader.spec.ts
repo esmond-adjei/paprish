@@ -1,6 +1,8 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import type { Term } from "@/types/library";
-import { type FakeApi, fakeApi, paper } from "./fakeApi";
+import { type FakeApi, fakeApi, lineBox, paper } from "./fakeApi";
 import { openDetails, probe } from "./helpers";
 
 const drawer = (page: Page) => page.getByTestId("inspector").getByRole("heading", { level: 2 });
@@ -284,6 +286,121 @@ test.describe("reader", () => {
     await expect(drawer(page)).toBeVisible();
   });
 
+  test("a topic can be renamed, re-ranked, noted and hidden, and every change undone", async ({
+    page,
+  }) => {
+    const known = (id: string) =>
+      page.evaluate((id) => {
+        const w = window as unknown as import("@/features/map/testHook").HookWindow;
+        return w.__paprish?.index.byId.get(id)?.label ?? null;
+      }, id);
+    await openDetails(page);
+    await page.evaluate(() => {
+      const w = window as unknown as import("@/features/map/testHook").HookWindow;
+      w.__paprish?.store.getState().select("m1");
+    });
+    const panel = page.getByTestId("inspector");
+    await expect(drawer(page)).toHaveText("Method: the Transformer");
+    const change = async (what: string) => {
+      await panel.getByRole("button", { name: "Change this topic" }).click();
+      await page.getByRole("button", { name: what }).click();
+    };
+
+    await change("Rename");
+    await panel.getByRole("textbox", { name: "Topic name" }).fill("How the Transformer works");
+    await page.keyboard.press("Enter");
+    await expect(drawer(page)).toHaveText("How the Transformer works");
+    await expect(panel.getByText("Changed by you")).toBeVisible();
+    await change("Less central");
+    await expect(panel.getByText("80%")).toBeVisible();
+    await change("Add a note");
+    await panel
+      .getByRole("textbox", { name: "Your note on this topic" })
+      .fill("Read section 3 twice");
+    await drawer(page).click();
+    await expect
+      .poll(() => api.edits[0])
+      .toMatchObject({
+        node_id: "m1",
+        label: "How the Transformer works",
+        importance: 0.8,
+        note: "Read section 3 twice",
+        anchor_label: "Method: the Transformer",
+      });
+
+    await page.reload();
+    await expect.poll(() => known("m1")).toBe("How the Transformer works");
+
+    await page.evaluate(() => {
+      const w = window as unknown as import("@/features/map/testHook").HookWindow;
+      w.__paprish?.store.getState().select("m1");
+    });
+    await change("Hide from the map");
+    await expect.poll(() => known("m1")).toBeNull();
+    await page.getByRole("button", { name: "Key" }).click();
+    await page.getByRole("button", { name: "Show “Method: the Transformer” again" }).click();
+    await expect.poll(() => known("m1")).toBe("How the Transformer works");
+
+    await page.evaluate(() => {
+      const w = window as unknown as import("@/features/map/testHook").HookWindow;
+      w.__paprish?.store.getState().select("m1");
+    });
+    await change("Undo my changes");
+    await expect(drawer(page)).toHaveText("Method: the Transformer");
+    await expect.poll(() => api.edits.length).toBe(0);
+  });
+
+  test("a chat answer goes on the map as a topic under what it cites, and comes off again", async ({
+    page,
+  }) => {
+    const topic = () =>
+      page.evaluate(() => {
+        const w = window as unknown as import("@/features/map/testHook").HookWindow;
+        const i = w.__paprish?.index;
+        const n = i?.graph.nodes.find((x) => x.tags?.includes("yours"));
+        return n ? { label: n.label, summary: n.summary, under: i?.parent.get(n.id) } : null;
+      });
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    const ask = page.getByRole("region", { name: "Ask about the paper" });
+    await ask.getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
+    await page.keyboard.press("Enter");
+    const answer = ask.getByTestId("answer");
+    await expect(answer).toContainText("It sorts quickly");
+    await answer.getByRole("button", { name: "Add to the map" }).click();
+    await expect
+      .poll(topic)
+      .toMatchObject({ label: "How fast is it?", summary: "It sorts quickly (p. 2)." });
+    expect(api.edits[0]?.added?.spans?.[0]?.sentence_ids).toEqual(["s0007"]);
+    await answer.getByRole("button", { name: "Take it off the map" }).click();
+    await expect.poll(topic).toBeNull();
+    expect(api.edits).toEqual([]);
+  });
+
+  test("the map can be read in plain words or expert terms, each made once and remembered", async ({
+    page,
+  }) => {
+    const label = () =>
+      page.evaluate(() => {
+        const w = window as unknown as import("@/features/map/testHook").HookWindow;
+        return w.__paprish?.index.byId.get("m1")?.label;
+      });
+    const choose = async (name: string) => {
+      await page.getByRole("button", { name: /^(Wording|Rewording)/ }).click();
+      await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    };
+    await expect.poll(label).toBe("Method: the Transformer");
+    await choose("Plain words");
+    await expect.poll(label).toBe("How it works, in plain words");
+    await page.reload();
+    await expect.poll(label).toBe("How it works, in plain words");
+    expect(api.lensMade).toBe(1);
+    await choose("Expert terms");
+    await expect.poll(label).toBe("Transformer: stacked self-attention");
+    await choose("As the map words it");
+    await expect.poll(label).toBe("Method: the Transformer");
+    expect(api.lensMade).toBe(2);
+  });
+
   test("earlier map versions stay available", async ({ page }) => {
     const root = () =>
       page.evaluate(() => {
@@ -428,6 +545,38 @@ test.describe("panels", () => {
     await page.getByTestId("panels-menu").getByLabel("Map", { exact: true }).uncheck();
     await page.keyboard.press("Escape");
     expect(await shown(page)).toEqual(["PDF"]);
+  });
+
+  test("a panel pops out into a window of its own, keeps working there, and comes back", async ({
+    page,
+  }) => {
+    const [win] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("button", { name: "Pop Map out" }).click(),
+    ]);
+    await expect(win.getByTestId("canvas")).toBeVisible();
+    expect(await win.evaluate(() => document.documentElement.dataset.theme)).toBe(
+      await page.evaluate(() => document.documentElement.dataset.theme),
+    );
+    await expect(page.getByTestId("canvas")).toHaveCount(0);
+    await expect(page.getByTestId("reader")).toBeVisible();
+
+    await win.getByRole("button", { name: "Zoom in" }).click();
+    expect(await win.evaluate(() => getComputedStyle(document.body).fontFamily)).toBe(
+      await page.evaluate(() => getComputedStyle(document.body).fontFamily),
+    );
+
+    await page.getByRole("button", { name: "Close PDF" }).click();
+    await expect(page.getByText("Every panel is in a window of its own.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("canvas")).toBeVisible();
+
+    const [again] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("button", { name: "Pop Map out" }).click(),
+    ]);
+    await again.getByRole("button", { name: "Put Map back" }).click();
+    await expect(page.getByTestId("canvas")).toBeVisible();
   });
 });
 
@@ -613,18 +762,86 @@ test.describe("asking about the paper", () => {
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   });
 
-  test("an answer's actions show only while it is pointed at or focused", async ({ page }) => {
+  test("the latest answer keeps its actions in view; earlier ones show them when pointed at", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    const box = chat(page).getByRole("textbox", { name: "Your question" });
+    await box.fill("How fast is it?");
+    await page.keyboard.press("Enter");
+    const answers = chat(page).getByTestId("answer");
+    await expect(answers.first()).toContainText("It sorts quickly");
+    const actionsOf = (i: number) =>
+      answers.nth(i).getByRole("button", { name: "Keep as note" }).locator("xpath=..");
+    await page.mouse.move(0, 0);
+    await expect(actionsOf(0)).toHaveCSS("opacity", "1");
+    await box.fill("And again?");
+    await page.keyboard.press("Enter");
+    await expect(answers).toHaveCount(2);
+    await page.mouse.move(0, 0);
+    await expect(actionsOf(0)).toHaveCSS("opacity", "0");
+    await expect(actionsOf(1)).toHaveCSS("opacity", "1");
+    await answers.first().hover();
+    await expect(actionsOf(0)).toHaveCSS("opacity", "1");
+  });
+
+  test("far up a long conversation, a button brings back the latest", async ({ page }) => {
+    api.reply = Array.from(
+      { length: 40 },
+      (_, i) => `Paragraph ${i + 1} says it sorts quickly.`,
+    ).join("\n\n");
     await page.getByRole("button", { name: "Ask about the paper" }).click();
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
+    await expect(chat(page).getByTestId("answer")).toContainText("Paragraph 40");
+    const latest = chat(page).getByRole("button", { name: "Go to the latest" });
+    await expect(latest).toHaveCount(0);
+    const copy = chat(page).getByRole("button", { name: "Copy answer" });
+    const form = await chat(page).locator("form").boundingBox();
+    const row = await copy.boundingBox();
+    expect(row && form && row.y + row.height).toBeLessThan(form?.y ?? 0);
+    await chat(page)
+      .getByRole("log")
+      .evaluate((el) => el.scrollTo({ top: 0 }));
+    await latest.click();
+    await expect(latest).toHaveCount(0);
+    await expect(copy).toBeInViewport();
+  });
+
+  test("an answer renders markdown: headings, code, checklists and tables, with its citations", async ({
+    page,
+  }) => {
+    api.reply = [
+      "## Steps",
+      "",
+      "- [x] Read the method [s0007]",
+      "- [ ] Run the code",
+      "",
+      "```python",
+      "def sort(xs):",
+      "    return sorted(xs)",
+      "```",
+      "",
+      "| Model | Speed |",
+      "| --- | --- |",
+      "| Ours | **fast** |",
+    ].join("\n");
+    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How do I run it?");
+    await page.keyboard.press("Enter");
     const answer = chat(page).getByTestId("answer");
-    const keep = answer.getByRole("button", { name: "Keep as note" });
-    await expect(answer).toContainText("It sorts quickly");
-    const actions = keep.locator("xpath=..");
-    await page.mouse.move(0, 0);
-    await expect(actions).toHaveCSS("opacity", "0");
-    await answer.hover();
-    await expect(actions).toHaveCSS("opacity", "1");
+    await expect(answer.getByRole("heading", { name: "Steps" })).toBeVisible();
+    await expect(answer.getByRole("checkbox")).toHaveCount(2);
+    await expect(answer.getByRole("checkbox").first()).toBeChecked();
+    await expect(answer.getByRole("button", { name: "Source 1, page 2" })).toBeVisible();
+    await expect(answer.locator("pre code")).toContainText("return sorted(xs)");
+    await expect(answer.locator("pre .hljs-keyword").first()).toHaveText("def");
+    await expect(answer.getByRole("cell", { name: "fast" })).toBeVisible();
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await answer.getByRole("button", { name: "Copy code" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      "def sort(xs):\n    return sorted(xs)",
+    );
   });
 
   test("each conversation is kept, and a new one starts empty", async ({ page }) => {
@@ -731,6 +948,49 @@ test.describe("asking about the paper", () => {
     expect(api.chats[0]?.title).toBe("Quick");
     await page.keyboard.press("Escape");
     await expect(list).toBeHidden();
+  });
+
+  test("the likely sentences show at once and open in the PDF while the model writes", async ({
+    page,
+  }) => {
+    // The fake answers in one go; this answer has to stay open, so a real stream serves it.
+    const likely = {
+      sentence_id: "s0007",
+      quote: "Sorting is quick.",
+      page: 2,
+      bboxes: [lineBox(0, 2)],
+    };
+    const question = { id: "q1", paper_id: "p1", chat_id: "c1", role: "user", citations: [] };
+    const server = createServer((req, res) => {
+      const cors = {
+        "access-control-allow-origin": req.headers.origin ?? "*",
+        "access-control-allow-headers": "content-type",
+        "access-control-allow-methods": "POST",
+      };
+      if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
+      res.writeHead(200, { ...cors, "content-type": "text/event-stream" });
+      const send = (e: unknown) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+      send({ kind: "question", message: { ...question, content: "How fast?", created_at: "" } });
+      send({ kind: "sources", sources: [likely] });
+      send({ kind: "text", text: "It sorts" });
+    });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    const { port } = server.address() as AddressInfo;
+    await page.route(/\/papers\/p1\/chat$/, (route) =>
+      route.continue({ url: `http://127.0.0.1:${port}/` }),
+    );
+    try {
+      await page.getByRole("button", { name: "Ask about the paper" }).click();
+      await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast?");
+      await page.keyboard.press("Enter");
+      const list = chat(page).getByRole("region", { name: "Likely in the paper" });
+      await expect(list).toContainText("Sorting is quick.");
+      await list.getByRole("button", { name: /Sorting is quick/ }).click();
+      await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   test("an answer still being written when the page reloads arrives after it", async ({ page }) => {
@@ -1017,4 +1277,29 @@ test("the paper's own terms show at once and the model's join them while the map
   await panel.getByLabel("Find a term").fill("sort");
   await expect(panel.getByRole("button", { name: "Memory" })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Sorting" })).toBeVisible();
+});
+
+test("a draft map can be read while it is checked, and fills in when the checks finish", async ({
+  page,
+}) => {
+  const checking = { stage: "verifying" as const, percent: 88, message: "Checking every point" };
+  const api = await fakeApi(page, [
+    paper({ graph_version: 1, status: "verifying", job_id: "j", progress: checking }),
+  ]);
+  api.draft = true;
+  await page.goto("/p/p1");
+  await expect(page.getByTestId("draft-note")).toBeVisible();
+  await expect(page.getByTestId("canvas")).toBeVisible();
+  const root = () =>
+    page.evaluate(() => {
+      const index = (window as unknown as import("@/features/map/testHook").HookWindow).__paprish
+        ?.index;
+      return index?.byId.get(index.graph.root_id)?.label;
+    });
+  await expect.poll(root).toBe("Draft Map version 1");
+
+  api.draft = false;
+  for (const p of api.papers) Object.assign(p, { status: "ready", job_id: null, progress: null });
+  await expect.poll(root, { timeout: 15000 }).toBe("Map version 1");
+  await expect(page.getByTestId("draft-note")).toHaveCount(0);
 });

@@ -25,3 +25,7 @@ We read a copy of `zotero.sqlite` and the `storage` folder in Zotero's data fold
 
 - Papers carry `tags` and `collections`. The library filters by collection and finds by tag.
 - Parsing runs two papers at a time, so a large import does not swamp GROBID.
+
+## Update, 2026-12-14: the web API
+
+A library kept on another computer comes through zotero.org's web API. The user pastes a private key made at zotero.org/settings/keys. Paprish checks it against `/keys/current`, which also gives the user id, and keeps it in its own settings; the key is never sent back to the browser, and Disconnect deletes it. The web reader (`packages/pipeline/src/paprish_pipeline/sources/zotero_web.py`) gives the same records as the local one, so matching, collections, tags and highlights work the same. Only PDFs stored on zotero.org can be fetched: linked files, and files synced through WebDAV, are reported as failed with the reason. Reads are cached by the library's version, so checking again costs one request when nothing changed.

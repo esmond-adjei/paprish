@@ -22,12 +22,25 @@ export function statusText(n: Node): string | null {
   return s && !n.synthetic ? (STATUS[s] ?? null) : null;
 }
 
+// A first-page footnote the parser folded into a heading, such as "I. INTRODUCTION This paper has been submitted to...".
+const PUBLICATION_NOTE =
+  /\s+(?:This (?:paper|work|article|manuscript|research)\b|Manuscript received\b|Accepted\b|Submitted to\b|Preprint\b|Copyright\b|©|\*?Corresponding author\b|Published in\b|To appear in\b).*$/i;
+
+export function cleanSection(title: string): string {
+  const m = PUBLICATION_NOTE.exec(title);
+  // A note is a sentence; a short tail such as "Why This Work Matters" is the heading itself.
+  if (!m || m[0].trim().split(/\s+/).length < 6 || !title.slice(0, m.index).trim()) return title;
+  return title.slice(0, m.index).trim();
+}
+
 export function spanPlace(span: {
   page: number;
   section?: string | null;
   figure_ref?: string | null;
 }): string {
-  return [`Page ${span.page}`, span.section, span.figure_ref].filter(Boolean).join(", ");
+  return [`Page ${span.page}`, span.section && cleanSection(span.section), span.figure_ref]
+    .filter(Boolean)
+    .join(", ");
 }
 
 export function formatNumber(v: number): string {

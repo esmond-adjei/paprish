@@ -212,7 +212,7 @@ function ColumnMenu({
           <label className={`${menuItem} pl-1.5`}>
             <input
               type="checkbox"
-              className="size-4 cursor-pointer accent-(--accent)"
+              className="size-4 cursor-pointer"
               checked={!hidden.includes(c.key)}
               aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
               onChange={() => onToggle(c.key)}

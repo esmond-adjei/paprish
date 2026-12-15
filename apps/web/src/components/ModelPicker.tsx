@@ -148,7 +148,7 @@ export function ModelPicker() {
         popoverTarget={id}
         aria-haspopup="dialog"
         aria-label={`Chat model: ${nameOf(current)}`}
-        className="tooltip-anchor flex h-control-sm max-w-full min-w-0 items-center gap-1 px-1.5 text-caption text-muted hover:bg-hover hover:text-ink"
+        className="tooltip-anchor flex h-control-sm max-w-full min-w-0 items-center gap-1 rounded-sm px-1.5 text-caption text-muted hover:bg-hover hover:text-ink"
         style={anchor}
       >
         {status && <ProviderLogo id={logoOf(current)} name={nameOf(current)} />}
@@ -163,7 +163,7 @@ export function ModelPicker() {
         aria-label="Chat model"
         data-align="start"
         style={anchor}
-        className="anchored w-80 rounded-md border border-line-strong bg-surface"
+        className="anchored w-80 overflow-hidden rounded-md border border-line-strong bg-surface shadow-overlay"
         onToggle={(e) => {
           if ((e.nativeEvent as ToggleEvent).newState === "open") opened();
           else {
@@ -188,7 +188,7 @@ export function ModelPicker() {
               {problem}
             </p>
           )}
-          <div className="overflow-y-auto py-1">
+          <div className="overflow-y-auto p-1">
             {!status ? (
               <Spinner className="m-3" />
             ) : (
@@ -314,7 +314,7 @@ function Group({
         <button
           type="button"
           aria-expanded={!folded}
-          className="flex min-h-control-sm min-w-0 flex-1 items-center gap-2 pr-2 pl-1.5 text-left hover:bg-hover"
+          className="flex min-h-control-sm min-w-0 flex-1 items-center gap-2 rounded-sm pr-2 pl-1.5 text-left hover:bg-hover"
           onClick={onFold}
         >
           <ChevronRight
@@ -350,7 +350,7 @@ function Row({
     <button
       type="button"
       aria-current={on || undefined}
-      className="flex min-h-control w-full items-center gap-2 px-3 py-1 text-left text-ui text-ink hover:bg-hover"
+      className="flex min-h-control w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-ui text-ink hover:bg-hover"
       onClick={onPick}
     >
       <ProviderLogo id={logo} name={label} />

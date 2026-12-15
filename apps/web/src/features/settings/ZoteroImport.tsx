@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
 import { field } from "@/components/Dialog";
 import { Button } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { api, explain } from "@/lib/api";
 import type { ZoteroImportResult, ZoteroStatus } from "@/types/library";
 
@@ -18,8 +19,36 @@ function summary(r: ZoteroImportResult): string {
   return `${parts.join(", ")}.`;
 }
 
-/** Reads the user's Zotero library (never writes to it) and imports chosen collections. */
+type Where = "computer" | "web";
+const WHERE_KEY = "paprish.zotero-source";
+
+/** Reads the user's Zotero library, on this computer or on zotero.org, and imports chosen collections. */
 export function ZoteroImport() {
+  const [where, setWhere] = useState<Where>("computer");
+  useEffect(() => {
+    if (localStorage.getItem(WHERE_KEY) === "web") setWhere("web");
+  }, []);
+  return (
+    <div className="grid gap-4">
+      <SegmentedControl
+        label="Where your Zotero library is"
+        size="sm"
+        options={[
+          { value: "computer", label: "On this computer" },
+          { value: "web", label: "On zotero.org" },
+        ]}
+        value={where}
+        onChange={(w) => {
+          localStorage.setItem(WHERE_KEY, w);
+          setWhere(w as Where);
+        }}
+      />
+      <Importer key={where} where={where} />
+    </div>
+  );
+}
+
+function Importer({ where }: { where: Where }) {
   const [status, setStatus] = useState<ZoteroStatus | null>(null);
   const [whole, setWhole] = useState(true);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
@@ -29,8 +58,7 @@ export function ZoteroImport() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const load = () =>
-    api
-      .zotero()
+    (where === "web" ? api.zoteroWeb() : api.zotero())
       .then(setStatus)
       .catch((e) => setProblem(explain(e)));
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once when the page opens
@@ -40,16 +68,17 @@ export function ZoteroImport() {
 
   if (problem && !status) return <p className="text-ui text-muted">{problem}</p>;
   if (!status) return <p className="text-ui text-muted">Looking for your Zotero library</p>;
-  const folder = (
-    <Folder
-      status={status}
-      onChange={(next) => {
-        setStatus(next);
-        setResult(null);
-        setChosen(new Set());
-      }}
-    />
-  );
+  const changed = (next: ZoteroStatus) => {
+    setStatus(next);
+    setResult(null);
+    setChosen(new Set());
+  };
+  const folder =
+    where === "web" ? (
+      <Account status={status} onChange={changed} />
+    ) : (
+      <Folder status={status} onChange={changed} />
+    );
   if (!status.found)
     return (
       <div className="text-ui text-body" data-testid="zotero">
@@ -72,7 +101,7 @@ export function ZoteroImport() {
     setProblem(null);
     setResult(null);
     try {
-      setResult(await api.importZotero({ collections: keys, annotations }));
+      setResult(await api.importZotero({ source: where, collections: keys, annotations }));
       await load();
     } catch (e) {
       setProblem(explain(e));
@@ -85,15 +114,24 @@ export function ZoteroImport() {
       {folder}
       <p className="mt-3">
         Your library has {plural(status.with_pdf ?? 0, "paper")} with a PDF
-        {status.imported ? `, ${status.imported} of them already here` : ""}. Paprish reads a copy
-        and never changes Zotero. Importing again only adds what is new.
+        {status.imported ? `, ${status.imported} of them already here` : ""}.{" "}
+        {where === "web"
+          ? "Paprish downloads the PDFs from zotero.org and never changes your library."
+          : "Paprish reads a copy and never changes Zotero."}{" "}
+        Importing again only adds what is new.
       </p>
+      {status.files === false && (
+        <p className="mt-2 text-ink">
+          This key can read your library but not its files, so no PDF can come across. Make a key
+          that allows file access.
+        </p>
+      )}
       <div className="mt-3 divide-y divide-line border-y border-line">
         <label className="flex min-h-row cursor-pointer items-center gap-3 px-2 text-ui text-ink hover:bg-hover has-checked:bg-selected">
           <input
             type="radio"
             name="zotero-scope"
-            className="size-4 cursor-pointer accent-(--accent)"
+            className="size-4 cursor-pointer"
             checked={whole}
             onChange={() => setWhole(true)}
           />
@@ -103,7 +141,7 @@ export function ZoteroImport() {
           <input
             type="radio"
             name="zotero-scope"
-            className="size-4 cursor-pointer accent-(--accent)"
+            className="size-4 cursor-pointer"
             checked={!whole}
             disabled={!collections.length}
             onChange={() => setWhole(false)}
@@ -118,7 +156,7 @@ export function ZoteroImport() {
             >
               <input
                 type="checkbox"
-                className="size-4 cursor-pointer accent-(--accent)"
+                className="size-4 cursor-pointer"
                 checked={chosen.has(c.key)}
                 onChange={() => toggle(c.key)}
               />
@@ -132,7 +170,7 @@ export function ZoteroImport() {
       <label className="mt-3 flex min-h-row cursor-pointer items-center gap-3 px-2 text-ui text-ink">
         <input
           type="checkbox"
-          className="size-4 cursor-pointer accent-(--accent)"
+          className="size-4 cursor-pointer"
           checked={annotations}
           onChange={(e) => setAnnotations(e.target.checked)}
         />
@@ -164,6 +202,105 @@ export function ZoteroImport() {
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/** The zotero.org account a private key opens; the key stays with the API once saved. */
+function Account({
+  status,
+  onChange,
+}: {
+  status: ZoteroStatus;
+  onChange: (next: ZoteroStatus) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const apply = async (next: () => Promise<ZoteroStatus>) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      onChange(await next());
+      setDraft("");
+    } catch (e) {
+      setProblem(explain(e));
+    }
+    setBusy(false);
+  };
+  const disconnect = () =>
+    void apply(async () => {
+      await api.disconnectZoteroWeb();
+      return api.zoteroWeb();
+    });
+
+  if (status.account)
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-muted">
+          Connected as <span className="text-ink">{status.account}</span>
+        </span>
+        <span className="ml-auto">
+          <Button disabled={busy} onClick={disconnect}>
+            Disconnect
+          </Button>
+        </span>
+        {status.error && (
+          <p role="alert" className="w-full text-ink">
+            {status.error}
+          </p>
+        )}
+        {problem && (
+          <p role="alert" className="w-full text-ink">
+            {problem}
+          </p>
+        )}
+      </div>
+    );
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (draft.trim()) void apply(() => api.connectZoteroWeb(draft));
+      }}
+    >
+      <p className="mb-2">
+        Reach a library kept on another computer through zotero.org. Make a private key at{" "}
+        <a
+          href="https://www.zotero.org/settings/keys/new"
+          target="_blank"
+          rel="noreferrer"
+          className="text-accent underline underline-offset-2"
+        >
+          zotero.org/settings/keys
+        </a>{" "}
+        that allows library and file access, then paste it here. It is kept by Paprish on this
+        computer and used only to read from Zotero.
+      </p>
+      <label htmlFor="zotero-key" className="mb-1 block text-muted">
+        Private key
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id="zotero-key"
+          type="password"
+          className={`${field} min-w-64 flex-1 font-mono text-caption`}
+          value={draft}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <Button variant="primary" type="submit" disabled={busy || draft.trim().length < 8}>
+          {busy ? "Checking" : "Connect"}
+        </Button>
+      </div>
+      {problem && (
+        <p role="alert" className="mt-2 text-ink">
+          {problem}
+        </p>
+      )}
+    </form>
   );
 }
 

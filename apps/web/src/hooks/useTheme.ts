@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { type Palette, readPalette } from "@/lib/palette";
+import { useLook } from "@/stores/look";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
 
 const KEY = "paprish.theme";
@@ -9,6 +10,7 @@ const KEY = "paprish.theme";
 /** Applies the theme choice to <html> and returns the resolved canvas palette. */
 export function useTheme(): Palette | null {
   const theme = useThemeChoice((s) => s.theme);
+  const look = useLook((s) => s.look);
   const [palette, setPalette] = useState<Palette | null>(null);
 
   useEffect(() => {
@@ -31,6 +33,11 @@ export function useTheme(): Palette | null {
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
   }, [theme]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new look changes the colours the palette reads
+  useEffect(() => {
+    setPalette(readPalette());
+  }, [look]);
 
   return palette;
 }

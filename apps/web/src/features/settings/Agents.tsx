@@ -182,7 +182,7 @@ function ConnectAgent({
               <input
                 type="radio"
                 name="agent"
-                className="size-4 cursor-pointer accent-(--accent)"
+                className="size-4 cursor-pointer"
                 checked={presetId === p.id}
                 onChange={() => pick(p)}
               />

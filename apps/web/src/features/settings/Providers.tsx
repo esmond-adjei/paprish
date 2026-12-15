@@ -225,7 +225,7 @@ function Connect({
               <input
                 type="radio"
                 name="preset"
-                className="size-4 cursor-pointer accent-(--accent)"
+                className="size-4 cursor-pointer"
                 checked={presetId === p.id}
                 onChange={() => pickPreset(p.id)}
               />

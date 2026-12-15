@@ -3,7 +3,7 @@ import pytest
 
 from paprish_pipeline.parse import parse_pdf
 from paprish_pipeline.parse.pdf import PdfError, page_info, pdf_meta
-from paprish_pipeline.parse.tei import parse_coords
+from paprish_pipeline.parse.tei import clean_heading, parse_coords
 from paprish_pipeline.testing import TEI, make_pdf, small_doc
 
 
@@ -71,3 +71,18 @@ async def test_parse_falls_back_to_pdfium(status: int) -> None:
     first, second = (s.bboxes[0] for s in doc.sentences)
     assert 70 < first.x0 < 74
     assert 80 < first.y0 < first.y1 < second.y1 < 112
+
+
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [
+        (
+            "I. INTRODUCTION This paper has been submitted to IEEE International Conference on Communications 2025.",
+            "I. INTRODUCTION",
+        ),
+        ("Introduction Manuscript received May 3, 2024; revised June 1, 2024.", "Introduction"),
+        ("Why This Work Matters", "Why This Work Matters"),
+    ],
+)
+def test_a_folded_in_publication_note_leaves_the_heading(raw: str, clean: str) -> None:
+    assert clean_heading(raw) == clean

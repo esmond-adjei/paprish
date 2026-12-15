@@ -27,6 +27,17 @@ class MapStore:
             await conn.execute("update papers set updated_at = now() where id = $1", paper_id)
         return version
 
+    async def replace(self, paper_id: str, version: int, graph: PaperGraph, model: str | None) -> None:
+        """Fills in a draft in place, so edits and wordings made on it stay with the map."""
+        await self.pool.execute(
+            "update graphs set graph = $3, model = $4 where paper_id = $1 and version = $2",
+            paper_id,
+            version,
+            graph.model_dump(mode="json", exclude_none=True),
+            model,
+        )
+        await self.pool.execute("update papers set updated_at = now() where id = $1", paper_id)
+
     async def get(self, paper_id: str, version: int | None = None) -> dict[str, Any] | None:
         if version is None:
             raw = await self.pool.fetchval(

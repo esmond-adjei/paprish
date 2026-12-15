@@ -14,7 +14,7 @@ import { IconButton } from "./ui/IconButton";
 import { usePresence } from "./ui/Presence";
 
 const item =
-  "flex min-h-control w-full items-center gap-2.5 px-3 text-left text-ui text-ink no-underline hover:bg-hover focus-visible:bg-hover";
+  "flex min-h-control w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-ui text-ink no-underline hover:bg-hover focus-visible:bg-hover";
 
 /** The same item, tinted red under the pointer or focus, for deleting. */
 export const menuDanger = (item: string) =>
@@ -26,11 +26,13 @@ export const menuDanger = (item: string) =>
 /** A button that opens a list of actions; closes on choice, outside click or Esc. */
 export function Menu({
   label,
+  icon = MoreHorizontal,
   size = "md",
   className = "",
   children,
 }: {
   label: string;
+  icon?: LucideIcon;
   size?: "sm" | "md";
   className?: string;
   children: (item: string) => ReactNode;
@@ -70,7 +72,7 @@ export function Menu({
     <div ref={root} className="tooltip-anchor relative" style={anchor}>
       <IconButton
         ref={trigger}
-        icon={MoreHorizontal}
+        icon={icon}
         label={label}
         size={size}
         className={className}
@@ -85,7 +87,7 @@ export function Menu({
           popover="manual"
           data-presence={state}
           style={anchor}
-          className="anchored w-60 rounded-md border border-line-strong bg-surface py-1"
+          className="anchored w-60 rounded-md border border-line-strong bg-surface p-1"
           onClick={() => setOpen(false)}
         >
           {children(item)}
@@ -164,7 +166,7 @@ export function SubMenu({
           popover="manual"
           data-side="start"
           style={anchor}
-          className="anchored w-56 rounded-md border border-line-strong bg-surface py-1"
+          className="anchored w-56 rounded-md border border-line-strong bg-surface p-1"
           onKeyDown={(e) => {
             if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
             e.preventDefault();

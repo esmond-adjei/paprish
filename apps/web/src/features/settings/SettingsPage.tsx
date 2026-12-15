@@ -23,6 +23,7 @@ import { SPEECH_URL } from "@/stores/voice";
 import type { AppStatus, ModelChoice } from "@/types/library";
 import { Agents } from "./Agents";
 import { tokens } from "./format";
+import { Look } from "./Look";
 import { Providers } from "./Providers";
 import { Row } from "./parts";
 import { VoiceSettings } from "./Voice";
@@ -83,7 +84,7 @@ const Choice = ({
     <input
       type="radio"
       name={group}
-      className="size-4 cursor-pointer accent-(--accent)"
+      className="size-4 cursor-pointer"
       checked={checked}
       onChange={onPick}
     />
@@ -281,6 +282,7 @@ export function SettingsPage() {
                   onChange={(d) => useDensity.getState().setDensity(d)}
                 />
               </Row>
+              <Look />
             </section>
           )}
 

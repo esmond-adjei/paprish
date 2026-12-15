@@ -16,6 +16,7 @@ import { MathText } from "@/components/MathText";
 import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
+import { cleanSection } from "@/lib/describe";
 import type { DocModel } from "@/types/docmodel";
 import type { Term } from "@/types/library";
 import { type Group, type Mark, OWN } from "./highlights";
@@ -136,7 +137,7 @@ function Highlights({
         <label className="flex w-full cursor-pointer items-center gap-2 pt-1 text-caption text-body">
           <input
             type="checkbox"
-            className="size-4 cursor-pointer accent-(--accent)"
+            className="size-4 cursor-pointer"
             checked={mainOnly}
             onChange={(e) => onMainOnly(e.target.checked)}
           />
@@ -369,7 +370,7 @@ function Outline({
             onClick={() => onGo(s.page, s.y)}
           >
             {s.n && <span className="mr-2 font-mono text-caption text-muted">{s.n}</span>}
-            {s.title}
+            {cleanSection(s.title)}
           </button>
         </li>
       ))}

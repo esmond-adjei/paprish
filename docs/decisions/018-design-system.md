@@ -83,10 +83,6 @@ We use these pages instead of Storybook: they need nothing extra installed and r
 - **Feedback.** `Notices` at the foot of the frame carry undo for deleted papers and word of maps that finished elsewhere. Loading shows `Skeleton` inside `Delayed`.
 - **Shared parts.** `Menu` and `Dialog` are built on the ui components, and the old `button`, `primaryButton` and `iconButton` strings are gone.
 
-## Not yet
-
-Deleting a folder still asks first instead of offering undo. The demo page still uses its own top bar.
-
 ## Why not
 
 - **The W3C design tokens format, with a build step.** The CSS variables already hold the three tiers, and Paprish has one platform.

@@ -485,6 +485,12 @@
           "default": false,
           "title": "Hand Built",
           "type": "boolean"
+        },
+        "draft": {
+          "default": false,
+          "description": "Organised but not yet checked or linked to cited works",
+          "title": "Draft",
+          "type": "boolean"
         }
       },
       "required": [

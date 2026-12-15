@@ -1,6 +1,7 @@
 """DocModel to PaperGraph: section pass, synthesis, references and verify, with every quote copied by code."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -10,8 +11,10 @@ from pydantic import BaseModel
 from papergraph import BibEntry, DocModel, Node, NodeType, PaperGraph, PaperMeta, Provenance
 from paprish_llm import LLMError, ModelSelector, Stage, StructuredRequest
 from paprish_pipeline.extract.build import GraphBuilder
+from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.models import Candidate, ReferencesOut, SectionOut, SynthesisOut, VerifyOut
 from paprish_pipeline.extract.render import Part, render_document, split_parts
+from paprish_pipeline.extract.shortlist import render_shortlist, section_bounds, shortlist
 from paprish_pipeline.extract.spans import Spans
 from paprish_pipeline.jobs import Report
 from paprish_pipeline.prompts import prompt
@@ -20,6 +23,8 @@ from paprish_pipeline.rules.text import Idf
 from paprish_pipeline.rules.verify import CONTRADICTED, ENTAILED, Entail, check
 
 log = structlog.get_logger()
+
+OnDraft = Callable[[PaperGraph], Awaitable[None]]
 
 PIPELINE_VERSION = "0.3.0"
 PROMPT_VERSION = "2026-12-12.2"
@@ -37,6 +42,9 @@ class Extraction:
     report: Report
     concurrency: int = 3
     entail: Entail | None = None
+    cache: StageCache | None = None
+    on_draft: OnDraft | None = None
+    shortlist: bool = False
     document: str = field(init=False)
     spans: Spans = field(init=False)
     served_by: str = ""
@@ -45,37 +53,49 @@ class Extraction:
         self.document = render_document(self.doc)
         self.spans = Spans(self.doc)
 
-    async def _ask[T: BaseModel](self, stage: Stage, instructions: str, output: type[T]) -> T:
+    async def _ask[T: BaseModel](
+        self, stage: Stage, instructions: str, output: type[T], document: str | None = None
+    ) -> T:
         provider, spec = self.selector.for_stage(stage)
+        system = prompt("system")
+        document = document or self.document
+        key = StageCache.key(stage.value, repr(spec), system, instructions, output, document)
+        if self.cache and (hit := await asyncio.to_thread(self.cache.get, key, output)):
+            log.info("llm stage", stage=stage.value, served_by=hit.served_by, cached=True)
+            if stage == Stage.SYNTHESIS:
+                self.served_by = hit.served_by
+            return hit.output
         result = await provider.structured(
-            StructuredRequest(
-                instructions=instructions, output=output, document=self.document, system=prompt("system")
-            ),
+            StructuredRequest(instructions=instructions, output=output, document=document, system=system),
             spec,
         )
         if stage == Stage.SYNTHESIS:
             self.served_by = result.served_by
         log.info("llm stage", stage=stage.value, served_by=result.served_by, usage=vars(result.usage))
+        if self.cache:
+            await asyncio.to_thread(self.cache.put, key, result.output, result.served_by)
         return result.output
 
     async def section_pass(self, parts: list[Part]) -> list[Candidate]:
         gate = asyncio.Semaphore(self.concurrency)
         done = 0
 
+        idf = Idf(s.text for s in self.doc.sentences)
+        bounds = section_bounds(self.doc)
+
         async def one(part: Part) -> list[Candidate]:
             nonlocal done
+            instructions = prompt("section").format(
+                part=part.name, first=part.sentences[0].id, last=part.sentences[-1].id, limit=SECTION_LIMIT
+            )
+            document = None
+            if self.shortlist:
+                shown = shortlist(part, idf, bounds)
+                document = render_shortlist(self.doc.title or "", part, shown)
+                instructions = prompt("section_shortlist") + "\n" + instructions
             async with gate:
                 try:
-                    out = await self._ask(
-                        Stage.SECTION,
-                        prompt("section").format(
-                            part=part.name,
-                            first=part.sentences[0].id,
-                            last=part.sentences[-1].id,
-                            limit=SECTION_LIMIT,
-                        ),
-                        SectionOut,
-                    )
+                    out = await self._ask(Stage.SECTION, instructions, SectionOut, document)
                 except LLMError as exc:
                     log.warning("section pass failed", part=part.name, error=str(exc))
                     out = SectionOut(candidates=[])
@@ -116,6 +136,9 @@ class Extraction:
         )
         builder = GraphBuilder(self.paper, self.spans, cids, synthesis)
         builder.assemble()
+        if self.on_draft:
+            # Readable now; checking and cited works take the rest of the time and fill in after.
+            await self.on_draft(builder.graph(self._provenance(draft=True)))
 
         await self.report("extracting", 80, "Placing the works it cites")
         await self.add_references(builder)
@@ -123,16 +146,18 @@ class Extraction:
         await self.report("verifying", 88, "Checking every point against its source")
         await self.verify(builder)
 
-        graph = builder.graph(
-            Provenance(
-                pipeline_version=PIPELINE_VERSION,
-                model=self.served_by or None,
-                prompt_version=PROMPT_VERSION,
-                created_at=datetime.now(UTC),
-            )
-        )
+        graph = builder.graph(self._provenance())
         await self.report("verifying", 99, "Map ready")
         return graph
+
+    def _provenance(self, draft: bool = False) -> Provenance:
+        return Provenance(
+            pipeline_version=PIPELINE_VERSION,
+            model=self.served_by or None,
+            prompt_version=PROMPT_VERSION,
+            created_at=datetime.now(UTC),
+            draft=draft,
+        )
 
     async def add_references(self, builder: GraphBuilder) -> None:
         cited: dict[str, list[str]] = {}
@@ -233,6 +258,16 @@ def _bib_line(bib: BibEntry) -> str:
 
 
 async def extract_graph(
-    doc: DocModel, paper: PaperMeta, selector: ModelSelector, report: Report, entail: Entail | None = None
+    doc: DocModel,
+    paper: PaperMeta,
+    selector: ModelSelector,
+    report: Report,
+    entail: Entail | None = None,
+    cache: StageCache | None = None,
+    on_draft: OnDraft | None = None,
+    shortlist: bool = False,
 ) -> PaperGraph:
-    return await Extraction(doc, paper, selector, report, entail=entail).run()
+    """`on_draft` gets the map before checks; `shortlist` has the section pass read code-ranked sentences only."""
+    return await Extraction(
+        doc, paper, selector, report, entail=entail, cache=cache, on_draft=on_draft, shortlist=shortlist
+    ).run()

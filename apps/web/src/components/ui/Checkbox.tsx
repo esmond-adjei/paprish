@@ -11,7 +11,7 @@ export function Checkbox({ children, className = "", ...rest }: CheckboxProps) {
     <label
       className={`inline-flex min-h-control-sm min-w-control-sm cursor-pointer items-center justify-center gap-2 text-ui text-body ${className}`}
     >
-      <input type="checkbox" className="size-4 cursor-pointer accent-(--accent)" {...rest} />
+      <input type="checkbox" className="size-4 cursor-pointer" {...rest} />
       {children}
     </label>
   );

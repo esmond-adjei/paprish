@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -5,6 +6,7 @@ import pytest
 from papergraph import EdgeType, NodeType, PaperGraph, PaperMeta, VerificationStatus
 from paprish_llm import LLMError
 from paprish_pipeline.extract.build import number_found, numbers_in
+from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.render import render_document, split_parts
 from paprish_pipeline.extract.run import extract_graph
 from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
@@ -43,6 +45,23 @@ async def test_merges_relations_and_prior_work() -> None:
     assert any(e.type == EdgeType.MITIGATES and (e.source, e.target) == (result.id, limit.id) for e in graph.edges)
     prior = [n for n in graph.nodes if n.type == NodeType.PRIOR_WORK and not n.synthetic]
     assert [(n.label, n.reference and n.reference.ref_label) for n in prior] == [("Fast sorts", "[1]")]
+
+
+async def test_a_draft_comes_before_checking_and_cited_works() -> None:
+    drafts: list[PaperGraph] = []
+
+    async def keep(draft: PaperGraph) -> None:
+        drafts.append(draft.model_copy(deep=True))
+
+    selector = FakeSelector(small_paper_answers())
+    final = await extract_graph(small_doc(), PaperMeta(id="p", title="Small Paper"), selector, _quiet, on_draft=keep)
+    (draft,) = drafts
+    assert (draft.provenance.draft, final.provenance.draft) == (True, False)
+    assert not any(n.type == NodeType.PRIOR_WORK and not n.synthetic for n in draft.nodes)
+    checked = (VerificationStatus.VERIFIED, VerificationStatus.PARTIAL, VerificationStatus.FAILED)
+    assert not any(n.verification and n.verification.status in checked for n in draft.nodes if not n.synthetic)
+    topics = {n.id: n.label for n in draft.nodes}
+    assert {n.id: n.label for n in final.nodes if n.id in topics} == topics
 
 
 async def test_verification_combines_rules_judge_and_numbers() -> None:
@@ -112,6 +131,32 @@ async def test_cited_works_are_judged_by_rules_when_the_model_fails() -> None:
     ]
 
 
+async def test_a_rebuild_reuses_every_stage_whose_input_did_not_change(tmp_path: Path) -> None:
+    asked: list[str] = []
+
+    def counting(name: str, answer: Any) -> Any:
+        def reply(request: Any) -> Any:
+            asked.append(name)
+            return answer(request) if callable(answer) else answer
+
+        return reply
+
+    answers = {k: counting(k, v) for k, v in small_paper_answers().items()}
+    cache = StageCache(tmp_path)
+    meta = PaperMeta(id="p", title="Small Paper")
+    first = await extract_graph(small_doc(), meta, FakeSelector(answers), _quiet, cache=cache)
+    calls = len(asked)
+    assert calls > 0
+    again = await extract_graph(small_doc(), meta, FakeSelector(answers), _quiet, cache=cache)
+    assert len(asked) == calls
+    assert [n.label for n in again.nodes] == [n.label for n in first.nodes]
+
+    doc = small_doc()
+    doc.title = "Another title"
+    await extract_graph(doc, meta, FakeSelector(answers), _quiet, cache=cache)
+    assert len(asked) > calls
+
+
 async def test_nothing_extracted_is_an_error() -> None:
     with pytest.raises(LLMError, match="found nothing"):
         await _extract(SectionOut=LLMError("no"))
@@ -129,3 +174,9 @@ async def test_nothing_extracted_is_an_error() -> None:
 )
 def test_numbers_written_differently(value: float, text: str, found: bool) -> None:
     assert number_found(value, numbers_in(text)) is found
+
+
+async def test_the_shortlist_mode_still_builds_a_map() -> None:
+    selector = FakeSelector(small_paper_answers())
+    graph = await extract_graph(small_doc(), PaperMeta(id="p", title="Small Paper"), selector, _quiet, shortlist=True)
+    assert any(n.type == NodeType.RESULT for n in graph.nodes)

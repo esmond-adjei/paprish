@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from typing import Any
 
@@ -40,10 +41,14 @@ def test_chat_streams_an_answer_with_checked_citations_and_keeps_the_conversatio
     answers = _answers(client)
     answers["chat"] = "It sorts quickly [s0005], but not [s9999].\n\nBeyond the paper: heaps are old [s0006]."
 
-    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "How fast is it?"}).text)
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "How fast does it sort?"}).text)
     assert sent[0]["kind"] == "question"
-    assert sent[0]["message"]["content"] == "How fast is it?"
+    assert sent[0]["message"]["content"] == "How fast does it sort?"
     cid = sent[0]["message"]["chat_id"]
+    likely = next(e for e in sent if e["kind"] == "sources")
+    assert sent.index(likely) < next(i for i, e in enumerate(sent) if e["kind"] == "text")
+    assert 1 <= len(likely["sources"]) <= 3
+    assert all(s["quote"] and s["page"] >= 1 for s in likely["sources"])
     assert "".join(e["text"] for e in sent if e["kind"] == "text") == answers["chat"]
     answer = sent[-1]["message"]
     assert sent[-1]["kind"] == "answer"
@@ -61,12 +66,28 @@ def test_chat_streams_an_answer_with_checked_citations_and_keeps_the_conversatio
     assert asked.document.startswith("TITLE:")
 
     threads = client.get(f"/papers/{pid}/chats").json()
-    assert [(t["id"], t["title"], t["writing"]) for t in threads] == [(cid, "How fast is it?", False)]
+    assert [(t["id"], t["title"], t["writing"]) for t in threads] == [(cid, "How fast does it sort?", False)]
     saved = client.get(f"/papers/{pid}/chats/{cid}").json()
     assert [m["role"] for m in saved] == ["user", "assistant", "user", "assistant"]
     assert saved[2]["context"] == "Uses twice the memory."
     assert client.delete(f"/papers/{pid}/chats/{cid}").status_code == 204
     assert client.get(f"/papers/{pid}/chats").json() == []
+
+
+def test_a_number_the_map_holds_is_answered_without_a_model(client: TestClient) -> None:
+    pid = add(client)
+    answers = _answers(client)
+    asked = len(answers.get("chat_requests", []))
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "How many items?"}).text)
+    answer = sent[-1]["message"]
+    assert answer["model"] == "paprish:map"
+    assert answer["content"].startswith("items: 40000")
+    assert not any(e["kind"] == "sources" for e in sent)
+    assert len(answers.get("chat_requests", [])) == asked
+
+    answers["chat"] = "To fill the heap [s0005]."
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "Why so many items?"}).text)
+    assert sent[-1]["message"]["model"] != "paprish:map"
 
 
 def test_each_conversation_keeps_its_own_history_and_can_be_renamed(client: TestClient) -> None:
@@ -181,6 +202,11 @@ def test_a_question_across_the_library_answers_from_matching_passages(client: Te
     assert [(c["paper_id"], c["sentence_id"]) for c in final["answer"]["citations"]] == [(pid, "s0005")]
     assert final["answer"]["papers"] == 1
     assert "PAPER 1:" in answers["chat_requests"][-1].document
+    saved = client.get("/library/answers").json()
+    assert [(a["id"], a["question"], a["content"]) for a in saved] == [
+        (final["answer"]["id"], "How many items get sorted?", final["answer"]["content"])
+    ]
+    assert saved[0]["citations"][0]["sentence_id"] == "s0005"
 
     sent = _events(client.post("/library/ask", json={"question": "zebra giraffe"}).text)
     assert [e["kind"] for e in sent] == ["error"]
@@ -246,3 +272,71 @@ def test_a_question_can_be_taken_back_with_all_that_followed(client: TestClient)
 
     again = _events(client.post(f"/papers/{pid}/chat", json={"question": "What does it cost?", "chat_id": cid}).text)
     assert again[-1]["kind"] == "answer"
+
+
+def test_a_library_question_finds_a_passage_by_meaning_when_no_word_matches(client: TestClient) -> None:
+    answers = _answers(client)
+
+    def embed(texts: list[str]) -> list[list[float]]:
+        # Memory, the other sentences, and an unrelated question each point their own way.
+        return [
+            [1.0, 0.0, 0.0]
+            if re.search(r"memory|\bram\b", t, re.I)
+            else [0.0, 0.0, 1.0]
+            if "zebra" in t
+            else [0.0, 1.0, 0.0]
+            for t in texts
+        ]
+
+    answers["embed"] = embed
+    pid = add(client, build=False)
+    vectors = client.app.state.library.models_dir.parent / "embeddings" / f"{pid}.npz"  # type: ignore[attr-defined]
+    for _ in range(50):
+        if vectors.exists():
+            break
+        time.sleep(0.1)
+    assert vectors.exists()
+    answers["chat"] = "It takes twice the baseline's [1:s0006]."
+    sent = _events(client.post("/library/ask", json={"question": "How much RAM?"}).text)
+    assert sent[-1]["kind"] == "answer"
+    assert "twice the memory" in answers["chat_requests"][-1].document
+
+    sent = _events(client.post("/library/ask", json={"question": "zebra giraffe"}).text)
+    assert [e["kind"] for e in sent] == ["error"]
+
+
+def test_saved_library_answers_can_be_forgotten_one_by_one_or_all(client: TestClient) -> None:
+    add(client, build=False)
+    _answers(client)["chat"] = "Items get sorted [1:s0005]."
+    for q in ("How many items?", "What items are sorted?"):
+        _events(client.post("/library/ask", json={"question": q}).text)
+    first, second = client.get("/library/answers").json()
+    assert (first["question"], second["question"]) == ("How many items?", "What items are sorted?")
+    assert client.delete(f"/library/answers/{first['id']}").status_code == 204
+    assert [a["id"] for a in client.get("/library/answers").json()] == [second["id"]]
+    assert client.delete(f"/library/answers/{first['id']}").status_code == 404
+    assert client.delete("/library/answers").status_code == 204
+    assert client.get("/library/answers").json() == []
+
+
+def test_a_dictated_question_warns_the_model_of_misheard_terms_but_is_saved_as_said(client: TestClient) -> None:
+    pid = add(client, build=False)
+    answers = _answers(client)
+    answers["chat"] = "Reading 'drop part' as dropout: 0.1 [s0005]."
+    said = "What drop part probabilities did they use?"
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": said, "spoken": True}).text)
+    assert sent[-1]["kind"] == "answer"
+    asked = answers["chat_requests"][-1].turns[-1].content
+    assert "dictated" in asked
+    assert asked.endswith(said)
+    assert sent[0]["message"]["content"] == said
+    cid = sent[0]["message"]["chat_id"]
+    assert client.get(f"/papers/{pid}/chats/{cid}").json()[0]["content"] == said
+
+    _events(client.post(f"/papers/{pid}/chat", json={"question": "What dropout did they use?"}).text)
+    assert "dictated" not in answers["chat_requests"][-1].turns[-1].content
+
+    answers["chat"] = "One paper sorts [1:s0005]."
+    _events(client.post("/library/ask", json={"question": "Which one sorts?", "spoken": True}).text)
+    assert "dictated" in answers["chat_requests"][-1].turns[-1].content
+    assert client.get("/library/answers").json()[-1]["question"] == "Which one sorts?"

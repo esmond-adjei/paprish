@@ -6,16 +6,14 @@ import { Dialog, field } from "@/components/Dialog";
 import { Menu, menuDanger } from "@/components/Menu";
 import { IconButton } from "@/components/ui/IconButton";
 import { api, explain } from "@/lib/api";
+import { notify } from "@/stores/notices";
 import type { PaperRecord } from "@/types/library";
 import { ALL, inFolder, PAPER_DRAG, SEP, UNFILED, within } from "./folders";
 
 const nameOf = (path: string) => path.split(SEP).at(-1) ?? path;
 const parentOf = (path: string) => path.split(SEP).slice(0, -1).join(SEP);
 
-type Ask =
-  | { kind: "new"; parent: string }
-  | { kind: "rename"; path: string }
-  | { kind: "delete"; path: string };
+type Ask = { kind: "new"; parent: string } | { kind: "rename"; path: string };
 
 const OPEN_KEY = "paprish.folders.open";
 
@@ -74,10 +72,6 @@ export function Folders({
   };
   const confirm = () => {
     if (!ask) return;
-    if (ask.kind === "delete")
-      return run(api.deleteFolder(ask.path), () => {
-        if (selected !== ALL && selected !== UNFILED && within(selected, ask.path)) onSelect(ALL);
-      });
     const n = name.trim();
     if (!n) return;
     if (n.includes(SEP)) return setProblem("A folder name cannot contain ' / '.");
@@ -93,6 +87,37 @@ export function Folders({
     return run(api.renameFolder(ask.path, to), () => {
       if (selected !== ALL && selected !== UNFILED && within(selected, ask.path))
         onSelect(to + selected.slice(ask.path.length));
+    });
+  };
+  /** Deletes at once; the notice's Undo puts back the folders and each paper's place in them. */
+  const remove = async (path: string) => {
+    const paths = folders.filter((f) => within(f, path)).sort((a, b) => a.length - b.length);
+    const placed = papers
+      .filter((p) => p.collections?.some((c) => within(c, path)))
+      .map((p) => ({ id: p.id, collections: p.collections ?? [] }));
+    try {
+      onChanged(await api.deleteFolder(path));
+    } catch (e) {
+      notify({ text: `Could not delete the folder: ${explain(e)}` });
+      return;
+    }
+    if (selected !== ALL && selected !== UNFILED && within(selected, path)) onSelect(ALL);
+    notify({
+      text: `Deleted ${nameOf(path)}`,
+      ms: 8000,
+      action: {
+        label: "Undo",
+        run: async () => {
+          try {
+            let now = folders;
+            for (const f of paths) now = await api.addFolder(f);
+            await Promise.all(placed.map((p) => api.move(p.id, p.collections)));
+            onChanged(now);
+          } catch (e) {
+            notify({ text: `Could not bring the folder back: ${explain(e)}` });
+          }
+        },
+      },
     });
   };
   const start = (next: Ask) => {
@@ -219,7 +244,7 @@ export function Folders({
                 <button
                   type="button"
                   className={menuDanger(item)}
-                  onClick={() => start({ kind: "delete", path })}
+                  onClick={() => void remove(path)}
                 >
                   Delete
                 </button>
@@ -268,29 +293,19 @@ export function Folders({
               ? ask.parent
                 ? `New folder in ${nameOf(ask.parent)}`
                 : "New folder"
-              : ask.kind === "rename"
-                ? "Rename folder"
-                : "Delete folder"
+              : "Rename folder"
           }
-          action={ask.kind === "new" ? "Create" : ask.kind === "rename" ? "Rename" : "Delete"}
-          danger={ask.kind === "delete"}
+          action={ask.kind === "new" ? "Create" : "Rename"}
           onClose={() => setAsk(null)}
           onConfirm={() => void confirm()}
         >
-          {ask.kind === "delete" ? (
-            <>
-              This deletes <b className="font-medium text-ink">{nameOf(ask.path)}</b> and any
-              folders inside it. The papers in them stay in your library.
-            </>
-          ) : (
-            <input
-              className={field}
-              aria-label="Folder name"
-              value={name}
-              maxLength={200}
-              onChange={(e) => setName(e.target.value)}
-            />
-          )}
+          <input
+            className={field}
+            aria-label="Folder name"
+            value={name}
+            maxLength={200}
+            onChange={(e) => setName(e.target.value)}
+          />
           {problem && (
             <p role="alert" className="mt-2 text-ink">
               {problem}

@@ -73,8 +73,9 @@ STOP = frozenset(
 MARKER = re.compile(r"\s*\[(\d+):(s\d{4})\]")
 TOP = 30
 MAX_PAPERS = 8
-# BM25's usual constants.
+# BM25's usual constants, and reciprocal rank fusion's.
 K1, B = 1.2, 0.75
+RRF = 60
 
 
 def terms(text: str) -> list[str]:
@@ -110,14 +111,28 @@ class Passages:
         return "\n\n".join(blocks) + "\n"
 
 
-def search(papers: list[Paper], question: str, top: int = TOP) -> Passages:
-    """BM25 over every sentence, plus a little for a title match; each best sentence comes with its neighbours."""
+def rank(
+    papers: list[Paper], question: str, top: int, meaning: list[tuple[str, str]] | None = None
+) -> list[tuple[float, Paper, int]]:
+    """The best sentences as (score, paper, index): BM25 with a little for a title match, fused with the
+    sentences nearest in meaning, closest first, when there are any."""
+    by_keyword = _bm25(papers, question)
+    if not meaning:
+        return by_keyword[:top]
+    where = {(p.id, s.id): (p, i) for p in papers for i, s in enumerate(p.doc.sentences)}
+    fused: dict[tuple[str, int], tuple[float, Paper, int]] = {}
+    for ranked in (by_keyword, [(0.0, *where[h]) for h in meaning if h in where]):
+        for place, (_, p, i) in enumerate(ranked):
+            score = fused.get((p.id, i), (0.0, p, i))[0] + 1 / (RRF + place)
+            fused[p.id, i] = (score, p, i)
+    return sorted(fused.values(), key=lambda r: -r[0])[:top]
+
+
+def _bm25(papers: list[Paper], question: str) -> list[tuple[float, Paper, int]]:
     wanted = set(terms(question))
-    if not wanted:
-        return Passages([])
     rows = [(p, i, terms(s.text)) for p in papers for i, s in enumerate(p.doc.sentences)]
-    if not rows:
-        return Passages([])
+    if not wanted or not rows:
+        return []
     df: Counter[str] = Counter()
     for _, _, words in rows:
         df.update(set(words) & wanted)
@@ -132,7 +147,14 @@ def search(papers: list[Paper], question: str, top: int = TOP) -> Passages:
         return s + 0.2 * sum(idf[t] for t in wanted & title_terms[p.id]) if s else 0.0
 
     scored = sorted(((score(p, w), p, i) for p, i, w in rows), key=lambda r: -r[0])
-    best = [(sc, p, i) for sc, p, i in scored[:top] if sc > 0]
+    return [(sc, p, i) for sc, p, i in scored if sc > 0]
+
+
+def search(
+    papers: list[Paper], question: str, top: int = TOP, meaning: list[tuple[str, str]] | None = None
+) -> Passages:
+    """The best sentences across the papers, each with its neighbours."""
+    best = rank(papers, question, top, meaning)
     by_paper: dict[str, tuple[float, Paper, set[int]]] = {}
     for sc, p, i in best:
         top_score, _, picked = by_paper.get(p.id, (sc, p, set()))

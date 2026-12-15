@@ -1,6 +1,6 @@
 "use client";
 
-import { LibraryBig, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { memo, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Notices } from "@/components/ui/Notices";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
 import { TabBar, type TabItem } from "@/components/ui/TabBar";
+import { LibraryChat } from "@/components/ui/WindowIcons";
 import { AskLibrary } from "@/features/library/AskLibrary";
 import { kindOf } from "@/features/library/kinds";
 import { LibraryPage } from "@/features/library/LibraryPage";
@@ -18,8 +19,10 @@ import { useLens } from "@/features/map/lens/store";
 import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
 import { savedDensity, useDensity } from "@/stores/density";
+import { useFocus } from "@/stores/focus";
 import { useJump } from "@/stores/jump";
 import { useLook } from "@/stores/look";
+import { useReading } from "@/stores/reading";
 import { useTabs } from "@/stores/tabs";
 import { useVoice } from "@/stores/voice";
 import type { LibraryCitation } from "@/types/library";
@@ -42,6 +45,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const papers = useTabs((s) => s.papers);
+  const rounds = useTabs((s) => s.rounds);
   const density = useDensity((s) => s.density);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   // A kept page shows on the click; the route catches up behind it.
@@ -88,6 +92,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
     useLook.getState().load();
     useLens.getState().load();
     useVoice.getState().restore();
+    useReading.getState().restore();
+    useFocus.getState().restore();
   }, []);
   useEffect(() => {
     document.documentElement.dataset.density = density;
@@ -134,7 +140,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <div ref={setSlot} className="ml-auto flex shrink-0 items-center gap-1 pl-4" />
         <div className="flex shrink-0 items-center gap-1 pr-2 pl-1">
           <IconButton
-            icon={LibraryBig}
+            icon={LibraryChat}
             label="Ask the library"
             pressed={asking}
             onClick={toggleAsk}
@@ -167,7 +173,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             {/* Sorted so a paper never moves in the tree, which would remount it. */}
             {[...kept].sort().map((id) => (
               <Kept key={id} name={id} on={id === current}>
-                <KeptPaper id={id} />
+                <KeptPaper key={rounds[id] ?? 0} id={id} />
               </Kept>
             ))}
           </div>
@@ -191,7 +197,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           </Pane>
         </div>
       </TabActionsSlot>
-      <StatusBar papers={watched ?? null} onOpen={(id) => go(`/p/${id}`)} />
+      <StatusBar papers={watched ?? null} current={current} onOpen={(id) => go(`/p/${id}`)} />
       <Notices />
     </div>
   );

@@ -12,6 +12,9 @@ export type PaperStatus = "fetching" | "parsing" | "extracting" | "verifying" | 
 export interface LibraryContract {
   paper: PaperRecord;
   created: PaperCreated;
+  duplicate_group: DuplicateGroup;
+  merge_request: MergeRequest;
+  not_duplicates: NotDuplicates;
   event: JobEvent;
   arxiv: ArxivRequest;
   annotation: Annotation;
@@ -21,6 +24,9 @@ export interface LibraryContract {
   note_save: NoteSave;
   note_hit: NoteHit;
   note_picture: NotePicture;
+  reading_beat: ReadingBeat;
+  paper_reading: PaperReading;
+  reading_day: ReadingDay;
   map_edit: MapEdit;
   map_edit_in: MapEditIn;
   added_topic: AddedTopic;
@@ -108,6 +114,14 @@ export interface PaperRecord {
   progress?: JobEvent | null;
   created_at: string;
   updated_at: string;
+  /**
+   * When it went to the trash, if it is there
+   */
+  deleted_at?: string | null;
+  /**
+   * The copy that took over this one's notes and highlights
+   */
+  merged_into?: string | null;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -129,6 +143,62 @@ export interface PaperCreated {
    * None when the paper was already in the library
    */
   job_id: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "DuplicateGroup".
+ */
+export interface DuplicateGroup {
+  /**
+   * The one best kept comes first
+   *
+   * @minItems 2
+   */
+  copies: [DuplicateCopy, DuplicateCopy, ...DuplicateCopy[]];
+  /**
+   * What the copies share
+   */
+  reasons: ("arxiv" | "doi" | "title")[];
+}
+/**
+ * One copy of a paper, with what the reader has made in it.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "DuplicateCopy".
+ */
+export interface DuplicateCopy {
+  paper: PaperRecord;
+  highlights?: number;
+  chats?: number;
+  has_notes?: boolean;
+  read_seconds?: number;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "MergeRequest".
+ */
+export interface MergeRequest {
+  keep: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  others: [string, ...string[]];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "NotDuplicates".
+ */
+export interface NotDuplicates {
+  /**
+   * @minItems 2
+   * @maxItems 51
+   */
+  papers: [string, string, ...string[]];
+  /**
+   * False takes the answer back
+   */
+  apart?: boolean;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -269,6 +339,47 @@ export interface NotePicture {
    * Where the picture is served, relative to the API
    */
   src: string;
+}
+/**
+ * Seconds spent on each page since the last beat, added to what is kept.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ReadingBeat".
+ */
+export interface ReadingBeat {
+  /**
+   * The reader's own calendar day, which the server cannot know
+   */
+  day: string;
+  /**
+   * Seconds by page number
+   */
+  pages: {
+    [k: string]: number;
+  };
+}
+/**
+ * How long a paper has been read.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "PaperReading".
+ */
+export interface PaperReading {
+  today: number;
+  /**
+   * Seconds by page number, over every day
+   */
+  pages: {
+    [k: string]: number;
+  };
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ReadingDay".
+ */
+export interface ReadingDay {
+  day: string;
+  seconds: number;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

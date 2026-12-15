@@ -1,19 +1,8 @@
 "use client";
 
-import {
-  BookOpen,
-  ChevronRight,
-  ExternalLink,
-  LibraryBig,
-  Plus,
-  RotateCcw,
-  Search,
-  SquarePen,
-  Trash2,
-  TriangleAlert,
-  X,
-} from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { RotateCcw, SquarePen, Trash2, Volume2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useVoiceReady } from "whisper-live-client/react";
 import { ChatList } from "@/components/ChatList";
 import { Cite } from "@/components/Cite";
 import { Composer } from "@/components/Composer";
@@ -22,26 +11,32 @@ import { CITE_HREF, Markdown } from "@/components/Markdown";
 import { MathText } from "@/components/MathText";
 import { ModelPicker } from "@/components/ModelPicker";
 import { answerLogo, ProviderLogo, shortModel } from "@/components/ProviderLogo";
+import { SpeechControls } from "@/components/SpeechControls";
 import { Thinking } from "@/components/Thinking";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
+import { Stop } from "@/components/ui/Stop";
+import { LibraryChat } from "@/components/ui/WindowIcons";
 import { api, explain } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
 import { useReadTo } from "@/lib/readTo";
 import { useFiling } from "@/stores/filing";
 import { notify } from "@/stores/notices";
+import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type {
   AssistantStep,
   LibraryAnswer,
-  LibraryChange,
   LibraryCitation,
   LibraryThread,
   PaperRecord,
   PaperSuggestion,
 } from "@/types/library";
+import { LookUps } from "./LookUps";
 import { ReadBar } from "./PaperRow";
+import { Proposal } from "./Proposal";
 import { MapReady } from "./parts";
+import { Suggestions } from "./Suggestions";
 
 const RAW_MARKER = /\s*\[\d+:s\d{4}\]/g;
 const MARKER = /\s*\[([0-9a-z_-]+):(s\d{4})\]/g;
@@ -93,11 +88,18 @@ function plain(answer: LibraryAnswer): string {
   return `${body}\n\nSources\n${sources.join("\n")}`;
 }
 
+const ALOUD = "library:";
+
+const readAloud = (answer: LibraryAnswer) =>
+  useVoice.getState().read(`${ALOUD}${answer.id}`, answer.content.replace(MARKER, ""));
+
 /** One saved answer, laid out as the paper's chat lays out a turn. */
 function Answered({
   answer,
   latest,
+  listen,
   paperOf,
+  paperNamed,
   heldOf,
   onOpen,
   onOpenPaper,
@@ -106,7 +108,10 @@ function Answered({
 }: {
   answer: LibraryAnswer;
   latest: boolean;
+  /** The voice is ready to read answers aloud. */
+  listen: boolean;
   paperOf: (id: string) => PaperRecord | undefined;
+  paperNamed: (title: string) => PaperRecord | undefined;
   heldOf: (s: PaperSuggestion) => PaperRecord | undefined;
   onOpen: (c: LibraryCitation) => void;
   onOpenPaper: (paperId: string) => void;
@@ -115,15 +120,12 @@ function Answered({
 }) {
   const papers = [...new Map((answer.citations ?? []).map((c) => [c.paper_id, c])).values()];
   const steps = answer.steps ?? [];
+  const reading = useVoice((s) => s.reading === `${ALOUD}${answer.id}`);
   return (
     <article className="group/answer mb-5" aria-label={answer.question || "Answer"}>
       {answer.question && <Question text={answer.question} />}
       {answer.thinking && <Thinking text={answer.thinking} live={false} />}
-      {steps.length > 0 && (
-        <Fold label={`Looked things up ${steps.length} ${steps.length === 1 ? "time" : "times"}`}>
-          <Steps steps={steps} />
-        </Fold>
-      )}
+      {steps.length > 0 && <LookUps steps={steps} paperNamed={paperNamed} />}
       <div className="md text-reading leading-relaxed text-ink" data-testid="library-answer">
         <Markdown
           text={markdownOf(answer)}
@@ -135,18 +137,11 @@ function Answered({
           }}
         />
       </div>
-      {answer.proposal && <Proposal answer={answer} onChange={onChange} />}
-      {(answer.suggestions?.length ?? 0) > 0 && (
-        <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2" aria-label="Papers to read">
-          {answer.suggestions?.map((s) => (
-            <SuggestedPaper
-              key={s.arxiv_id ?? s.doi ?? s.title}
-              suggestion={s}
-              held={heldOf(s)}
-              onOpen={onOpenPaper}
-            />
-          ))}
-        </ul>
+      {answer.proposal && (
+        <Proposal answer={answer} paperOf={paperOf} onOpenPaper={onOpenPaper} onChange={onChange} />
+      )}
+      {answer.suggestions && answer.suggestions.length > 0 && (
+        <Suggestions suggestions={answer.suggestions} heldOf={heldOf} onOpen={onOpenPaper} />
       )}
       {papers.length > 0 && (
         <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Papers cited">
@@ -161,9 +156,23 @@ function Answered({
         </ul>
       )}
       <div
-        className={`mt-1 flex min-h-control-sm items-center gap-2 text-caption text-muted ${latest ? "" : "opacity-0"} transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100`}
+        className={`mt-1 flex min-h-control-sm items-center gap-2 text-caption text-muted ${reading || latest ? "" : "opacity-0"} transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100`}
       >
-        <CopyButton label="Copy answer" className="-ml-1" text={() => plain(answer)} />
+        {listen && answer.id && (
+          <IconButton
+            icon={reading ? Stop : Volume2}
+            size="sm"
+            className="-ml-1"
+            label={reading ? "Stop reading aloud" : "Listen"}
+            pressed={reading}
+            onClick={() => (reading ? useVoice.getState().stop() : readAloud(answer))}
+          />
+        )}
+        <CopyButton
+          label="Copy answer"
+          className={listen ? "" : "-ml-1"}
+          text={() => plain(answer)}
+        />
         {onRetry && (
           <IconButton icon={RotateCcw} size="sm" label="Answer again" onClick={onRetry} />
         )}
@@ -207,7 +216,7 @@ function CitedPaper({
         className="block w-full min-w-0 overflow-hidden rounded-md border border-line bg-surface px-3 py-2 text-left hover:border-line-strong hover:bg-hover"
         onClick={onOpen}
       >
-        <span className="line-clamp-2 text-ui font-medium text-ink" title={title}>
+        <span className="fade-lines-2 text-ui font-medium text-ink" title={title}>
           {title}
         </span>
         {meta && (
@@ -219,229 +228,6 @@ function CitedPaper({
         )}
       </button>
     </li>
-  );
-}
-
-/** A paper found outside the library: why it was suggested, and a click to add it from arXiv. */
-function SuggestedPaper({
-  suggestion: s,
-  held,
-  onOpen,
-}: {
-  suggestion: PaperSuggestion;
-  held?: PaperRecord;
-  onOpen: (paperId: string) => void;
-}) {
-  const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const have = added ?? held?.id ?? null;
-  const authors = s.authors ?? [];
-  const meta = [
-    authors.length ? authors.slice(0, 2).join(", ") + (authors.length > 2 ? " et al." : "") : null,
-    s.year,
-    s.cited_by != null ? `cited by ${s.cited_by.toLocaleString()}` : null,
-    s.source,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const add = async () => {
-    if (!s.arxiv_id) return;
-    setAdding(true);
-    setProblem(null);
-    try {
-      setAdded((await api.addArxiv(s.arxiv_id)).paper.id);
-    } catch (e) {
-      setProblem(explain(e));
-    } finally {
-      setAdding(false);
-    }
-  };
-  return (
-    <li className="grid min-w-0 gap-1.5 rounded-md border border-line bg-surface px-3 py-2.5">
-      <span className="line-clamp-2 text-ui font-medium text-ink" title={s.title}>
-        {s.title}
-      </span>
-      {meta && <span className="fade-end text-caption whitespace-nowrap text-muted">{meta}</span>}
-      {s.why && <span className="text-caption text-body">{s.why}</span>}
-      {s.abstract && (
-        <details className="group/abstract text-caption">
-          <summary className="w-fit cursor-pointer text-muted hover:text-ink">Abstract</summary>
-          <p className="mt-1 text-body">{s.abstract}</p>
-        </details>
-      )}
-      <span className="flex flex-wrap items-center gap-2 pt-0.5">
-        {have ? (
-          <Button size="sm" icon={BookOpen} onClick={() => onOpen(have)}>
-            {added ? "Added. Open" : "In your library. Open"}
-          </Button>
-        ) : s.arxiv_id ? (
-          <Button size="sm" icon={Plus} disabled={adding} onClick={() => void add()}>
-            {adding ? "Adding…" : "Add to library"}
-          </Button>
-        ) : null}
-        {s.url && (
-          <a
-            href={s.url}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-1 text-caption text-body hover:text-accent"
-          >
-            <ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden />
-            {s.arxiv_id ? "On arXiv" : "Its page"}
-          </a>
-        )}
-        {problem && (
-          <span role="alert" className="text-caption text-danger">
-            {problem}
-          </span>
-        )}
-      </span>
-    </li>
-  );
-}
-
-/** A quiet row that opens what is under it, as the chat's reasoning does. */
-function Fold({ label, children }: { label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mb-3">
-      <button
-        type="button"
-        aria-expanded={open}
-        className="-ml-1 flex h-control-sm items-center gap-1 px-1 text-caption text-muted hover:text-ink"
-        onClick={() => setOpen((o) => !o)}
-      >
-        <ChevronRight
-          className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`}
-          strokeWidth={2}
-          aria-hidden
-        />
-        {label}
-      </button>
-      {open && <div className="mt-1">{children}</div>}
-    </div>
-  );
-}
-
-/** The look-ups the assistant made, one quiet line each, opening to what came back. */
-function Steps({ steps, running = false }: { steps: AssistantStep[]; running?: boolean }) {
-  return (
-    <ol className="mb-3 grid gap-0.5" aria-label="Look-ups">
-      {steps.map((s, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: steps only ever grow, in order
-        <StepLine key={i} step={s} running={running} />
-      ))}
-    </ol>
-  );
-}
-
-function StepLine({ step, running }: { step: AssistantStep; running: boolean }) {
-  const [open, setOpen] = useState(false);
-  const Icon = step.error ? TriangleAlert : Search;
-  const line = (
-    <>
-      <Icon className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-      <span>
-        {step.label}
-        {step.result ? ` · ${step.result}` : running ? "…" : ""}
-      </span>
-    </>
-  );
-  const quiet = "flex items-start gap-1.5 text-left text-caption text-muted";
-  if (!step.detail) return <li className={quiet}>{line}</li>;
-  return (
-    <li>
-      <button
-        type="button"
-        aria-expanded={open}
-        className={`${quiet} -ml-1 rounded-xs px-1 hover:text-ink`}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {line}
-      </button>
-      {open && (
-        <div className="my-1 ml-1.5 max-h-60 overflow-y-auto border-l-2 border-line pl-3 text-caption leading-relaxed whitespace-pre-wrap text-muted">
-          {step.detail}
-        </div>
-      )}
-    </li>
-  );
-}
-
-const said = ({ action, title, value }: LibraryChange) =>
-  ({
-    move_to_folder: `Move “${title}” to ${value}`,
-    add_to_folder: `Add “${title}” to ${value}`,
-    remove_from_folder: `Take “${title}” out of ${value}`,
-    add_tag: `Tag “${title}” ${value}`,
-    remove_tag: `Remove the tag ${value} from “${title}”`,
-  })[action];
-
-/** Changes the assistant proposed, made only when the reader applies them. */
-function Proposal({
-  answer,
-  onChange,
-}: {
-  answer: LibraryAnswer;
-  onChange: (a: LibraryAnswer) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const proposal = answer.proposal;
-  if (!proposal) return null;
-  const act = async (how: "apply" | "undo") => {
-    setBusy(true);
-    try {
-      const id = answer.id ?? "";
-      onChange(await (how === "apply" ? api.applyProposal(id) : api.undoProposal(id)));
-      useFiling.getState().changed();
-    } catch (err) {
-      notify({
-        text: `Could not ${how === "apply" ? "make" : "undo"} the changes: ${explain(err)}`,
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const state = proposal.state ?? "proposed";
-  return (
-    <section
-      aria-label="Proposed changes"
-      className="mt-3 rounded-md border border-line bg-surface px-3 py-2.5"
-    >
-      <h3 className="font-sans text-caption font-medium text-ink">
-        {state === "applied"
-          ? "Changes made"
-          : state === "undone"
-            ? "Changes undone"
-            : "Proposed changes"}
-      </h3>
-      <ul className="mt-1.5 grid gap-1 text-ui text-ink">
-        {proposal.changes.map((c) => (
-          <li
-            key={`${c.paper_id}:${c.action}:${c.value}`}
-            className={state === "undone" ? "text-muted line-through" : undefined}
-          >
-            {said(c)}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-2.5 flex items-center gap-2">
-        {state === "proposed" && (
-          <>
-            <Button variant="primary" size="sm" loading={busy} onClick={() => void act("apply")}>
-              Apply
-            </Button>
-            <span className="text-caption text-muted">Nothing changes until you apply.</span>
-          </>
-        )}
-        {state === "applied" && (
-          <Button size="sm" loading={busy} onClick={() => void act("undo")}>
-            Undo
-          </Button>
-        )}
-      </div>
-    </section>
   );
 }
 
@@ -480,6 +266,16 @@ export function AskLibrary({
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const spoken = useRef(false);
+  const voice = useVoiceReady(SPEECH_URL);
+  const voiceNow = useRef(voice);
+  useEffect(() => {
+    voiceNow.current = voice;
+  }, [voice]);
+  const playing = useVoice((s) => s.reading?.startsWith(ALOUD) ?? false);
+  // With the pane closed there would be no controls left to stop it.
+  useEffect(() => {
+    if (!open && useVoice.getState().reading?.startsWith(ALOUD)) useVoice.getState().stop();
+  }, [open]);
   const [papers, setPapers] = useState<Map<string, PaperRecord>>(new Map());
   const filed = useFiling((s) => s.tick);
 
@@ -571,6 +367,7 @@ export function AskLibrary({
             setThinking("");
             setSteps([]);
             void refreshThreads();
+            if (said && voiceNow.current && useVoice.getState().speakSpoken) readAloud(done);
           } else if (ev.kind === "error") setProblem(ev.text ?? "Something went wrong.");
         },
         controller.signal,
@@ -611,13 +408,14 @@ export function AskLibrary({
   };
 
   const empty = !history?.length && !asked;
+  const paperNamed = (title: string) => [...papers.values()].find((p) => p.title === title);
 
   return (
     <section aria-label="Ask the library" className="flex h-full min-h-0 flex-col bg-page">
       {/* Drawn as a dock window's title row, so it reads as one of them. */}
       <div className="flex h-[calc(var(--control)+8px)] shrink-0 items-center gap-1 border-b border-line pr-2 pl-2.5">
         <h2 className="shrink-0" title="Ask the library">
-          <LibraryBig className="size-4 text-icon" strokeWidth={1.75} aria-hidden />
+          <LibraryChat className="size-4" strokeWidth={1.75} aria-hidden />
           <span className="sr-only">Ask the library</span>
         </h2>
         <div className="flex min-w-0 flex-1">
@@ -663,6 +461,7 @@ export function AskLibrary({
                 icon={Trash2}
                 size="sm"
                 label="Delete this conversation"
+                danger
                 onClick={() => setDeleting(true)}
               />
             )}
@@ -676,7 +475,11 @@ export function AskLibrary({
           onClick={onClose}
         />
       </div>
-      <div ref={log} className="min-h-0 flex-1 overflow-y-auto px-gutter py-4" aria-live="polite">
+      <div
+        ref={log}
+        className={`min-h-0 flex-1 overflow-y-auto px-gutter pt-4 ${playing ? "pb-28" : "pb-4"}`}
+        aria-live="polite"
+      >
         {empty && history !== null && (
           <p className="text-ui text-muted">
             Ask about anything across your papers. The assistant searches them, reads their maps and
@@ -690,7 +493,9 @@ export function AskLibrary({
             key={a.id || a.question}
             answer={a}
             latest={i === history.length - 1 && !asked}
+            listen={voice}
             paperOf={(id) => papers.get(id)}
+            paperNamed={paperNamed}
             heldOf={(sug) =>
               (sug.paper_id ? papers.get(sug.paper_id) : undefined) ??
               [...papers.values()].find(
@@ -709,7 +514,9 @@ export function AskLibrary({
         ))}
         {asked && <Question text={asked} />}
         {asked && thinking && <Thinking text={thinking} live={busy && !written} />}
-        {asked && steps.length > 0 && <Steps steps={steps} running={busy} />}
+        {asked && steps.length > 0 && (
+          <LookUps steps={steps} running={busy} paperNamed={paperNamed} />
+        )}
         {busy && !written && !thinking && <Working label="Searching the library" />}
         {problem && (
           <p role="alert" className="text-ui text-ink">
@@ -730,6 +537,9 @@ export function AskLibrary({
         }}
         className="relative isolate shrink-0 p-gutter pt-0"
       >
+        {playing && (
+          <SpeechControls className="absolute bottom-full left-1/2 mb-5 -translate-x-1/2 shadow-overlay" />
+        )}
         <Composer
           inputRef={input}
           value={draft}

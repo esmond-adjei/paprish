@@ -309,7 +309,7 @@ export function NotesPanel({
       {voice.hearing && (
         <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-1.5">
           <Waveform analyser={voice.analyser} className="h-5 w-24 shrink-0 text-accent" />
-          <p aria-live="polite" className="min-w-0 flex-1 truncate text-caption text-muted">
+          <p aria-live="polite" className="min-w-0 flex-1 fade-end text-caption text-muted">
             Listening… <span className="text-ink">{voice.partial}</span>
           </p>
         </div>

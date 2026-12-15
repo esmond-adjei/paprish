@@ -32,14 +32,17 @@ import { useNoteInbox } from "@/stores/noteInbox";
 import { useTrash } from "@/stores/trash";
 import type { PaperRecord } from "@/types/library";
 import { AddPapers } from "./AddPapers";
+import { DuplicatesView } from "./DuplicatesView";
 import { Folders } from "./Folders";
-import { ALL, inFolder, movedTo, NOTES, SEP, UNFILED } from "./folders";
+import { ALL, DUPLICATES, inFolder, isView, movedTo, NOTES, SEP, TRASH, UNFILED } from "./folders";
 import { ItemPane } from "./ItemPane";
 import { NotesView } from "./NotesView";
 import { PaperGallery } from "./PaperGallery";
 import { PaperMenuItems, PaperRow } from "./PaperRow";
 import { nextSorting, PaperTable, type Sorting, sortPapers } from "./PaperTable";
 import { SortMenu } from "./SortMenu";
+import { TrashView } from "./TrashView";
+import { useAside } from "./useAside";
 import { usePaperActions } from "./usePaperActions";
 
 const matches = (p: PaperRecord, query: string) => {
@@ -151,7 +154,11 @@ export function LibraryPage() {
     localStorage.setItem(LISTING_KEY, l);
   };
 
+  const aside = useAside(papers.data);
   const hidden = useTrash((s) => s.hidden);
+  useEffect(() => {
+    if (papers.data) useTrash.getState().settle(new Set(papers.data.map((p) => p.id)));
+  }, [papers.data]);
   const all = useMemo(
     () => (papers.data ?? []).filter((p) => !hidden.has(p.id)),
     [papers.data, hidden],
@@ -166,7 +173,7 @@ export function LibraryPage() {
     setPending((was) => (was.some((p) => ids.has(p.id)) ? was.filter((p) => !ids.has(p.id)) : was));
   }, [papers.data, all]);
 
-  const realFolder = folder !== ALL && folder !== UNFILED && folder !== NOTES ? folder : null;
+  const realFolder = folder !== ALL && folder !== UNFILED && !isView(folder) ? folder : null;
   const open = (p: PaperRecord, show?: "pdf" | "map") => {
     if (!p.id.startsWith(PENDING)) router.push(`/p/${p.id}${show ? `?show=${show}` : ""}`);
   };
@@ -228,8 +235,7 @@ export function LibraryPage() {
   };
 
   const folders = withParents([...kept, ...all.flatMap((p) => p.collections ?? [])]);
-  const known =
-    folder === ALL || folder === UNFILED || folder === NOTES || folders.includes(folder);
+  const known = folder === ALL || folder === UNFILED || isView(folder) || folders.includes(folder);
   const arriving = pending.filter((p) => !all.some((a) => a.id === p.id));
   const here = inFolder([...arriving, ...all], known ? folder : ALL);
   const shown = sortPapers(
@@ -297,6 +303,12 @@ export function LibraryPage() {
           <Folders
             folders={folders}
             papers={all}
+            duplicates={aside.groups?.length ?? 0}
+            trashed={aside.trash?.length ?? 0}
+            onTrashPaper={(id) => {
+              const p = all.find((x) => x.id === id);
+              if (p) actions.remove(p);
+            }}
             selected={known ? folder : ALL}
             onSelect={setFolder}
             onChanged={(next) => {
@@ -313,7 +325,18 @@ export function LibraryPage() {
         </div>
       </Pane>
 
-      {folder === NOTES ? (
+      {folder === TRASH ? (
+        <TrashView
+          trash={aside.trash}
+          papers={all}
+          onChanged={() => {
+            aside.refresh();
+            papers.refresh();
+          }}
+        />
+      ) : folder === DUPLICATES ? (
+        <DuplicatesView groups={aside.groups} onChanged={aside.refresh} onOpen={open} />
+      ) : folder === NOTES ? (
         <NotesView
           papers={all}
           onOpenNotes={(p, block) => {
@@ -513,7 +536,7 @@ export function LibraryPage() {
         min={300}
         max={560}
         edge="left"
-        open={Boolean(paper) && folder !== NOTES}
+        open={Boolean(paper) && !isView(folder)}
       >
         <aside aria-label="Paper details" className="h-full min-h-0 bg-page">
           {paper && (

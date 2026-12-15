@@ -41,3 +41,22 @@ test("corners use a radius the theme defines", () => {
     );
   expect(unknown).toEqual([]);
 });
+
+test("every bin button turns red under the pointer", () => {
+  const plain = files(SRC)
+    .filter((f) => f.endsWith(".tsx"))
+    .flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/(?<!<EmptyState )icon=\{Trash2\}[\s\S]*?\/>/g)]
+        .filter((m) => !/\bdanger\b/.test(m[0]))
+        .map((m) => `${relative(SRC, f)}: ${m[0]}`),
+    );
+  expect(plain).toEqual([]);
+});
+
+test("text that runs out of room fades instead of ending in dots", () => {
+  const dotted = files(SRC)
+    .filter((f) => f.endsWith(".tsx"))
+    .filter((f) => /\b(truncate|text-ellipsis|line-clamp-\d+)\b/.test(readFileSync(f, "utf8")))
+    .map((f) => relative(SRC, f));
+  expect(dotted).toEqual([]);
+});

@@ -105,7 +105,7 @@ export function SuggestMenu({ editor }: { editor: Editor | null }) {
               onClick={() => open.command(c)}
             >
               {c.icon && <c.icon className="size-4 shrink-0 text-icon" strokeWidth={1.75} />}
-              <span className="min-w-0 flex-1 truncate">{c.title}</span>
+              <span className="min-w-0 flex-1 fade-end">{c.title}</span>
               {c.hint && <kbd className="text-caption text-muted">{c.hint}</kbd>}
             </div>
           ))}

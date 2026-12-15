@@ -10,6 +10,7 @@ import {
   Download,
   FileDown,
   FileText,
+  Headphones,
   Highlighter,
   Minus,
   MoveHorizontal,
@@ -50,6 +51,7 @@ import { useAnnotations } from "@/stores/annotations";
 import { useAsk } from "@/stores/ask";
 import { quoteOf, useNoteInbox } from "@/stores/noteInbox";
 import { notify, useNotices } from "@/stores/notices";
+import { useReading } from "@/stores/reading";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
 import type { BBox, PaperRecord, Term } from "@/types/library";
@@ -60,6 +62,7 @@ import { type Colour, groupsOf, MAIN, type Mark, mapMarks, OWN, ownMarks } from 
 import { readable, startAt } from "./listen";
 import { type FindState, PdfView, type Selected } from "./pdfView";
 import { Sidebar, TABS, type Tab } from "./Sidebar";
+import { useReadingTime } from "./useReadingTime";
 
 type Hover = { at: Point } & ({ entry: BibEntry } | { term: Term });
 
@@ -69,6 +72,12 @@ const PAGE_THEMES: PageTheme[] = ["original", "sepia", "dark"];
 export interface GoTo {
   boxes: BBox[];
   tick: number;
+}
+
+/** The paper's spoken summary, when there is a map to make it from and a voice to read it. */
+export interface Brief {
+  playing: boolean;
+  toggle: () => void;
 }
 
 export interface ReaderProps {
@@ -82,6 +91,7 @@ export interface ReaderProps {
   onTopic: (nodeId: string) => void;
   /** The topic selected on the map, outlined in the PDF. */
   picked: string | null;
+  brief: Brief | null;
   /** Leave out map topics that failed verification. */
   hideFailed: boolean;
   onExportNotes: () => Promise<void>;
@@ -97,6 +107,7 @@ export function Reader({
   besideMap,
   onTopic,
   picked,
+  brief,
   hideFailed,
   onExportNotes,
   onSavePdf,
@@ -213,8 +224,19 @@ export function Reader({
   }, [terms, id]);
 
   useEffect(() => {
-    if (view) noteRead(id, page, view.doc.numPages);
+    if (!view) return;
+    const of = view.doc.numPages;
+    noteRead(id, page, of);
+    useReading.setState((s) => ({ place: { ...s.place, [id]: { page, of } } }));
   }, [view, id, page]);
+  useReadingTime(id, page, container, view !== null);
+
+  const asked = useReading((s) => (s.to?.paperId === id ? s.to : null));
+  useEffect(() => {
+    if (!view || !asked) return;
+    const to = useReading.getState().take(id);
+    if (to) view.goToPage(to);
+  }, [view, asked, id]);
 
   // New papers get their terms while the map builds, so each step of progress is a reason to look again.
   const step = paper.progress?.message ?? paper.status;
@@ -483,6 +505,15 @@ export function Reader({
   const pages = view?.doc.numPages ?? paper.page_count ?? 0;
   const tools = (
     <>
+      {brief && (
+        <IconButton
+          tooltipSide="left"
+          icon={brief.playing ? Stop : Headphones}
+          label={brief.playing ? "Stop the brief" : "Listen to a brief of the paper"}
+          pressed={brief.playing}
+          onClick={brief.toggle}
+        />
+      )}
       {voice && doc && (
         <IconButton
           tooltipSide="left"
@@ -559,9 +590,16 @@ export function Reader({
         </form>
         <span className="flex-1" />
         <IconButton icon={Minus} label="Zoom out of the PDF" onClick={() => view?.zoom(-1)} />
-        <span className="w-11 text-center font-mono text-muted" data-testid="pdf-zoom">
+        <button
+          type="button"
+          className="h-control-sm w-11 rounded-sm text-center font-mono text-muted select-none hover:bg-hover hover:text-ink"
+          data-testid="pdf-zoom"
+          title="Double-click for 100%"
+          onDoubleClick={() => view?.actualSize()}
+          onKeyDown={(e) => e.key === "Enter" && view?.actualSize()}
+        >
           {percent}%
-        </span>
+        </button>
         <IconButton icon={Plus} label="Zoom into the PDF" onClick={() => view?.zoom(1)} />
         <IconButton
           icon={MoveHorizontal}

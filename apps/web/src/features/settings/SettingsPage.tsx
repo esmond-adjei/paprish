@@ -18,6 +18,7 @@ import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
 import { api, explain } from "@/lib/api";
 import { type Density, useDensity } from "@/stores/density";
+import { useReading } from "@/stores/reading";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
 import { SPEECH_URL } from "@/stores/voice";
 import type { AppStatus, ModelChoice } from "@/types/library";
@@ -103,6 +104,7 @@ export function SettingsPage() {
   useTheme();
   const theme = useThemeChoice((s) => s.theme);
   const density = useDensity((s) => s.density);
+  const timing = useReading((s) => s.on);
   const speechUp = useSpeechReady(SPEECH_URL);
   const status = usePoll(api.status, () => 5000);
   const [problem, setProblem] = useState<string | null>(null);
@@ -281,6 +283,14 @@ export function SettingsPage() {
                   value={density}
                   onChange={(d) => useDensity.getState().setDensity(d)}
                 />
+              </Row>
+              <Row label="Reading">
+                <Checkbox
+                  checked={timing}
+                  onChange={(e) => useReading.getState().setOn(e.target.checked)}
+                >
+                  Time my reading and show it in the status bar
+                </Checkbox>
               </Row>
               <Look />
             </section>

@@ -23,3 +23,11 @@ def test_folders_hold_papers_and_can_be_made_renamed_moved_and_deleted(client: T
     assert client.delete("/folders", params={"path": "Done / Read"}).json() == ["Done", "Empty"]
     paper = client.get(f"/papers/{pid}").json()
     assert (paper["collections"], paper["title"]) == ([], "Renamed")
+
+
+def test_a_folder_moved_out_leaves_its_parent_behind(client: TestClient) -> None:
+    pid = add(client, build=False)
+    client.patch(f"/papers/{pid}", json={"collections": ["Zotero / Agents / Sim"]})
+    moved = client.patch("/folders", json={"path": "Zotero / Agents", "to": "Agents"}).json()
+    assert moved == ["Agents", "Agents / Sim", "Zotero"]
+    assert client.get(f"/papers/{pid}").json()["collections"] == ["Agents / Sim"]

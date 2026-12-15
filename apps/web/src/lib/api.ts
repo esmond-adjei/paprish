@@ -14,6 +14,7 @@ import type {
   ChatSuggestions,
   ChatThread,
   ConnectionIn,
+  DuplicateGroup,
   Glossary,
   Lens,
   LibraryAnswer,
@@ -27,10 +28,13 @@ import type {
   NotePicture,
   NoteSave,
   PaperCreated,
+  PaperReading,
   PaperRecord,
   ProviderModels,
   ProviderProbe,
   ProvidersOut,
+  ReadingBeat,
+  ReadingDay,
   ZoteroImport,
   ZoteroImportResult,
   ZoteroStatus,
@@ -127,8 +131,19 @@ export const api = {
     call<string[]>("/folders", json("PATCH", { path, to })),
   deleteFolder: (path: string) =>
     call<string[]>(`/folders?${new URLSearchParams({ path })}`, { method: "DELETE" }),
-  /** keepalive lets a delete still go out while the page is closing. */
-  remove: (id: string, keepalive = false) => call<void>(paper(id), { method: "DELETE", keepalive }),
+  /** Moves the paper to the trash. */
+  remove: (id: string) => call<void>(paper(id), { method: "DELETE", keepalive: true }),
+  trash: () => call<PaperRecord[]>("/trash"),
+  restore: (id: string) =>
+    call<PaperRecord>(`/trash/${encodeURIComponent(id)}/restore`, { method: "POST" }),
+  purge: (id: string) => call<void>(`/trash/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  emptyTrash: () => call<void>("/trash", { method: "DELETE" }),
+  trashedThumbnailUrl: (id: string) => `${API}/trash/${encodeURIComponent(id)}/thumbnail`,
+  duplicates: () => call<DuplicateGroup[]>("/duplicates"),
+  mergeDuplicates: (merge: { keep: string; others: string[] }) =>
+    call<PaperRecord>("/duplicates/merge", json("POST", merge)),
+  setApart: (told: { papers: string[]; apart: boolean }) =>
+    call<void>("/duplicates/apart", json("POST", told)),
   retry: (id: string) => call<PaperCreated>(`${paper(id)}/retry`, { method: "POST" }),
   buildMap: (id: string) => call<PaperCreated>(`${paper(id)}/extract`, { method: "POST" }),
   buildMaps: (ids: string[]) => call<PaperRecord[]>("/papers/build", json("POST", { ids })),
@@ -150,6 +165,11 @@ export const api = {
     call<MapEdit>(`${paper(id)}/edits/${encodeURIComponent(node)}`, json("PUT", e)),
   removeEdit: (id: string, node: string) =>
     call<void>(`${paper(id)}/edits/${encodeURIComponent(node)}`, { method: "DELETE" }),
+  reading: (id: string, today: string) => call<PaperReading>(`${paper(id)}/reading?today=${today}`),
+  /** keepalive lets the last seconds still go out while the page is closing. */
+  addReading: (id: string, beat: ReadingBeat) =>
+    call<void>(`${paper(id)}/reading`, { ...json("POST", beat), keepalive: true }),
+  readingDays: (since: string) => call<ReadingDay[]>(`/reading/days?since=${since}`),
   annotations: (id: string) => call<Annotation[]>(`${paper(id)}/annotations`),
   annotate: (id: string, a: AnnotationIn) =>
     call<Annotation>(`${paper(id)}/annotations`, json("POST", a)),

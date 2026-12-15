@@ -15,7 +15,7 @@ import { jsonOf, markdownOf, obsidianOf } from "../exports";
 const icon = "size-4 text-icon";
 
 /** The map's text exports as menu items: an outline, the data, and an Obsidian vault. */
-export function ExportItems({ index, item }: { index: GraphIndex; item: string }) {
+function ExportItems({ index, item }: { index: GraphIndex; item: string }) {
   const name = safeName(index.graph.paper.title);
   const save = (blob: Blob, file: string, what: string) => {
     download(blob, file);

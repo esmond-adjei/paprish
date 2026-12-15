@@ -71,7 +71,9 @@ export function Providers({ onChange }: { onChange: () => void }) {
               {removing === c.id ? (
                 <span className="flex items-center gap-2">
                   <span className="text-caption text-muted">Remove it and its key?</span>
-                  <Button onClick={() => void remove(c.id)}>Remove</Button>
+                  <Button variant="danger" onClick={() => void remove(c.id)}>
+                    Remove
+                  </Button>
                   <Button variant="ghost" onClick={() => setRemoving(null)}>
                     Keep
                   </Button>
@@ -86,6 +88,7 @@ export function Providers({ onChange }: { onChange: () => void }) {
                   <IconButton
                     icon={Trash2}
                     label={`Remove ${c.label}`}
+                    danger
                     onClick={() => setRemoving(c.id)}
                   />
                 </>

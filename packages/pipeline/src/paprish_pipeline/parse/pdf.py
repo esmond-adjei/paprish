@@ -81,7 +81,7 @@ def pdf_meta(data: bytes) -> PdfMeta:
     return PdfMeta(title=meta.get("Title") or None, authors=authors)
 
 
-def _line_boxes(textpage: pdfium.PdfTextPage, start: int, end: int, page_no: int, height: float) -> list[BBox]:
+def line_boxes(textpage: pdfium.PdfTextPage, start: int, end: int, page_no: int, height: float) -> list[BBox]:
     """Merges character boxes into one box per printed line; pdfium's origin is bottom left, ours is top left."""
     boxes: list[BBox] = []
     for i in range(start, end):
@@ -90,7 +90,7 @@ def _line_boxes(textpage: pdfium.PdfTextPage, start: int, end: int, page_no: int
             continue
         y0, y1 = height - top, height - bottom
         last = boxes[-1] if boxes else None
-        if last and abs(last.y0 - y0) < 3 and left >= last.x0 - 1:
+        if last and y0 < last.y1 and y1 > last.y0 and left >= last.x0 - 1:
             last.x1 = max(last.x1, right)
             last.y0 = min(last.y0, y0)
             last.y1 = max(last.y1, y1)
@@ -127,7 +127,7 @@ def pdfium_docmodel(data: bytes) -> DocModel:
                         page=index + 1,
                         section=section.title,
                         section_id=section.id,
-                        bboxes=_line_boxes(textpage, at, at + len(chunk), index + 1, height),
+                        bboxes=line_boxes(textpage, at, at + len(chunk), index + 1, height),
                     )
                 )
                 section.sentence_ids.append(sid)

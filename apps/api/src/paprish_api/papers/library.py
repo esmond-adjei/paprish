@@ -18,6 +18,7 @@ from papergraph import (
     PaperRecord,
     PaperStatus,
 )
+from paprish_api.papers import merge
 from paprish_api.papers.sample import seed_graph
 from paprish_api.stores import Stores
 from paprish_llm import LLMError, ModelSelector, Stage
@@ -120,6 +121,8 @@ class Library:
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
 
     async def _reuse(self, paper: PaperRecord) -> PaperCreated:
+        if paper.deleted_at:
+            paper = await self.restore(paper.id)
         job_id = self.active.get(paper.id)
         if job_id is None and paper.status == PaperStatus.FAILED:
             job_id = self.retry(paper)
@@ -274,11 +277,35 @@ class Library:
         ]:
             task.cancel()
 
-    async def delete(self, paper_id: str) -> None:
+    async def _halt(self, paper_id: str) -> None:
         await self.cancel(paper_id)
         if task := self._finding_terms.get(paper_id):
             task.cancel()
-        await self.stores.papers.delete(paper_id)
+
+    async def delete(self, paper_id: str) -> None:
+        """Moves the paper to the trash, with all that was made in it."""
+        await self._halt(paper_id)
+        await self.stores.papers.trash(paper_id)
+
+    async def restore(self, paper_id: str) -> PaperRecord:
+        """Takes a paper out of the trash; one that was merged gets its highlights, notes and chats back."""
+        await merge.restore(self.stores, paper_id)
+        paper = await self.stores.papers.require(paper_id)
+        if not paper.has_document:
+            self.start(paper_id)
+        return self.decorate(paper)
+
+    async def purge(self, paper_id: str) -> None:
+        await self.stores.papers.purge(paper_id)
+        if vectors := self._vectors_path(paper_id):
+            vectors.unlink(missing_ok=True)
+
+    async def merge(self, keep: str, others: list[str]) -> PaperRecord:
+        """Gives one copy what was made in the others, which go to the trash."""
+        for other in others:
+            await self._halt(other)
+            await merge.merge(self.stores, keep, other)
+        return await self._decorated(keep)
 
     async def _selector(self, model: str | None = None, chat_model: str | None = None) -> ModelSelector:
         model = model or await self.stores.settings.get(MODEL_SETTING)

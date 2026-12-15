@@ -74,7 +74,7 @@ function Miniature({ look }: { look: LookChoice }) {
           <span className="h-px w-4/5 bg-line-strong" />
         </span>
       </div>
-      <p className="truncate text-caption leading-tight text-body">The paper, mapped.</p>
+      <p className="fade-end text-caption leading-tight text-body">The paper, mapped.</p>
     </div>
   );
 }

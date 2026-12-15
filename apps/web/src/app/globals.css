@@ -1915,3 +1915,12 @@ dialog.overlay[open]::backdrop {
 .fold-fade {
   mask-image: linear-gradient(to bottom, black 70%, transparent);
 }
+
+/* In a focus session the other tabs step back until they are reached for. */
+[data-focusing] [data-tab]:not([data-on]) {
+  opacity: 0.6;
+  transition: opacity var(--motion) var(--ease);
+}
+[data-focusing] [data-tab]:is(:hover, :focus-within) {
+  opacity: 1;
+}

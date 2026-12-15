@@ -12,9 +12,13 @@ const KEY = "paprish.tabs";
 interface TabsState {
   papers: PaperTab[];
   loaded: boolean;
+  /** How often each paper's window was started afresh. */
+  rounds: Record<string, number>;
   /** Adds the paper's tab, or renames it if it is already open. */
   open: (tab: PaperTab) => void;
   close: (id: string) => void;
+  /** Starts the paper's window afresh, after its notes or highlights changed elsewhere. */
+  reload: (id: string) => void;
   load: () => void;
 }
 
@@ -24,6 +28,7 @@ const save = (papers: PaperTab[]) => localStorage.setItem(KEY, JSON.stringify(pa
 export const useTabs = create<TabsState>()((set, get) => ({
   papers: [],
   loaded: false,
+  rounds: {},
   open: (tab) => {
     get().load();
     const papers = get().papers.some((p) => p.id === tab.id)
@@ -38,6 +43,7 @@ export const useTabs = create<TabsState>()((set, get) => ({
     set({ papers });
     save(papers);
   },
+  reload: (id) => set((s) => ({ rounds: { ...s.rounds, [id]: (s.rounds[id] ?? 0) + 1 } })),
   // Lazy, because a page's effects run before the frame's and may open a tab first.
   load: () => {
     if (get().loaded) return;

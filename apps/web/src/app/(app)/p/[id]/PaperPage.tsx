@@ -3,16 +3,11 @@
 import type { DockviewApi } from "dockview-react";
 import {
   AudioLines,
-  BookOpen,
   Columns2,
   Copy,
   Download,
-  FileQuestionMark,
-  GalleryVerticalEnd,
   Globe,
-  Headphones,
-  Network,
-  NotebookPen,
+  type LucideIcon,
   SquareArrowOutUpRight,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,14 +22,19 @@ import { buttonClass } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { Stop } from "@/components/ui/Stop";
+import {
+  CardsWindow,
+  MapWindow,
+  NotesWindow,
+  PaperChat,
+  PdfWindow,
+} from "@/components/ui/WindowIcons";
 import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
 import { briefOf } from "@/features/map/brief";
 import { applyEdits } from "@/features/map/edits/apply";
 import { applyLens, lensKey, useLens } from "@/features/map/lens/store";
 import { showGraph } from "@/features/map/MapPane";
-import { ExportItems } from "@/features/map/panels/ExportMenu";
 import { createMapStore, MapStoreProvider } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
 import { usePoll } from "@/hooks/usePoll";
@@ -44,9 +44,11 @@ import { download, safeName } from "@/lib/download";
 import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
 import { editsFor, useEdits } from "@/stores/edits";
+import { useFocus } from "@/stores/focus";
 import { useJump } from "@/stores/jump";
 import { useNoteInbox } from "@/stores/noteInbox";
 import { notify, useNotices } from "@/stores/notices";
+import { useReading } from "@/stores/reading";
 import { useTabs } from "@/stores/tabs";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
@@ -68,10 +70,10 @@ import { COMPONENTS, PanelsContext } from "./panels";
 const FRAME =
   "mr-2 flex items-center gap-0.5 rounded-sm border border-line bg-page p-0.5 [&_button]:rounded-xs [&_label]:rounded-xs";
 
-const LAYOUTS: { value: Preset; label: string; icon: typeof Network }[] = [
-  { value: "map", label: "Map", icon: Network },
+const LAYOUTS: { value: Preset; label: string; icon: LucideIcon }[] = [
+  { value: "map", label: "Map", icon: MapWindow },
   { value: "split", label: "Both", icon: Columns2 },
-  { value: "read", label: "PDF", icon: BookOpen },
+  { value: "read", label: "PDF", icon: PdfWindow },
 ];
 
 // What each paper last showed, so coming back to its tab draws it at once instead of loading it again.
@@ -284,6 +286,24 @@ export function PaperPage({ id }: { id: string }) {
     setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
   }, [jump, active, dock, paper?.has_pdf, id]);
 
+  useEffect(() => {
+    useReading.setState((s) => ({ about: { ...s.about, [id]: { doc, index } } }));
+  }, [id, doc, index]);
+
+  const toPage = useReading((s) => s.to?.paperId === id);
+  useEffect(() => {
+    if (toPage && dock && active) revealPanel(dock, "pdf");
+  }, [toPage, dock, active]);
+
+  const drilling = useFocus((s) =>
+    s.phase === "focus" && s.session?.paperId === id && s.session.goal.kind === "cards"
+      ? s.session.startedAt
+      : undefined,
+  );
+  useEffect(() => {
+    if (drilling !== undefined && dock && active) revealPanel(dock, "cards");
+  }, [drilling, dock, active]);
+
   const quoting = useNoteInbox((s) =>
     s.waiting.some((w) => w.paperId === id) || s.block?.paperId === id ? s.tick : undefined,
   );
@@ -353,40 +373,23 @@ export function PaperPage({ id }: { id: string }) {
             <PanelsMenu api={dock} present={present} available={ALL_PANELS} size="tab" />
           </div>
           <div className={FRAME}>
-            {voice && brief.length > 1 && (
-              <IconButton
-                size="tab"
-                icon={briefing ? Stop : Headphones}
-                label={briefing ? "Stop the brief" : "Listen to a brief of the paper"}
-                pressed={briefing}
-                onClick={() =>
-                  briefing
-                    ? useVoice.getState().stop()
-                    : useVoice.getState().read(
-                        briefKey,
-                        brief.map((b) => b.text),
-                        id,
-                      )
-                }
-              />
-            )}
             <IconButton
               size="tab"
-              icon={GalleryVerticalEnd}
+              icon={CardsWindow}
               label="Test yourself with cards"
               pressed={present.has("cards")}
               onClick={() => dock && togglePanel(dock, "cards")}
             />
             <IconButton
               size="tab"
-              icon={NotebookPen}
+              icon={NotesWindow}
               label="Notes on the paper"
               pressed={present.has("notes")}
               onClick={() => dock && togglePanel(dock, "notes")}
             />
             <IconButton
               size="tab"
-              icon={FileQuestionMark}
+              icon={PaperChat}
               label="Ask about the paper"
               pressed={present.has("chat")}
               onClick={() => dock && togglePanel(dock, "chat")}
@@ -430,11 +433,6 @@ export function PaperPage({ id }: { id: string }) {
                     )}
                   </SubMenu>
                 )}
-                {index && (
-                  <SubMenu label="Export the map" icon={Download} item={item}>
-                    {(sub) => <ExportItems index={index} item={sub} />}
-                  </SubMenu>
-                )}
                 <PaperMenuItems paper={paper} actions={actions} item={item} />
               </>
             )}
@@ -473,6 +471,20 @@ export function PaperPage({ id }: { id: string }) {
                   }
                 : undefined,
               openTopic,
+              brief:
+                voice && brief.length > 1
+                  ? {
+                      playing: briefing,
+                      toggle: () =>
+                        briefing
+                          ? useVoice.getState().stop()
+                          : useVoice.getState().read(
+                              briefKey,
+                              brief.map((b) => b.text),
+                              id,
+                            ),
+                    }
+                  : null,
               retry: () => actions.retry(paper),
               build: () => actions.build(paper),
             }}

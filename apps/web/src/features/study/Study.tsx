@@ -6,6 +6,7 @@ import { PanelEmpty } from "@/components/PanelEmpty";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
+import { useFocus } from "@/stores/focus";
 import type { Term } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
 import {
@@ -71,8 +72,10 @@ export function Study({
 
   const mark = (knew: boolean) => {
     if (!card) return;
-    const next = answer(progress, card.id, knew, today());
+    // The break's cards in the status bar keep the same record, so start from what is saved.
+    const next = answer(loadProgress(paperId), card.id, knew, today());
     saveProgress(paperId, next);
+    useFocus.getState().answered(paperId);
     setProgress(next);
     const rest = queue.slice(1);
     setRound({ queue: knew ? rest : [...rest, card], of });

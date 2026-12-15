@@ -1,6 +1,7 @@
 """Hand-written inputs and a fake model for tests; no text from a real paper."""
 
 import asyncio
+import io
 import json
 import re
 import sqlite3
@@ -9,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+import pypdfium2 as pdfium
 from pydantic import BaseModel
 
 from papergraph import DocModel, PageInfo
@@ -110,6 +112,16 @@ def make_pdf(lines: list[str], title: str = "Tiny") -> bytes:
     xref = len(out)
     out += b"xref\n0 7\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in offsets)
     return out + b"trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref
+
+
+def make_pages(pages: list[list[str]]) -> bytes:
+    """Like make_pdf, with one page for each list of lines."""
+    whole = pdfium.PdfDocument.new()
+    for lines in pages:
+        whole.import_pages(pdfium.PdfDocument(make_pdf(lines)))
+    out = io.BytesIO()
+    whole.save(out)
+    return out.getvalue()
 
 
 class FakeSelector(ModelSelector):

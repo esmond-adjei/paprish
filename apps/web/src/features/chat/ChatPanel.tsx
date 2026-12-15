@@ -37,6 +37,9 @@ const pictures = new Map<string, string>();
 
 const done = (list: ChatMessage[]) => list.filter((m) => m.status !== "writing");
 
+/** The form's fade above the composer, as `pt-8`. */
+const FADE = 32;
+
 const READING = "mx-auto w-full max-w-[46rem]";
 
 export function ChatPanel({
@@ -408,6 +411,7 @@ export function ChatPanel({
               <IconButton
                 icon={Trash2}
                 label="Delete this conversation"
+                danger
                 onClick={() => setDeleting(true)}
               />
             )}
@@ -492,7 +496,7 @@ export function ChatPanel({
             icon={ArrowDown}
             label="Go to the latest"
             className="absolute left-1/2 z-20 -translate-x-1/2 border border-line-strong bg-surface text-ink shadow-overlay backdrop-blur-sm hover:bg-active"
-            style={{ bottom: footHeight + (readingHere ? 64 : 8) }}
+            style={{ bottom: footHeight + (readingHere ? 76 - FADE : 8) }}
             onClick={() =>
               log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" })
             }
@@ -501,7 +505,7 @@ export function ChatPanel({
         {readingHere && (
           <SpeechControls
             className="absolute left-1/2 z-20 -translate-x-1/2 shadow-overlay"
-            style={{ bottom: footHeight + 8 }}
+            style={{ bottom: footHeight - FADE + 20 }}
           />
         )}
 

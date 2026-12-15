@@ -16,7 +16,10 @@ class NoteStore:
         return Note.model_validate(dict(row))
 
     async def all_papers(self) -> list[Note]:
-        rows = await self.pool.fetch("select * from notes where paper_id is not null order by updated_at desc")
+        rows = await self.pool.fetch(
+            """select n.* from notes n join papers p on p.id = n.paper_id and p.deleted_at is null
+               order by n.updated_at desc"""
+        )
         return [self._note(r) for r in rows]
 
     async def for_paper(self, paper_id: str) -> Note | None:

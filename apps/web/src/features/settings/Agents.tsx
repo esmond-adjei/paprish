@@ -55,7 +55,9 @@ export function Agents({ onChange }: { onChange: () => void }) {
               {removing === a.id ? (
                 <span className="flex items-center gap-2">
                   <span className="text-caption text-muted">Remove it?</span>
-                  <Button onClick={() => void remove(a.id)}>Remove</Button>
+                  <Button variant="danger" onClick={() => void remove(a.id)}>
+                    Remove
+                  </Button>
                   <Button variant="ghost" onClick={() => setRemoving(null)}>
                     Keep
                   </Button>
@@ -70,6 +72,7 @@ export function Agents({ onChange }: { onChange: () => void }) {
                   <IconButton
                     icon={Trash2}
                     label={`Remove ${a.label}`}
+                    danger
                     onClick={() => setRemoving(a.id)}
                   />
                 </>

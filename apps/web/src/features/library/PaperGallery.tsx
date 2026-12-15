@@ -74,7 +74,7 @@ export function PaperGallery({
   return (
     <ul
       data-testid="paper-gallery"
-      className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-3 gap-y-4 p-gutter"
+      className="grid grid-cols-[repeat(auto-fill,minmax(11.25rem,1fr))] gap-x-3 gap-y-4 p-gutter"
     >
       {papers.map((p) => {
         const on = selected === p.id;

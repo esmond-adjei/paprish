@@ -81,10 +81,9 @@ test("papers can be found, renamed, stopped, retried and deleted", async ({ page
   await notices.getByRole("button", { name: "Undo" }).click();
   await expect(rows(page)).toHaveCount(3);
   await act(page, "Better name", "Delete");
-  await expect(notices).toContainText("Deleted Better name");
-  await notices.getByRole("button", { name: "Dismiss" }).click();
-  await expect.poll(() => api.calls.filter((c) => c.startsWith("DELETE"))).toHaveLength(1);
+  await expect(notices).toContainText("Moved Better name to Trash");
   await expect(rows(page)).toHaveCount(2);
+  expect(api.trash.map((p) => p.id)).toEqual(["p2"]);
 });
 
 test("the status bar follows work under way and opens its paper", async ({ page }) => {
@@ -363,6 +362,47 @@ test("papers can be filed in folders by menu or by dragging, and new papers land
   await expect(folders.getByRole("button", { name: "Reading", exact: true })).toBeVisible();
 });
 
+test("folders are dragged into and out of each other, with their papers", async ({ page }) => {
+  const api = await fakeApi(page, [paper({ id: "a", collections: ["Robots / Sim"] })]);
+  api.folders.push("Agents", "Robots", "Robots / Sim");
+  await page.goto("/");
+  const folders = page.getByRole("navigation", { name: "Folders" });
+  const row = (name: string) =>
+    folders.getByTestId("folder").filter({ has: page.getByRole("button", { name, exact: true }) });
+  await row("Robots").getByRole("button", { name: "Robots", exact: true }).click();
+
+  await row("Robots").dragTo(row("Agents"));
+  await expect
+    .poll(() => api.folders)
+    .toEqual(["Agents", "Agents / Robots", "Agents / Robots / Sim"]);
+  expect(api.papers[0]?.collections).toEqual(["Agents / Robots / Sim"]);
+  await expect(page.getByRole("heading", { name: "Robots", level: 1 })).toBeVisible();
+
+  // A folder cannot go into one of its own.
+  await row("Agents").dragTo(row("Robots"));
+  expect(api.folders).toContain("Agents / Robots");
+
+  await row("Robots").hover();
+  await page.mouse.down();
+  await page.mouse.move(60, 400, { steps: 4 });
+  const top = folders.getByTestId("folder-top");
+  await top.hover();
+  await top.hover();
+  await page.mouse.up();
+  await expect.poll(() => api.folders).toEqual(["Agents", "Robots", "Robots / Sim"]);
+  await expect(top).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).last().click();
+  await expect.poll(() => api.folders).toContain("Agents / Robots");
+
+  const actions = folders.getByRole("button", { name: "Actions for folder Robots" });
+  await expect(actions).toHaveCount(1);
+  await actions.click();
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await page.getByLabel("Into").selectOption({ label: "The top level" });
+  await page.getByRole("dialog").getByRole("button", { name: "Move", exact: true }).click();
+  await expect.poll(() => api.folders).toEqual(["Agents", "Robots", "Robots / Sim"]);
+});
+
 test("the table view sorts by any column, remembers it, and opens a paper on double-click", async ({
   page,
 }) => {
@@ -529,7 +569,10 @@ test("a question across the library cites papers, and a citation opens its paper
   await expect(panel).not.toContainText("Let me look");
   await panel.getByText("Looked things up 1 time").click();
   const step = panel.getByRole("list", { name: "Look-ups" }).getByRole("button");
-  await expect(step).toHaveText('Searched the papers for "sort" · 3 sentences from 1 paper');
+  await expect(panel.getByRole("list", { name: "Look-ups" })).toContainText(
+    "Searched inside the papers",
+  );
+  await expect(step).toHaveText(/“sort”\s*3 sentences from 1 paper/);
   await step.click();
   await expect(panel.getByText("Our method sorts faster.")).toBeVisible();
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -542,6 +585,32 @@ test("a question across the library cites papers, and a citation opens its paper
   await panel.getByTestId("library-answer").getByRole("button", { name: /1/ }).click();
   await expect(page).toHaveURL(/\/p\/p1$/);
   await expect(page.locator(".mark-focus").first()).toBeVisible();
+});
+
+test("a library answer can be listened to, and closing the pane stops it", async ({ page }) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  const { read } = await fakeSpeech(page, true, true);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  const panel = page.getByRole("region", { name: "Ask the library" });
+  const box = panel.getByRole("textbox", { name: "Your question" });
+  await box.fill("Which sorts fastest?");
+  await page.keyboard.press("Enter");
+  await panel.getByRole("button", { name: "Listen" }).click();
+  await expect.poll(() => read).toEqual(["One paper sorts fast."]);
+  const player = page.getByRole("toolbar", { name: "Reading aloud" });
+  const at = await player.boundingBox();
+  const composer = await box.evaluate(
+    (el) => el.closest(".border-edge")?.getBoundingClientRect().top ?? 0,
+  );
+  expect(composer - ((at?.y ?? 0) + (at?.height ?? 0))).toBeCloseTo(20, 0);
+  await panel.getByRole("article").getByRole("button", { name: "Stop reading aloud" }).click();
+  await expect(player).toHaveCount(0);
+
+  await panel.getByRole("button", { name: "Listen" }).click();
+  await expect(player).toBeVisible();
+  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(player).toHaveCount(0);
 });
 
 test("library conversations are kept, followed up, switched, renamed and deleted", async ({
@@ -607,18 +676,18 @@ test("papers the assistant finds outside the library are added from their card",
   const cards = page.getByRole("list", { name: "Papers to read" }).getByRole("listitem");
   await expect(cards).toHaveCount(2);
   const radix = cards.filter({ hasText: "Radix sorting at scale" });
-  await expect(radix).toContainText("Bo Li, Cy Ng et al. · 2025 · cited by 1,200 · OpenAlex");
+  await expect(radix).toContainText("Bo Li, Cy Ng et al. · 2025 · cited by 1,200");
   await expect(radix).toContainText("It pushes the same sorting idea to GPUs.");
-  await expect(radix.getByRole("link", { name: "On arXiv" })).toHaveAttribute(
+  await expect(radix.getByRole("link", { name: "See it on arXiv" })).toHaveAttribute(
     "href",
     "https://arxiv.org/abs/2501.00001",
   );
-  await expect(cards.nth(1).getByRole("button", { name: "In your library. Open" })).toBeVisible();
+  await expect(cards.nth(1).getByRole("button", { name: "Open" })).toBeVisible();
 
-  await radix.getByRole("button", { name: "Add to library" }).click();
-  await expect(radix.getByRole("button", { name: "Added. Open" })).toBeVisible();
+  await radix.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(radix.getByRole("button", { name: "Open" })).toBeVisible();
   expect(api.papers[0]?.id).toBe("new");
-  await radix.getByRole("button", { name: "Added. Open" }).click();
+  await radix.getByRole("button", { name: "Open" }).click();
   await expect(page).toHaveURL(/\/p\/new$/);
 });
 
@@ -820,7 +889,8 @@ test("the library chat proposes moving a paper, and moves it only on Apply", asy
   await page.keyboard.type("Move the sorting paper to Robotics");
   await page.keyboard.press("Enter");
   const card = panel.getByRole("region", { name: "Proposed changes" });
-  await expect(card).toContainText("Move “A small paper” to Robotics");
+  await expect(card).toContainText(/Move 1 paper\s*Sorting\s*to\s*Robotics/);
+  await expect(card.getByRole("button", { name: "A small paper" })).toBeVisible();
   await expect(card).toContainText("Nothing changes until you apply.");
   await expect(panel.getByRole("article").getByTitle("local:small", { exact: true })).toBeVisible();
   expect(api.papers[0]?.collections).toEqual(["Sorting"]);

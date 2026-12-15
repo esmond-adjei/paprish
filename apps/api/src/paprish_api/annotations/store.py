@@ -14,7 +14,10 @@ class AnnotationStore:
         return Annotation.model_validate(dict(row))
 
     async def all(self) -> list[Annotation]:
-        rows = await self.pool.fetch("select * from annotations order by paper_id, page, created_at")
+        rows = await self.pool.fetch(
+            """select a.* from annotations a join papers p on p.id = a.paper_id and p.deleted_at is null
+               order by a.paper_id, a.page, a.created_at"""
+        )
         return [self._annotation(r) for r in rows]
 
     async def for_paper(self, paper_id: str) -> list[Annotation]:

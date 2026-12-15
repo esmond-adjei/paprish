@@ -232,6 +232,10 @@ export class PdfView {
     this.viewer.currentScaleValue = value;
   }
 
+  actualSize() {
+    this.viewer.currentScale = 1;
+  }
+
   /** Two pages side by side, odd pages on the left as in print. */
   spread(on: boolean) {
     const mode = on ? 1 : 0;

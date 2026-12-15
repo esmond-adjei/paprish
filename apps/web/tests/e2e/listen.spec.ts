@@ -148,7 +148,10 @@ test("a brief of the paper is read from its map, showing each topic as it is hea
 }) => {
   const { read } = await open(page);
   await page.waitForFunction(() => "__paprish" in window);
-  await page.getByRole("button", { name: "Listen to a brief of the paper" }).click();
+  const tools = page.getByRole("toolbar", { name: "PDF tools" }).getByRole("button");
+  await expect(tools.nth(0)).toHaveAccessibleName("Listen to a brief of the paper");
+  await expect(tools.nth(1)).toHaveAccessibleName("Read aloud from here");
+  await tools.nth(0).click();
   await expect
     .poll(() => read[0])
     .toMatch(/^Attention Is All You Need by .+ and colleagues, 2017\.$/);

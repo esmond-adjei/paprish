@@ -242,7 +242,6 @@ export function Answer({
       {saved !== undefined && (
         <div className="flex min-h-control-sm items-center gap-2 text-caption text-muted">
           {kept && <span role="status">{kept}</span>}
-          {saved.length === 0 && <span>No sentence of the paper cited.</span>}
           {/* Actions stay out of the way until the answer is pointed at or focused. */}
           <div
             className={`flex min-w-0 flex-1 items-center gap-2 ${reading || latest ? "" : "opacity-0"} transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100`}

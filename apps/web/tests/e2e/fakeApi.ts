@@ -7,6 +7,7 @@ import type {
   AppStatus,
   ChatMessage,
   ChatThread,
+  DuplicateGroup,
   Glossary,
   Lens,
   LibraryAnswer,
@@ -135,9 +136,14 @@ export const paper = (over: Partial<PaperRecord> = {}): PaperRecord => ({
 
 export interface FakeApi {
   papers: PaperRecord[];
+  trash: PaperRecord[];
+  /** Groups of duplicates, shown while two or more of their copies are in the library. */
+  duplicates: DuplicateGroup[];
   notes: Annotation[];
   /** Each paper's notebook, as saved. */
   notebooks: Record<string, Note>;
+  /** Seconds read in each paper, by page. */
+  reading: Record<string, Record<string, number>>;
   /** Pictures put in notes so far. */
   pictures: number;
   edits: MapEdit[];
@@ -180,8 +186,11 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
   const choice = (name: string) => ({ ref: `local:${name}`, name, provider: "local", local: true });
   const api: FakeApi = {
     papers,
+    trash: [],
+    duplicates: [],
     notes: [],
     notebooks: {},
+    reading: {},
     pictures: 0,
     edits: [],
     libraryAnswers: [],
@@ -233,6 +242,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     progress: { stage: "extracting", percent: 40, message: "Read 2 of 5 parts" },
   };
 
+  const told: DuplicateGroup[] = [];
   const answer = async (route: Route) => {
     const req = route.request();
     const { pathname, searchParams } = new URL(req.url());
@@ -242,6 +252,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     if (method !== "GET") api.calls.push(`${method} ${pathname}`);
 
     if (pathname === "/status") return json(api.status);
+    if (pathname === "/reading/days") return json([]);
     if (pathname === "/settings/model") {
       api.status.model = req.postDataJSON().model;
       return json(api.status);
@@ -430,6 +441,13 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     }
     if (pathname === "/folders") {
       if (method === "POST") api.folders.push(req.postDataJSON().path);
+      if (method === "PATCH") {
+        const { path, to } = req.postDataJSON();
+        const moved = (c: string) =>
+          c === path || c.startsWith(`${path} / `) ? to + c.slice(path.length) : c;
+        api.folders = api.folders.map(moved);
+        for (const p of api.papers) p.collections = (p.collections ?? []).map(moved);
+      }
       if (method === "DELETE") {
         const gone = searchParams.get("path") ?? "";
         api.folders = api.folders.filter((f) => f !== gone && !f.startsWith(`${gone} / `));
@@ -439,6 +457,47 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       return json([...api.folders].sort());
     }
     if (pathname === "/papers" && method === "GET") return json(api.papers);
+    const toTrash = (ids: string[], into: string | null = null) => {
+      const gone = api.papers.filter((p) => ids.includes(p.id));
+      api.papers = api.papers.filter((p) => !ids.includes(p.id));
+      const now = new Date().toISOString();
+      api.trash.unshift(...gone.map((p) => ({ ...p, deleted_at: now, merged_into: into })));
+    };
+    const binned = pathname.match(/^\/trash(?:\/([^/]+))?(?:\/(restore|thumbnail))?$/);
+    if (binned) {
+      const [, id, action] = binned;
+      if (method === "GET") return action ? json({ detail: "None" }, 404) : json(api.trash);
+      const p = api.trash.find((x) => x.id === id);
+      if (id && !p) return json({ detail: "This paper is not in the trash" }, 404);
+      api.trash = id ? api.trash.filter((x) => x.id !== id) : [];
+      if (!p || action !== "restore") return route.fulfill({ status: 204 });
+      const back = { ...p, deleted_at: null, merged_into: null };
+      api.papers.push(back);
+      return json(back);
+    }
+    if (pathname === "/duplicates") {
+      const here = (g: DuplicateGroup) =>
+        g.copies.filter((c) => api.papers.some((p) => p.id === c.paper.id));
+      return json(api.duplicates.filter((g) => here(g).length === g.copies.length));
+    }
+    if (pathname === "/duplicates/merge") {
+      const { keep, others } = req.postDataJSON();
+      toTrash(others, keep);
+      return json(api.papers.find((p) => p.id === keep));
+    }
+    if (pathname === "/duplicates/apart") {
+      const { papers, apart } = req.postDataJSON();
+      const same = (g: DuplicateGroup) =>
+        g.copies
+          .map((c) => c.paper.id)
+          .sort()
+          .join() === [...papers].sort().join();
+      if (apart) told.push(...api.duplicates.filter(same));
+      api.duplicates = apart
+        ? api.duplicates.filter((g) => !same(g))
+        : [...api.duplicates, ...told.filter(same)];
+      return route.fulfill({ status: 204 });
+    }
     if (pathname === "/notes/search") {
       const q = (searchParams.get("q") ?? "").toLowerCase();
       const text = (n: { text?: string; content?: unknown[] }): string =>
@@ -656,11 +715,21 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     switch (what) {
       case undefined:
         if (method === "DELETE") {
-          api.papers = api.papers.filter((x) => x !== p);
+          toTrash([p.id]);
           return route.fulfill({ status: 204 });
         }
         if (method === "PATCH") Object.assign(p, req.postDataJSON());
         return json(p);
+      case "reading": {
+        api.reading[p.id] ??= {};
+        const pages = api.reading[p.id] ?? {};
+        if (method === "POST") {
+          for (const [n, s] of Object.entries(req.postDataJSON().pages as Record<string, number>))
+            pages[n] = (pages[n] ?? 0) + s;
+          return route.fulfill({ status: 204 });
+        }
+        return json({ today: Object.values(pages).reduce((a, b) => a + b, 0), pages });
+      }
       case "pdf":
         return route.fulfill({ contentType: "application/pdf", body: pdf() });
       case "document":

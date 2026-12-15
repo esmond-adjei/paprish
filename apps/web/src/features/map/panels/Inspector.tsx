@@ -10,7 +10,6 @@ import {
   ListChecks,
   ListTree,
   type LucideIcon,
-  MessagesSquare,
   NotebookPen,
   Pencil,
   Quote,
@@ -27,6 +26,7 @@ import { PanelHeader } from "@/components/PanelHeader";
 import { Badge } from "@/components/ui/Badge";
 import { IconButton } from "@/components/ui/IconButton";
 import { Section } from "@/components/ui/Section";
+import { PaperChat } from "@/components/ui/WindowIcons";
 import { primarySelection, useMap, useMapStore } from "@/features/map/store";
 import type { ViewLayout } from "@/features/map/views/types";
 import { formatNumber, spanPlace, statusText } from "@/lib/describe";
@@ -211,7 +211,7 @@ export function Inspector({
               </h2>
             )}
             <IconButton
-              icon={MessagesSquare}
+              icon={PaperChat}
               label="Ask about this topic"
               className="shrink-0"
               onClick={() =>

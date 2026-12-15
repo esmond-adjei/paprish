@@ -197,7 +197,7 @@ function CardHead({
         <h3 className="font-sans text-ui font-medium text-ink">
           <button
             type="button"
-            className="line-clamp-2 text-left hover:text-accent hover:underline"
+            className="fade-lines-2 text-left hover:text-accent hover:underline"
             title="Open the paper's notes"
             onClick={onOpen}
           >
@@ -468,7 +468,7 @@ export function NotesView({
                         strokeWidth={1.75}
                         aria-hidden
                       />
-                      <span className="line-clamp-2 min-w-0 flex-1">{e.paper.title}</span>
+                      <span className="fade-lines-2 min-w-0 flex-1">{e.paper.title}</span>
                       <span className="shrink-0 text-muted tabular-nums">
                         {n ?? ago(latest(e, view)).replace(/ ago$/, "")}
                       </span>

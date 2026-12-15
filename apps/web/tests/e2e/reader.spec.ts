@@ -123,6 +123,9 @@ test.describe("reader", () => {
     await expect.poll(percent).toBeLessThan(pinched);
     await page.keyboard.press("Control+0");
     await expect.poll(percent).toBe(before);
+
+    await zoom.dblclick();
+    await expect(zoom).toHaveText("100%");
   });
 
   test("in the dark tone, a page not yet drawn is dark rather than white", async ({ page }) => {

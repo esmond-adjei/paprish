@@ -152,7 +152,13 @@ test.describe("reading answers aloud", () => {
     const stop = answer(page).getByRole("button", { name: "Stop reading aloud" });
     await expect(stop).toBeVisible();
     expect(hear.read).toEqual(["It sorts quickly."]);
-    await expect(page.getByRole("toolbar", { name: "Reading aloud" })).toBeVisible();
+    const controls = page.getByRole("toolbar", { name: "Reading aloud" });
+    await expect(controls).toBeVisible();
+    const composer = await box(page).evaluate(
+      (el) => el.closest(".border-edge")?.getBoundingClientRect().top ?? 0,
+    );
+    const at = await controls.boundingBox();
+    expect(composer - ((at?.y ?? 0) + (at?.height ?? 0))).toBeCloseTo(20, 0);
     await page.mouse.move(0, 0);
     await expect(stop).toBeVisible();
     await stop.click();
@@ -171,6 +177,19 @@ test.describe("reading answers aloud", () => {
     expect(hear.read).toEqual(["It sorts quickly."]);
     await page.getByRole("button", { name: "Dictate" }).click();
     await expect(stop).toHaveCount(0);
+  });
+
+  test("a spoken question to the library is answered aloud too", async ({ page }) => {
+    const hear = await chat(page, true, true);
+    await page.getByRole("button", { name: "Close Ask" }).click();
+    await page.getByRole("button", { name: "Ask the library" }).click();
+    await page.getByRole("button", { name: "Dictate" }).click();
+    await expect(page.getByRole("button", { name: "Stop dictating" })).toBeEnabled();
+    const text = "Which sorts fastest?";
+    await hear({ type: "final", text, segment: { text, start: 0, end: 1 } });
+    await expect(box(page)).toHaveValue(text);
+    await box(page).press("Enter");
+    await expect.poll(() => hear.read).toEqual(["One paper sorts fast."]);
   });
 
   test("the setting keeps spoken questions silent", async ({ page }) => {

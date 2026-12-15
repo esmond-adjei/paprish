@@ -1,59 +1,58 @@
 import { create } from "zustand";
 import { api, explain } from "@/lib/api";
+import { useFiling } from "./filing";
 import { notify } from "./notices";
 import { useTabs } from "./tabs";
 
 interface Trash {
-  /** Papers deleted or waiting to be, hidden from every list. */
+  /** Papers on their way to the trash, hidden before the server's list says so. */
   hidden: ReadonlySet<string>;
   trash: (papers: { id: string; title: string }[]) => void;
+  /** Takes the papers out of the trash; true when it worked. */
+  restore: (ids: string[]) => Promise<boolean>;
+  /** Lets go of hidden papers the server no longer lists, so one restored later shows again. */
+  settle: (listed: ReadonlySet<string>) => void;
 }
 
-const waiting = new Set<string>();
+const without = (hidden: ReadonlySet<string>, ids: string[]) =>
+  new Set([...hidden].filter((id) => !ids.includes(id)));
 
-const show = (ids: string[]) =>
-  useTrash.setState((s) => {
-    const hidden = new Set(s.hidden);
-    for (const id of ids) hidden.delete(id);
-    return { hidden };
-  });
-
-async function commit(ids: string[], closing = false) {
-  const due = ids.filter((id) => waiting.delete(id));
-  const results = await Promise.allSettled(due.map((id) => api.remove(id, closing)));
-  const failed = due.filter((_, i) => results[i]?.status === "rejected");
-  const first = results.find((r) => r.status === "rejected");
-  if (!failed.length || !first || first.status !== "rejected") return;
-  show(failed);
-  notify({ text: `Could not delete: ${explain(first.reason)}` });
-}
-
-/** Deleting hides papers at once; the server forgets them when the undo notice goes away. */
-export const useTrash = create<Trash>((set) => ({
+export const useTrash = create<Trash>((set, get) => ({
   hidden: new Set(),
   trash: (papers) => {
     const ids = papers.map((p) => p.id);
     set((s) => ({ hidden: new Set([...s.hidden, ...ids]) }));
-    for (const id of ids) {
-      waiting.add(id);
-      useTabs.getState().close(id);
-    }
+    for (const id of ids) useTabs.getState().close(id);
+    const sent = Promise.allSettled(ids.map((id) => api.remove(id))).then((results) => {
+      const failed = ids.filter((_, i) => results[i]?.status === "rejected");
+      const first = results.find((r) => r.status === "rejected");
+      if (first) {
+        set((s) => ({ hidden: without(s.hidden, failed) }));
+        notify({ text: `Could not delete: ${explain(first.reason)}` });
+      }
+      useFiling.getState().changed();
+      return ids.filter((id) => !failed.includes(id));
+    });
     notify({
-      text: papers.length === 1 ? `Deleted ${papers[0]?.title}` : `Deleted ${papers.length} papers`,
+      text: `Moved ${papers.length === 1 ? papers[0]?.title : `${papers.length} papers`} to Trash`,
       ms: 8000,
-      action: {
-        label: "Undo",
-        run: () => {
-          for (const id of ids) waiting.delete(id);
-          show(ids);
-        },
-      },
-      onClose: () => void commit(ids),
+      action: { label: "Undo", run: async () => void get().restore(await sent) },
     });
   },
+  restore: async (ids) => {
+    try {
+      for (const id of ids) await api.restore(id);
+      return true;
+    } catch (e) {
+      notify({ text: `Could not restore: ${explain(e)}` });
+      return false;
+    } finally {
+      set((s) => ({ hidden: without(s.hidden, ids) }));
+      useFiling.getState().changed();
+    }
+  },
+  settle: (listed) => {
+    const gone = [...get().hidden].filter((id) => !listed.has(id));
+    if (gone.length) set((s) => ({ hidden: without(s.hidden, gone) }));
+  },
 }));
-
-if (typeof window !== "undefined")
-  window.addEventListener("pagehide", () => {
-    if (waiting.size) void commit([...waiting], true);
-  });

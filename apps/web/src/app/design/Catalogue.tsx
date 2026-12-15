@@ -346,7 +346,7 @@ export function Catalogue() {
               onClick={() => setPressed(!pressed)}
             />
             <IconButton icon={Trash2} label="Delete" danger />
-            <IconButton icon={Trash2} label="Delete" disabled />
+            <IconButton icon={Trash2} label="Delete" danger disabled />
             <Toolbar label="Zoom" className="border border-line-strong bg-surface p-0.5">
               <IconButton icon={Minus} label="Zoom out" shortcut="-" />
               <span className="w-12 text-center font-mono text-caption text-muted tabular-nums">

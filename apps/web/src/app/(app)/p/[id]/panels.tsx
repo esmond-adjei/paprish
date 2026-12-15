@@ -13,7 +13,7 @@ import { Outline } from "@/features/map/panels/Outline";
 import { useMap } from "@/features/map/store";
 import { exportPaperNotes, saveAnnotatedPdf } from "@/features/notes/export";
 import { NotesPanel } from "@/features/notes/NotesPanel";
-import type { GoTo } from "@/features/reader/Reader";
+import type { Brief, GoTo } from "@/features/reader/Reader";
 import { Study } from "@/features/study/Study";
 import { isBusy } from "@/lib/api";
 import type { GraphIndex } from "@/lib/graph";
@@ -37,6 +37,7 @@ export interface Panels {
   present: ReadonlySet<PanelId>;
   onOpenSource?: (spans: SourceSpan[]) => void;
   openTopic: (node: string) => void;
+  brief: Brief | null;
   retry: () => void;
   build: () => void;
 }
@@ -104,6 +105,7 @@ export function PdfPanel(_: IDockviewPanelProps) {
         besideMap={p.present.has("map") && p.index !== null}
         onTopic={p.openTopic}
         picked={picked}
+        brief={p.brief}
         hideFailed={hideFailed}
         onExportNotes={() =>
           exportPaperNotes(p.paper, useAnnotationStore.getState().byPaper[p.paper.id] ?? [])

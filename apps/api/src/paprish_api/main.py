@@ -15,9 +15,12 @@ from paprish_api.config import get_settings
 from paprish_api.folders.router import router as folders
 from paprish_api.maps.router import router as maps
 from paprish_api.notes.router import router as notes
+from paprish_api.papers.duplicates_router import router as duplicates
 from paprish_api.papers.library import Library
 from paprish_api.papers.router import router as papers
 from paprish_api.papers.sample import seed_sample
+from paprish_api.papers.trash_router import router as trash
+from paprish_api.reading.router import router as reading
 from paprish_api.settings.agents import router as agents
 from paprish_api.settings.providers import router as providers
 from paprish_api.settings.router import router as settings_router
@@ -93,9 +96,12 @@ def create_app() -> FastAPI:
     for router in (
         ops.router,
         papers,
+        trash,
+        duplicates,
         maps,
         annotations,
         notes,
+        reading,
         folders,
         chat,
         zotero,

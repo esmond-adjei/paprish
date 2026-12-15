@@ -6,7 +6,6 @@ import {
   Download,
   type LucideIcon,
   MessageSquareText,
-  MessagesSquare,
   NotebookPen,
   Plus,
   Sparkles,
@@ -19,6 +18,7 @@ import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
 import { OnTop } from "@/components/OnTop";
 import { IconButton } from "@/components/ui/IconButton";
+import { PaperChat } from "@/components/ui/WindowIcons";
 import { ink } from "@/lib/palette";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
@@ -177,7 +177,7 @@ export function CutMenu({
         aria-label="The part you cut out"
       >
         <div ref={card} className="grid p-1">
-          {onAsk && <Action icon={MessagesSquare} label="Ask in the chat" onClick={onAsk} />}
+          {onAsk && <Action icon={PaperChat} label="Ask in the chat" onClick={onAsk} />}
           <Action icon={NotebookPen} label="To notes" onClick={onToNotes} />
           <CopyAction image={image} />
           <Action icon={Download} label="Download" onClick={onDownload} />

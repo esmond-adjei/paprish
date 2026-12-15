@@ -35,7 +35,8 @@ async def seed_graph(stores: Stores, paper: PaperRecord, doc: DocModel) -> None:
 
 
 async def seed_sample(library: Library, data_dir: Path) -> None:
-    if await library.stores.papers.get(SAMPLE_ID):
+    papers = library.stores.papers
+    if await papers.get(SAMPLE_ID) or await papers.get(SAMPLE_ID, trashed=True):
         return
     pdf = data_dir / "samples" / "1706.03762v7.pdf"
     if not pdf.exists() or not sample_graph_path().exists():

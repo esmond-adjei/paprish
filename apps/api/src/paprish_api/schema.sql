@@ -161,3 +161,25 @@ create index if not exists chat_messages_chat on chat_messages (chat_id, created
 
 -- Folders also come from papers.collections; this keeps empty ones.
 create table if not exists folders (path text primary key);
+
+-- Seconds the reader spent on each page, by their own calendar day.
+create table if not exists reading_time (
+  paper_id text not null references papers on delete cascade,
+  day date not null,
+  page int not null,
+  seconds int not null,
+  primary key (paper_id, day, page)
+);
+create index if not exists reading_time_day on reading_time (day);
+
+alter table papers add column if not exists deleted_at timestamptz;
+alter table papers add column if not exists merged_into text references papers on delete set null;
+-- What the merge moved or changed, so restoring the paper can put it back.
+alter table papers add column if not exists merge jsonb;
+
+-- Pairs the reader said are different papers, smaller id first.
+create table if not exists not_duplicates (
+  a text not null references papers on delete cascade,
+  b text not null references papers on delete cascade,
+  primary key (a, b)
+);

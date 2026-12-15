@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  type LucideIcon,
   PanelsTopLeft,
   PanelTopOpen,
   RotateCcw,
@@ -26,6 +27,15 @@ import { type FunctionComponent, useCallback, useEffect, useRef, useState } from
 import { createSlots, SlotsContext, useSetHeaderSlot } from "@/components/PanelHeader";
 import { IconButton } from "@/components/ui/IconButton";
 import { usePresence } from "@/components/ui/Presence";
+import {
+  CardsWindow,
+  DetailsWindow,
+  MapWindow,
+  NotesWindow,
+  OutlineWindow,
+  PaperChat,
+  PdfWindow,
+} from "@/components/ui/WindowIcons";
 import { notify } from "@/stores/notices";
 
 export type PanelId = "map" | "pdf" | "details" | "outline" | "chat" | "notes" | "cards";
@@ -39,6 +49,15 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   chat: "Ask",
   notes: "Notes",
   cards: "Cards",
+};
+const PANEL_ICON: Record<PanelId, LucideIcon> = {
+  map: MapWindow,
+  pdf: PdfWindow,
+  details: DetailsWindow,
+  outline: OutlineWindow,
+  chat: PaperChat,
+  notes: NotesWindow,
+  cards: CardsWindow,
 };
 const ORDER: PanelId[] = ["map", "pdf", "details", "outline", "chat", "notes", "cards"];
 const WIDTH: Partial<Record<PanelId, number>> = {
@@ -55,7 +74,13 @@ const theme: DockviewTheme = { name: "paprish", className: "dockview-theme-papri
 
 /** The window's name and drag handle; its close button sits at the row's end, as a tab may not hold a control. */
 function Title({ api }: IDockviewPanelHeaderProps) {
-  return <span className="dock-title">{api.title}</span>;
+  const Icon = PANEL_ICON[api.id as PanelId];
+  return (
+    <span className="dock-title" title={api.title}>
+      <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+      <span className="sr-only">{api.title}</span>
+    </span>
+  );
 }
 
 /** The rest of a window's title row, where the panel showing in it draws its own header. */
@@ -73,6 +98,8 @@ function Slot({ activePanel }: IDockviewHeaderActionsProps) {
   return <div ref={ref} className="@container flex h-full min-w-0 flex-1 overflow-hidden" />;
 }
 
+const ROUND = "size-5! rounded-full! bg-hover hover:bg-pressed";
+
 /** The window's own controls: pop it out to a window of its own or back, and close its showing panel. */
 function Close({ activePanel, containerApi, group }: IDockviewHeaderActionsProps) {
   const [location, setLocation] = useState(group.api.location.type);
@@ -89,6 +116,7 @@ function Close({ activePanel, containerApi, group }: IDockviewHeaderActionsProps
           icon={PanelTopOpen}
           size="sm"
           label={`Put ${title} back`}
+          className={`${ROUND} [&>svg]:size-3`}
           onClick={() => {
             const where = group.api.location;
             if (where.type === "popout") where.getWindow().close();
@@ -99,6 +127,7 @@ function Close({ activePanel, containerApi, group }: IDockviewHeaderActionsProps
           icon={SquareArrowOutUpRight}
           size="sm"
           label={`Pop ${title} out`}
+          className={`${ROUND} [&>svg]:size-3`}
           onClick={() => void popOut(containerApi, activePanel.id as PanelId)}
         />
       )}
@@ -106,7 +135,7 @@ function Close({ activePanel, containerApi, group }: IDockviewHeaderActionsProps
         icon={X}
         size="sm"
         label={`Close ${title}`}
-        className="size-5! rounded-full! bg-hover hover:bg-pressed"
+        className={ROUND}
         onClick={() => containerApi.removePanel(activePanel)}
       />
     </div>
@@ -359,30 +388,34 @@ export function PanelsMenu({
           className="absolute top-full right-0 z-50 mt-1 w-72 rounded-md border border-line-strong bg-surface py-1 text-ui shadow-overlay"
           data-testid="panels-menu"
         >
-          {ORDER.filter((id) => available.has(id)).map((id) => (
-            <div key={id} className="flex h-control items-center gap-0.5 pr-1 pl-3">
-              <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-ink">
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={present.has(id)}
-                  onChange={() => toggle(id)}
-                />
-                {PANEL_TITLE[id]}
-              </label>
-              {present.has(id) &&
-                present.size > 1 &&
-                EDGES.map(({ edge, label, Icon }) => (
-                  <IconButton
-                    key={edge}
-                    icon={Icon}
-                    size="sm"
-                    label={`Move ${PANEL_TITLE[id]} to the ${label}`}
-                    onClick={() => move(id, edge)}
+          {ORDER.filter((id) => available.has(id)).map((id) => {
+            const Icon = PANEL_ICON[id];
+            return (
+              <div key={id} className="flex h-control items-center gap-0.5 pr-1 pl-3">
+                <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-ink">
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    checked={present.has(id)}
+                    onChange={() => toggle(id)}
                   />
-                ))}
-            </div>
-          ))}
+                  <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+                  {PANEL_TITLE[id]}
+                </label>
+                {present.has(id) &&
+                  present.size > 1 &&
+                  EDGES.map(({ edge, label, Icon }) => (
+                    <IconButton
+                      key={edge}
+                      icon={Icon}
+                      size="sm"
+                      label={`Move ${PANEL_TITLE[id]} to the ${label}`}
+                      onClick={() => move(id, edge)}
+                    />
+                  ))}
+              </div>
+            );
+          })}
           <button
             type="button"
             className="mt-1 flex h-control w-full items-center gap-2.5 border-t border-line px-3 text-left text-ink hover:bg-hover"

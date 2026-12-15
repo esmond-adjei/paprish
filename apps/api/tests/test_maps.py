@@ -66,4 +66,5 @@ def test_view_state_and_delete(client: TestClient, settings: Settings) -> None:
     assert client.get(f"/papers/{pid}/views/mind").json() == {"zoom": 2}
     assert client.delete(f"/papers/{pid}").status_code == 204
     assert client.get("/papers").json() == []
+    assert client.delete(f"/trash/{pid}").status_code == 204
     assert not (settings.data_dir / "papers" / pid).exists()

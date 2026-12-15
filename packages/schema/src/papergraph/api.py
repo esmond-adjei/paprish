@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -52,6 +52,8 @@ class PaperRecord(Strict):
     progress: JobEvent | None = None
     created_at: datetime
     updated_at: datetime
+    deleted_at: datetime | None = Field(default=None, description="When it went to the trash, if it is there")
+    merged_into: str | None = Field(default=None, description="The copy that took over this one's notes and highlights")
 
     @model_validator(mode="before")
     @classmethod
@@ -64,6 +66,31 @@ class PaperRecord(Strict):
 class PaperCreated(Strict):
     paper: PaperRecord
     job_id: str | None = Field(description="None when the paper was already in the library")
+
+
+class DuplicateCopy(Strict):
+    """One copy of a paper, with what the reader has made in it."""
+
+    paper: PaperRecord
+    highlights: int = 0
+    chats: int = 0
+    has_notes: bool = False
+    read_seconds: int = 0
+
+
+class DuplicateGroup(Strict):
+    copies: list[DuplicateCopy] = Field(min_length=2, description="The one best kept comes first")
+    reasons: list[Literal["arxiv", "doi", "title"]] = Field(description="What the copies share")
+
+
+class MergeRequest(Strict):
+    keep: str
+    others: list[str] = Field(min_length=1, max_length=50)
+
+
+class NotDuplicates(Strict):
+    papers: list[str] = Field(min_length=2, max_length=51)
+    apart: bool = Field(default=True, description="False takes the answer back")
 
 
 class ArxivRequest(Strict):
@@ -120,6 +147,31 @@ class NoteHit(Strict):
     block: int | None = Field(description="The notebook's top-level block the passage is")
     annotation_id: str | None
     text: str
+
+
+class ReadingBeat(Strict):
+    """Seconds spent on each page since the last beat, added to what is kept."""
+
+    day: date = Field(description="The reader's own calendar day, which the server cannot know")
+    pages: dict[int, int] = Field(min_length=1, max_length=500, description="Seconds by page number")
+
+    @model_validator(mode="after")
+    def _sane(self) -> ReadingBeat:
+        if any(page < 1 or not 0 < seconds <= 86_400 for page, seconds in self.pages.items()):
+            raise ValueError("pages start at 1 and take between a second and a day")
+        return self
+
+
+class PaperReading(Strict):
+    """How long a paper has been read."""
+
+    today: int
+    pages: dict[int, int] = Field(description="Seconds by page number, over every day")
+
+
+class ReadingDay(Strict):
+    day: date
+    seconds: int
 
 
 class AnnotationPatch(Strict):
@@ -564,6 +616,9 @@ class LibraryContract(Strict):
 
     paper: PaperRecord
     created: PaperCreated
+    duplicate_group: DuplicateGroup
+    merge_request: MergeRequest
+    not_duplicates: NotDuplicates
     event: JobEvent
     arxiv: ArxivRequest
     annotation: Annotation
@@ -573,6 +628,9 @@ class LibraryContract(Strict):
     note_save: NoteSave
     note_hit: NoteHit
     note_picture: NotePicture
+    reading_beat: ReadingBeat
+    paper_reading: PaperReading
+    reading_day: ReadingDay
     map_edit: MapEdit
     map_edit_in: MapEditIn
     added_topic: AddedTopic

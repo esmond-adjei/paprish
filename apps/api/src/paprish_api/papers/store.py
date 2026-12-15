@@ -70,6 +70,8 @@ class PaperStore:
             graph_version=row["graph_version"],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
+            deleted_at=row["deleted_at"],
+            merged_into=row["merged_into"],
         )
 
     async def create(
@@ -121,11 +123,17 @@ class PaperStore:
         )
 
     async def zotero_keys(self) -> set[str]:
+        """Trashed papers' too, so an import does not bring back what was deleted."""
         rows = await self.pool.fetch("select zotero_key from papers where zotero_key is not null")
         return {r["zotero_key"] for r in rows}
 
-    async def get(self, paper_id: str) -> PaperRecord | None:
-        row = await self.pool.fetchrow(f"select {_PAPER_COLUMNS} from papers p where p.id = $1", paper_id)
+    async def get(self, paper_id: str, *, trashed: bool = False) -> PaperRecord | None:
+        """A paper of the library, or with `trashed` one in the trash."""
+        row = await self.pool.fetchrow(
+            f"select {_PAPER_COLUMNS} from papers p where p.id = $1 and (p.deleted_at is not null) = $2",
+            paper_id,
+            trashed,
+        )
         return self._record(row) if row else None
 
     async def require(self, paper_id: str) -> PaperRecord:
@@ -135,30 +143,34 @@ class PaperStore:
         return paper
 
     async def find(self, *, arxiv_id: str | None = None, sha256: str | None = None) -> PaperRecord | None:
+        """The paper holding this unique id or file, in the trash too; for a merged copy, the one it went into."""
+        row = None
         if arxiv_id:
             # The same paper is often pasted with and without a version suffix.
             row = await self.pool.fetchrow(
-                f"select {_PAPER_COLUMNS} from papers p where regexp_replace(p.arxiv_id, 'v[0-9]+$', '') = $1",
+                f"""select {_PAPER_COLUMNS} from papers p where regexp_replace(p.arxiv_id, 'v[0-9]+$', '') = $1
+                    order by p.deleted_at nulls first""",
                 re.sub(r"v\d+$", "", arxiv_id),
             )
-            if row:
-                return self._record(row)
-        if sha256:
+        if row is None and sha256:
             row = await self.pool.fetchrow(f"select {_PAPER_COLUMNS} from papers p where p.sha256 = $1", sha256)
-            if row:
-                return self._record(row)
-        return None
+        while row is not None and row["merged_into"]:
+            row = await self.pool.fetchrow(f"select {_PAPER_COLUMNS} from papers p where p.id = $1", row["merged_into"])
+        return self._record(row) if row else None
 
     async def search(self, query: str | None = None) -> list[PaperRecord]:
         if query:
             rows = await self.pool.fetch(
                 f"""select {_PAPER_COLUMNS} from papers p
-                    where p.title ilike $1 or p.authors::text ilike $1 or p.arxiv_id ilike $1
+                    where p.deleted_at is null
+                      and (p.title ilike $1 or p.authors::text ilike $1 or p.arxiv_id ilike $1)
                     order by p.updated_at desc""",
                 f"%{query}%",
             )
         else:
-            rows = await self.pool.fetch(f"select {_PAPER_COLUMNS} from papers p order by p.updated_at desc")
+            rows = await self.pool.fetch(
+                f"select {_PAPER_COLUMNS} from papers p where p.deleted_at is null order by p.updated_at desc"
+            )
         return [self._record(r) for r in rows]
 
     async def update(self, paper_id: str, **fields: Any) -> None:
@@ -171,8 +183,40 @@ class PaperStore:
         sets = ", ".join(f"{name} = ${i + 2}" for i, name in enumerate(fields))
         await self.pool.execute(f"update papers set {sets}, updated_at = now() where id = $1", paper_id, *values)
 
-    async def delete(self, paper_id: str) -> None:
-        await self.pool.execute("delete from papers where id = $1", paper_id)
+    async def trash(self, paper_id: str) -> None:
+        await self.pool.execute("update papers set deleted_at = now() where id = $1", paper_id)
+
+    async def trashed(self) -> list[PaperRecord]:
+        rows = await self.pool.fetch(
+            f"select {_PAPER_COLUMNS} from papers p where p.deleted_at is not null order by p.deleted_at desc, p.id"
+        )
+        return [self._record(r) for r in rows]
+
+    async def purge(self, paper_id: str) -> None:
+        """Deletes a trashed paper for good; a merged copy first leaves the kept one its reading time and Zotero key."""
+        async with self.pool.acquire() as conn, conn.transaction():
+            row = await conn.fetchrow(
+                "select merged_into, zotero_key from papers where id = $1 and deleted_at is not null for update",
+                paper_id,
+            )
+            if row is None:
+                return
+            kept = row["merged_into"]
+            if kept:
+                await conn.execute(
+                    """insert into reading_time (paper_id, day, page, seconds)
+                       select $2, day, page, seconds from reading_time where paper_id = $1
+                       on conflict (paper_id, day, page)
+                       do update set seconds = reading_time.seconds + excluded.seconds""",
+                    paper_id,
+                    kept,
+                )
+                await conn.execute("update papers set merged_into = $2 where merged_into = $1", paper_id, kept)
+            await conn.execute("delete from papers where id = $1", paper_id)
+            if kept and row["zotero_key"]:
+                await conn.execute(
+                    "update papers set zotero_key = $2 where id = $1 and zotero_key is null", kept, row["zotero_key"]
+                )
         shutil.rmtree(self.pdf_path(paper_id).parent, ignore_errors=True)
 
     async def save_document(self, paper_id: str, doc: DocModel) -> None:

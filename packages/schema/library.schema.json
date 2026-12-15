@@ -1081,6 +1081,73 @@
       "title": "ConnectionIn",
       "type": "object"
     },
+    "DuplicateCopy": {
+      "additionalProperties": false,
+      "description": "One copy of a paper, with what the reader has made in it.",
+      "properties": {
+        "paper": {
+          "$ref": "#/$defs/PaperRecord"
+        },
+        "highlights": {
+          "default": 0,
+          "title": "Highlights",
+          "type": "integer"
+        },
+        "chats": {
+          "default": 0,
+          "title": "Chats",
+          "type": "integer"
+        },
+        "has_notes": {
+          "default": false,
+          "title": "Has Notes",
+          "type": "boolean"
+        },
+        "read_seconds": {
+          "default": 0,
+          "title": "Read Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "paper"
+      ],
+      "title": "DuplicateCopy",
+      "type": "object"
+    },
+    "DuplicateGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "copies": {
+          "description": "The one best kept comes first",
+          "items": {
+            "$ref": "#/$defs/DuplicateCopy"
+          },
+          "minItems": 2,
+          "title": "Copies",
+          "type": "array"
+        },
+        "reasons": {
+          "description": "What the copies share",
+          "items": {
+            "enum": [
+              "arxiv",
+              "doi",
+              "title"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "copies",
+        "reasons"
+      ],
+      "title": "DuplicateGroup",
+      "type": "object"
+    },
     "FolderIn": {
       "additionalProperties": false,
       "properties": {
@@ -1811,6 +1878,30 @@
       "title": "MapVersion",
       "type": "object"
     },
+    "MergeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "keep": {
+          "title": "Keep",
+          "type": "string"
+        },
+        "others": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Others",
+          "type": "array"
+        }
+      },
+      "required": [
+        "keep",
+        "others"
+      ],
+      "title": "MergeRequest",
+      "type": "object"
+    },
     "ModelChoice": {
       "additionalProperties": false,
       "properties": {
@@ -1873,6 +1964,31 @@
         "model"
       ],
       "title": "ModelUpdate",
+      "type": "object"
+    },
+    "NotDuplicates": {
+      "additionalProperties": false,
+      "properties": {
+        "papers": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 51,
+          "minItems": 2,
+          "title": "Papers",
+          "type": "array"
+        },
+        "apart": {
+          "default": true,
+          "description": "False takes the answer back",
+          "title": "Apart",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "papers"
+      ],
+      "title": "NotDuplicates",
       "type": "object"
     },
     "Note": {
@@ -2129,6 +2245,30 @@
       "title": "PaperPatch",
       "type": "object"
     },
+    "PaperReading": {
+      "additionalProperties": false,
+      "description": "How long a paper has been read.",
+      "properties": {
+        "today": {
+          "title": "Today",
+          "type": "integer"
+        },
+        "pages": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Seconds by page number, over every day",
+          "title": "Pages",
+          "type": "object"
+        }
+      },
+      "required": [
+        "today",
+        "pages"
+      ],
+      "title": "PaperReading",
+      "type": "object"
+    },
     "PaperRecord": {
       "additionalProperties": false,
       "properties": {
@@ -2333,6 +2473,33 @@
           "format": "date-time",
           "title": "Updated At",
           "type": "string"
+        },
+        "deleted_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When it went to the trash, if it is there",
+          "title": "Deleted At"
+        },
+        "merged_into": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The copy that took over this one's notes and highlights",
+          "title": "Merged Into"
         }
       },
       "required": [
@@ -2727,6 +2894,54 @@
       "title": "ProvidersOut",
       "type": "object"
     },
+    "ReadingBeat": {
+      "additionalProperties": false,
+      "description": "Seconds spent on each page since the last beat, added to what is kept.",
+      "properties": {
+        "day": {
+          "description": "The reader's own calendar day, which the server cannot know",
+          "format": "date",
+          "title": "Day",
+          "type": "string"
+        },
+        "pages": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Seconds by page number",
+          "maxProperties": 500,
+          "minProperties": 1,
+          "title": "Pages",
+          "type": "object"
+        }
+      },
+      "required": [
+        "day",
+        "pages"
+      ],
+      "title": "ReadingBeat",
+      "type": "object"
+    },
+    "ReadingDay": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "format": "date",
+          "title": "Day",
+          "type": "string"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "day",
+        "seconds"
+      ],
+      "title": "ReadingDay",
+      "type": "object"
+    },
     "SourceSpan": {
       "additionalProperties": false,
       "properties": {
@@ -3080,6 +3295,15 @@
     "created": {
       "$ref": "#/$defs/PaperCreated"
     },
+    "duplicate_group": {
+      "$ref": "#/$defs/DuplicateGroup"
+    },
+    "merge_request": {
+      "$ref": "#/$defs/MergeRequest"
+    },
+    "not_duplicates": {
+      "$ref": "#/$defs/NotDuplicates"
+    },
     "event": {
       "$ref": "#/$defs/JobEvent"
     },
@@ -3106,6 +3330,15 @@
     },
     "note_picture": {
       "$ref": "#/$defs/NotePicture"
+    },
+    "reading_beat": {
+      "$ref": "#/$defs/ReadingBeat"
+    },
+    "paper_reading": {
+      "$ref": "#/$defs/PaperReading"
+    },
+    "reading_day": {
+      "$ref": "#/$defs/ReadingDay"
     },
     "map_edit": {
       "$ref": "#/$defs/MapEdit"
@@ -3222,6 +3455,9 @@
   "required": [
     "paper",
     "created",
+    "duplicate_group",
+    "merge_request",
+    "not_duplicates",
     "event",
     "arxiv",
     "annotation",
@@ -3231,6 +3467,9 @@
     "note_save",
     "note_hit",
     "note_picture",
+    "reading_beat",
+    "paper_reading",
+    "reading_day",
     "map_edit",
     "map_edit_in",
     "added_topic",

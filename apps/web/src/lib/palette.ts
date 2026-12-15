@@ -57,6 +57,10 @@ export const branchKey = (type: NodeType | undefined): BranchKey =>
 export const branchVar = (key: BranchKey, part: "line" | "fill" = "line") =>
   `var(--b-${key}-${part})`;
 
+/** A branch's hue for a small solid icon, deepened to stay readable on light rows. */
+export const branchTint = (key: BranchKey) =>
+  `color-mix(in srgb, ${branchVar(key)} var(--kind-mix), ${branchVar(key, "fill")})`;
+
 const VARS = {
   page: "--g1",
   surface: "--g2",

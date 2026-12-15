@@ -26,9 +26,10 @@ export function useJobNotices() {
         continue;
       if (here.current === `/p/${p.id}`) continue;
       const open = { label: "Open", run: () => router.push(`/p/${p.id}`) };
-      if (p.status === "ready") notify({ text: `Map ready: ${p.title}`, action: open });
+      if (p.status === "ready")
+        notify({ text: `Map ready: ${p.title}`, action: open, later: true });
       else if (p.status === "failed" && p.error !== "Stopped")
-        notify({ text: `The map could not be built: ${p.title}`, action: open });
+        notify({ text: `The map could not be built: ${p.title}`, action: open, later: true });
     }
     before.current = new Map(papers.data.map((p) => [p.id, p.status]));
   }, [papers.data, router]);

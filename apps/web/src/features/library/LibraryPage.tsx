@@ -27,6 +27,7 @@ import { Toolbar } from "@/components/ui/Toolbar";
 import { usePoll } from "@/hooks/usePoll";
 import { api, explain, isBusy, needsMap } from "@/lib/api";
 import { useJump } from "@/stores/jump";
+import { useNoteInbox } from "@/stores/noteInbox";
 import { useTrash } from "@/stores/trash";
 import type { PaperRecord } from "@/types/library";
 import { AddPapers } from "./AddPapers";
@@ -308,7 +309,10 @@ export function LibraryPage() {
       {folder === NOTES ? (
         <NotesView
           papers={all}
-          onOpenNotes={(p) => router.push(`/p/${p.id}?show=notes`)}
+          onOpenNotes={(p, block) => {
+            if (block !== undefined) useNoteInbox.getState().show(p.id, block);
+            router.push(`/p/${p.id}?show=notes`);
+          }}
           onOpenAt={(p, boxes) => {
             if (boxes.length) useJump.getState().go(p.id, boxes);
             router.push(`/p/${p.id}`);

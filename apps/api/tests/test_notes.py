@@ -87,3 +87,11 @@ def test_notes_are_found_by_word_and_by_meaning(client: TestClient) -> None:
     hits = client.get("/notes/search", params={"q": "quicks"}).json()
     assert [(h["kind"], h["block"]) for h in hits] == [("notebook", 2)]
     assert client.get("/notes/search", params={"q": ""}).status_code == 422
+
+
+def test_a_long_query_needs_half_its_words_to_match_by_keyword(client: TestClient) -> None:
+    pid = add(client, build=False)
+    doc = {"type": "doc", "content": [_para("Data drift hurts."), _para("Fusing camera and lidar data works.")]}
+    client.put(f"/papers/{pid}/notebook", json={"version": 0, "doc": doc, "text": "…"})
+    hits = client.get("/notes/search", params={"q": "fusing camera data quickly"}).json()
+    assert [h["block"] for h in hits] == [1]

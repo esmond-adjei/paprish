@@ -143,6 +143,8 @@ Where the build differs from the plan above, and why:
 - **Search** is `GET /notes/search?q=`, which returns `NoteHit`s.
   - Its passages are each highlight (quote and comment), and each top-level block of a notebook, so a hit names the block for the editor to show.
   - BM25 over the passages is fused with nearest-in-meaning by reciprocal rank, as in the library chat. The BM25 maths is shared with it as `paprish_pipeline.library.bm25`.
+  - Short passages make near-misses score close to real matches. So a hit by meaning must come within 0.15 of the best one, and a hit by words must match half the query's words. Meaning wins ties, and plain substring matches keep find-as-you-type working on part of a word.
+  - In the Notes view, typing filters at once. A quarter-second later the ranked hits replace that list, grouped by paper in the order of each paper's best hit. A notebook hit opens the paper's notes at its block, selected and flashed.
   - Passage vectors are made when first needed and kept in memory by model and text, not in files: notes change too often. A search waits up to 10 s for them, then answers by words alone, and the vectors are ready for the next search.
 
 ## Building it

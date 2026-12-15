@@ -268,3 +268,47 @@ test("the library gathers every notebook and highlight, with filters, and opens 
   await expect(page).toHaveURL(/\/p\/p1$/);
   await expect(page.getByRole("textbox", { name: "Notes on the paper" })).toBeVisible();
 });
+
+test("a notes search ranks the hits and opens the notebook at the block it found", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+  api.notebooks.p1 = {
+    id: "nb",
+    paper_id: "p1",
+    title: "",
+    doc: {
+      type: "doc",
+      content: [
+        para("First thoughts"),
+        ...Array.from({ length: 40 }, (_, i) => para(`Filler ${i}`)),
+        para("Radix beats comparison sorts here"),
+      ],
+    },
+    text: "First thoughts\n\nRadix beats comparison sorts here",
+    version: 1,
+    created_at: "",
+    updated_at: "2026-12-15T10:00:00Z",
+  };
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Folders" })
+    .getByRole("button", { name: "Notes" })
+    .click();
+  const view = page.getByRole("main", { name: "Notes" });
+  await view.getByRole("searchbox", { name: "Find in notes" }).fill("radix");
+  const hit = view.getByRole("button", { name: /Radix beats comparison sorts here.*In the notes/ });
+  await expect(hit).toBeVisible();
+  await expect(view).not.toContainText("First thoughts");
+  await hit.click();
+
+  await expect(page).toHaveURL(/\/p\/p1$/);
+  const editor = page.getByRole("textbox", { name: "Notes on the paper" });
+  await expect(editor).toBeFocused();
+  const found = editor.getByText("Radix beats comparison sorts here");
+  await expect(found).toBeInViewport();
+  expect(await page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe(
+    "Radix beats comparison sorts here",
+  );
+});

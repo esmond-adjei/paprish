@@ -429,6 +429,28 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       return json([...api.folders].sort());
     }
     if (pathname === "/papers" && method === "GET") return json(api.papers);
+    if (pathname === "/notes/search") {
+      const q = (searchParams.get("q") ?? "").toLowerCase();
+      const text = (n: { text?: string; content?: unknown[] }): string =>
+        n.text ?? (n.content ?? []).map((c) => text(c as typeof n)).join("");
+      const blocks = Object.values(api.notebooks).flatMap((nb) =>
+        ((nb.doc.content ?? []) as { content?: unknown[] }[]).map((b, i) => ({
+          paper_id: nb.paper_id ?? "",
+          kind: "notebook" as const,
+          block: i,
+          annotation_id: null,
+          text: text(b),
+        })),
+      );
+      const marks = api.notes.map((m) => ({
+        paper_id: m.paper_id,
+        kind: "highlight" as const,
+        block: null,
+        annotation_id: m.id,
+        text: [m.quote, m.comment].filter(Boolean).join("\n"),
+      }));
+      return json([...blocks, ...marks].filter((h) => h.text.toLowerCase().includes(q)));
+    }
     if (pathname === "/notes") return json(Object.values(api.notebooks));
     if (pathname === "/annotations") return json(api.notes);
     if (pathname === "/library/ask") {

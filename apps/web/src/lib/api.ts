@@ -22,6 +22,7 @@ import type {
   MapEditIn,
   MapVersion,
   Note,
+  NoteHit,
   NoteSave,
   PaperCreated,
   PaperRecord,
@@ -157,6 +158,7 @@ export const api = {
   notebook: (id: string) => call<Note | null>(`${paper(id)}/notebook`),
   notebooks: () => call<Note[]>("/notes"),
   allAnnotations: () => call<Annotation[]>("/annotations"),
+  searchNotes: (q: string) => call<NoteHit[]>(`/notes/search?q=${encodeURIComponent(q)}`),
   saveNotebook: (id: string, note: NoteSave, leaving = false) =>
     call<Note>(`${paper(id)}/notebook`, { ...json("PUT", note), keepalive: leaving }),
   removeNotebook: (id: string) => call<void>(`${paper(id)}/notebook`, { method: "DELETE" }),

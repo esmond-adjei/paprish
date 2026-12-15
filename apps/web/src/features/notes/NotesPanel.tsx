@@ -1,5 +1,6 @@
 "use client";
 
+import { Selection } from "@tiptap/pm/state";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import { Copy, Download, FileDown, FileText, Printer, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,6 +25,24 @@ const ICON = "size-4 text-icon";
 const STATE_TEXT = { saved: "Saved", saving: "Saving…", failed: "Not saved" } as const;
 
 const quoteNode = (attrs: QuoteAttrs) => ({ type: "paperQuote", attrs });
+
+/** Puts the cursor in a top-level block and flashes it, for a search result that named it. */
+function showBlock(editor: Editor, index: number) {
+  const { doc } = editor.state;
+  if (index >= doc.childCount) return;
+  let pos = 0;
+  for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
+  editor.view.dispatch(editor.state.tr.setSelection(Selection.near(doc.resolve(pos + 1))));
+  const dom = editor.view.nodeDOM(pos);
+  // After the dock has brought the panel forward, which moves focus and layout.
+  requestAnimationFrame(() => {
+    editor.commands.focus();
+    if (!(dom instanceof HTMLElement)) return;
+    dom.scrollIntoView({ block: "center" });
+    dom.classList.add("cite-focus");
+    setTimeout(() => dom.classList.remove("cite-focus"), 1700);
+  });
+}
 
 export function NotesPanel({
   paper,
@@ -76,6 +95,8 @@ export function NotesPanel({
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is the reason to look in the inbox
   useEffect(() => {
     if (!ready || !editor) return;
+    const index = useNoteInbox.getState().takeBlock(paper.id);
+    if (index !== null) showBlock(editor, index);
     const quotes = useNoteInbox.getState().take(paper.id);
     if (!quotes.length) return;
     const end = editor.state.doc.content.size;

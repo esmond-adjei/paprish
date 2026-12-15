@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import hashlib
+import math
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
@@ -21,6 +22,8 @@ TOP = 40
 # Seconds a search waits for vectors; keywords answer alone after that, and the vectors arrive for the next search.
 WAIT = 10
 KEEP = 20_000
+# Note passages are short, so a weak near-miss scores close to a real match; keep only those near the best.
+MARGIN = 0.15
 INLINE = frozenset(("paragraph", "heading", "codeBlock"))
 
 
@@ -97,17 +100,28 @@ async def _by_meaning(query: str, found: list[Passage], selector: ModelSelector,
         log.info("notes searched by keyword only", reason=str(exc))
         return []
     scored = [(float(r @ q), p.key) for r, p in zip(rows, found, strict=True) if r is not None and r.shape == q.shape]
-    return [k for s, k in sorted(scored, reverse=True) if s >= meaning.FLOOR]
+    scored.sort(reverse=True)
+    floor = max(meaning.FLOOR, scored[0][0] - MARGIN) if scored else 0
+    return [k for s, k in scored if s >= floor]
 
 
 async def search(
     query: str, notes: list[Note], annotations: list[Annotation], selector: ModelSelector, vectors: Vectors
 ) -> list[NoteHit]:
     found = passages(notes, annotations)
-    scores, _ = bm25([terms(p.hit.text) for p in found], set(terms(query)))
-    by_word = [found[i].key for i in sorted(range(len(found)), key=lambda i: -scores[i]) if scores[i] > 0]
+    wanted = set(terms(query))
+    words = [terms(p.hit.text) for p in found]
+    scores, _ = bm25(words, wanted)
+    # One common word of a long query is not a match.
+    need = math.ceil(len(wanted) / 2)
+    by_word = [
+        found[i].key
+        for i in sorted(range(len(found)), key=lambda i: -scores[i])
+        if scores[i] > 0 and len(wanted.intersection(words[i])) >= need
+    ]
     # Plain substring matches keep find-as-you-type working on part of a word, which BM25 can't match.
     by_text = [p.key for p in found if query.strip().lower() in p.hit.text.lower()]
     by_key = {p.key: p.hit for p in found}
-    ranked = fuse(by_word, await _by_meaning(query, found, selector, vectors), by_text)
+    # Meaning goes first, so it wins a tie: a question in other words is what search is for here.
+    ranked = fuse(await _by_meaning(query, found, selector, vectors), by_word, by_text)
     return [by_key[k] for k in ranked[:TOP]]

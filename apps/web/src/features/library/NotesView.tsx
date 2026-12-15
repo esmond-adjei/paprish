@@ -8,7 +8,7 @@ import { SearchField } from "@/components/ui/Field";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { api, explain } from "@/lib/api";
 import { ink } from "@/lib/palette";
-import type { Annotation, BBox, Note, PaperRecord } from "@/types/library";
+import type { Annotation, BBox, Note, NoteHit, PaperRecord } from "@/types/library";
 
 type Colour = NonNullable<Annotation["color"]>;
 const COLOURS: Colour[] = ["yellow", "red", "green", "blue", "purple"];
@@ -25,6 +25,28 @@ interface Entry {
   paper: PaperRecord;
   notebook: Note | null;
   highlights: Annotation[];
+  /** Blocks of the notebook a search found, shown in its place. */
+  passages?: NoteHit[];
+}
+
+/** Search hits grouped by paper, in the order of each paper's best hit. */
+function rankedOf(hits: NoteHit[], papers: PaperRecord[], marks: Annotation[]): Entry[] {
+  const byPaper = new Map(papers.map((p) => [p.id, p]));
+  const byId = new Map(marks.map((m) => [m.id, m]));
+  const entries = new Map<string, Required<Entry>>();
+  for (const h of hits) {
+    const paper = byPaper.get(h.paper_id);
+    const mark = h.annotation_id ? byId.get(h.annotation_id) : null;
+    if (!paper || (h.kind === "highlight" && !mark)) continue;
+    let e = entries.get(paper.id);
+    if (!e) {
+      e = { paper, notebook: null, highlights: [], passages: [] };
+      entries.set(paper.id, e);
+    }
+    if (mark) e.highlights.push(mark);
+    else e.passages.push(h);
+  }
+  return [...entries.values()];
 }
 
 /** Every notebook and highlight in the library, newest first, by paper. */
@@ -62,7 +84,7 @@ export function NotesView({
   onOpenAt,
 }: {
   papers: PaperRecord[];
-  onOpenNotes: (paper: PaperRecord) => void;
+  onOpenNotes: (paper: PaperRecord, block?: number) => void;
   onOpenAt: (paper: PaperRecord, boxes: BBox[]) => void;
 }) {
   const [notes, setNotes] = useState<Note[] | null>(null);
@@ -72,6 +94,7 @@ export function NotesView({
   const [paperId, setPaperId] = useState("");
   const [colour, setColour] = useState<Colour | null>(null);
   const [tag, setTag] = useState<string | null>(null);
+  const [searched, setSearched] = useState<{ q: string; hits: NoteHit[] } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -102,11 +125,39 @@ export function NotesView({
   }, [entries]);
 
   const q = query.trim().toLowerCase();
+  useEffect(() => {
+    if (!q) return;
+    let alive = true;
+    const wait = setTimeout(() => {
+      api.searchNotes(q).then(
+        (hits) => alive && setSearched({ q, hits }),
+        // The as-you-type filter below stays in place of the ranked hits.
+        () => {},
+      );
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(wait);
+    };
+  }, [q]);
+
   const has = (...texts: (string | null | undefined)[]) =>
     !q || texts.some((t) => t?.toLowerCase().includes(q));
-  const shown = (entries ?? [])
+  const ranked = q && searched?.q === q && marks ? rankedOf(searched.hits, papers, marks) : null;
+  const shown = (ranked ?? entries ?? [])
     .filter((e) => !paperId || e.paper.id === paperId)
     .map((e) => {
+      if (ranked) {
+        const passages = (e.passages ?? []).filter(
+          (h) => !colour && (!tag || tagsIn(h.text).includes(tag)),
+        );
+        const highlights = e.highlights.filter(
+          (h) =>
+            (!colour || (h.color ?? "yellow") === colour) &&
+            (!tag || tagsIn(h.comment).includes(tag)),
+        );
+        return { ...e, passages, highlights };
+      }
       const titled = has(e.paper.title) && q !== "";
       const notebook =
         e.notebook &&
@@ -123,7 +174,7 @@ export function NotesView({
       );
       return { ...e, notebook, highlights };
     })
-    .filter((e) => e.notebook || e.highlights.length);
+    .filter((e) => e.notebook || e.passages?.length || e.highlights.length);
   const filtering = Boolean(q || paperId || colour || tag);
 
   const chip = (on: boolean) =>
@@ -236,6 +287,24 @@ export function NotesView({
                 >
                   {e.paper.title}
                 </button>
+                {e.passages && e.passages.length > 0 && (
+                  <ul className="grid gap-1">
+                    {e.passages.map((h) => (
+                      <li key={h.block}>
+                        <button
+                          type="button"
+                          className="grid w-full gap-0.5 rounded-sm border border-line bg-page px-3 py-2 text-left hover:bg-hover"
+                          onClick={() => onOpenNotes(e.paper, h.block ?? undefined)}
+                        >
+                          <span className="fade-lines-4 text-ui whitespace-pre-line text-ink">
+                            {h.text}
+                          </span>
+                          <span className="text-caption text-muted">In the notes</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {e.notebook && (
                   <div className="fade-lines-8 rounded-md border border-line bg-page px-4 py-3 text-ui">
                     <Markdown text={e.notebook.text} cite={noCite} />

@@ -1,0 +1,142 @@
+# Note taking
+
+Date: 15 December 2026. Status: approved by Esmond on 15 December 2026, with the decisions below.
+
+Readers can already highlight in five colours and add a comment to a highlight. Each paper's highlights export to Markdown, and a chat answer can be kept as a note. All of it lives in one `annotations` table, shown on the PDF and in the sidebar's Highlights tab.
+
+What's missing is somewhere to write: a notebook that grows while you read, pulls in highlights, links back to the page they came from, and leaves Paprish in formats other tools read.
+
+## What the reader gets
+
+1. **A notebook for each paper.**
+   - Opens as a panel beside the map and the PDF. Like the other panels, it can be moved, resized or popped out into its own window.
+   - Rich text: headings, lists, checklists, bold and italic, links, code, maths in `$…$` (KaTeX, as in the chat) and tables.
+   - Markdown shortcuts as you type (`#`, `-`, `>`, `**`), plus a `/` menu for blocks.
+   - Saves as you type, with no save button. Undo works across saves.
+2. **Highlights flow into it.**
+   - "Add to notes" on the selection bar highlights the text and adds it to the notebook as a quote, in one step.
+   - A highlight can also be dragged from the sidebar into the notebook.
+   - A quote shows its colour, its text and its page. Clicking it jumps to the passage in the PDF and flashes it, the way citations do.
+   - A quote keeps its text if its highlight is deleted, and says the highlight is gone.
+3. **Links to the map.** Typing `@` links a map topic. The topic gets a note badge on the map, and the link opens the topic.
+4. **Pictures.**
+   - A cut-out of part of a page (the existing picture tool) can be dropped into the notebook.
+   - Images can also be pasted.
+5. **Voice.**
+   - The existing dictation button writes into the notebook.
+   - Read-aloud reads a note back.
+6. **Chat answers go into the notebook.** "Keep as note" on a chat answer adds it to the notebook, with its citations as quotes.
+7. **Every note in one place.** A Notes view in the library lists every notebook and every highlight.
+   - Filters: paper, colour and tag (`#tag` in the text).
+   - Search covers notes, using the same word-and-meaning search as the library.
+8. **Export.**
+   - **Markdown** for one paper or the whole library, readable in Obsidian: highlights as quotes with page numbers and a link back to Paprish, then the notebook.
+   - **An annotated PDF**: highlights and their comments written into the file as real PDF annotations, so they show in Zotero, Acrobat or Preview.
+   - **JSON**, everything, for other tools.
+   - **Copy as Markdown**, for any note.
+
+Not in this plan:
+- Writing highlights back to Zotero.
+- Sharing notes with other people, and editing them together.
+- Handwriting.
+
+## How it works
+
+### Data
+
+The existing annotations stay the anchor layer, unchanged: highlights, comments and links to topics.
+
+A new `notes` table holds the notebooks:
+
+| Column | Holds |
+|---|---|
+| `id` | |
+| `paper_id` | Null for a library note that belongs to no paper |
+| `title` | |
+| `doc` | The editor's document as JSON; the source of truth |
+| `text` | Plain Markdown derived from `doc` on every save, used by search, export and the chat |
+| `version` | An integer the server bumps on each save |
+| `created_at`, `updated_at` | |
+
+Other parts:
+- **Quotes** are a block in the document that holds the annotation's id, plus a copy of its text, page and colour. A notebook therefore still reads correctly with no annotations, and the exports need no joins.
+- **Topic links** hold the topic's id and a copy of its label.
+- **Pictures** are files under `data/notes/<note id>/`, served by the API like page images. The document holds only their path.
+- **Search:**
+  - A note's `text` is split into passages and added to the library's BM25 index and to the embeddings (qwen3-embedding:8b, as for sentences).
+  - Results point at the note and the place in it.
+
+### API
+
+| Route | Does |
+|---|---|
+| `GET /notes?paper_id=` | Lists notes |
+| `POST /notes` | Creates a note |
+| `GET /notes/{id}` | Reads one |
+| `PATCH /notes/{id}` | Saves `doc` with the `version` it was based on. Returns 409 with the current note if someone saved in between, such as a second window. The page then reloads the note and says so; it never overwrites silently. |
+| `DELETE /notes/{id}` | Moves the note to the bin, which exists already |
+| `POST /notes/{id}/images` | Uploads a picture |
+| `GET /notes/{id}/export?format=md` | Exports one note |
+| `GET /papers/{id}/export?format=md\|pdf\|json` | Exports a paper's notes and highlights |
+| `GET /library/export?format=md\|json` | Exports the whole library, as a zip |
+
+The models go in `packages/schema` like every other record, and the web types are generated from them as now.
+
+### Editor
+
+**Tiptap 3**, which is ProseMirror with a headless React layer, styled with Paprish's own tokens.
+- **Why it fits:** it's MIT-licensed, works with React 19, and has an official Markdown extension for the derived text and for pasting Markdown. Custom blocks (quotes, topic links, pictures) are plain node types.
+- **Paid extensions avoided:** Tiptap's Pro extensions, such as comments and AI, aren't used.
+
+Alternatives weighed:
+- **BlockNote:** Notion-like blocks and drag handles out of the box, but its look is harder to fit to Paprish and it adds more weight.
+- **Lexical:** fine, but its Markdown support and custom-block story are thinner.
+- **A plain Markdown box:** not rich enough for quotes that link back to the page.
+
+Versions and the Markdown extension get checked against their releases when building starts, and any change is recorded as a decision.
+
+### Annotated PDF export
+
+**pdf-lib**, in the browser or the API.
+- Draws each highlight as a PDF `Highlight` annotation over its boxes, in its colour, with its comment as the popup text.
+- The original file is never changed; the export is a copy.
+
+### Where the code goes
+
+| Part | Place |
+|---|---|
+| Web feature | `features/notes/` (editor, its blocks, the panel, the library view, exports) |
+| Dock panel | `"notes"`, next to map, PDF and chat |
+| Selection bar and sidebar | Gain "Add to notes" and dragging |
+| API | `apps/api/src/paprish_api/notes/` (`router.py`, `store.py`, `export.py`) |
+| Schema | `api.py` (`Note`, `NoteIn`, `NotePatch`, `NoteExport`) |
+| Decision record | 032, for the editor and the document format |
+
+## Decisions (15 December)
+
+- **Notebooks:** one notebook per paper, plus free library notes.
+- **Writing:** blocks, like Notion: Markdown shortcuts, a `/` menu and drag handles.
+- **Export:** the annotated PDF matters most after Markdown per paper. The whole-library Markdown zip and JSON move to the last stage. Writing back to Zotero stays out.
+- **Panel:** the notes panel opens as a third column.
+
+## Building it
+
+### Stage 1, by 18 December: a notebook per paper
+1. Notes table, store, routes and models, with version checks and tests.
+2. The editor panel in the dock: rich text, Markdown shortcuts, the `/` menu, maths, autosave, and a notice on a version conflict.
+3. Quotes from highlights: "Add to notes", dragging from the sidebar, jumping back to the page, and the state where the highlight is gone.
+4. Markdown export of one paper: highlights, then the notebook.
+
+### Stage 2: the annotated PDF, and every note in one place
+5. Annotated PDF export.
+6. The library's Notes view: every notebook and highlight, with filters and tags.
+7. Notes in library search, by word and by meaning.
+
+### Stage 3: the rest
+9. Topic links with `@`, and note badges on the map.
+10. Pictures: cut-outs and pasted images.
+11. Dictation into notes, and read-aloud of a note.
+12. Chat answers kept into the notebook with their citations as quotes. The chat can also be asked about your own notes.
+13. Whole-library export (a Markdown zip and JSON) and Copy as Markdown.
+
+Each step gets e2e tests and a screenshot in its doubleyou journal.

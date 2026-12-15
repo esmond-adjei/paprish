@@ -6,6 +6,7 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  Columns2,
   Download,
   FileDown,
   FileText,
@@ -116,6 +117,7 @@ export function Reader({
   const [found, setFound] = useState<FindState>({ current: 0, total: 0, pending: false });
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [mainOnly, setMainOnly] = useStoredFlag("paprish.reader.main", false);
+  const [twoPages, setTwoPages] = useStoredFlag("paprish.reader.spread", false);
   const [showMarks, setShowMarks] = useStoredFlag("paprish.reader.marks", true);
   const [cutting, setCutting] = useState(false);
   const stopCutting = useCallback(() => setCutting(false), []);
@@ -162,6 +164,8 @@ export function Reader({
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   const lastSpoken = useRef<BBox[] | null>(null);
+
+  useEffect(() => view?.spread(twoPages), [view, twoPages]);
 
   useEffect(() => {
     const el = container.current;
@@ -563,6 +567,13 @@ export function Reader({
           icon={MoveHorizontal}
           label="Fit the page width"
           onClick={() => view?.fit("page-width")}
+        />
+        <IconButton
+          icon={Columns2}
+          label="Two pages side by side"
+          pressed={twoPages}
+          disabled={pages < 2}
+          onClick={() => setTwoPages(!twoPages)}
         />
         <span className="flex-1" />
         <Menu label="Download the PDF" icon={Download}>

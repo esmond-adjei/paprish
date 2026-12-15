@@ -1138,6 +1138,16 @@ dialog.overlay[open]::backdrop {
   margin: 12px auto;
   border: 0;
 }
+.pdf-scroll .pdfViewer .spread {
+  margin-inline: auto;
+}
+/* pdf.js fits a spread's width with no gap, so the pages meet like an open book. */
+.pdf-scroll .pdfViewer.removePageBorders .spread .page {
+  margin: 12px 0;
+}
+.pdf-scroll .pdfViewer .spread .page + .page {
+  box-shadow: -1px 0 0 rgb(0 0 0 / 0.18);
+}
 
 .pdf-scroll.over-mark .textLayer :is(span, br) {
   cursor: pointer;

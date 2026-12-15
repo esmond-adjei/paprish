@@ -1373,3 +1373,25 @@ test("a draft map can be read while it is checked, and fills in when the checks 
   await expect.poll(root, { timeout: 15000 }).toBe("Map version 1");
   await expect(page.getByTestId("draft-note")).toHaveCount(0);
 });
+
+test("the PDF shows two pages side by side, and keeps that choice", async ({ page }) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/p/p1");
+  const pages = page.locator(".pdfViewer .page");
+  await expect(pages).toHaveCount(2);
+  const tops = () =>
+    pages.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  const two = page.getByRole("button", { name: "Two pages side by side" });
+
+  await two.click();
+  await expect(two).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => new Set(await tops()).size).toBe(1);
+
+  await page.reload();
+  await expect(pages).toHaveCount(2);
+  await expect(two).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => new Set(await tops()).size).toBe(1);
+
+  await two.click();
+  await expect.poll(async () => new Set(await tops()).size).toBe(2);
+});

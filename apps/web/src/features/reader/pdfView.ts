@@ -232,6 +232,17 @@ export class PdfView {
     this.viewer.currentScaleValue = value;
   }
 
+  /** Two pages side by side, odd pages on the left as in print. */
+  spread(on: boolean) {
+    const mode = on ? 1 : 0;
+    if (this.viewer.spreadMode === mode) return;
+    const page = this.viewer.currentPageNumber;
+    const fitted = this.viewer.currentScaleValue;
+    this.viewer.spreadMode = mode;
+    if (Number.isNaN(Number(fitted))) this.viewer.currentScaleValue = fitted;
+    this.viewer.currentPageNumber = page;
+  }
+
   find(query: string, opts: { again?: boolean; back?: boolean } = {}) {
     this.bus.dispatch("find", {
       source: this,

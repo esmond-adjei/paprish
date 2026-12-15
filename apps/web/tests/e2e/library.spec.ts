@@ -87,6 +87,32 @@ test("papers can be found, renamed, stopped, retried and deleted", async ({ page
   await expect(rows(page)).toHaveCount(2);
 });
 
+test("the status bar follows work under way and opens its paper", async ({ page }) => {
+  const progress = (percent: number) => ({ stage: "extracting" as const, percent, message: "" });
+  const api = await fakeApi(page, [
+    paper({ id: "m", title: "Slow map", status: "extracting", progress: progress(66) }),
+    paper({ id: "d", title: "Big download", status: "fetching", progress: progress(5) }),
+    paper({ id: "r", title: "Done already", graph_version: 2 }),
+  ]);
+  await page.goto("/settings");
+  const bar = page.getByRole("region", { name: "Status bar" });
+  // The map counts within its own stage: 66% of the job is half the map.
+  await expect(bar).toContainText("Building the map");
+  await expect(bar).toContainText("Slow map");
+  await expect(bar).toContainText("50%");
+  await expect(bar).toContainText("3 papers");
+
+  await bar.getByRole("button", { name: "+1 more" }).click();
+  const list = page.getByRole("dialog", { name: "Work in progress" });
+  await expect(list).toContainText("Downloading the PDF");
+  await list.getByRole("button", { name: /Big download/ }).click();
+  await expect(page).toHaveURL(/\/p\/d$/);
+  await expect(list).toBeHidden();
+
+  for (const p of api.papers) Object.assign(p, { status: "ready", progress: null });
+  await expect(bar).toContainText("Nothing running");
+});
+
 test("a map that finishes elsewhere says so and opens from the notice", async ({ page }) => {
   const api = await fakeApi(page, [paper({ id: "m", title: "Slow map", status: "extracting" })]);
   await page.goto("/settings");
@@ -574,6 +600,7 @@ test("a library question the model fails on says why", async ({ page }) => {
   api.reply = { error: "No paper in the library mentions those words. Try other words." };
   await page.goto("/");
   await page.getByRole("button", { name: "Ask the library" }).click();
+  await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
   await page.keyboard.type("zebras");
   await page.keyboard.press("Enter");
   await expect(

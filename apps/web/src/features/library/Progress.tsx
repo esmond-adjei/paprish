@@ -2,7 +2,7 @@ import { Progress as Bar } from "@/components/ui/Loading";
 import type { PaperRecord } from "@/types/library";
 import { workPercent } from "./parts";
 
-const STAGE: Partial<Record<PaperRecord["status"], string>> = {
+export const STAGE: Partial<Record<PaperRecord["status"], string>> = {
   fetching: "Downloading the PDF",
   parsing: "Reading the pages",
   extracting: "Building the map",

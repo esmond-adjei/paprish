@@ -380,6 +380,7 @@ test.describe("reader", () => {
     await page.getByRole("button", { name: "Key" }).click();
     await page.getByRole("button", { name: "Show “Method: the Transformer” again" }).click();
     await expect.poll(() => known("m1")).toBe("How the Transformer works");
+    await page.getByRole("button", { name: "Key" }).click();
 
     await page.evaluate(() => {
       const w = window as unknown as import("@/features/map/testHook").HookWindow;

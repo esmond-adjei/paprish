@@ -13,7 +13,7 @@ export function Notices() {
     <section
       aria-label="Notices"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-4 left-4 z-(--layer-toast) flex w-[min(26rem,calc(100vw-2rem))] flex-col gap-2"
+      className="pointer-events-none fixed bottom-10 left-4 z-(--layer-toast) flex w-[min(26rem,calc(100vw-2rem))] flex-col gap-2"
     >
       {notices.map((n) => (
         <Item key={n.id} notice={n} />

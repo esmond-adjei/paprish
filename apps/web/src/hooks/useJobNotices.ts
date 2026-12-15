@@ -2,18 +2,17 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { api } from "@/lib/api";
+import { api, isBusy } from "@/lib/api";
 import { notify } from "@/stores/notices";
 import type { PaperRecord } from "@/types/library";
 import { usePoll } from "./usePoll";
 
-const mapping = (p: PaperRecord) => p.status === "extracting" || p.status === "verifying";
-
-/** Says when a map finishes or fails, unless that paper is the one on screen. */
+/** Says when a map finishes or fails, unless that paper is the one on screen; returns the papers it watches. */
 export function useJobNotices() {
   const path = usePathname();
   const router = useRouter();
-  const papers = usePoll(api.papers, (list) => (list?.some(mapping) ? 2000 : 15000));
+  // Quick while work runs, so the status bar moves; otherwise slow enough to cost nothing.
+  const papers = usePoll(api.papers, (list) => (list?.some(isBusy) ? 2000 : 5000));
   const before = useRef(new Map<string, PaperRecord["status"]>());
   const here = useRef(path);
   here.current = path;
@@ -33,4 +32,5 @@ export function useJobNotices() {
     }
     before.current = new Map(papers.data.map((p) => [p.id, p.status]));
   }, [papers.data, router]);
+  return papers.data;
 }

@@ -24,6 +24,7 @@ import { useTabs } from "@/stores/tabs";
 import { useVoice } from "@/stores/voice";
 import type { LibraryCitation } from "@/types/library";
 import { PaperPage } from "./p/[id]/PaperPage";
+import { StatusBar } from "./StatusBar";
 
 // A tab switch re-renders the frame; kept papers that did not change should not render with it.
 const KeptPaper = memo(PaperPage);
@@ -37,7 +38,7 @@ const SETTINGS = "/settings";
 /** The window: a bar with the wordmark that opens the library, open papers and the open tab's actions, above the page. */
 export function AppFrame({ children }: { children: ReactNode }) {
   useTheme();
-  useJobNotices();
+  const watched = useJobNotices();
   const path = usePathname();
   const router = useRouter();
   const papers = useTabs((s) => s.papers);
@@ -183,6 +184,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           </Pane>
         </div>
       </TabActionsSlot>
+      <StatusBar papers={watched ?? null} onOpen={(id) => go(`/p/${id}`)} />
       <Notices />
     </div>
   );

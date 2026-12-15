@@ -175,7 +175,7 @@ export function VoicePicker({
         aria-label="Choose a voice"
         data-align="start"
         style={anchor}
-        className="anchored w-[min(28rem,92vw)] overflow-hidden rounded-xl border border-line-strong bg-surface"
+        className="anchored w-[min(28rem,92vw)] overflow-hidden rounded-lg border border-line-strong bg-surface"
       >
         <div className="grid gap-2 border-b border-line p-2">
           <div className="relative">

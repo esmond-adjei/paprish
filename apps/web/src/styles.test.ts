@@ -26,3 +26,18 @@ test("raw text sizes elsewhere never grow", () => {
   const total = sizes.reduce((sum, [, n]) => sum + n, 0);
   expect(total).toBeLessThanOrEqual(BUDGET);
 });
+
+// The theme defines only these radii; any other `rounded-*` class silently draws square corners.
+const RADIUS = /\brounded(?:-[trblse]{1,2})?-([a-z0-9]+)(?![\w[-])/g;
+const RADII = new Set(["xs", "sm", "md", "lg", "full", "none"]);
+
+test("corners use a radius the theme defines", () => {
+  const unknown = files(SRC)
+    .filter((f) => !f.endsWith(".test.ts"))
+    .flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(RADIUS)]
+        .filter((m) => !RADII.has(m[1]))
+        .map((m) => `${relative(SRC, f)}: ${m[0]}`),
+    );
+  expect(unknown).toEqual([]);
+});

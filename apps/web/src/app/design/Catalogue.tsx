@@ -454,7 +454,7 @@ export function Catalogue() {
                 id="demo-popover"
                 popover="auto"
                 style={{ "--anchor": "--demo-popover" } as CSSProperties}
-                className="anchored w-64 border border-line-strong bg-surface p-4 text-ui text-body"
+                className="anchored w-64 rounded-md border border-line-strong bg-surface p-4 text-ui text-body"
               >
                 Esc or a click outside closes it.
               </div>

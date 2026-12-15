@@ -457,7 +457,7 @@ function AddPapers({ onFiles }: { onFiles: (files: File[]) => void }) {
         id="add-papers"
         popover="auto"
         style={{ "--anchor": "--add-papers" } as CSSProperties}
-        className="anchored w-80 border border-line-strong bg-surface p-4 text-body"
+        className="anchored w-80 rounded-md border border-line-strong bg-surface p-4 text-body"
       >
         <div className="grid gap-4">
           <form className="flex items-end gap-2" onSubmit={(e) => e.preventDefault()}>

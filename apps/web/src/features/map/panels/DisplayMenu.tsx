@@ -1,8 +1,8 @@
 "use client";
 
 import {
+  BatteryMedium,
   BookOpen,
-  Brain,
   Check,
   CircleHelp,
   GraduationCap,
@@ -122,11 +122,12 @@ export function DisplayMenu({
           {paperId && (
             <Choice
               className={item}
-              icon={Brain}
+              icon={BatteryMedium}
+              about="Fades topics you're forgetting"
               on={memory}
               onClick={() => map.getState().setMemory(!memory)}
             >
-              What you remember
+              Recall strength
             </Choice>
           )}
           <Choice

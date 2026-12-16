@@ -288,7 +288,7 @@ test("the map fades what is not remembered and asks about it", async ({ page }) 
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   api.cards = [card({ ...only("link")[0], id: "link" })];
   await page.goto("/p/p1?show=map");
-  await display(page, "What you remember");
+  await display(page, "Recall strength");
   const badge = page.getByTestId("ask-badge");
   await expect(badge).toHaveCount(1);
   await expect(badge).toBeVisible();

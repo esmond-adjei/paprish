@@ -16,10 +16,10 @@ The 3D button, or the D key, tilts any view up into 3D. The fifth view, the dept
 
 At 2,000 topics and 5,000 relations, orbiting the 3D mind map and diving the depth stack both hold 60 fps on this machine's integrated GPU; the target is 30. `make bench` runs both.
 
-## Deviations from the spec
+## Deviations from the brief
 
 - **D toggles 3D, not 3.** Keys 1 to 5 switch views, and 3 is the argument view.
-- **Left-drag turns.** The spec put orbit on right-drag. Nothing can be rearranged in 3D, so the main button is free, and turning with it is what most 3D viewers do. Right-drag and shift-drag move. With no drag to refuse, there is no "switch to 2D" hint.
+- **Left-drag turns.** The brief put orbit on right-drag. Nothing can be rearranged in 3D, so the main button is free, and turning with it is what most 3D viewers do. Right-drag and shift-drag move. With no drag to refuse, there is no "switch to 2D" hint.
 - **Topics lie flat on their level instead of turning to face the camera.** Flat cards keep each level readable as a level, which is the point of the stack. Tilting stops at 75 degrees from straight down, so text never turns edge-on.
 - **The 3D argument graph keeps its columns as steps, not a 3D force layout.** It reads the same as the 2D graph, topics keep their places when switching, and it needs no force simulation.
 - **Relations keep their 2D curves and rise in a straight line between heights**, rather than becoming arcs.

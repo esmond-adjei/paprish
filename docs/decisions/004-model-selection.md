@@ -2,7 +2,7 @@
 
 Date: 11 December 2026. Status: decided.
 
-Esmond asked for a model selector so the pipeline is not tied to one API, with the default on his own server at `http://ollama-server.home:11434/v1` (Ollama).
+Esmond asked for a model selector so the pipeline is not tied to one API, with a local Ollama server as the default.
 
 Design, in `packages/llm`:
 
@@ -15,11 +15,10 @@ Design, in `packages/llm`:
 
 Defaults:
 
-- `local` (Ollama on ollama-server.home), default model `qwen4:35b-a3b`. Verified 11 December 2026: it returns schema-valid structured output.
+- `local` (Ollama on this computer), default model `qwen4:35b-a3b`. Verified 11 December 2026: it returns schema-valid structured output.
 - Presets for `anthropic`, `openai` and `openrouter` read keys from the usual env vars. New providers are added with env vars only.
 
 Notes:
 
-- The server also hosts `qwen3-embedding:8b`, a candidate for the pgvector embeddings in M3 and later.
-- The hostname given was `ollama-server.home`, which does not resolve; `ollama-server.home` (the tailnet name) does, and containers resolve it too.
-- Quality and cost per paper will differ by model. The coverage eval in SPEC.md section 8 is what decides the default per stage once M4 lands.
+- `qwen3-embedding:8b`, on the same server, makes the vectors for search by meaning.
+- Quality and cost per paper will differ by model. `make eval` measures it ([019](019-measuring-understanding.md)).

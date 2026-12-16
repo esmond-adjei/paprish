@@ -190,7 +190,7 @@ export function Catalogue() {
             <code className="font-mono text-ui">globals.css</code> and components in{" "}
             <code className="font-mono text-ui">components/ui</code>. Switch theme and density
             above; nothing here changes your settings. The reasoning lives in{" "}
-            <code className="font-mono text-ui">docs/design/ui-overhaul.md</code>.
+            <code className="font-mono text-ui">docs/decisions/018-design-system.md</code>.
           </p>
         </header>
 

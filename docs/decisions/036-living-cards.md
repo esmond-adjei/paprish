@@ -1,6 +1,6 @@
 # 036: Questions drawn from the paper itself
 
-Date: 16 December 2026. Status: built. Replaces the cards of decision 029.
+Date: 16 December 2026. Status: built. Replaces the first cards, which came from the glossary and the map alone.
 
 ## The questions
 

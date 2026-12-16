@@ -2,9 +2,9 @@
 
 Date: 11 December 2026. Status: decided.
 
-Esmond asked for the best current tools, not only what SPEC.md named. The core stays (FastAPI, Pydantic, Next.js, three.js, Postgres with pgvector, GROBID). Where the spec's pick was outdated or a clearly better option exists, it changed.
+The brief asked for the best current tools, not only those it named. The core stays (FastAPI, Pydantic, Next.js, three.js, Postgres with pgvector, GROBID). Where its pick was outdated or a clearly better option exists, it changed.
 
-| Area               | Spec said    | Chosen                                                                 | Why                                                                                                                 |
+| Area               | Brief said   | Chosen                                                                 | Why                                                                                                                 |
 | ------------------ | ------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Python             | 3.12         | 3.14                                                                   | Current stable, faster interpreter; every dependency we use ships wheels for it.                                    |
 | Job queue          | arq on Redis | none, in-process asyncio tasks                                         | Local single-user app; see decision 005. arq is maintenance-only anyway.                                            |
@@ -19,7 +19,7 @@ Esmond asked for the best current tools, not only what SPEC.md named. The core s
 | HTTP test client   | httpx        | httpx2                                                                 | Starlette deprecated httpx in its test client; the Anthropic SDK 2.x is built on httpx2.                            |
 | Git hooks          | none         | lefthook                                                               | Fast staged-file checks, Biome and ruff.                                                                            |
 
-Layout differences from SPEC.md section 5: Python packages use a src layout with unique module names (`papergraph`, `paprish_llm`, `paprish_pipeline`, `paprish_api`) instead of generic `app`, so imports never collide.
+Python packages use a src layout with unique module names (`papergraph`, `paprish_llm`, `paprish_pipeline`, `paprish_api`) instead of generic `app`, so imports never collide.
 
 Amended the same day by decision 005: the queue, broker, S3 storage, app containers, CI and Turborepo were removed.
 

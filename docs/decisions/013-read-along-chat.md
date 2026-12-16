@@ -2,7 +2,7 @@
 
 Date: 12 December 2026. Status: built.
 
-Esmond asked for a chat assistant beside the paper, to help while reading: ask questions, get meanings. It is the "Ask the paper" idea from the spec, built as a panel in the paper page's dock.
+Esmond asked for a chat assistant beside the paper, to help while reading: ask questions, get meanings. It is the "Ask the paper" idea from the brief, built as a panel in the paper page's dock.
 
 ## What it does
 

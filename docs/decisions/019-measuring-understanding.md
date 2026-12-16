@@ -2,7 +2,7 @@
 
 Date: 12 December 2026. Status: built.
 
-SPEC section 8 asks for a number behind the product's claim that a map gives most of a paper's understanding. `make eval` produces it for every paper in the library that has a map, and writes a report to `eval/reports/`.
+The brief asks for a number behind the product's claim that a map gives most of a paper's understanding. `make eval` produces it for every paper in the library that has a map, and writes a report to `eval/reports/`.
 
 ## How it works
 

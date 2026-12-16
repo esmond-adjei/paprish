@@ -19,8 +19,8 @@ The map now draws the paper four ways, switched from the bar at the top of the m
 - In views that draw every relation, the lines pass behind topics. Links between topics in one column loop out to the side, and citation links run top to bottom.
 - Arrow keys in the mind map keep their tree meaning; in the other views they move to the nearest topic in that direction.
 
-## Deviations from the spec
+## Deviations from the brief
 
-- **No elkjs for the argument graph.** The spec planned elkjs for layered graphs. The argument graph has fixed columns given by topic type, so only the order within each column is left to decide. A few barycentre sweeps, about 30 lines, do that well and add nothing to download.
+- **No elkjs for the argument graph.** The brief planned elkjs for layered graphs. The argument graph has fixed columns given by topic type, so only the order within each column is left to decide. A few barycentre sweeps, about 30 lines, do that well and add nothing to download.
 - **Main-thread layouts.** The three new layouts are linear in the number of topics and take under 30 ms for 2,000 topics, so they run on the main thread, where text can be measured exactly. The mind map keeps its Web Worker.
 - **Keys 1 to 4, not 1 to 5.** The reader is a panel of its own now, not a view of the map.

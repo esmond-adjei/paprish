@@ -13,7 +13,7 @@ Zotero's reader is AGPL, so embedding it would put Paprish under AGPL. Esmond ch
 Esmond: a user has no terminal, so every feature they need must be in the interface. That covers adding papers, progress, stop, retry, rename, delete, new map versions, choosing the model and seeing which services are down. Two things follow:
 
 - Errors say what happened and what comes next. When the server or database is away the app keeps trying by itself, and so does the API when Postgres starts late.
-- API keys stay in the environment (SPEC 13). Settings lists a paid provider only when its key is set there, and says it costs money.
+- API keys are added in Settings ([022](022-your-own-providers.md)), which says when a provider costs money.
 
 ## How the reader works
 

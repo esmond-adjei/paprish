@@ -1,12 +1,12 @@
 # 006: Canvas engine and the 2D mind map (M1)
 
-Date: 11 December 2026. Status: decided. The tiers, the pivot and the card look were replaced by decision 007.
+Date: 11 December 2026. Status: built. How topics look, open and zoom is in [007](007-ui-overhaul.md).
 
-M1 follows SPEC section 9 with the changes below. Each one was measured or tested on the Intel Arrow Lake integrated GPU (ANGLE on Vulkan) in Chrome 159.
+This follows the original brief with the changes below. Each one was measured or tested on the Intel Arrow Lake integrated GPU (ANGLE on Vulkan) in Chrome 159.
 
-## What changed from the spec, and why
+## What changed from the brief, and why
 
-| Spec says                          | Built                                                                     | Why                                                                                                                                                                                                                        |
+| Brief said                         | Built                                                                     | Why                                                                                                                                                                                                                        |
 | ---------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | elkjs lays out the mind map        | A custom two-sided tidy tree (`src/views/mind/layout.ts`) in a Web Worker | A mind map grows both ways from the pivot, balanced by subtree size. ELK's tree algorithm grows one way. Ours is about 150 lines and lays out 2,000 nodes in under 100 ms. elkjs is still the plan for the argument graph. |
 | Layout code in `src/layout/`       | Each view keeps its layout beside it (`src/views/mind/`)                  | Each layout belongs to one view, and the worker imports only what it needs.                                                                                                                                                |
@@ -18,18 +18,10 @@ M1 follows SPEC section 9 with the changes below. Each one was measured or teste
 ## Rendering
 
 - React owns state and the DOM; a plain `Engine` class owns the GPU objects. React Three Fiber hosts the scene, and the frame loop renders only when something changes.
-- Nodes: one instanced mesh, with a shader that draws the fill, the border (dashed for partial or unverified), a heavy top rule for results and the contribution dot. At the far tier the same instances draw round dots, sized by importance, at a fixed size on screen.
+- Nodes: one instanced mesh, with a shader that draws the fill and the border. Zoomed far out, the same instances draw round dots, sized by importance, at a fixed size on screen.
 - Far-tier labels are decluttered: the most important are placed first, and a label is dropped if it would cover another label or another node's dot.
 - Text: troika `BatchedText`, one batch per font (Inter 400 and 500, IBM Plex Mono, Source Serif 4), so text costs four draw calls. Text is culled to the viewport and the zoom tier. Wrapping and ellipses use widths measured by a 2D canvas with the same font files, so they match what troika draws.
-- Semantic zoom tiers by camera zoom: far below 0.45 (dots, labels for importance 0.8 and up), mid up to 1.6 (all labels), near up to 3.2 (label and summary), close above that (adds the source quote in serif). Label sizes step with zoom so on-screen text never goes below 13 px.
 - Colours come from the same CSS tokens as the DOM, so the theme switch repaints both.
-
-## Mind map rules
-
-- The pivot is the question node. Its branches are the gist's other children. Prior work is left out, because it belongs to the citation view.
-- Two layers below the pivot start open. Deeper subtrees start collapsed with a "+N" badge, and double-click or Space toggles them.
-- Failed nodes are hidden by default. "Show failed" in the toolbar brings them back.
-- The hover preview appears only at the far and mid tiers, where the card is too small to read, and never for the selected node.
 
 ## Input
 

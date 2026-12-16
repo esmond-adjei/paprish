@@ -1,8 +1,8 @@
 # 018: Design system
 
-Date: 12 December 2026. Status: decided. Step 1 of `docs/design/ui-overhaul.md`.
+Date: 12 December 2026. Status: decided.
 
-Esmond asked for a design system, plus a mockup to show where the UI is heading. Decisions 003 and 007 set the look. This one sets the system that every screen is built from.
+Decisions 003 and 007 set the look. This one sets the system that every screen is built from.
 
 ## Tokens, in three tiers
 
@@ -52,32 +52,24 @@ Choices worth knowing:
 - **Tabs** follow Zotero. The Library tab is pinned, and papers open beside it. Arrow keys move between tabs, Delete or Ctrl W closes one, and so does a middle click.
 - **Resizing** works from the keyboard too. The edge is a focusable separator that arrow keys, Home and End move.
 
-## The design pages
+## The design page
 
-`/design` is the living reference: every token with its live value and every component, with theme and density switches local to the page. `/design/library` and `/design/paper` are mockups built from the same components. They show where the screens are heading:
-
-Both mockups share one frame: a tab bar with the pinned Library tab, papers open beside it, and the open tab's own actions on the right.
-
-- **Library.** Three resizable panes as in Zotero, with "Add papers" moved to a popover. The paper icon becomes a checkbox under the pointer, and ticking one brings up icon actions for the chosen papers. Dropped PDFs appear at once and fill in their details. A Show loading switch shows the skeletons.
-- **Paper page.** One header per pane carrying that pane's tools, an icon rail for the reader's side panels, and the Ask pane. A citation in an answer scrolls to its source and lights it for a moment.
-
-We use these pages instead of Storybook: they need nothing extra installed and run in the app itself.
+`/design` is the living reference: every token with its live value and every component, with theme and density switches local to the page. It stands in for Storybook: it needs nothing extra installed and runs in the app itself.
 
 ## Guard rails
 
 - **Contrast.** `globals.test.ts` checks every text role at 4.5:1 on every surface, icons and field edges at 3:1, labels on the primary button, and each status colour on the page and on its pale background, in both themes.
 - **Type scale.** `styles.test.ts` keeps raw pixel text sizes out of `components/ui` and `app/design`. Elsewhere it caps them at 2, down from 162 before the app moved over: the 11 px citation mark in answers and the badge in the map key. The cap may only go down.
 - **Browser checks.** `tests/e2e/design.spec.ts` checks:
-  - No target on the design pages is under 24 px in either density.
+  - No target on the design page is under 24 px in either density.
   - Tooltips show and dismiss.
   - Previewing a theme leaves the saved theme alone.
-  - Picking papers, dropping PDFs, tabs, the citation light and keyboard resizing all work.
 - **Accessibility scan.** `tests/e2e/a11y.spec.ts` runs axe-core against WCAG 2.2 AA on every screen, its open panels and the design catalogue, in both themes.
 
 ## In the app
 
 - **Frame.** The app's routes sit in an `(app)` group whose layout draws the tab bar: the pinned Library tab, a tab per open paper (kept across reloads) and the open tab's own actions, which pages place there through `TabActions`. `/design` and `/demo` stay outside the frame.
-- **Library.** Built as the mockup shows, with three resizable panes, the item pane, picking, actions on several papers, and dropped PDFs that appear at once. Adding a paper keeps you in the library and selects it.
+- **Library.** Three resizable panes, the item pane, picking, actions on several papers, and dropped PDFs that appear at once. Adding a paper keeps you in the library and selects it.
 - **Paper page.** Its tools moved into the tab bar. A dock group with one panel hides its tab strip. The reader's side panel is an icon rail beside a resizable panel.
 - **Map and chat.** Map controls, topic details, the chat and Settings use the ui components. `ToggleButton` covers the labelled on and off buttons of the view bar.
 - **Feedback.** `Notices` at the foot of the frame carry undo for deleted papers and word of maps that finished elsewhere. Loading shows `Skeleton` inside `Delayed`.
@@ -87,4 +79,4 @@ We use these pages instead of Storybook: they need nothing extra installed and r
 
 - **The W3C design tokens format, with a build step.** The CSS variables already hold the three tiers, and Paprish has one platform.
 - **A component library such as Radix or shadcn.** The controls Paprish needs are few, and native elements cover most of their behaviour. A library would bring its own look to strip back to 003's flat style.
-- **Storybook.** The `/design` pages do the job inside the app, with nothing extra to install or keep up to date.
+- **Storybook.** The `/design` page does the job inside the app, with nothing extra to install or keep up to date.

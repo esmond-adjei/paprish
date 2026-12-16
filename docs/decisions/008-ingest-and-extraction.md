@@ -6,7 +6,7 @@ Esmond asked for the whole path to work: paste an arXiv link or drop a PDF, star
 
 ## Choices
 
-- **pypdfium2, not PyMuPDF (changes SPEC 4 and 7).** PyMuPDF is AGPL, which would bind the whole project. pypdfium2 is Apache and BSD. PDFium is not thread-safe, so every use goes through one lock.
+- **pypdfium2, not PyMuPDF.** PyMuPDF is AGPL, which would bind the whole project. pypdfium2 is Apache and BSD. PDFium is not thread-safe, so every use goes through one lock.
 - **GROBID supplies the sentence boxes.** With `segmentSentences` and `teiCoordinates` it returns each sentence, heading, citation marker and reference with its position on the page. If GROBID is down or finds no text, pypdfium2 does a plainer parse: sentences with boxes, one section per page, no references.
 - **One resumable job per paper.** Fetch, parse, extract and verify each store their output, so a restart continues from the last finished stage. A re-extraction that is interrupted keeps the previous map. The PDF can be opened as soon as it is downloaded.
 - **Progress is per paper**, at `GET /papers/{id}/events`, not per job: the browser knows the paper, and the stream still works when no job is running.

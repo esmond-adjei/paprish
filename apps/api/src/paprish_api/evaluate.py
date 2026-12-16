@@ -49,7 +49,7 @@ def _noise(questions: float, text_accuracy: float) -> float:
 
 
 def drops(results: list[PaperResult], previous: list[PaperResult]) -> list[str]:
-    """What fell since the last report, on the same questions: by SPEC section 8, such a change does not merge."""
+    """What fell since the last report, on the same questions: such a change does not merge."""
     was = {r.paper_id: r for r in previous}
     pairs = [
         (r, was[r.paper_id])

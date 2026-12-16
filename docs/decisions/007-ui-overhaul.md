@@ -2,9 +2,9 @@
 
 Date: 11 December 2026. Status: decided. Amends 003 (colour) and parts of 006 (tiers, pivot, card look).
 
-Esmond found the M1 interface hard to find a way around: the map opened as a field of small grey cards, the outline and inspector took a third of the width at all times, and nothing said where to start. He chose three directions, then asked for the nodes to feel like XMind.
+Esmond found the M1 interface hard to find a way around: the map opened as a field of small grey cards, the outline and inspector took a third of the width at all times, and nothing said where to start. Three directions were chosen, with nodes that feel like XMind's.
 
-## What he chose
+## What was chosen
 
 | Question     | Choice                                                                                                                         |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -36,7 +36,7 @@ Rounded corners on canvas topics (14, 8 and 5 px) are also an exception to 003's
 
 - Top bar: outline toggle, wordmark, paper title and authors, a search field showing Ctrl K, a Key button, and the theme switch. The disabled view tabs, node count and zoom readout are gone until they do something.
 - Details drawer, right, 400 px: opens with a selection, closes with its button or Esc. The source quote now comes straight after the summary.
-- Outline drawer, left, 320 px: closed by default. When closed it stays in the accessibility tree (visually hidden), so screen reader users keep the mirrored tree from SPEC section 9.
+- Outline drawer, left, 320 px: closed by default. When closed it stays in the accessibility tree (visually hidden), so screen reader users keep the mirrored tree.
 - Search palette: Ctrl or Cmd K, or `/`. Every word must match; label hits rank above summary and quote hits. Enter flies to the result and opens its branch.
 - Bottom left: breadcrumbs from the centre to the selection, and a one-time tip that remembers being dismissed. Bottom right: zoom in, zoom out, show the whole map.
 - Key popover: what each branch colour and mark means, and the "show failed claims" toggle.

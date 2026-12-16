@@ -1,5 +1,6 @@
 import { Speech, type SpeechStatus, sentences } from "whisper-live-client";
 import { create } from "zustand";
+import { mediaKeys } from "@/lib/mediaKeys";
 import { abbreviations, speakable } from "@/lib/speakable";
 import { rateOf, wavOf } from "@/lib/wav";
 import { notify } from "@/stores/notices";
@@ -80,9 +81,17 @@ const lexicons = new Map<string, Set<string>>();
 let streamed: { tail: string; say: (t: string) => string } | null = null;
 
 export const useVoice = create<VoiceState>()((set, get) => {
+  const showKeys = mediaKeys({
+    play: () => get().resume(),
+    pause: () => get().pause(),
+    stop: () => get().stop(),
+    step: (by) => get().step(by),
+  });
   speech.subscribe(() => {
     const { status, piece, error } = speech.getState();
     set({ status, piece, reading: status === "idle" ? null : get().reading });
+    const sampling = get().reading?.startsWith("sample:");
+    showKeys(status === "idle" || sampling ? "none" : status === "paused" ? "paused" : "playing");
     if (status === "idle") speech.options = { ...speech.options, voice: get().voice ?? undefined };
     if (error) notify({ text: `Couldn't read aloud. ${error}` });
   });

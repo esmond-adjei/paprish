@@ -101,6 +101,39 @@ test("the player steps, pauses and changes speed, and the speed is kept", async 
   await expect(player.getByRole("combobox", { name: "Reading speed" })).toHaveValue("1.5");
 });
 
+test("the device's media keys pause, go on, step and stop the voice", async ({ page }) => {
+  await page.addInitScript(() => {
+    const keys: Record<string, (() => void) | null> = {};
+    Object.assign(window, { keys });
+    navigator.mediaSession.setActionHandler = (action, handler) => {
+      keys[action] = handler as (() => void) | null;
+    };
+  });
+  const press = (key: string) =>
+    page.evaluate(
+      (k) => (window as unknown as { keys: Record<string, (() => void) | null> }).keys[k]?.(),
+      key,
+    );
+  const state = () => page.evaluate(() => navigator.mediaSession.playbackState);
+  const { read } = await open(page);
+  expect(await state()).toBe("none");
+  await tools(page).getByRole("button", { name: "Read aloud from here" }).click();
+  const player = page.getByRole("toolbar", { name: "Reading aloud" });
+  await expect(page.locator(".mark-spoken")).toHaveCount(1);
+  expect(await state()).toBe("playing");
+
+  await press("pause");
+  await expect(player.getByRole("button", { name: "Go on reading" })).toBeVisible();
+  expect(await state()).toBe("paused");
+  await press("play");
+  await expect(player.getByRole("button", { name: "Pause reading" })).toBeVisible();
+  await press("nexttrack");
+  await expect.poll(() => read).toContain("Plain words for the reader to select.");
+  await press("stop");
+  await expect(player).toHaveCount(0);
+  expect(await state()).toBe("none");
+});
+
 test("selected text is read aloud from its sentence", async ({ page }) => {
   const { read } = await open(page);
   const words = page.locator(".textLayer span", { hasText: "Plain words" }).first();

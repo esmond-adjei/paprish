@@ -1,6 +1,6 @@
 # Writing style
 
-For all text in the app and the docs. Not for AI prompts, or for dated records in `docs/decisions`.
+For all text in the app and the docs. Not for AI prompts.
 
 Write about the reader's actions and experience. Use literal language, give actions to the people who perform them, and say each thing in as few words as clarity allows. Sound like an informed person explaining something clearly.
 

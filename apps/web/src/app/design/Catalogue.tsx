@@ -189,8 +189,7 @@ export function Catalogue() {
             Every colour, size and control the app uses, drawn from the same tokens in{" "}
             <code className="font-mono text-ui">globals.css</code> and components in{" "}
             <code className="font-mono text-ui">components/ui</code>. Switch theme and density
-            above; nothing here changes your settings. The reasoning lives in{" "}
-            <code className="font-mono text-ui">docs/decisions/018-design-system.md</code>.
+            above; nothing here changes your settings.
           </p>
         </header>
 

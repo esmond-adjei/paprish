@@ -53,7 +53,7 @@ def textrank(texts: list[str], idf: Idf, rounds: int = 30, damping: float = 0.85
 
 
 def score(s: Sentence, centrality: float, first: bool, last: bool, idf: Idf) -> float:
-    """Weights fitted to which sentences the section pass cited on 20 papers; see decision 024."""
+    """Weights fitted to which sentences the section pass cited on 20 papers."""
     text = s.text
     terms = content(text)
     points = 0.5 * centrality + 0.85 * bool(CUE.search(text)) + 0.95 * bool(MEASURE.search(text))

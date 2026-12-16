@@ -16,3 +16,4 @@ test-results/
 .DS_Store
 .turbo/
 data/
+eval/reports/

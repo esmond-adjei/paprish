@@ -23,7 +23,7 @@ flowchart LR
   api --> web2["arXiv, Crossref,<br/>OpenAlex, Zotero"]
 ```
 
-One person, one machine, one API process. There is no login, queue or cloud storage ([005](decisions/005-local-first.md)).
+One person, one machine, one API process. There is no login, queue or cloud storage.
 
 ## Where things are
 
@@ -45,7 +45,6 @@ apps/web/src/
   components/ui/      the design system; see it at /design
   stores/ lib/ hooks/ shared state and helpers
   types/              generated, never edited
-docs/decisions/     why things are the way they are, numbered
 ```
 
 Imports only point down. If you add one that doesn't, a test fails:
@@ -73,19 +72,19 @@ flowchart LR
 
 ## Features, and where to find them
 
-| Feature               | How it works                                                                                                                                 | Code                                                | Why                                                                                                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Library               | Table, list and gallery, folders, trash, duplicates                                                                                          | `features/library`, `api/papers`                    | [016](decisions/016-folders-and-table.md), [034](decisions/034-trash-and-duplicates.md)                                    |
-| PDF reader            | Our own on pdf.js. Marks are drawn in a layer over each page, from sentence boxes                                                            | `features/reader/pdfView.ts`                        | [009](decisions/009-pdf-reader.md)                                                                                         |
-| Map                   | three.js on one canvas. Each view is a layout function; a plain `Engine` class draws it, only when something changes                         | `features/map/canvas`, `features/map/views`         | [006](decisions/006-canvas-engine.md), [014](decisions/014-four-views.md)                                                  |
-| Chat with a paper     | The model gets the whole paper and cites ids; code drops ids that do not exist. Answers go on if you leave                                   | `pipeline/chat.py`, `api/chat/turns.py`             | [013](decisions/013-read-along-chat.md)                                                                                    |
-| Chat with the library | The model looks things up with tools and can propose changes, which wait for your approval                                                   | `pipeline/assistant.py`                             | [021](decisions/021-asking-the-library.md)                                                                                 |
-| Cards                 | A model writes questions; code keeps those the paper bears out. Answers decide when each returns. Edit, archive or delete any                | `pipeline/cards`, `api/cards`, `features/study`     | [036](decisions/036-living-cards.md)                                                                                       |
-| Notes                 | A Tiptap notebook per paper, with quotes that link to the PDF                                                                                | `features/notes`                                    | [032](decisions/032-notebook-editor.md)                                                                                    |
-| Windows and tabs      | Dockview panels, arranged per paper                                                                                                          | `app/(app)/p/[id]/Dock.tsx`                         | [012](decisions/012-rearrangeable-panels.md), [035](decisions/035-window-bar.md)                                           |
-| Models and agents     | Anthropic, any OpenAI-compatible server, or an agent over ACP. Each stage can use its own model, e.g. `PAPRISH_LLM_STAGES__SYNTHESIS__MODEL` | `packages/llm`                                      | [004](decisions/004-model-selection.md), [023](decisions/023-agents-over-acp.md)                                           |
-| Zotero import         | Reads a copy of Zotero's database, or its web API. Never writes to Zotero                                                                    | `pipeline/sources/zotero*.py`, `api/zotero`         | [011](decisions/011-zotero-import.md)                                                                                      |
-| Speech                | Models run in the API process, loaded when used and let go after ten quiet minutes. The buttons hide until they are downloaded               | `packages/speech`, `api/speech`, `stores/speech.ts` | [025](decisions/025-dictation.md), [027](decisions/027-reading-answers-aloud.md), [037](decisions/037-voice-in-the-app.md) |
+| Feature               | How it works                                                                                                                                 | Code                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Library               | Table, list and gallery, folders, trash, duplicates                                                                                          | `features/library`, `api/papers`                    |
+| PDF reader            | Our own on pdf.js. Marks are drawn in a layer over each page, from sentence boxes                                                            | `features/reader/pdfView.ts`                        |
+| Map                   | three.js on one canvas. Each view is a layout function; a plain `Engine` class draws it, only when something changes                         | `features/map/canvas`, `features/map/views`         |
+| Chat with a paper     | The model gets the whole paper and cites ids; code drops ids that do not exist. Answers go on if you leave                                   | `pipeline/chat.py`, `api/chat/turns.py`             |
+| Chat with the library | The model looks things up with tools and can propose changes, which wait for your approval                                                   | `pipeline/assistant.py`                             |
+| Cards                 | A model writes questions; code keeps those the paper bears out. Answers decide when each returns. Edit, archive or delete any                | `pipeline/cards`, `api/cards`, `features/study`     |
+| Notes                 | A Tiptap notebook per paper, with quotes that link to the PDF                                                                                | `features/notes`                                    |
+| Windows and tabs      | Dockview panels, arranged per paper                                                                                                          | `app/(app)/p/[id]/Dock.tsx`                         |
+| Models and agents     | Anthropic, any OpenAI-compatible server, or an agent over ACP. Each stage can use its own model, e.g. `PAPRISH_LLM_STAGES__SYNTHESIS__MODEL` | `packages/llm`                                      |
+| Zotero import         | Reads a copy of Zotero's database, or its web API. Never writes to Zotero                                                                    | `pipeline/sources/zotero*.py`, `api/zotero`         |
+| Speech                | Models run in the API process, loaded when used and let go after ten quiet minutes. The buttons hide until they are downloaded               | `packages/speech`, `api/speech`, `stores/speech.ts` |
 
 ## Data
 
@@ -98,6 +97,39 @@ flowchart LR
 Paper details are looked up on arXiv, Crossref and OpenAlex. Paper text is sent only to the models and agents you connect; with a local model, it stays on your machine. Recordings stay there too, unless `NEXT_PUBLIC_SPEECH_URL` points at another machine. The voice models are downloaded from GitHub and Hugging Face.
 
 The API has no login. It listens on this machine only, and so do Postgres and GROBID. Keep it that way until accounts exist.
+
+## Reasons worth knowing
+
+**Licences.** Paprish is MIT, so it uses no AGPL code: pypdfium2 instead of PyMuPDF, and our own PDF reader instead of Zotero's. Reading aloud installs phonemizer and espeak-ng, which are GPL 3. They are not part of this repository, but anything that bundles them, such as a desktop app, has to meet the GPL's terms or replace them. The Parakeet dictation models are CC BY 4.0.
+
+**PDF and parsing**
+
+- PDFium is not thread-safe, so every use goes through one lock.
+- A panel moved or hidden keeps its state, so the map and the PDF are not drawn again. Dockview's panels trap `position: fixed`, so popups render through `OnTop`.
+
+**Maps**
+
+- Building starts only when asked, so importing a large library does not keep a local model busy for days.
+- Points are checked by rules first, then a small entailment model, and only the rest by the language model. The entailment model misses wrong numbers, so the number rules must run before it. It scores pairs one at a time, as padding a batch shifts its scores.
+
+**Chat and agents**
+
+- The assistant proposes changes and never makes them. A citation stays only if the model was shown that sentence.
+- An agent runs in an empty folder and has every permission request refused. It cannot build maps, as ACP has no structured output.
+- The API runs the commands given for agents in Settings, so it must listen on this machine only.
+
+**Cards**
+
+- Deleted questions stay in the database, hidden, so neither the map nor a model makes them again.
+- Figures named only by a question's source, and all tables, show after the answer, as they may give it away.
+- Where the parser found only a figure's caption, its picture is the space above, which may hold other text. No figure questions are set from those.
+
+**Notes and duplicates**
+
+- A save names the version it builds on. An older one is refused and the window shows the saved notes, so nothing is overwritten silently.
+- A merged highlight whose words are not in the kept PDF keeps its quote and loses its mark. Maps do not move, as they cite sentences of their own PDF.
+
+**Speech.** Each download is pinned and checked against its SHA-256. The dictation socket checks where the page came from, as browsers do not apply CORS to sockets.
 
 ## Change something
 
@@ -125,4 +157,3 @@ House rules:
 - Text that does not fit fades out; it never ends in an ellipsis. Monospace is only for code, keys, paths and ids.
 - Every feature must be reachable in the interface. Readers have no terminal.
 - Text in the app and docs follows [WRITING.md](WRITING.md).
-- Explain an important choice in a short record in `docs/decisions`.

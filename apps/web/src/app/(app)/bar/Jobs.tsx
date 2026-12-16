@@ -53,6 +53,13 @@ function Meter({ percent }: { percent: number }) {
   );
 }
 
+const JobIcon = ({ job }: { job: Job }) =>
+  job.what === "Rewording the map" ? (
+    <Languages className="size-3.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
+  ) : (
+    <Spinner />
+  );
+
 function JobLine({
   job,
   onOpen,
@@ -63,6 +70,8 @@ function JobLine({
   /** Fills its row, as in the list of every job. */
   wide?: boolean;
 }) {
+  // Most listed jobs are maps, so only the other kinds are named.
+  const unsaid = wide && job.what === STAGE.extracting;
   const pct = job.percent === undefined ? null : Math.round(job.percent);
   return (
     <button
@@ -71,13 +80,11 @@ function JobLine({
       className={`flex h-full min-w-0 items-center gap-2 rounded-sm px-1.5 text-left hover:bg-hover hover:text-ink ${wide ? "w-full" : ""}`}
       onClick={() => onOpen(job.paperId)}
     >
-      {job.what === "Rewording the map" ? (
-        <Languages className="size-3.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
-      ) : (
-        <Spinner />
-      )}
-      <span className="shrink-0 text-ink">{job.what}</span>
-      <span className={`min-w-0 fade-end whitespace-nowrap ${wide ? "flex-1" : ""}`}>
+      <JobIcon job={job} />
+      <span className={unsaid ? "sr-only" : "shrink-0 text-ink"}>{job.what}</span>
+      <span
+        className={`min-w-0 fade-end whitespace-nowrap ${wide ? "flex-1" : ""} ${unsaid ? "text-ink" : ""}`}
+      >
         {job.title}
       </span>
       {pct !== null && (
@@ -119,7 +126,7 @@ export function Jobs({
     );
   return (
     <>
-      {!compact && <JobLine job={first} onOpen={onOpen} />}
+      {!compact && rest.length === 0 && <JobLine job={first} onOpen={onOpen} />}
       {(compact || rest.length > 0) && (
         <>
           <button
@@ -135,7 +142,11 @@ export function Jobs({
                 <span className="sr-only">Work in progress:</span> {running.length}
               </>
             ) : (
-              `+${rest.length} more`
+              <>
+                <JobIcon job={first} />
+                {first.what}
+                <span className="text-muted">+{rest.length} more</span>
+              </>
             )}
           </button>
           <div

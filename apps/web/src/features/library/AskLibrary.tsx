@@ -1,6 +1,15 @@
 "use client";
 
-import { RotateCcw, SquarePen, Trash2, Volume2, X } from "lucide-react";
+import {
+  Compass,
+  FolderTree,
+  GitCompareArrows,
+  RotateCcw,
+  SquarePen,
+  Trash2,
+  Volume2,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatList } from "@/components/ChatList";
 import { Cite } from "@/components/Cite";
@@ -11,6 +20,7 @@ import { MathText } from "@/components/MathText";
 import { ModelPicker } from "@/components/ModelPicker";
 import { answerLogo, ProviderLogo, shortModel } from "@/components/ProviderLogo";
 import { SpeechControls } from "@/components/SpeechControls";
+import { StarterCard } from "@/components/StarterCard";
 import { Thinking } from "@/components/Thinking";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -237,6 +247,37 @@ const Question = ({ text }: { text: string }) => (
   </p>
 );
 
+const NONE: Map<string, PaperRecord> = new Map();
+
+const STARTERS = [
+  { icon: GitCompareArrows, text: "Where do my papers disagree?" },
+  { icon: Compass, text: "Find new papers related to mine" },
+  { icon: FolderTree, text: "Sort my papers into folders" },
+];
+
+/** The middle of a new conversation: what can be asked here. */
+function Welcome({ bare, onAsk }: { bare: boolean; onAsk: (question: string) => void }) {
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-sm flex-col items-center justify-center pb-6">
+      <LibraryChat className="size-9" strokeWidth={1.75} aria-hidden />
+      <h3 className="mt-5 text-center font-sans text-title font-medium text-ink">
+        Ask across your papers
+      </h3>
+      {bare ? (
+        <p className="mt-2 text-center text-ui text-muted">Add a paper to the library first.</p>
+      ) : (
+        <ul aria-label="Questions to start with" className="mt-6 flex w-full flex-col gap-2">
+          {STARTERS.map((s) => (
+            <li key={s.text}>
+              <StarterCard {...s} onAsk={onAsk} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Conversations across every paper, from a pane the window keeps beside any tab. */
 export function AskLibrary({
   open,
@@ -276,7 +317,8 @@ export function AskLibrary({
   useEffect(() => {
     if (!open && useVoice.getState().reading?.startsWith(ALOUD)) useVoice.getState().stop();
   }, [open]);
-  const [papers, setPapers] = useState<Map<string, PaperRecord>>(new Map());
+  const [held, setHeld] = useState<Map<string, PaperRecord> | null>(null);
+  const papers = held ?? NONE;
   const filed = useFiling((s) => s.tick);
 
   const refreshThreads = useCallback(() => api.libraryThreads().then(setThreads, () => {}), []);
@@ -305,7 +347,7 @@ export function AskLibrary({
   useEffect(() => {
     if (!open) return;
     api.papers().then(
-      (list) => setPapers(new Map(list.map((p) => [p.id, p]))),
+      (list) => setHeld(new Map(list.map((p) => [p.id, p]))),
       () => {},
     );
   }, [open, filed, history?.length]);
@@ -483,11 +525,7 @@ export function AskLibrary({
         aria-live="polite"
       >
         {empty && history !== null && (
-          <p className="text-ui text-muted">
-            Ask a question across all your papers, and check the answer against the sentences it
-            cites. Ask for new papers from arXiv and OpenAlex, or for help moving and tagging
-            papers. Changes are made only after you apply them.
-          </p>
+          <Welcome bare={held?.size === 0} onAsk={(q) => void ask(q)} />
         )}
         {history?.map((a, i) => (
           <Answered
@@ -544,7 +582,7 @@ export function AskLibrary({
         <Composer
           inputRef={input}
           value={draft}
-          placeholder={threadId ? "Ask a follow-up" : "Ask across your papers"}
+          placeholder={threadId ? "Ask a follow-up" : "Ask a question"}
           busy={busy}
           onChange={(text) => {
             if (!text.trim()) spoken.current = false;

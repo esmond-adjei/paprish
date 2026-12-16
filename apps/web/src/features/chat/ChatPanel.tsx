@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUpRight, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
+import { ArrowDown, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ChatList } from "@/components/ChatList";
 import { Composer } from "@/components/Composer";
@@ -8,6 +8,7 @@ import { ModelPicker } from "@/components/ModelPicker";
 import { PanelEmpty } from "@/components/PanelEmpty";
 import { PanelHeader } from "@/components/PanelHeader";
 import { SpeechControls } from "@/components/SpeechControls";
+import { StarterCard } from "@/components/StarterCard";
 import { useTabActive } from "@/components/TabActions";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -639,27 +640,11 @@ function Starters({
         {questions
           ? [...questions, QUIZ].map((q) => (
               <li key={q}>
-                <button
-                  type="button"
-                  onClick={() => onAsk(q)}
-                  className="group/card flex w-full items-center gap-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-left text-ui text-body transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
-                >
-                  {q === QUIZ ? (
-                    <CardsWindow className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-                  ) : (
-                    <MessageCircleQuestion
-                      className="size-4 shrink-0 text-icon"
-                      strokeWidth={1.75}
-                      aria-hidden
-                    />
-                  )}
-                  <span className="min-w-0 flex-1">{q}</span>
-                  <ArrowUpRight
-                    className="size-4 shrink-0 text-icon opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-visible/card:opacity-100"
-                    strokeWidth={1.75}
-                    aria-hidden
-                  />
-                </button>
+                <StarterCard
+                  icon={q === QUIZ ? CardsWindow : MessageCircleQuestion}
+                  text={q}
+                  onAsk={onAsk}
+                />
               </li>
             ))
           : [0, 1, 2].map((n) => (

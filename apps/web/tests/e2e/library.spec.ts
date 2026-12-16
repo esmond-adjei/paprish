@@ -96,18 +96,22 @@ test("the status bar follows work under way and opens its paper", async ({ page 
   await page.goto("/settings");
   const bar = page.getByRole("region", { name: "Status bar" });
   // The map counts within its own stage: 66% of the job is half the map.
-  await expect(bar).toContainText("Building the map");
-  await expect(bar).toContainText("Slow map");
-  await expect(bar).toContainText("50%");
+  const several = bar.getByRole("button", { name: "+1 more" });
+  await expect(several).toHaveText("Building the map+1 more");
+  await expect(bar.getByText("Slow map")).toBeHidden();
   await expect(bar).toContainText("3 papers");
 
-  await bar.getByRole("button", { name: "+1 more" }).click();
+  await several.click();
   const list = page.getByRole("dialog", { name: "Work in progress" });
+  await expect(list).toContainText("Slow map");
+  await expect(list).toContainText("50%");
   await expect(list).toContainText("Downloading the PDF");
   await list.getByRole("button", { name: /Big download/ }).click();
   await expect(page).toHaveURL(/\/p\/d$/);
   await expect(list).toBeHidden();
 
+  Object.assign(api.papers[1] ?? {}, { status: "ready", progress: null });
+  await expect(bar.getByRole("button", { name: /Building the map Slow map/ })).toBeVisible();
   for (const p of api.papers) Object.assign(p, { status: "ready", progress: null });
   await expect(bar).toContainText("Nothing running");
 });
@@ -172,6 +176,10 @@ test("the library recovers by itself when the server comes back", async ({ page 
 test("settings choose the model and say what is not running", async ({ page }) => {
   const api = await fakeApi(page, []);
   await page.goto("/settings");
+  const tabs = page.getByRole("tab");
+  await expect(tabs).toHaveText(["Appearance", "Voice", "Connections", "Models", "Status"]);
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Models" }).click();
   const models = page.getByRole("table", { name: "Models" });
   const follow = page.getByLabel("Chat with the mapping model");
   await expect(models.getByLabel("Maps: small")).toBeChecked();
@@ -317,6 +325,7 @@ test("a Zotero collection imports from settings and can be filtered in the libra
   await page.getByRole("button", { name: "Import from Zotero" }).click();
   const zotero = page.getByTestId("zotero");
   await expect(zotero).toContainText("12 papers with a PDF");
+  await expect(page.getByRole("heading", { name: "Zotero" })).toBeInViewport();
   await zotero.getByLabel("Chosen collections").check();
   await expect(zotero.getByRole("button", { name: "Import" })).toBeDisabled();
   await zotero.getByLabel("CSPs").check();
@@ -672,6 +681,33 @@ test("a question across the library cites papers, and a citation opens its paper
   await panel.getByTestId("library-answer").getByRole("button", { name: /1/ }).click();
   await expect(page).toHaveURL(/\/p\/p1$/);
   await expect(page.locator(".mark-focus").first()).toBeVisible();
+});
+
+test("a new library conversation offers questions, centred, that are sent when pressed", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  const panel = page.getByRole("region", { name: "Ask the library" });
+  const starters = panel.getByRole("list", { name: "Questions to start with" });
+  await expect(starters.getByRole("button")).toHaveCount(3);
+  const [outer, inner] = [await panel.boundingBox(), await starters.boundingBox()];
+  if (!outer || !inner) throw new Error("not drawn");
+  expect(Math.abs(inner.x + inner.width / 2 - (outer.x + outer.width / 2))).toBeLessThanOrEqual(8);
+  await starters.getByRole("button", { name: "Where do my papers disagree?" }).click();
+  await expect(panel.getByTestId("library-answer")).toBeVisible();
+  await expect(starters).toBeHidden();
+  expect(api.asked).toContainEqual({ library: "Where do my papers disagree?" });
+});
+
+test("with no papers, a new library conversation says to add one", async ({ page }) => {
+  await fakeApi(page, []);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  const panel = page.getByRole("region", { name: "Ask the library" });
+  await expect(panel.getByText("Add a paper to the library first.")).toBeVisible();
+  await expect(panel.getByRole("list", { name: "Questions to start with" })).toHaveCount(0);
 });
 
 test("a library answer can be listened to, and closing the pane stops it", async ({ page }) => {

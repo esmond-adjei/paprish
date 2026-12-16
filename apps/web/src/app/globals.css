@@ -1025,6 +1025,19 @@ dialog.overlay[open]::backdrop {
   animation-timeline: scroll(self inline);
 }
 
+/* The same for a list that scrolls up and down. */
+@utility fade-edges-y {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
+    transparent
+  );
+  animation: fade-edges linear both;
+  animation-timeline: scroll(self block);
+}
+
 /* At most N lines; the last one fades at its end when there is more. */
 @utility fade-lines-* {
   display: block;

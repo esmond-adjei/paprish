@@ -178,7 +178,7 @@ export function ModelTable({
               <div
                 key={`${unfolded}-${Boolean(found)}`}
                 ref={showChosen}
-                className="max-h-72 overflow-x-hidden overflow-y-auto overscroll-contain"
+                className="fade-edges-y max-h-72 overflow-x-hidden overflow-y-auto overscroll-contain"
               >
                 {/* As wide as the outer table whatever the scrollbar takes, so the ticks stay in their columns. */}
                 <table

@@ -79,4 +79,4 @@ async def make_lens(library: Lib, paper: Existing, kind: LensKind, version: int)
     except KeyError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map version") from exc
     except LLMError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model couldn't reword the map: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc

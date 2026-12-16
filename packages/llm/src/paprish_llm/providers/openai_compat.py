@@ -13,7 +13,6 @@ from paprish_llm.types import (
     LLMError,
     LLMRefusalError,
     LLMResult,
-    LLMTruncatedError,
     StageSpec,
     Step,
     StructuredRequest,
@@ -22,6 +21,7 @@ from paprish_llm.types import (
     ToolRequest,
     ToolsUnsupportedError,
     Usage,
+    truncated,
 )
 
 _REASONING: dict[Effort, Literal["low", "medium", "high"]] = {
@@ -106,14 +106,16 @@ class OpenAICompatibleProvider:
                 **extra,
             )
         except LengthFinishReasonError as e:
-            raise LLMTruncatedError(f"{spec.ref.model} hit max_tokens={spec.max_tokens}") from e
+            usage = e.completion.usage
+            raise truncated(spec.ref.model, spec.max_tokens, usage.completion_tokens if usage else None) from e
         except OpenAIError as e:
             raise LLMError(f"{self.name}: {e}") from e
         choice = completion.choices[0]
         if choice.message.refusal:
             raise LLMRefusalError(completion.model)
         if choice.finish_reason == "length":
-            raise LLMTruncatedError(f"{completion.model} hit max_tokens={spec.max_tokens}")
+            usage = completion.usage
+            raise truncated(completion.model, spec.max_tokens, usage.completion_tokens if usage else None)
         if choice.message.parsed is None:
             raise LLMError(f"{completion.model} returned no structured output (finish_reason={choice.finish_reason})")
 
@@ -162,7 +164,7 @@ class OpenAICompatibleProvider:
         except OpenAIError as e:
             raise LLMError(f"{self.name}: {e}") from e
         if finish == "length":
-            raise LLMTruncatedError(f"{model} hit max_tokens={spec.max_tokens}")
+            raise truncated(model, spec.max_tokens)
 
     async def step(self, request: ToolRequest, spec: StageSpec) -> AsyncIterator[str | Thought | Step]:
         extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
@@ -214,7 +216,7 @@ class OpenAICompatibleProvider:
         except OpenAIError as e:
             raise LLMError(f"{self.name}: {e}") from e
         if finish == "length":
-            raise LLMTruncatedError(f"{model} hit max_tokens={spec.max_tokens}")
+            raise truncated(model, spec.max_tokens)
         calls = tuple(_call(i, parts[i]) for i in sorted(parts))
         replay: dict[str, Any] = {"role": "assistant", "content": "".join(text) or None}
         if calls:

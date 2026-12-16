@@ -10,7 +10,6 @@ from paprish_llm.types import (
     LLMError,
     LLMRefusalError,
     LLMResult,
-    LLMTruncatedError,
     StageSpec,
     Step,
     StructuredRequest,
@@ -19,6 +18,7 @@ from paprish_llm.types import (
     ToolRequest,
     Usage,
     image_parts,
+    truncated,
 )
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -92,7 +92,7 @@ class AnthropicProvider:
             details = message.stop_details
             raise LLMRefusalError(message.model, getattr(details, "category", None))
         if message.stop_reason == "max_tokens":
-            raise LLMTruncatedError(f"{message.model} hit max_tokens={spec.max_tokens}")
+            raise truncated(message.model, spec.max_tokens)
         if message.parsed_output is None:
             raise LLMError(f"{message.model} returned no structured output (stop_reason={message.stop_reason})")
 
@@ -131,7 +131,7 @@ class AnthropicProvider:
         if message.stop_reason == "refusal":
             raise LLMRefusalError(message.model, getattr(message.stop_details, "category", None))
         if message.stop_reason == "max_tokens":
-            raise LLMTruncatedError(f"{message.model} hit max_tokens={spec.max_tokens}")
+            raise truncated(message.model, spec.max_tokens)
 
     async def step(self, request: ToolRequest, spec: StageSpec) -> AsyncIterator[str | Thought | Step]:
         fallback = spec.ref.model in FALLBACK_MODELS
@@ -159,7 +159,7 @@ class AnthropicProvider:
         if message.stop_reason == "refusal":
             raise LLMRefusalError(message.model, getattr(message.stop_details, "category", None))
         if message.stop_reason == "max_tokens":
-            raise LLMTruncatedError(f"{message.model} hit max_tokens={spec.max_tokens}")
+            raise truncated(message.model, spec.max_tokens)
         calls = tuple(
             ToolCall(b.id, b.name, b.input if isinstance(b.input, dict) else None, raw=str(b.input))
             for b in message.content

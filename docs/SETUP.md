@@ -89,6 +89,7 @@ Check **Settings > Status** first. It lists which parts are running.
 | Port 5434 or 8070 is taken              | `cp .env.example .env`, then change the port and its URL together                                       |
 | A map fails: the model didn't answer    | Check the model under **Settings > Models**. "Not answering" means it can't be reached                  |
 | Your maps miss most of the paper        | Your model is cutting the text short; raise `OLLAMA_CONTEXT_LENGTH`                                     |
+| A model "ran out of room", or is slow   | Check `ollama ps` on its computer. `CONTEXT` should be 64000, and `PROCESSOR` should say GPU            |
 | Your papers have no sections or figures | The parser was down when you added them. Run `make up`, then delete the paper for good and add it again |
 | Your Ollama runs on another computer    | Set `PAPRISH_LLM_PROVIDERS__LOCAL__BASE_URL` in `.env`                                                  |
 

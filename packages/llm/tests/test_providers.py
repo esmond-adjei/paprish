@@ -166,8 +166,9 @@ async def test_openai_client_errors_become_llm_errors() -> None:
     provider, _ = openai(openai_sdk.APITimeoutError(request=httpx2.Request("POST", "http://x/v1")))
     with pytest.raises(LLMError, match="local: Request timed out"):
         await provider.structured(REQUEST, spec("local:qwen4:35b-a3b"))
+    # 290 tokens of 1,000 allowed: the context was full, not the answer too long.
     provider, _ = openai(openai_sdk.LengthFinishReasonError(completion=completion("length")))
-    with pytest.raises(LLMTruncatedError):
+    with pytest.raises(LLMTruncatedError, match="ran out of room after 290 tokens"):
         await provider.structured(REQUEST, spec("local:qwen4:35b-a3b"))
 
 

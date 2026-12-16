@@ -156,6 +156,15 @@ class LLMTruncatedError(LLMError):
     pass
 
 
+def truncated(model: str, limit: int, written: int | None = None) -> LLMTruncatedError:
+    """An answer cut off well short of `limit` means the context was full, which only its server can change."""
+    if written is not None and written < limit * 0.9:
+        return LLMTruncatedError(
+            f"{model} ran out of room after {written:,} tokens. Raise the context length on the model's server"
+        )
+    return LLMTruncatedError(f"{model} didn't finish within {limit:,} tokens. Try again, or choose another model")
+
+
 class ToolsUnsupportedError(LLMError):
     """The model or its server refused a request that offered tools."""
 

@@ -73,7 +73,7 @@ function WindowButton({
         aria-pressed={on}
         {...anchor}
         {...rest}
-        className={`${anchor.className} inline-grid h-control-sm w-8 shrink-0 max-sm:w-6 place-items-center text-body select-none hover:bg-hover hover:text-ink aria-pressed:bg-active aria-pressed:text-ink aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.25)]`}
+        className={`${anchor.className} inline-grid h-control-sm w-8 shrink-0 max-sm:w-6 place-items-center text-body select-none hover:bg-hover hover:text-ink aria-pressed:bg-active aria-pressed:text-ink`}
       >
         <Icon className="size-4" strokeWidth={1.75} aria-hidden />
       </button>

@@ -22,7 +22,7 @@ async def merge_duplicates(library: Lib, body: MergeRequest) -> PaperRecord:
     """The kept paper gets the others' highlights, notes, chats, tags and folders; they go to the trash."""
     others = list(dict.fromkeys(body.others))
     if body.keep in others:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A paper cannot be merged into itself")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You can't merge a paper into itself")
     for paper_id in (body.keep, *others):
         await paper_or_404(library, paper_id)
     return await library.merge(body.keep, others)

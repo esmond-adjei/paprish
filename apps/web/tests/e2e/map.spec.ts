@@ -422,7 +422,7 @@ test.describe("other views", () => {
     const l1 = await centreOf(page, "l1");
     await page.mouse.click(l1.x, l1.y);
     await page.keyboard.press("4");
-    const note = page.getByRole("status").filter({ hasText: "not part of this view" });
+    const note = page.getByRole("status").filter({ hasText: "in this view" });
     await expect(note).toBeVisible();
     await page.keyboard.press("1");
     await expect(note).toHaveCount(0);

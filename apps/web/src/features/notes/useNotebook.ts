@@ -67,7 +67,7 @@ export function useNotebook(paperId: string) {
           await load().catch((err) => setProblem(explain(err)));
         } else {
           draft.current ??= next;
-          setProblem(`Your notes are not saved yet. ${explain(e)}`);
+          setProblem(`Your notes aren't saved yet. ${explain(e)}`);
           busy.current = false;
           setState("failed");
           return;

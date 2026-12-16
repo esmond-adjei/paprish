@@ -35,7 +35,7 @@ async def list_versions(db: Db, paper: Existing) -> list[MapVersion]:
 async def get_graph(db: Db, paper: Existing, version: int | None = None) -> dict[str, Any]:
     graph = await db.maps.get(paper.id, version)
     if graph is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "The map is not built yet")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You haven't built this map yet")
     return graph
 
 
@@ -79,4 +79,4 @@ async def make_lens(library: Lib, paper: Existing, kind: LensKind, version: int)
     except KeyError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map version") from exc
     except LLMError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model could not reword the map: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model couldn't reword the map: {exc}") from exc

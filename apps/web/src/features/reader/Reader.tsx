@@ -216,7 +216,7 @@ export function Reader({
         else setView(v);
       })
       .catch((e) => {
-        if (!stop.signal.aborted) setFailure(`The PDF could not be opened. ${explain(e)}`);
+        if (!stop.signal.aborted) setFailure(`Couldn't open the PDF. ${explain(e)}`);
       });
     return () => {
       stop.abort();
@@ -506,7 +506,7 @@ export function Reader({
   const saveOriginal = async () => {
     try {
       const r = await fetch(api.pdfUrl(id));
-      if (!r.ok) throw new Error("The PDF could not be read.");
+      if (!r.ok) throw new Error("Couldn't read the PDF.");
       download(await r.blob(), `${safeName(paper.title, 80)}.pdf`);
     } catch (e) {
       setProblem(explain(e));

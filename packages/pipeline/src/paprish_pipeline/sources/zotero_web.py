@@ -76,13 +76,13 @@ async def check_key(key: str, client: httpx2.AsyncClient | None = None) -> Zoter
     async with _session(key, client) as c:
         r = await _get(c, f"{API}/keys/current")
         if r.status_code in (403, 404):
-            raise ZoteroError("Zotero does not know this key.")
+            raise ZoteroError("Zotero doesn't know this key.")
         if r.status_code != 200:
             raise ZoteroError(f"Zotero answered {r.status_code} when checking the key.")
         body = r.json()
     user = (body.get("access") or {}).get("user") or {}
     if not user.get("library"):
-        raise ZoteroError("This key cannot read your library. Allow library access when making it.")
+        raise ZoteroError("This key can't read your library. Allow library access when you make it.")
     return ZoteroAccount(
         user_id=int(body["userID"]), username=body.get("username") or "", files=bool(user.get("files"))
     )
@@ -219,7 +219,7 @@ async def download(key: str, user_id: int, item: ZoteroItem, client: httpx2.Asyn
     async with _session(key, client) as c:
         r = await _get(c, f"{API}/users/{user_id}/items/{item.file}/file")
     if r.status_code == 403:
-        raise ZoteroError("The key cannot fetch files. Allow file access when making it")
+        raise ZoteroError("Your key can't fetch files. Allow file access when you make it")
     if r.status_code == 404:
         raise ZoteroError("Zotero keeps no copy of the PDF online (it may sync files with WebDAV)")
     if r.status_code != 200:

@@ -74,7 +74,7 @@ export const useCards = create<CardsState>()((set, get) => {
         );
         return now;
       } catch (e) {
-        notify({ text: `This answer was not kept. ${explain(e)}` });
+        notify({ text: `Your answer wasn't saved. ${explain(e)}` });
         return null;
       }
     },

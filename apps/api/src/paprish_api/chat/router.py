@@ -60,7 +60,7 @@ async def parsed(db: Db, paper: Existing) -> DocModel:
     """Checked before the stream starts, while an error can still be an HTTP status."""
     doc = await db.papers.document(paper.id)
     if doc is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The paper is not read yet. Try again in a moment.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This paper isn't ready yet. Try again in a moment.")
     return doc
 
 
@@ -225,11 +225,11 @@ async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[L
         return
     except ToolsUnsupportedError as exc:
         if steps or written:
-            yield LibraryEvent(kind="error", text=f"The model could not answer: {exc}")
+            yield LibraryEvent(kind="error", text=f"The model couldn't answer: {exc}")
             return
         log.info("library answer without tools", reason=str(exc))
     except Exception as exc:
-        yield LibraryEvent(kind="error", text=f"The model could not answer: {exc}")
+        yield LibraryEvent(kind="error", text=f"The model couldn't answer: {exc}")
         return
     async for once in _answer_once(db, library, body, question):
         yield once
@@ -263,7 +263,7 @@ async def _answer_once(db: Db, library: Lib, body: LibraryAsk, question: str) ->
                 written.append(piece)
                 yield LibraryEvent(kind="text", text=piece)
     except Exception as exc:
-        yield LibraryEvent(kind="error", text=f"The model could not answer: {exc}")
+        yield LibraryEvent(kind="error", text=f"The model couldn't answer: {exc}")
         return
     text = across.clean("".join(written), passages)
     if not text:

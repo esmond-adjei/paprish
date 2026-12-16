@@ -389,7 +389,7 @@ export function AskLibrary({
       await api.forgetLibraryAnswer(a.id);
     } catch (err) {
       setHistory((h) => [...(h ?? []), a]);
-      notify({ text: `Could not ask again: ${explain(err)}` });
+      notify({ text: `Couldn't ask again: ${explain(err)}` });
       return;
     }
     void ask(a.question);
@@ -405,7 +405,7 @@ export function AskLibrary({
       setThreads(left);
       void openThread(left[0]?.id ?? null);
     } catch (err) {
-      notify({ text: `Could not delete the conversation: ${explain(err)}` });
+      notify({ text: `Couldn't delete the conversation: ${explain(err)}` });
     }
   };
 
@@ -431,7 +431,7 @@ export function AskLibrary({
               try {
                 await api.renameLibraryThread(id, title);
               } catch (err) {
-                notify({ text: `Could not rename the conversation: ${explain(err)}` });
+                notify({ text: `Couldn't rename the conversation: ${explain(err)}` });
               }
               void refreshThreads();
             }}
@@ -484,10 +484,9 @@ export function AskLibrary({
       >
         {empty && history !== null && (
           <p className="text-ui text-muted">
-            Ask about anything across your papers. The assistant searches them, reads their maps and
-            passages, and cites the sentences its answer rests on. It can also propose moving and
-            tagging papers, which happens only when you apply it, and find new papers on arXiv and
-            OpenAlex for you to add.
+            Ask about anything across your papers. You get the answer with the sentences behind it,
+            so you can check. You can also ask for new papers from arXiv and OpenAlex, or for help
+            moving and tagging the ones you have. Nothing moves until you apply it.
           </p>
         )}
         {history?.map((a, i) => (

@@ -6,7 +6,7 @@ export async function saveAnnotatedPdf(paper: PaperRecord, annotations: Annotati
   const [{ annotatedPdf }, original] = await Promise.all([
     import("./annotatedPdf"),
     fetch(api.pdfUrl(paper.id)).then((r) => {
-      if (!r.ok) throw new Error("The PDF could not be read.");
+      if (!r.ok) throw new Error("Couldn't read the PDF.");
       return r.arrayBuffer();
     }),
   ]);

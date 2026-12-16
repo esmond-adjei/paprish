@@ -29,7 +29,7 @@ export function useJobNotices() {
       if (p.status === "ready")
         notify({ text: `Map ready: ${p.title}`, action: open, later: true });
       else if (p.status === "failed" && p.error !== "Stopped")
-        notify({ text: `The map could not be built: ${p.title}`, action: open, later: true });
+        notify({ text: `Your map couldn't be built: ${p.title}`, action: open, later: true });
     }
     before.current = new Map(papers.data.map((p) => [p.id, p.status]));
   }, [papers.data, router]);

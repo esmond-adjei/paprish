@@ -619,7 +619,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       }
       if (method === "PUT") {
         const key: string = req.postDataJSON().key;
-        if (key !== "right-key-123") return json({ detail: "Zotero does not know this key." }, 422);
+        if (key !== "right-key-123") return json({ detail: "Zotero doesn't know this key." }, 422);
         api.zoteroKey = key;
       }
       return json(
@@ -666,7 +666,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       const [, id, action] = binned;
       if (method === "GET") return action ? json({ detail: "None" }, 404) : json(api.trash);
       const p = api.trash.find((x) => x.id === id);
-      if (id && !p) return json({ detail: "This paper is not in the trash" }, 404);
+      if (id && !p) return json({ detail: "This paper isn't in the trash" }, 404);
       api.trash = id ? api.trash.filter((x) => x.id !== id) : [];
       if (!p || action !== "restore") return route.fulfill({ status: 204 });
       const back = { ...p, deleted_at: null, merged_into: null };
@@ -909,7 +909,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
 
     const [, , id, what, sub] = pathname.split("/");
     const p = api.papers.find((x) => x.id === id);
-    if (!p) return json({ detail: "No such paper" }, 404);
+    if (!p) return json({ detail: "That paper isn't in your library" }, 404);
     switch (what) {
       case undefined:
         if (method === "DELETE") {
@@ -1122,7 +1122,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           const body = req.postDataJSON();
           if ((old?.version ?? 0) !== body.version)
             return json(
-              { detail: "These notes were changed in another window; showing that version." },
+              { detail: "You changed these notes in another window. Here is that version." },
               409,
             );
           const saved: Note = {

@@ -83,7 +83,7 @@ export function StartFocus({ paperId, place }: { paperId: string; place: Place }
         Start
       </Button>
       <p className="mt-2 text-caption text-muted">
-        News about other papers waits until you finish.
+        You'll hear about other papers when you finish.
       </p>
     </BarPopover>
   );

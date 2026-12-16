@@ -128,7 +128,7 @@ export function Folders({
         follow(from, to);
         return true;
       } catch (e) {
-        notify({ text: `Could not move the folder: ${explain(e)}` });
+        notify({ text: `Couldn't move the folder: ${explain(e)}` });
         return false;
       }
     };
@@ -163,7 +163,7 @@ export function Folders({
     }
     const n = name.trim();
     if (!n) return;
-    if (n.includes(SEP)) return setProblem("A folder name cannot contain ' / '.");
+    if (n.includes(SEP)) return setProblem("A folder name can't contain ' / '.");
     if (ask.kind === "new") {
       const path = pathIn(ask.parent, n);
       return run(api.addFolder(path), () => {
@@ -183,7 +183,7 @@ export function Folders({
     try {
       onChanged(await api.deleteFolder(path));
     } catch (e) {
-      notify({ text: `Could not delete the folder: ${explain(e)}` });
+      notify({ text: `Couldn't delete the folder: ${explain(e)}` });
       return;
     }
     if (selected !== ALL && selected !== UNFILED && within(selected, path)) onSelect(ALL);
@@ -199,7 +199,7 @@ export function Folders({
             await Promise.all(placed.map((p) => api.move(p.id, p.collections)));
             onChanged(now);
           } catch (e) {
-            notify({ text: `Could not bring the folder back: ${explain(e)}` });
+            notify({ text: `Couldn't bring the folder back: ${explain(e)}` });
           }
         },
       },

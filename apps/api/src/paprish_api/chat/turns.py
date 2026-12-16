@@ -17,7 +17,7 @@ log = structlog.get_logger()
 
 SAVE_EVERY = 1.0
 NO_CARDS = (
-    "I could not set a question about that which the paper backs up. Try naming another part of it, or ask for fewer."
+    "I couldn't set a question about that which the paper backs up. Try naming another part of it, or ask for fewer."
 )
 
 # Writes cards about something in a paper, so many at most, and gives their ids.
@@ -235,7 +235,7 @@ class ChatTurns:
         except asyncio.CancelledError:
             stopped = True
         except Exception as exc:
-            failure = f"The model could not answer: {exc}"
+            failure = f"The model couldn't answer: {exc}"
         try:
             content, thinking = turn.so_far()
             if content:

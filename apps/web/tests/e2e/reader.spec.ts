@@ -481,7 +481,7 @@ test("a paper kept behind another tab shows on the click, before its route arriv
 test("an unknown paper leads back to the library", async ({ page }) => {
   await fakeApi(page, []);
   await page.goto("/p/nope");
-  await expect(page.getByText("not in your library")).toBeVisible();
+  await expect(page.getByText("isn't in your library")).toBeVisible();
   await page.getByRole("link", { name: "Back to your library" }).click();
   await expect(page).toHaveURL("/");
 });
@@ -687,7 +687,7 @@ test.describe("panels", () => {
     );
 
     await page.getByRole("button", { name: "Close PDF" }).click();
-    await expect(page.getByText("Every panel is in a window of its own.")).toBeVisible();
+    await expect(page.getByText("All your panels are in windows of their own.")).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("canvas")).toBeVisible();
 
@@ -1284,10 +1284,10 @@ test.describe("asking about the paper", () => {
   });
 
   test("a failed answer says why and gives the question back", async ({ page }) => {
-    api.reply = { error: "The model could not answer: offline" };
+    api.reply = { error: "The model couldn't answer: offline" };
     await openWindow(page, "Chat");
     await chat(page).getByRole("button", { name: "What does it cost in memory?" }).click();
-    await expect(chat(page).getByRole("alert")).toHaveText("The model could not answer: offline");
+    await expect(chat(page).getByRole("alert")).toHaveText("The model couldn't answer: offline");
     await expect(chat(page).getByRole("textbox", { name: "Your question" })).toHaveValue(
       "What does it cost in memory?",
     );
@@ -1355,7 +1355,7 @@ test("a finished map still loading says it is opening, not that the paper is bei
   });
   await page.goto("/p/p1");
   await expect(page.getByText("Opening the map")).toBeVisible();
-  await expect(page.getByText("Getting the paper ready")).toHaveCount(0);
+  await expect(page.getByText("Getting your paper ready")).toHaveCount(0);
   await expect(page.locator(".mark-map").first()).toBeVisible();
 });
 

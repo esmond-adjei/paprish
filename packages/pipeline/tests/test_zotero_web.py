@@ -80,7 +80,7 @@ async def test_a_key_is_checked_the_library_paged_and_a_pdf_fetched() -> None:
     async with httpx2.AsyncClient(transport=transport) as c:
         account = await zw.check_key("k" * 24, c)
         assert (account.user_id, account.username, account.files) == (42, "grace", True)
-        with pytest.raises(ZoteroError, match="does not know"):
+        with pytest.raises(ZoteroError, match="doesn't know"):
             await zw.check_key("wrong-key", c)
         c.headers["Zotero-API-Key"] = "k" * 24
 

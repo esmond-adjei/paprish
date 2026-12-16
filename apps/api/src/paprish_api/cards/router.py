@@ -44,11 +44,11 @@ async def get_deck(library: Lib, paper: Existing, today: date) -> Deck:
 @router.post("/papers/{paper_id}/cards/write")
 async def write(library: Lib, paper: Existing, today: date) -> Deck:
     if not paper.has_document:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The paper is not read yet. Try again in a moment.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This paper isn't ready yet. Try again in a moment.")
     try:
         await library.decks.write(paper.id)
     except LLMError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model could not set questions: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model couldn't set questions: {exc}") from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{exc}. Try again.") from exc
     return await library.decks.deck(paper.id, today)
@@ -57,7 +57,7 @@ async def write(library: Lib, paper: Existing, today: date) -> Deck:
 @router.post("/papers/{paper_id}/cards", status_code=status.HTTP_201_CREATED)
 async def add_card(db: Db, paper: Existing, body: CardIn) -> Card:
     if body.picture and not body.picture.startswith(f"/papers/{paper.id}/notebook/pictures/"):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The picture is not one of this paper's")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That picture isn't from this paper")
     if not body.answer.strip() and not body.picture:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A card needs an answer")
     made = CardBody(kind="own", prompt=body.prompt, answer=body.answer, spans=body.spans, picture=body.picture)
@@ -86,7 +86,7 @@ async def defend(library: Lib, db: Db, card_id: str, body: DefenceIn) -> Defence
     try:
         return await judge(card, body.text, library.selector)
     except LLMError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The reviewer could not answer: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The reviewer couldn't answer: {exc}") from exc
 
 
 @router.get("/papers/{paper_id}/figures/{figure_id}", response_class=FileResponse)

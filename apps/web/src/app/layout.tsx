@@ -19,7 +19,7 @@ const sourceSerif = Source_Serif_4({
 
 // No title here: a paper names the window itself, and a title set here would cover it on every visit.
 export const metadata: Metadata = {
-  description: "Research papers as interactive, verifiable maps.",
+  description: "Read research papers as maps you can check.",
 };
 
 // Runs before the first paint, so a chosen look or theme never flashes the default first.

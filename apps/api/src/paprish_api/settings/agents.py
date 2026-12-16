@@ -22,7 +22,7 @@ def _argv(command: str) -> list[str]:
     try:
         argv = shlex.split(command)
     except ValueError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"The command does not parse: {e}") from e
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"That command can't be read: {e}") from e
     if not argv:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Give the command that starts the agent")
     return argv

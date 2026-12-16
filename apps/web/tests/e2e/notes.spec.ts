@@ -125,7 +125,7 @@ test.describe("notes", () => {
       text: "Theirs",
     };
     await page.keyboard.type(" and more");
-    await expect(page.getByText("These notes were changed in another window")).toBeVisible();
+    await expect(page.getByText("You changed these notes in another window")).toBeVisible();
     await expect(editor(page)).toHaveText("Theirs");
     expect(api.notebooks.p1?.version).toBe(2);
   });

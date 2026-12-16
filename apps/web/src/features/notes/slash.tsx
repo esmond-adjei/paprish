@@ -59,7 +59,7 @@ export const SlashCommands = Extension.create({
           BLOCKS.filter((b) => b.title.toLowerCase().includes(query.toLowerCase())),
         command: ({ editor, range, props }) =>
           props.run(editor.chain().focus().deleteRange(range)).run(),
-        render: menuRender<Block>("Blocks", "No block matches."),
+        render: menuRender<Block>("Blocks", "Nothing matches."),
       }),
     ];
   },

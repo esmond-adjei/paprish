@@ -437,9 +437,9 @@ export function Inspector({
         {hidden && (
           <p className="mt-6 px-gutter text-caption text-muted">
             {n.verification?.status === "failed"
-              ? "Hidden on the map because it failed verification. Turn it on under Key."
+              ? "You don't see this on the map because the paper didn't bear it out. Turn it on under Key."
               : layout?.view === "mind"
-                ? "Not drawn on the mind map. Prior work belongs to the citation view."
+                ? "You'll find prior work in the citation view, not on the mind map."
                 : "Not part of this view. Switch views to see it."}
           </p>
         )}

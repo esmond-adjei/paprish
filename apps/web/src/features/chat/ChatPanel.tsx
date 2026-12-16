@@ -165,7 +165,7 @@ export function ChatPanel({
         setLive(null);
         void refreshThreads();
       } else if (e.kind === "error") {
-        setProblem(e.text || "The model could not answer.");
+        setProblem(e.text || "The model couldn't answer. Try asking again.");
         setLive(null);
       }
     },
@@ -553,7 +553,7 @@ export function ChatPanel({
                 <IconButton
                   icon={X}
                   size="sm"
-                  label="Do not ask about this"
+                  label="Don't ask about this"
                   onClick={() => setContext(null)}
                 />
               </div>

@@ -108,8 +108,8 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
         onClose={() => setAsk(null)}
         onConfirm={() => run(api.buildMap(only.id))}
       >
-        The model reads the paper again, which can take several minutes. Your highlights stay, and
-        the current map is kept as an earlier version.
+        This reads the paper again, which can take several minutes. You keep your highlights, and
+        you can go back to the current map at any time.
       </Dialog>
     );
   return {

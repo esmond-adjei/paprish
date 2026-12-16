@@ -85,7 +85,7 @@ export function PaperRow({
         )}
         {paper.status === "failed" && (
           <p className="mt-1.5 text-caption text-ink">
-            {paper.error === "Stopped" ? "Stopped." : `Could not finish: ${paper.error}`}{" "}
+            {paper.error === "Stopped" ? "Stopped." : `Couldn't finish: ${paper.error}`}{" "}
             <button
               type="button"
               className="text-accent underline underline-offset-2"

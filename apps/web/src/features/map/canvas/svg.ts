@@ -232,10 +232,7 @@ export async function pngOf(svg: string, width: number, height: number, scale = 
     if (!ctx) throw new Error("no 2D canvas");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return await new Promise<Blob>((ok, fail) =>
-      canvas.toBlob(
-        (b) => (b ? ok(b) : fail(new Error("the picture could not be made"))),
-        "image/png",
-      ),
+      canvas.toBlob((b) => (b ? ok(b) : fail(new Error("couldn't make the picture"))), "image/png"),
     );
   } finally {
     URL.revokeObjectURL(img.src);

@@ -116,14 +116,14 @@ function Importer({ where }: { where: Where }) {
         Your library has {plural(status.with_pdf ?? 0, "paper")} with a PDF
         {status.imported ? `, ${status.imported} of them already here` : ""}.{" "}
         {where === "web"
-          ? "Paprish downloads the PDFs from zotero.org and never changes your library."
-          : "Paprish reads a copy and never changes Zotero."}{" "}
-        Importing again only adds what is new.
+          ? "The PDFs come from zotero.org, and your Zotero library stays as it is."
+          : "Papers are copied, so your Zotero library stays as it is."}{" "}
+        Import again whenever you like: you only get what's new.
       </p>
       {status.files === false && (
         <p className="mt-2 text-ink">
-          This key can read your library but not its files, so no PDF can come across. Make a key
-          that allows file access.
+          With this key you can bring in papers but not their PDFs. Make one that allows file
+          access.
         </p>
       )}
       <div className="mt-3 divide-y divide-line border-y border-line">
@@ -181,7 +181,7 @@ function Importer({ where }: { where: Where }) {
           {busy ? "Importing" : "Import"}
         </Button>
         <span className="text-caption text-muted">
-          Papers are ready to read once imported. Maps are built only when you ask.
+          You can read your papers as soon as they're in. Maps are built only when you ask.
         </span>
       </div>
       {(result || problem) && (
@@ -275,8 +275,8 @@ function Account({
         >
           zotero.org/settings/keys
         </a>{" "}
-        that allows library and file access, then paste it here. It is kept by Paprish on this
-        computer and used only to read from Zotero.
+        that allows library and file access, then paste it here. It stays on your computer and is
+        used only to read from Zotero.
       </p>
       <label htmlFor="zotero-key" className="mb-1 block text-muted">
         Private key
@@ -363,8 +363,8 @@ function Folder({
         <p className="mb-2">
           No Zotero library found at{" "}
           <code className="font-mono text-caption break-all">{status.path}</code>. Choose the folder
-          that holds <code className="font-mono text-caption">zotero.sqlite</code>; in Zotero it is
-          shown under Settings, Advanced, Files and Folders, Data Directory Location.
+          that holds <code className="font-mono text-caption">zotero.sqlite</code>; in Zotero,
+          you'll see it under Settings, Advanced, Files and Folders, Data Directory Location.
         </p>
       )}
       <label htmlFor="zotero-folder" className="mb-1 block text-muted">

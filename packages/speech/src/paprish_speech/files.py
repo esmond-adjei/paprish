@@ -222,7 +222,7 @@ class Files:
             self._errors[part] = "The download stopped. Check your connection and try again."
         except OSError as exc:
             log.warning("speech download failed", part=part, error=repr(exc))
-            self._errors[part] = f"The files could not be saved: {exc.strerror or exc}."
+            self._errors[part] = f"Couldn't save the files: {exc.strerror or exc}."
 
     async def _fetch(self, client: httpx2.AsyncClient, part: PartId, file: File) -> None:
         partial = self._part_file(part, file)

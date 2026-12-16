@@ -1,14 +1,14 @@
 # Architecture
 
-For anyone, human or AI, who wants to understand, change or fork Paprish. To run it, see [SETUP.md](SETUP.md).
+Read this if you want to understand, change or fork Paprish, whether you're a person or an AI. If you only want to run it, see [SETUP.md](SETUP.md).
 
 ## The idea
 
-Paprish turns a research paper into a map you can check. Three rules shape the code:
+You should be able to check everything a map tells you, and never wait to start reading. Three rules in the code make that so:
 
 1. **Every claim leads back to a sentence.** A model names sentence ids; code copies the quote and its place on the page. A model never writes a quote.
 2. **Code first, model second.** Rules do what they can do as well. Models do the rest, and code checks what they return.
-3. **Reading never waits for a model.** A paper opens as soon as its PDF is there. Everything else arrives later.
+3. **Reading never waits for a model.** You can open a paper as soon as its PDF is there. Everything else arrives later.
 
 ## The parts
 
@@ -48,7 +48,7 @@ apps/web/src/
 docs/decisions/     why things are the way they are, numbered
 ```
 
-Imports only point down, and a test fails when one does not:
+Imports only point down. If you add one that doesn't, a test fails:
 
 - Python: `schema`, `llm` and `speech` import nothing of ours, `pipeline` imports the first two, `api` imports all four. Stores import only the database.
 - Web: a feature imports shared code and itself, never another feature. `app/` joins features together.
@@ -95,7 +95,7 @@ flowchart LR
 
 ## What leaves the machine
 
-Looking up a paper asks arXiv, Crossref or OpenAlex. Paper text goes only to the models and agents you connect. A local model keeps it all on your machine. Speech is always handled on your machine; only its models are downloaded, from GitHub and Hugging Face.
+When you look up a paper, its details come from arXiv, Crossref or OpenAlex. Your papers' text goes only to the models and agents you connect; with a local model, it never leaves your machine. Your voice doesn't either, unless you point `NEXT_PUBLIC_SPEECH_URL` at another machine. The voice models are downloaded from GitHub and Hugging Face.
 
 The API has no login. It listens on this machine only, and so do Postgres and GROBID. Keep it that way until accounts exist.
 
@@ -118,10 +118,11 @@ make eval             # scores maps against the papers; uses the model you set
 | A kind of question         | `papergraph/cards.py`, its check in `pipeline/cards/write.py`, its look in `features/study` |
 | A window on the paper page | `app/(app)/p/[id]/Dock.tsx` and `panels.tsx`                                                |
 
-House rules:
+When you write code or words here:
 
 - Tests use a fake model (`paprish_pipeline.testing.FakeSelector`) and no text from real papers. They never reach the network.
 - Comment only what the code cannot say, in a line.
 - Text that does not fit fades out; it never ends in an ellipsis. Monospace is only for code, keys, paths and ids.
 - Every feature must be reachable in the interface. Readers have no terminal.
-- A choice worth explaining gets a short record in `docs/decisions`.
+- Write for the reader: say what they can do, in plain words, and call them "you".
+- If you make a choice worth explaining, add a short record to `docs/decisions`.

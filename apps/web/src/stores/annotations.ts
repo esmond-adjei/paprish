@@ -47,7 +47,7 @@ export function useAnnotations(paperId: string, onProblem: (problem: string | nu
       onProblem(null);
       return out;
     } catch (e) {
-      onProblem(`That was not saved. ${explain(e)}`);
+      onProblem(`That wasn't saved. ${explain(e)}`);
       return null;
     }
   };

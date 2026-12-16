@@ -15,7 +15,7 @@ router = APIRouter(prefix="/trash", tags=["trash"])
 async def _trashed(db: Db, paper_id: str) -> PaperRecord:
     paper = await db.papers.get(paper_id, trashed=True)
     if paper is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This paper is not in the trash")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This paper isn't in the trash")
     return paper
 
 

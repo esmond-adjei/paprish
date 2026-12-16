@@ -118,9 +118,9 @@ export function Providers({ onChange }: { onChange: () => void }) {
         </div>
       )}
       <p className="text-caption text-muted">
-        Keys stay on this computer, in a file only your account can read, and are never shown again.
-        Finding models is free; a paid provider charges for the papers and questions a model then
-        works on.
+        Your keys stay on your computer, in a file only your account can read. You won't be shown
+        them again. Finding models is free. With a paid provider, you pay for the papers and
+        questions you give its models.
       </p>
     </div>
   );
@@ -175,7 +175,7 @@ function Connect({
       });
       setModels(found.models);
       setChosen((was) => new Set([...was].filter((id) => found.models.some((m) => m.id === id))));
-      if (!found.models.length) setProblem("The provider offers no models that can chat.");
+      if (!found.models.length) setProblem("This provider has no models you can chat with.");
     } catch (e) {
       setProblem(explain(e));
     }

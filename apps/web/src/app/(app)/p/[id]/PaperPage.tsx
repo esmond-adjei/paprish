@@ -193,7 +193,7 @@ export function PaperPage({ id }: { id: string }) {
       await navigator.clipboard.writeText(brief.map((b) => b.text).join("\n\n"));
       notify({ text: "Summary copied." });
     } catch {
-      notify({ text: "The summary could not be copied." });
+      notify({ text: "Couldn't copy the summary." });
     }
   };
   const saveBrief = async () => {
@@ -208,7 +208,7 @@ export function PaperPage({ id }: { id: string }) {
       notify({ text: "Summary audio saved." });
     } catch (e) {
       useNotices.getState().dismiss(making, true);
-      notify({ text: e instanceof Error ? e.message : "The summary audio could not be made." });
+      notify({ text: e instanceof Error ? e.message : "Couldn't make the summary audio." });
     }
   };
   const briefPiece = useVoice((s) => (s.reading === briefKey ? s.piece : -1));
@@ -301,7 +301,7 @@ export function PaperPage({ id }: { id: string }) {
     return (
       <main className="grid h-full place-items-center px-6 text-center text-reading text-muted">
         <div>
-          <p>{missing ? "This paper is not in your library." : explain(poll.error)}</p>
+          <p>{missing ? "This paper isn't in your library." : explain(poll.error)}</p>
           <Link href="/" className={`${buttonClass()} mt-5`}>
             Back to your library
           </Link>
@@ -352,7 +352,7 @@ export function PaperPage({ id }: { id: string }) {
                           type="button"
                           className={`${sub} disabled:opacity-50`}
                           disabled={!voice}
-                          title={voice ? undefined : "The speech service is not running"}
+                          title={voice ? undefined : "To use this, get the voices in Settings"}
                           onClick={() => void saveBrief()}
                         >
                           <Download className="size-4 text-icon" /> Download as audio

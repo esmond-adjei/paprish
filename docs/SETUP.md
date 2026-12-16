@@ -1,6 +1,6 @@
 # Set up Paprish
 
-Paprish runs on your own computer and opens in your browser. It is for one person: there are no accounts, so keep it on your machine and do not put it on the internet.
+You'll run Paprish on your own computer and open it in your browser. It's made for one person and has no login, so keep it on your machine and don't put it on the internet.
 
 ## 1. Install the tools
 
@@ -12,7 +12,7 @@ Paprish runs on your own computer and opens in your browser. It is for one perso
 | [pnpm](https://pnpm.io/installation)                          | 10                  |
 | Git and Make                                                  | any                 |
 
-uv fetches Python 3.14 by itself. Plan for 8 GB of memory and about 5 GB of disk. On Windows, do everything inside [WSL 2](https://learn.microsoft.com/windows/wsl/install).
+You don't need to install Python; uv fetches it for you. Plan for 8 GB of memory and about 5 GB of disk. On Windows, do everything inside [WSL 2](https://learn.microsoft.com/windows/wsl/install).
 
 ## 2. Start it
 
@@ -24,36 +24,36 @@ make up         # database and PDF parser; the first run fetches about 2.4 GB
 make serve      # builds the app, then runs it
 ```
 
-Open http://localhost:3000. Ctrl+C stops it.
+Open http://localhost:3000. Press Ctrl+C when you want to stop.
 
-You can already add papers with the **+** button, read them, highlight and take notes. Maps, chat and written questions need a model.
+You can already add papers with the **+** button, read them, highlight and take notes. For maps, chat and questions, you need a model.
 
 ## 3. Connect a model
 
-Choose one.
+Pick whichever suits you. You can change it later.
 
-**A hosted model (easiest).** In **Settings > Connections**, choose **Connect a provider**, paste an API key and pick the models to offer. Then choose one under **Settings > Models**. The provider charges you, and receives the text of the papers you use it on.
+**A hosted model (easiest).** In **Settings > Connections**, choose **Connect a provider**, paste your API key and pick the models you want. Then choose one under **Settings > Models**. You pay the provider for what you use, and it receives the text of the papers you use it on.
 
-**A model on your own machine (free and private).** Install [Ollama](https://ollama.com/download) and pull a model your graphics card can hold. It must be able to read a whole paper, so give it room:
+**A model on your own machine (free and private).** Install [Ollama](https://ollama.com/download) and pull a model your graphics card can hold. It has to read a whole paper at once, so give it room:
 
 ```sh
 OLLAMA_CONTEXT_LENGTH=64000 ollama serve
 ollama pull <model>
 ```
 
-Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 37 GB download. Smaller models work but make weaker maps.
+Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 37 GB download. You can use a smaller model, but expect weaker maps.
 
-**A coding agent you already use.** Claude Code, Codex, Gemini CLI and others can answer questions: **Settings > Connections > Connect an agent**. They cannot build maps.
+**A coding agent you already use.** Claude Code, Codex, Gemini CLI and others can answer your questions. Connect yours under **Settings > Connections > Connect an agent**. For maps, you still need a model.
 
 ## 4. Optional extras
 
-| To get                                    | Do this                                                                     |
-| ----------------------------------------- | --------------------------------------------------------------------------- |
-| Faster, cheaper checking of maps          | `make models` (250 MB)                                                      |
-| Library search by meaning, not just words | `ollama pull qwen3-embedding:8b` (4.7 GB)                                   |
-| Your Zotero library                       | **Settings > Zotero**                                                       |
-| Reading aloud                             | **Settings > Voice** (121 MB)                                               |
-| Dictation                                 | **Settings > Voice** (about 670 MB; uses up to 2 GB of memory while in use) |
+| To                                             | Do this                                                                     |
+| ---------------------------------------------- | --------------------------------------------------------------------------- |
+| Check your maps faster, at less cost           | `make models` (250 MB)                                                      |
+| Search your library by meaning, not just words | `ollama pull qwen3-embedding:8b` (4.7 GB)                                   |
+| Bring in your Zotero papers                    | **Settings > Zotero**                                                       |
+| Listen to your papers                          | **Settings > Voice** (121 MB)                                               |
+| Speak instead of typing                        | **Settings > Voice** (about 670 MB; uses up to 2 GB of memory while in use) |
 
 ## Day to day
 
@@ -63,33 +63,33 @@ make down                # stop the database and parser; your data stays
 git pull && make install # update, then start again
 ```
 
-**Your data** is in two places: the `data/` folder (PDFs, pictures, API keys) and the Docker volume `paprish_pgdata` (everything else). Back up both:
+**Your data** lives in two places: the `data/` folder (PDFs, pictures, API keys) and the Docker volume `paprish_pgdata` (everything else). To keep it safe, back up both:
 
 ```sh
 tar czf paprish-files.tgz data
 docker compose exec -T postgres pg_dump -U paprish paprish > paprish.sql
 ```
 
-To restore, unpack the files, run `make up`, and load the database before starting the app for the first time:
+To get it back, unpack the files, run `make up`, and load the database before starting the app for the first time:
 
 ```sh
 docker compose exec -T postgres psql -U paprish paprish < paprish.sql
 ```
 
-`docker compose down -v` deletes the database.
+Be careful with `docker compose down -v`: it deletes your database.
 
 ## When something is wrong
 
-**Settings > Status** shows which parts are running.
+Start with **Settings > Status**, where you can see which parts are running.
 
-| Problem                               | Fix                                                                                                      |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| The page cannot reach its server      | Is `make serve` still running? Is another program using port 8000 or 3000?                               |
-| Library is down                       | `make up`, then wait a few seconds                                                                       |
-| Port 5434 or 8070 is taken            | `cp .env.example .env`, then change the port and its URL together                                        |
-| A map fails: the model did not answer | Check the model under **Settings > Models**. "Not answering" means it cannot be reached                  |
-| Maps miss most of the paper           | The local model is cutting the text short; raise `OLLAMA_CONTEXT_LENGTH`                                 |
-| Papers have no sections or figures    | The parser was down when they were added. Run `make up`, then delete the paper for good and add it again |
-| Ollama runs on another computer       | Set `PAPRISH_LLM_PROVIDERS__LOCAL__BASE_URL` in `.env`                                                   |
+| What you see                            | What to do                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| "Can't reach Paprish on your computer"  | Is `make serve` still running? Is another program using port 8000 or 3000?                              |
+| Library is down                         | `make up`, then wait a few seconds                                                                      |
+| Port 5434 or 8070 is taken              | `cp .env.example .env`, then change the port and its URL together                                       |
+| A map fails: the model didn't answer    | Check the model under **Settings > Models**. "Not answering" means it can't be reached                  |
+| Your maps miss most of the paper        | Your model is cutting the text short; raise `OLLAMA_CONTEXT_LENGTH`                                     |
+| Your papers have no sections or figures | The parser was down when you added them. Run `make up`, then delete the paper for good and add it again |
+| Your Ollama runs on another computer    | Set `PAPRISH_LLM_PROVIDERS__LOCAL__BASE_URL` in `.env`                                                  |
 
-To change the code, read [ARCHITECTURE.md](ARCHITECTURE.md).
+Want to change the code? Read [ARCHITECTURE.md](ARCHITECTURE.md).

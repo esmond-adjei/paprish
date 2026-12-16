@@ -37,5 +37,5 @@ async def drawn(pdf: Path, kept: Path, page: int, width: int, box: BBox | None =
 def pdf_or_404(db: Stores, paper: PaperRecord) -> Path:
     pdf = db.papers.pdf_path(paper.id)
     if not pdf.exists():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "The PDF is not downloaded yet")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This paper's PDF isn't downloaded yet")
     return pdf

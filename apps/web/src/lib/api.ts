@@ -65,11 +65,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     res = await fetch(API + path, { cache: "no-store", ...init });
   } catch {
-    throw new ApiError(0, "Paprish cannot reach its server.");
+    throw new ApiError(0, "Can't reach Paprish on your computer.");
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
-    const detail = typeof body?.detail === "string" ? body.detail : "That did not work. Try again.";
+    const detail = typeof body?.detail === "string" ? body.detail : "That didn't work. Try again.";
     throw new ApiError(res.status, detail);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
@@ -96,11 +96,11 @@ async function stream<T>(path: string, init: RequestInit, onEvent: (e: T) => voi
     res = await fetch(API + path, { cache: "no-store", ...init });
   } catch (e) {
     if (init.signal?.aborted) throw e;
-    throw new ApiError(0, "Paprish cannot reach its server.");
+    throw new ApiError(0, "Can't reach Paprish on your computer.");
   }
   if (!res.ok || !res.body) {
     const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
-    const detail = typeof body?.detail === "string" ? body.detail : "That did not work. Try again.";
+    const detail = typeof body?.detail === "string" ? body.detail : "That didn't work. Try again.";
     throw new ApiError(res.status, detail);
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -305,8 +305,8 @@ export const needsMap = (p: PaperRecord) =>
 /** Plain words for an error, saying what happens next when the app is already retrying. */
 export function explain(e: unknown): string {
   if (e instanceof ApiError && e.status === 0)
-    return "Paprish cannot reach its server. Trying again.";
+    return "Can't reach Paprish on your computer. Trying again.";
   if (e instanceof ApiError && e.status === 503)
-    return "The library database is not running yet. Trying again.";
+    return "Your library isn't running yet. Trying again.";
   return e instanceof Error ? e.message : "Something went wrong.";
 }

@@ -84,7 +84,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
     const { status, piece, error } = speech.getState();
     set({ status, piece, reading: status === "idle" ? null : get().reading });
     if (status === "idle") speech.options = { ...speech.options, voice: get().voice ?? undefined };
-    if (error) notify({ text: `Could not read aloud. ${error}` });
+    if (error) notify({ text: `Couldn't read aloud. ${error}` });
   });
   return {
     reading: null,
@@ -198,7 +198,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ input, voice: voice ?? undefined, speed, response_format: "pcm" }),
         });
-        if (!response.ok) throw new Error("The speech service could not read the summary.");
+        if (!response.ok) throw new Error("Couldn't read the summary aloud.");
         rate ||= rateOf(response.headers.get("content-type"));
         return new Uint8Array(await response.arrayBuffer());
       };

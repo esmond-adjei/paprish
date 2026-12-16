@@ -88,7 +88,7 @@ def snapshot(data_dir: Path) -> Iterator[sqlite3.Connection]:
         try:
             yield conn
         except sqlite3.DatabaseError as exc:
-            raise ZoteroError(f"cannot read the Zotero library: {exc}") from exc
+            raise ZoteroError(f"couldn't read your Zotero library: {exc}") from exc
         finally:
             conn.close()
 

@@ -102,9 +102,9 @@ export function Agents({ onChange }: { onChange: () => void }) {
         </div>
       )}
       <p className="text-caption text-muted">
-        Paprish starts the agent on this computer for each question, in an empty folder, and gives
-        it the paper in the question itself. It turns down every request to edit files or run
-        commands. The agent answers with its own model and account, so it may cost money there.
+        Each question you ask starts the agent on your computer, in an empty folder, with the paper
+        inside the question. If it asks to edit files or run commands, the answer is always no. It
+        uses your account with that agent, so it may cost you money there.
       </p>
     </div>
   );
@@ -211,8 +211,8 @@ function ConnectAgent({
         placeholder="my-agent --acp"
         hint={
           preset?.install
-            ? `Install it first if you have not: ${preset.install}. Then sign in to it once in a terminal.`
-            : "The command that starts the agent in its ACP mode. Sign in to it once in a terminal first."
+            ? `Install it first if you haven't: ${preset.install}. Then sign in to it once in a terminal.`
+            : "Enter the command that starts your agent in its ACP mode. Sign in to it once in a terminal first."
         }
         onChange={(e) => {
           setCommand(e.target.value);

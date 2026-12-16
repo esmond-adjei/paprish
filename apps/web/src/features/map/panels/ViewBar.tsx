@@ -219,7 +219,7 @@ export function OffView({ layout }: { layout: ViewLayout | null }) {
       className="pointer-events-auto rounded-md border border-line bg-surface px-3 py-1.5 text-caption text-muted shadow-overlay"
       role="status"
     >
-      The selected topic is not part of this view.
+      You won't find the selected topic in this view.
     </p>
   );
 }

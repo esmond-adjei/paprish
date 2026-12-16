@@ -197,7 +197,7 @@ export function Proposal({
       useFiling.getState().changed();
     } catch (err) {
       notify({
-        text: `Could not ${how === "apply" ? "make" : "undo"} the changes: ${explain(err)}`,
+        text: `Couldn't ${how === "apply" ? "make" : "undo"} the changes: ${explain(err)}`,
       });
     } finally {
       setBusy(false);
@@ -235,7 +235,7 @@ export function Proposal({
           )}
           {
             {
-              proposed: "Nothing changes until you apply.",
+              proposed: "Nothing changes until you apply it.",
               applied: "Changes made",
               undone: "Changes undone",
             }[state]

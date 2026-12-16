@@ -316,7 +316,7 @@ class AcpProvider:
             conn, init = await _open(self.argv, self.label, cwd)
             pictures = request.turns[-1].images if request.turns else ()
             if pictures and not init.get("agentCapabilities", {}).get("promptCapabilities", {}).get("image"):
-                raise LLMError(f"{self.label} cannot be shown pictures. Choose a model that can in Settings.")
+                raise LLMError(f"{self.label} can't look at pictures. Choose a model that can in Settings.")
             session = await _new_session(conn, self.label, cwd)
             sid = str(session["sessionId"])
             if spec.ref.model != OWN_MODEL:

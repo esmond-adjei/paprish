@@ -112,7 +112,7 @@ async def test_an_ollama_server_is_asked_for_each_models_context_window() -> Non
 
 
 async def test_a_rejected_key_says_so() -> None:
-    with pytest.raises(LLMError, match="turned the key down"):
+    with pytest.raises(LLMError, match="turned down"):
         await found("openai", lambda r: reply({"error": "bad"}, 401))
 
 

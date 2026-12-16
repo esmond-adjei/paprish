@@ -99,8 +99,8 @@ export function Daily({ onOpen }: { onOpen: (paperId: string, spans: SourceSpan[
           </div>
         ) : of === 0 ? (
           <EmptyState icon={CalendarCheck2} title="Nothing to ask yet">
-            Read a paper for a few minutes, or set questions in its Cards window. Five of them turn
-            up here each day.
+            Read a paper for a few minutes, or set questions in its Cards window. You'll find five
+            of them here each day.
           </EmptyState>
         ) : (
           <div className="mx-auto grid max-w-md justify-items-center gap-4 px-gutter py-16 text-center">

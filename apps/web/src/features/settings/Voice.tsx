@@ -53,13 +53,13 @@ export function VoiceSettings() {
     <div className="grid gap-8">
       {BUILT_IN ? (
         <p className="max-w-prose text-ui text-muted">
-          Paprish can read aloud and take dictation on this computer. Each needs one download. What
-          you say never leaves this computer.
+          Listen to your papers, and talk instead of typing. Download only what you'll use. It all
+          runs on your computer, so your voice stays there.
         </p>
       ) : (
         health === null && (
           <p role="status" className="rounded-md bg-surface px-4 py-3 text-ui text-body">
-            The speech service set in <code>NEXT_PUBLIC_SPEECH_URL</code> is not running.
+            The speech service set in <code>NEXT_PUBLIC_SPEECH_URL</code> isn't running.{" "}
           </p>
         )
       )}

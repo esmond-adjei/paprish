@@ -12,7 +12,7 @@ from paprish_api.stores import Stores
 def get_library(request: Request) -> Library:
     library: Library | None = getattr(request.app.state, "library", None)
     if library is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The library database is not available")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Your library isn't available right now")
     return library
 
 
@@ -29,7 +29,7 @@ Db = Annotated[Stores, Depends(get_stores)]
 async def paper_or_404(library: Library, paper_id: str) -> PaperRecord:
     paper = await library.get(paper_id)
     if paper is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such paper")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That paper isn't in your library")
     return paper
 
 

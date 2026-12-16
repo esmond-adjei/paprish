@@ -121,7 +121,7 @@ def test_a_zotero_org_library_connects_by_key_and_imports(client: TestClient, mo
     assert client.post("/zotero/import", json={"source": "web"}).status_code == 409
     refused = client.put("/zotero/web", json={"key": "not-the-key"})
     assert refused.status_code == 422
-    assert "does not know" in refused.json()["detail"]
+    assert "doesn't know" in refused.json()["detail"]
 
     connected = client.put("/zotero/web", json={"key": key}).json()
     assert (connected["found"], connected["account"], connected["with_pdf"], connected["without_pdf"]) == (

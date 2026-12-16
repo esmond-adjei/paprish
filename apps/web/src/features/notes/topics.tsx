@@ -43,7 +43,7 @@ function TopicView({ node }: ReactNodeViewProps) {
         type="button"
         contentEditable={false}
         disabled={!open || gone}
-        title={gone ? "This topic is not on the map now" : "Show this topic on the map"}
+        title={gone ? "This topic isn't on your map now" : "Show this topic on the map"}
         onClick={() => open?.(id)}
       >
         @{label}

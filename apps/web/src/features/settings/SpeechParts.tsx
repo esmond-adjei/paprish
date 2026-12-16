@@ -13,9 +13,12 @@ import type { SpeechPart } from "@/types/library";
 type PartId = SpeechPart["id"];
 
 const ABOUT: Record<PartId, { name: string; text: string }> = {
-  voice: { name: "28 voices", text: "Read papers, notes and answers in English" },
-  dictation: { name: "English", text: "The most accurate for English" },
-  "dictation-europe": { name: "25 European languages", text: "Tells the language from the speech" },
+  voice: { name: "28 voices", text: "Hear your papers, notes and answers in English" },
+  dictation: { name: "English", text: "The best choice if you speak English" },
+  "dictation-europe": {
+    name: "25 European languages",
+    text: "Speak any of them, without choosing first",
+  },
 };
 
 const megabytes = (bytes: number) => `${Math.round(bytes / 1e6)} MB`;

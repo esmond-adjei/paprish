@@ -74,7 +74,7 @@ export function ExportMenu({
       download(await pngOf(d.svg, d.width, d.height), `${name}.png`);
       notify({ text: "Picture saved." });
     } catch {
-      notify({ text: "The picture could not be made." });
+      notify({ text: "Couldn't make the picture." });
     }
   };
   const drawing = () => {

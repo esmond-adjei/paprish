@@ -16,7 +16,7 @@ test("a pasted arXiv link opens the paper while it gets ready", async ({ page })
   await page.getByRole("button", { name: "Add papers" }).click();
   await page.getByLabel("arXiv link or id").fill("hello");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.locator("#add-papers").getByRole("alert")).toContainText("not an arXiv link");
+  await expect(page.locator("#add-papers").getByRole("alert")).toContainText("isn't an arXiv link");
 
   await page.getByLabel("arXiv link or id").fill("https://arxiv.org/abs/1234.56789");
   await page.keyboard.press("Enter");
@@ -155,7 +155,7 @@ test("a paper without a map offers to build one beside the PDF", async ({ page }
   await expect(page.getByTestId("no-map")).toBeVisible();
   await expect(page.locator(".textLayer span").first()).toContainText("faster sorting");
   await page.getByTestId("no-map").getByRole("button", { name: "Build the map" }).click();
-  await expect(page.getByText("The map is being built")).toBeVisible();
+  await expect(page.getByText("Your map is being built")).toBeVisible();
   expect(api.calls).toContain("POST /papers/p1/extract");
 });
 
@@ -335,7 +335,7 @@ test("a library on zotero.org connects with a private key, imports, and disconne
   await expect(key).toHaveAttribute("type", "password");
   await key.fill("wrong-key-1");
   await zotero.getByRole("button", { name: "Connect" }).click();
-  await expect(zotero.getByRole("alert")).toContainText("Zotero does not know this key.");
+  await expect(zotero.getByRole("alert")).toContainText("Zotero doesn't know this key.");
   await key.fill("right-key-123");
   await zotero.getByRole("button", { name: "Connect" }).click();
   await expect(zotero).toContainText("Connected as grace");
@@ -988,7 +988,7 @@ test("the library chat proposes moving a paper, and moves it only on Apply", asy
   const card = panel.getByRole("region", { name: "Proposed changes" });
   await expect(card).toContainText(/Move 1 paper\s*Sorting\s*to\s*Robotics/);
   await expect(card.getByRole("button", { name: "A small paper" })).toBeVisible();
-  await expect(card).toContainText("Nothing changes until you apply.");
+  await expect(card).toContainText("Nothing changes until you apply it.");
   await expect(panel.getByRole("article").getByTitle("local:small", { exact: true })).toBeVisible();
   expect(api.papers[0]?.collections).toEqual(["Sorting"]);
 

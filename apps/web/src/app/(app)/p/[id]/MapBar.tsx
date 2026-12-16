@@ -31,11 +31,11 @@ export function MapBar({
       )}
       {isBusy(paper) && draft && (
         <span data-testid="draft-note" className="min-w-0">
-          The map is ready to read. Checks against the paper and the works it cites fill in as they
-          finish.
+          You can read your map now. The checks against the paper, and the works it cites, fill in
+          as they finish.
         </span>
       )}
-      {paper.status === "failed" && <span>The new map could not be built. {paper.error}</span>}
+      {paper.status === "failed" && <span>Your new map couldn't be built. {paper.error}</span>}
       {newest > 1 && (
         <label className="ml-auto flex items-center gap-2">
           Map version
@@ -82,8 +82,8 @@ export function Waiting({
             </Button>
           }
         >
-          The model maps the paper's claims, methods, results and limits, each tied to its
-          sentences. With a local model this takes several minutes.
+          See what the paper claims, how it got there and where it falls short, with each point tied
+          to its sentences. With a local model, this takes several minutes.
         </EmptyState>
       </div>
     );
@@ -93,10 +93,10 @@ export function Waiting({
         <div className="max-w-sm text-center text-ui text-body">
           <p>
             {paper.error === "Stopped"
-              ? "Getting the paper ready was stopped."
+              ? "This paper isn't ready: the work on it was stopped."
               : paper.has_document
-                ? `The map could not be built. ${paper.error ?? ""}`
-                : `The paper could not be read. ${paper.error ?? ""}`}
+                ? `Your map couldn't be built. ${paper.error ?? ""}`
+                : `This paper couldn't be read. ${paper.error ?? ""}`}
           </p>
           <Button className="mt-4" onClick={onRetry}>
             Try again
@@ -105,7 +105,7 @@ export function Waiting({
       ) : (
         <div className="w-full max-w-sm">
           <p className="mb-3 text-reading text-ink">
-            {MAPPING.has(paper.status) ? "The map is being built" : "Getting the paper ready"}
+            {MAPPING.has(paper.status) ? "Your map is being built" : "Getting your paper ready"}
           </p>
           <Progress paper={paper} />
           {paper.has_pdf && MAPPING.has(paper.status) && (

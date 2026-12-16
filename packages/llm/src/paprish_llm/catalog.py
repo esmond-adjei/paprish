@@ -139,7 +139,7 @@ async def _get(
     except httpx2.HTTPError as e:
         raise LLMError(f"Could not reach {url}") from e
     if r.status_code in (401, 403):
-        raise LLMError("The provider turned the key down. Check that it is right and still active.")
+        raise LLMError("Your key was turned down. Check that it's right and still active.")
     if not r.is_success:
         raise LLMError(f"The provider answered {r.status_code} when asked for its models")
     try:
@@ -201,7 +201,7 @@ async def _ollama_context(client: httpx2.AsyncClient, root: str, model: str) -> 
 
 async def _openai(client: httpx2.AsyncClient, config: ProviderConfig) -> list[ModelInfo]:
     if not config.base_url:
-        raise LLMError("This provider needs a server address")
+        raise LLMError("Add the server's address")
     key = config.key()
     base = config.base_url.rstrip("/")
     body = await _get(client, f"{base}/models", {"Authorization": f"Bearer {key}"} if key else {})

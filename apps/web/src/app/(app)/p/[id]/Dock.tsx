@@ -139,7 +139,9 @@ function Empty({ containerApi, group }: IWatermarkPanelProps) {
     <div className="grid size-full place-items-center bg-page p-gutter text-center">
       <div className="grid justify-items-center gap-3">
         <p className="text-ui text-muted">
-          {away.length ? "Every panel is in a window of its own." : "No panel is open."}
+          {away.length
+            ? "All your panels are in windows of their own."
+            : "You have no panels open."}
         </p>
         <button
           type="button"
@@ -179,7 +181,7 @@ export async function popOut(api: DockviewApi, id: PanelId) {
   const opened = await api.addPopoutGroup(panel, { popoutUrl: "/popout.html" });
   if (!opened)
     notify({
-      text: "The browser blocked the new window. Allow pop-ups for Paprish, then try again.",
+      text: "Your browser blocked the new window. Allow pop-ups for Paprish, then try again.",
     });
   return opened;
 }

@@ -246,7 +246,7 @@ export function DuplicatesView({
         for (const id of others) useTabs.getState().close(id);
       }
     } catch (e) {
-      notify({ text: `Could not merge: ${explain(e)}` });
+      notify({ text: `Couldn't merge: ${explain(e)}` });
     }
     await slid;
     setMerging((was) => new Set([...was].filter((k) => !keys.includes(k))));
@@ -288,7 +288,7 @@ export function DuplicatesView({
         onChanged();
         return true;
       } catch (e) {
-        notify({ text: `That was not saved. ${explain(e)}` });
+        notify({ text: `That wasn't saved. ${explain(e)}` });
         return false;
       }
     };
@@ -316,7 +316,8 @@ export function DuplicatesView({
       <div className="no-hscrollbar min-h-0 flex-1 overflow-y-auto">
         {shown && !shown.length ? (
           <EmptyState icon={Layers2} title="No duplicates">
-            Papers that share an arXiv id, a DOI, or a title and author show up here.
+            When two of your papers share an arXiv id, a DOI, or a title and author, you'll find
+            them here.
           </EmptyState>
         ) : (
           <div className="mx-auto grid max-w-4xl gap-4 p-gutter">

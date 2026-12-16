@@ -80,7 +80,7 @@ export function AddPapers({
     } catch (err) {
       setProblem(
         (err as { status?: number }).status === 422
-          ? "That is not an arXiv link. Paste one like arxiv.org/abs/1706.03762, or add the PDF instead."
+          ? "That isn't an arXiv link. Paste one like arxiv.org/abs/1706.03762, or add the PDF instead."
           : explain(err),
       );
     } finally {

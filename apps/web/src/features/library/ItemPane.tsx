@@ -198,7 +198,7 @@ export function ItemPane({
         )}
         {paper.status === "failed" && (
           <p className="pr-2 text-caption text-body">
-            {paper.error === "Stopped" ? "Stopped." : `Could not finish: ${paper.error}`}
+            {paper.error === "Stopped" ? "Stopped." : `Couldn't finish: ${paper.error}`}
           </p>
         )}
       </div>
@@ -294,7 +294,7 @@ function Preview({ paper }: { paper: PaperRecord }) {
   useEffect(() => {
     if (page < last) new Image().src = api.pageUrl(paper.id, page + 1);
   }, [paper.id, page, last]);
-  if (failed) return <p className="text-caption text-muted">The preview could not be drawn.</p>;
+  if (failed) return <p className="text-caption text-muted">Couldn't draw the preview.</p>;
   return (
     <figure className="group/preview relative overflow-hidden rounded-sm border border-line bg-white">
       {/* One image whose source changes, never a new one: an empty image would collapse the column and lose its scroll. */}

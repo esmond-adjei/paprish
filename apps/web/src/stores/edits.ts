@@ -72,7 +72,7 @@ export const useEdits = create<Edits>((set, get) => {
         else if (before) await api.removeEdit(paperId, key);
       } catch (e) {
         swap(paperId, key, before);
-        notify({ text: `Could not save the change: ${explain(e)}` });
+        notify({ text: `Couldn't save the change: ${explain(e)}` });
       }
     },
     add: async (paperId, nodeId, topic) => {
@@ -87,7 +87,7 @@ export const useEdits = create<Edits>((set, get) => {
         swap(paperId, nodeId, await api.putEdit(paperId, nodeId, body));
       } catch (e) {
         swap(paperId, nodeId, null);
-        notify({ text: `Could not add it to the map: ${explain(e)}` });
+        notify({ text: `Couldn't add it to the map: ${explain(e)}` });
       }
     },
     reset: async (paperId, nodeId) => {
@@ -97,7 +97,7 @@ export const useEdits = create<Edits>((set, get) => {
         await api.removeEdit(paperId, nodeId);
       } catch (e) {
         swap(paperId, nodeId, before);
-        notify({ text: `Could not undo the change: ${explain(e)}` });
+        notify({ text: `Couldn't undo the change: ${explain(e)}` });
       }
     },
   };

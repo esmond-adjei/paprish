@@ -41,7 +41,7 @@ export function TrashView({
     try {
       await (what === "all" ? api.emptyTrash() : api.purge(what.id));
     } catch (e) {
-      notify({ text: `Could not delete: ${explain(e)}` });
+      notify({ text: `Couldn't delete: ${explain(e)}` });
     }
     onChanged();
   };
@@ -62,7 +62,7 @@ export function TrashView({
       <div className="no-hscrollbar min-h-0 flex-1 overflow-y-auto">
         {trash && !count && (
           <EmptyState icon={Trash2} title="Trash is empty">
-            Deleted papers wait here with their highlights, notes and chats until you empty it.
+            Papers you delete wait here, with your highlights, notes and chats, until you empty it.
           </EmptyState>
         )}
         <ul>

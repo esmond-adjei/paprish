@@ -117,7 +117,7 @@ class Extraction:
         candidates = [c for r in results for c in r]
         if len(failures) == len(parts):
             raise LLMError(
-                f"The model did not answer. Check it under Models and Connections in Settings. ({failures[-1]})"
+                f"The model didn't answer. Check it under Models and Connections in Settings. ({failures[-1]})"
             ) from failures[-1]
         if not candidates:
             raise LLMError("the section pass found nothing in any part of the paper")

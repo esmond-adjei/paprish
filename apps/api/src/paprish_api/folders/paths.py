@@ -9,7 +9,7 @@ def clean(path: str) -> str:
     """Trims each level and refuses empty ones."""
     parts = [p.strip() for p in path.split(SEP)]
     if not all(parts):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A folder name cannot be empty.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Give the folder a name.")
     return SEP.join(parts)
 
 

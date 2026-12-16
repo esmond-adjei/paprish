@@ -163,6 +163,6 @@ async def test_a_picture_goes_to_an_agent_that_can_see_it(tmp_path: Path) -> Non
 
 async def test_an_agent_that_cannot_see_says_so_before_it_is_asked(tmp_path: Path) -> None:
     journal = tmp_path / "journal"
-    with pytest.raises(LLMError, match="cannot be shown pictures"):
+    with pytest.raises(LLMError, match="can't look at pictures"):
         await collect(agent("ok", journal), SEEN)
     assert not journal.exists() or "prompt:" not in journal.read_text()

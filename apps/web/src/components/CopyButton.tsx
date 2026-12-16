@@ -29,7 +29,7 @@ export function CopyButton({
     <IconButton
       icon={done === "copied" ? Check : Copy}
       size="sm"
-      label={done === "copied" ? "Copied" : done === "failed" ? "Could not copy" : label}
+      label={done === "copied" ? "Copied" : done === "failed" ? "Couldn't copy" : label}
       className={className}
       onClick={copy}
     />

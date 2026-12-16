@@ -320,7 +320,7 @@ class Library:
         selector = await self._selector(model=ref)
         spec = selector.spec(Stage.SECTION)
         if selector.settings.providers[spec.ref.provider].kind == "acp":
-            raise ValueError("An agent answers questions but cannot build maps; choose a model")
+            raise ValueError("An agent can answer your questions but can't build maps. Choose a model instead.")
         await self.stores.settings.put(MODEL_SETTING, ref)
         self.selector = selector
 

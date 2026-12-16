@@ -58,7 +58,7 @@ export const useLens = create<LensState>((set, get) => ({
     } catch (e) {
       hold(null);
       if (get().wording === kind) set({ wording: "map" });
-      notify({ text: `Could not reword the map: ${explain(e)}` });
+      notify({ text: `Couldn't reword the map: ${explain(e)}` });
     }
   },
 }));

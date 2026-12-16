@@ -301,20 +301,20 @@ export function SettingsPage() {
               <Service
                 name="Paper parser"
                 up={status.data.parser}
-                down="Not running: papers open without sections or references"
+                down="Not running: your papers open without sections or references"
               />
               <Service
                 name="Model"
                 up={status.data.model_ready}
-                down="Not answering: new maps will fail"
+                down="Not answering: you can't build new maps"
               />
               <Service
                 name="Speech"
                 up={Boolean(speech?.ready || speech?.speech?.ready)}
                 down={
                   BUILT_IN && speech
-                    ? "Not downloaded: get it under Voice"
-                    : "Not running: no dictation or reading aloud"
+                    ? "Not downloaded: you can get it under Voice"
+                    : "Not running: you can't dictate or listen"
                 }
               />
             </ul>

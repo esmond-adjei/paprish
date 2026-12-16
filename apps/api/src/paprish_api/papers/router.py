@@ -30,7 +30,7 @@ async def list_papers(library: Lib, q: str | None = None) -> list[PaperRecord]:
 async def upload_paper(library: Lib, file: Annotated[UploadFile, File()]) -> PaperCreated:
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "PDFs up to 100 MB are supported")
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "You can add PDFs up to 100 MB")
     try:
         return await library.add_upload(data, file.filename)
     except PdfError as exc:
@@ -82,7 +82,7 @@ async def retry_paper(library: Lib, paper: Existing) -> PaperCreated:
 async def get_pdf(db: Db, paper: Existing) -> FileResponse:
     path = db.papers.pdf_path(paper.id)
     if not path.exists():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "The PDF is not downloaded yet")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This paper's PDF isn't downloaded yet")
     return FileResponse(path, media_type="application/pdf", headers={"Cache-Control": "private, max-age=3600"})
 
 
@@ -104,7 +104,7 @@ async def get_page(db: Db, paper: Existing, page: Annotated[int, FastPath(ge=1)]
 async def get_document(db: Db, paper: Existing) -> DocModel:
     doc = await db.papers.document(paper.id)
     if doc is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "The paper is not parsed yet")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This paper isn't ready yet. Try again in a moment.")
     return doc
 
 
@@ -117,11 +117,11 @@ async def get_terms(db: Db, paper: Existing) -> Glossary | None:
 @router.post("/papers/{paper_id}/terms")
 async def find_terms(library: Lib, paper: Existing) -> Glossary:
     if not paper.has_document:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The paper is not read yet. Try again in a moment.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This paper isn't ready yet. Try again in a moment.")
     try:
         return await library.find_terms(paper.id)
     except LLMError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model could not find the terms: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model couldn't find the terms: {exc}") from exc
 
 
 @router.get("/papers/{paper_id}/events", response_class=EventSourceResponse)

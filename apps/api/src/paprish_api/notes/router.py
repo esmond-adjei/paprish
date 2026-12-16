@@ -51,12 +51,10 @@ async def search_notes(request: Request, library: Lib, q: str = Query(min_length
 async def add_picture(db: Db, paper: Existing, file: Annotated[UploadFile, File()]) -> NotePicture:
     data = await file.read(MAX_PICTURE + 1)
     if len(data) > MAX_PICTURE:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Pictures can be up to 10 MB")
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "You can add pictures up to 10 MB")
     kind = _kind(data)
     if kind is None:
-        raise HTTPException(
-            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Only PNG, JPEG, GIF and WebP pictures can go in notes"
-        )
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "You can add PNG, JPEG, GIF and WebP pictures")
     name = f"{hashlib.sha256(data).hexdigest()[:16]}.{kind}"
     folder = _pictures(db, paper.id)
     folder.mkdir(parents=True, exist_ok=True)
@@ -84,7 +82,7 @@ async def save_notebook(db: Db, paper: Existing, body: NoteSave) -> Note:
         return await db.notes.save_for_paper(paper.id, body)
     except ConflictError:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "These notes were changed in another window; showing that version."
+            status.HTTP_409_CONFLICT, "You changed these notes in another window. Here is that version."
         ) from None
 
 

@@ -163,7 +163,7 @@ async def test_nothing_extracted_is_an_error() -> None:
 
 
 async def test_a_model_that_never_answers_is_named_as_the_problem() -> None:
-    with pytest.raises(LLMError, match=r"did not answer.*refused"):
+    with pytest.raises(LLMError, match=r"didn't answer.*refused"):
         await _extract(SectionOut=LLMError("connection refused"))
 
 

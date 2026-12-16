@@ -28,7 +28,7 @@ export const useTrash = create<Trash>((set, get) => ({
       const first = results.find((r) => r.status === "rejected");
       if (first) {
         set((s) => ({ hidden: without(s.hidden, failed) }));
-        notify({ text: `Could not delete: ${explain(first.reason)}` });
+        notify({ text: `Couldn't delete: ${explain(first.reason)}` });
       }
       useFiling.getState().changed();
       return ids.filter((id) => !failed.includes(id));
@@ -44,7 +44,7 @@ export const useTrash = create<Trash>((set, get) => ({
       for (const id of ids) await api.restore(id);
       return true;
     } catch (e) {
-      notify({ text: `Could not restore: ${explain(e)}` });
+      notify({ text: `Couldn't restore: ${explain(e)}` });
       return false;
     } finally {
       set((s) => ({ hidden: without(s.hidden, ids) }));

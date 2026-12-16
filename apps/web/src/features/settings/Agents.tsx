@@ -101,11 +101,7 @@ export function Agents({ onChange }: { onChange: () => void }) {
           </Button>
         </div>
       )}
-      <p className="text-caption text-muted">
-        Each question starts the agent on your computer, in an empty folder, with the paper's text
-        included in the question. Requests to edit files or run commands are refused. Answers use
-        your account with the agent's provider, so they may cost money.
-      </p>
+      <p className="text-caption text-muted">Maps and answers use your account with the agent.</p>
     </div>
   );
 }
@@ -211,8 +207,8 @@ function ConnectAgent({
         placeholder="my-agent --acp"
         hint={
           preset?.install
-            ? `Install it first if you haven't: ${preset.install}. Then sign in to it once in a terminal.`
-            : "Enter the command that starts your agent in its ACP mode. Sign in to it once in a terminal first."
+            ? `Install and sign in first: ${preset.install}`
+            : "Enter the command that starts the agent in ACP mode."
         }
         onChange={(e) => {
           setCommand(e.target.value);

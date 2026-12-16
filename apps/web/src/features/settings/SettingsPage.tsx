@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  Activity,
-  AudioLines,
-  BookMarked,
-  Cpu,
-  type LucideIcon,
-  Palette,
-  Plug,
-} from "lucide-react";
+import { Activity, AudioLines, Cpu, type LucideIcon, Palette, Plug } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -33,23 +25,26 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-type Tab = "models" | "voice" | "connections" | "zotero" | "appearance" | "status";
+type Tab = "appearance" | "voice" | "connections" | "models" | "status";
 
 const TABS: [Tab, string, LucideIcon][] = [
-  ["models", "Models", Cpu],
+  ["appearance", "Appearance", Palette],
   ["voice", "Voice", AudioLines],
   ["connections", "Connections", Plug],
-  ["zotero", "Zotero", BookMarked],
-  ["appearance", "Appearance", Palette],
+  ["models", "Models", Cpu],
   ["status", "Status", Activity],
 ];
 
-// Older links name a part of a tab.
-const ALIASES: Record<string, Tab> = { providers: "connections", agents: "connections" };
+// Links may name a part of a tab, by its section's id.
+const PARTS: Record<string, Tab> = {
+  providers: "connections",
+  agents: "connections",
+  zotero: "connections",
+};
 
 const tabFromHash = (): Tab => {
   const hash = window.location.hash.slice(1);
-  return ALIASES[hash] ?? TABS.find(([t]) => t === hash)?.[0] ?? "models";
+  return PARTS[hash] ?? TABS.find(([t]) => t === hash)?.[0] ?? "appearance";
 };
 
 const Service = ({ name, up, down }: { name: string; up: boolean; down: string }) => (
@@ -76,13 +71,30 @@ export function SettingsPage() {
   const speech = useSpeechHealth();
   const status = usePoll(api.status, () => 5000);
   const [problem, setProblem] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("models");
+  const [tab, setTab] = useState<Tab>("appearance");
   useEffect(() => {
     const follow = () => setTab(tabFromHash());
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, []);
+  useEffect(() => {
+    const part = window.location.hash.slice(1);
+    const section = PARTS[part] === tab ? document.getElementById(part) : null;
+    const panel = document.getElementById("settings-panel");
+    if (!section || !panel) return;
+    // The sections above load after it and push it down, so it is kept in view until they settle.
+    const sized = new ResizeObserver(() => section.scrollIntoView());
+    const stop = () => {
+      sized.disconnect();
+      clearTimeout(timer);
+      for (const e of ["wheel", "pointerdown", "keydown"]) window.removeEventListener(e, stop);
+    };
+    const timer = setTimeout(stop, 3000);
+    for (const e of ["wheel", "pointerdown", "keydown"]) window.addEventListener(e, stop);
+    sized.observe(panel);
+    return stop;
+  }, [tab]);
   const open = (next: Tab) => {
     setTab(next);
     window.history.replaceState(null, "", `#${next}`);
@@ -231,10 +243,12 @@ export function SettingsPage() {
                 <h2 className="eyebrow mb-2">Agents</h2>
                 <Agents onChange={changed} />
               </section>
+              <section id="zotero">
+                <h2 className="eyebrow mb-2">Zotero</h2>
+                <ZoteroImport />
+              </section>
             </div>
           )}
-
-          {tab === "zotero" && <ZoteroImport />}
 
           {tab === "appearance" && (
             <section className="grid gap-1">

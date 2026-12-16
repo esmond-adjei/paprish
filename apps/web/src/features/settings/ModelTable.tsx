@@ -139,7 +139,7 @@ export function ModelTable({
           a.ref,
           a.name,
           aid,
-          "Agent, its own default model",
+          "Harness",
           <button
             type="button"
             aria-expanded={unfolded}

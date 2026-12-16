@@ -117,11 +117,6 @@ export function Providers({ onChange }: { onChange: () => void }) {
           </Button>
         </div>
       )}
-      <p className="text-caption text-muted">
-        Keys are stored on your computer, in a file only your account can read, and are not shown
-        again. Finding models is free. Paid providers charge for the papers and questions you send
-        to their models.
-      </p>
     </div>
   );
 }
@@ -175,7 +170,7 @@ function Connect({
       });
       setModels(found.models);
       setChosen((was) => new Set([...was].filter((id) => found.models.some((m) => m.id === id))));
-      if (!found.models.length) setProblem("This provider has no chat models.");
+      if (!found.models.length) setProblem("No chat models found at this provider.");
     } catch (e) {
       setProblem(explain(e));
     }
@@ -250,7 +245,7 @@ function Connect({
             label="Server address"
             value={address}
             placeholder="http://localhost:11434/v1"
-            hint="Ollama, LM Studio, vLLM and similar servers end their address in /v1."
+            hint="End the address in /v1."
             onChange={(e) => setAddress(e.target.value)}
           />
         </>

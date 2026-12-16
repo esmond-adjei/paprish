@@ -143,8 +143,11 @@ for (const theme of ["light", "dark"])
 
     test("settings have no accessibility problems", async ({ page }) => {
       await page.goto("/settings");
-      await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-      expect(await scan(page)).toEqual([]);
+      for (const name of ["Appearance", "Voice", "Connections", "Models", "Status"]) {
+        await page.getByRole("tab", { name }).click();
+        await expect(page.getByRole("tabpanel", { name })).toBeVisible();
+        expect(await scan(page), name).toEqual([]);
+      }
     });
   });
 

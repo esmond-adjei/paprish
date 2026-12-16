@@ -51,17 +51,10 @@ export function VoiceSettings() {
 
   return (
     <div className="grid gap-8">
-      {BUILT_IN ? (
-        <p className="max-w-prose text-ui text-muted">
-          Listen to papers, and dictate instead of typing. Each needs a download. Speech is
-          processed on your computer, and recordings are never sent anywhere.
+      {!BUILT_IN && health === null && (
+        <p role="status" className="rounded-md bg-surface px-4 py-3 text-ui text-body">
+          The speech service set in <code>NEXT_PUBLIC_SPEECH_URL</code> isn't running.{" "}
         </p>
-      ) : (
-        health === null && (
-          <p role="status" className="rounded-md bg-surface px-4 py-3 text-ui text-body">
-            The speech service set in <code>NEXT_PUBLIC_SPEECH_URL</code> isn't running.{" "}
-          </p>
-        )
       )}
 
       <section aria-labelledby="voice-reading" className="grid gap-1">

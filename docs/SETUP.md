@@ -51,7 +51,7 @@ Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 3
 | ---------------------------------------------- | --------------------------------------------------------------------------- |
 | Check your maps faster, at less cost           | `make models` (250 MB)                                                      |
 | Search your library by meaning, not just words | `ollama pull qwen3-embedding:8b` (4.7 GB)                                   |
-| Bring in your Zotero papers                    | **Settings > Zotero**                                                       |
+| Bring in your Zotero papers                    | **Settings > Connections**                                                  |
 | Listen to your papers                          | **Settings > Voice** (121 MB)                                               |
 | Dictate instead of typing                      | **Settings > Voice** (about 670 MB; uses up to 2 GB of memory while in use) |
 

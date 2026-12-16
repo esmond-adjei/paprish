@@ -13,7 +13,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function summary(r: ZoteroImportResult): string {
   const parts = [`Added ${plural(r.added, "paper")}`];
   if (r.annotations)
-    parts.push(`${plural(r.annotations, "highlight or note", "highlights and notes")}`);
+    parts.push(`${plural(r.annotations, "highlight or comment", "highlights and comments")}`);
   if (r.skipped) parts.push(`${r.skipped} already here`);
   if (r.without_pdf) parts.push(`${r.without_pdf} without a PDF left out`);
   return `${parts.join(", ")}.`;
@@ -174,7 +174,7 @@ function Importer({ where }: { where: Where }) {
           checked={annotations}
           onChange={(e) => setAnnotations(e.target.checked)}
         />
-        Import my Zotero highlights and notes
+        Import my Zotero highlights and comments
       </label>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button variant="primary" disabled={busy || nothing} onClick={run}>

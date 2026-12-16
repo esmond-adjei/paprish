@@ -23,6 +23,8 @@ const LANGUAGE_KEY = "paprish.dictation-language";
 interface VoiceState {
   /** What is being read: an answer's message id, or a paper's key. */
   reading: string | null;
+  /** The paper the reading belongs to, if any. */
+  readingPaper: string | null;
   status: SpeechStatus;
   /** Index of the sentence being heard. */
   piece: number;
@@ -97,6 +99,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
   });
   return {
     reading: null,
+    readingPaper: null,
     status: "idle",
     piece: -1,
     speed: 1,
@@ -146,7 +149,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
       speech.stop();
       // The chosen voice comes back when the sample ends, in the subscriber.
       speech.options = { ...speech.options, voice };
-      set({ reading: `sample:${voice}` });
+      set({ reading: `sample:${voice}`, readingPaper: null });
       void speech.speak("This is how papers and answers will sound.");
     },
     learn: (paper, terms) => lexicons.set(paper, abbreviations(terms)),
@@ -155,7 +158,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
       speech.stop();
       speech.options = { ...speech.options, voice: get().voice ?? undefined };
       streamed = { tail: "", say: (t) => speakable(t, own) };
-      set({ reading: id });
+      set({ reading: id, readingPaper: paper ?? null });
       void speech.begin();
     },
     write: (text) => {
@@ -185,7 +188,7 @@ export const useVoice = create<VoiceState>()((set, get) => {
       streamed = null;
       speech.stop();
       speech.options = { ...speech.options, voice: get().voice ?? undefined };
-      set({ reading: id });
+      set({ reading: id, readingPaper: paper ?? null });
       void speech.speak(said);
     },
     stop: () => {

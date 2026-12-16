@@ -120,7 +120,11 @@ export function SelectionBar({
         <Swatches onPick={(c) => onHighlight(c, false)} />
       </div>
       <div className="grid p-1">
-        <Action icon={MessageSquareText} label="Note" onClick={() => onHighlight("yellow", true)} />
+        <Action
+          icon={MessageSquareText}
+          label="Comment"
+          onClick={() => onHighlight("yellow", true)}
+        />
         <Action icon={NotesWindow} label="To notes" onClick={onToNotes} />
         <Action icon={CardsWindow} label="Make a card" onClick={onMakeCard} />
         <CopyAction text={selected.quote} />
@@ -229,7 +233,7 @@ export function NoteCard({
   }, []);
 
   return (
-    <Floating at={at} width={300} role="dialog" aria-label="Your note" data-testid="note">
+    <Floating at={at} width={300} role="dialog" aria-label="Your comment" data-testid="note">
       <div className="flex items-center border-b border-line p-1">
         <Swatches value={note.color} onPick={onColour} />
         <span className="flex-1" />
@@ -242,7 +246,7 @@ export function NoteCard({
             onDelete();
           }}
         />
-        <IconButton icon={X} label="Close note" shortcut="Esc" onClick={onClose} />
+        <IconButton icon={X} label="Close comment" shortcut="Esc" onClick={onClose} />
       </div>
       {note.quote && (
         <div className="grid border-b border-line p-1">
@@ -261,8 +265,8 @@ export function NoteCard({
       <textarea
         ref={box}
         className="block h-24 w-full resize-none bg-transparent p-3 text-ui text-ink outline-none placeholder:text-muted"
-        placeholder="Write a note"
-        aria-label="Note"
+        placeholder="Write a comment"
+        aria-label="Comment"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

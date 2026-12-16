@@ -1,6 +1,6 @@
 "use client";
 
-import { type LucideIcon, X } from "lucide-react";
+import { type LucideIcon, Volume2, X } from "lucide-react";
 import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTooltip } from "./Tooltip";
 
@@ -12,6 +12,8 @@ export interface TabItem {
   color?: string;
   /** Tabs that cannot close, such as the library, are pinned: a fixed tab showing only the icon. */
   closable?: boolean;
+  /** Being read aloud: a speaker shows beside the name. */
+  playing?: boolean;
 }
 
 export interface TabBarProps {
@@ -68,13 +70,19 @@ function Tab({
         }`}
       >
         <Icon
-          className={`size-4 shrink-0 ${on ? "text-ink" : "text-icon"}`}
+          className={`size-4 shrink-0 ${on ? "text-ink" : "text-icon"} ${tab.playing ? "@max-[5rem]/tab:hidden" : ""}`}
           style={{ color: tab.color }}
           strokeWidth={1.75}
           aria-hidden
         />
         {!pinned && (
           <span className="fade-end min-w-0 flex-1 @max-[5rem]/tab:sr-only">{tab.label}</span>
+        )}
+        {tab.playing && (
+          <>
+            <Volume2 className="size-3.5 shrink-0 text-ink" strokeWidth={1.75} aria-hidden />
+            <span className="sr-only">, reading aloud</span>
+          </>
         )}
       </button>
       {node}

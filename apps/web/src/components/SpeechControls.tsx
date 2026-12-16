@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { LocateFixed, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { Stop } from "@/components/ui/Stop";
 import { VoiceWave } from "@/components/VoiceWave";
@@ -8,9 +8,12 @@ import { SPEEDS, useVoice } from "@/stores/voice";
 
 /** A player for whatever is being read aloud: step, pause, speed and stop. */
 export function SpeechControls({
+  onFind,
   className = "",
   style,
 }: {
+  /** Goes to the words being heard, when they can be shown. */
+  onFind?: () => void;
   className?: string;
   style?: React.CSSProperties;
 }) {
@@ -45,6 +48,14 @@ export function SpeechControls({
           label="Next sentence"
           onClick={() => voice.step(1)}
         />
+        {onFind && (
+          <IconButton
+            icon={LocateFixed}
+            size="sm"
+            label="Go to the sentence being read"
+            onClick={onFind}
+          />
+        )}
         <select
           aria-label="Reading speed"
           className="h-control-sm rounded-sm border-transparent bg-transparent px-1 text-caption text-body hover:bg-hover"

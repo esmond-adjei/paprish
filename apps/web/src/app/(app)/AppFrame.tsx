@@ -49,6 +49,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const papers = useTabs((s) => s.papers);
   const rounds = useTabs((s) => s.rounds);
   const density = useDensity((s) => s.density);
+  const playing = useVoice((s) =>
+    s.reading && s.status !== "idle" && s.status !== "paused" ? s.readingPaper : null,
+  );
+  const beforeSettings = useRef(LIBRARY);
+  useEffect(() => {
+    if (path !== SETTINGS) beforeSettings.current = path;
+  }, [path]);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   // A kept page shows on the click; the route catches up behind it.
   const [aim, setAim] = useState<string | null>(null);
@@ -101,23 +108,19 @@ export function AppFrame({ children }: { children: ReactNode }) {
     document.documentElement.dataset.density = density;
   }, [density]);
 
-  const tabs: TabItem[] = [
-    ...papers.map((p) => ({
-      id: `/p/${p.id}`,
-      label: p.title,
-      icon: kindOf(p).icon,
-      color: kindOf(p).color,
-      closable: true,
-    })),
-    ...(path === SETTINGS
-      ? [{ id: SETTINGS, label: "Settings", icon: Settings, closable: true }]
-      : []),
-  ];
+  const tabs: TabItem[] = papers.map((p) => ({
+    id: `/p/${p.id}`,
+    label: p.title,
+    icon: kindOf(p).icon,
+    color: kindOf(p).color,
+    closable: true,
+    playing: p.id === playing,
+  }));
   const active = tabs.some((t) => t.id === shown) ? shown : "";
 
   const close = (id: string) => {
     const at = tabs.findIndex((t) => t.id === id);
-    if (id.startsWith("/p/")) useTabs.getState().close(id.slice(3));
+    useTabs.getState().close(id.slice(3));
     if (id === active) go(tabs[at - 1]?.id ?? LIBRARY);
   };
 
@@ -154,7 +157,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
             icon={Settings}
             label="Settings"
             aria-current={path === SETTINGS ? "page" : undefined}
-            onClick={() => router.push(SETTINGS as "/")}
+            className="aria-[current=page]:bg-active aria-[current=page]:text-ink"
+            onClick={() => go(path === SETTINGS ? beforeSettings.current : SETTINGS)}
           />
         </div>
       </header>

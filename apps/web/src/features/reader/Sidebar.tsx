@@ -25,10 +25,10 @@ import { type Group, type Mark, OWN } from "./highlights";
 
 export type Tab = "highlights" | "terms" | "pages" | "outline";
 export const TABS: [Tab, string, typeof Highlighter][] = [
+  ["outline", "Outline", ListTree],
+  ["pages", "Pages", GalleryVertical],
   ["highlights", "Highlights", Highlighter],
   ["terms", "Terms", BookA],
-  ["pages", "Pages", GalleryVertical],
-  ["outline", "Outline", ListTree],
 ];
 
 export interface SidebarProps {
@@ -71,7 +71,12 @@ export function Sidebar(props: SidebarProps) {
           {TABS.find(([key]) => key === tab)?.[1]}
         </h2>
         {canSave && (
-          <IconButton icon={Download} size="sm" label="Save my notes" onClick={props.onExport} />
+          <IconButton
+            icon={Download}
+            size="sm"
+            label="Save highlights and notes"
+            onClick={props.onExport}
+          />
         )}
         {termTools && (
           <>
@@ -176,7 +181,7 @@ function Highlights({
         <p className="p-4 text-ui text-muted">
           {groups.length
             ? "All highlights are hidden."
-            : "Select text in the PDF to highlight it or write a note."}
+            : "Select text in the PDF to highlight it or comment on it."}
         </p>
       )}
       <ul>

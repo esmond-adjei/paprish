@@ -101,6 +101,27 @@ test("the player steps, pauses and changes speed, and the speed is kept", async 
   await expect(player.getByRole("combobox", { name: "Reading speed" })).toHaveValue("1.5");
 });
 
+test("the tab shows a speaker while its paper is read, and the player goes back to the words", async ({
+  page,
+}) => {
+  await open(page);
+  const tab = page.getByRole("tab", { name: /reading aloud/ });
+  await expect(tab).toHaveCount(0);
+  await tools(page).getByRole("button", { name: "Read aloud from here" }).click();
+  const player = page.getByRole("toolbar", { name: "Reading aloud" });
+  await expect(page.locator(".mark-spoken")).toHaveCount(1);
+  await expect(tab).toBeVisible();
+  await player.getByRole("button", { name: "Pause reading" }).click();
+  await expect(tab).toHaveCount(0);
+
+  const top = () => page.locator(".pdf-scroll").evaluate((el) => el.scrollTop);
+  await page.locator(".pdf-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect.poll(top).toBeGreaterThan(300);
+  await player.getByRole("button", { name: "Go to the sentence being read" }).click();
+  await expect.poll(top).toBeLessThan(50);
+  await expect(page.locator(".mark-spoken")).toBeInViewport();
+});
+
 test("the device's media keys pause, go on, step and stop the voice", async ({ page }) => {
   await page.addInitScript(() => {
     const keys: Record<string, (() => void) | null> = {};

@@ -156,9 +156,9 @@ test.describe("notes", () => {
 
   test("the paper downloads with its highlights as PDF annotations", async ({ page }) => {
     await selectLine(page, "Plain words");
-    await page.getByRole("button", { name: "Note", exact: true }).click();
-    await page.getByRole("textbox", { name: "Note" }).fill("Check this");
-    await page.getByRole("button", { name: "Close note" }).click();
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    await page.getByRole("textbox", { name: "Comment" }).fill("Check this");
+    await page.getByRole("button", { name: "Close comment" }).click();
     await expect.poll(() => api.notes[0]?.comment).toBe("Check this");
     await openWindow(page, "Notes");
     await expect(editor(page)).toBeVisible();

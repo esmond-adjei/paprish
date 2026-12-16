@@ -150,10 +150,10 @@ test.describe("reader", () => {
 
   test("selected text becomes a note that can be edited, saved and deleted", async ({ page }) => {
     await selectLine(page, "Plain words");
-    await page.getByRole("button", { name: "Note", exact: true }).click();
-    await page.getByRole("textbox", { name: "Note" }).fill("Remember this");
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    await page.getByRole("textbox", { name: "Comment" }).fill("Remember this");
     await page.getByRole("button", { name: "Highlight in blue" }).click();
-    await page.getByRole("button", { name: "Close note" }).click();
+    await page.getByRole("button", { name: "Close comment" }).click();
     await expect.poll(() => api.notes[0]?.comment).toBe("Remember this");
     expect(api.notes[0]?.color).toBe("blue");
     expect(api.notes[0]?.quote).toContain("Plain words for the reader");
@@ -166,11 +166,11 @@ test.describe("reader", () => {
     await page.getByText("Remember this").click();
     await expect(page.locator(".mark-focus").first()).toBeVisible();
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Save my notes" }).click();
+    await page.getByRole("button", { name: "Save highlights and notes" }).click();
     expect((await download).suggestedFilename()).toBe("A small paper.md");
 
     await line(page, "Plain words").click();
-    await expect(page.getByRole("textbox", { name: "Note" })).toHaveValue("Remember this");
+    await expect(page.getByRole("textbox", { name: "Comment" })).toHaveValue("Remember this");
     await page.getByRole("button", { name: "Delete highlight" }).click();
     await expect(page.locator(".mark-own")).toHaveCount(0);
     expect(api.notes).toEqual([]);
@@ -199,7 +199,7 @@ test.describe("reader", () => {
     await expect(page.locator(".mark-map").first()).toBeVisible();
 
     await line(page, "Plain words").click();
-    const card = page.getByRole("dialog", { name: "Your note" });
+    const card = page.getByRole("dialog", { name: "Your comment" });
     await page.evaluate(() => navigator.clipboard.writeText(""));
     await card.getByRole("button", { name: "Copy" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Plain words");
@@ -813,8 +813,13 @@ test.describe("asking about the paper", () => {
 
   test("settings and the theme are in the bar on a paper page too", async ({ page }) => {
     await expect(page.getByRole("button", { name: /^Theme:/ })).toBeVisible();
-    await page.getByRole("button", { name: "Settings" }).click();
+    const settings = page.getByRole("button", { name: "Settings", exact: true });
+    await settings.click();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(settings).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("tab", { name: "Settings" })).toHaveCount(0);
+    await settings.click();
+    await expect(page).toHaveURL(/\/p\/p1$/);
   });
 
   test("one menu under the question offers local, own-key and agent models", async ({ page }) => {

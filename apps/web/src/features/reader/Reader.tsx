@@ -336,6 +336,11 @@ export function Reader({
     );
   };
 
+  const findSpoken = () => {
+    const first = lastSpoken.current?.[0];
+    if (first) view?.goTo(first.page, first.y0);
+  };
+
   useEffect(() => {
     if (!view) return;
     const boxes = (piece >= 0 ? heard.current[piece]?.bboxes : undefined) ?? [];
@@ -809,7 +814,10 @@ export function Reader({
             <div className="pdfViewer" />
           </div>
           {playing && (
-            <SpeechControls className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-overlay" />
+            <SpeechControls
+              onFind={listening ? findSpoken : undefined}
+              className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-overlay"
+            />
           )}
           <Presence show={deep && Boolean(view)} className="absolute right-5 bottom-5 z-10">
             <button

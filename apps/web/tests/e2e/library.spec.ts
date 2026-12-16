@@ -308,9 +308,11 @@ test("a Zotero collection imports from settings and can be filtered in the libra
   await zotero.getByLabel("Chosen collections").check();
   await expect(zotero.getByRole("button", { name: "Import" })).toBeDisabled();
   await zotero.getByLabel("CSPs").check();
-  await zotero.getByLabel("Import my Zotero highlights and notes").uncheck();
+  await zotero.getByLabel("Import my Zotero highlights and comments").uncheck();
   await zotero.getByRole("button", { name: "Import" }).click();
-  await expect(zotero.getByRole("status")).toContainText("Added 4 papers, 2 highlights and notes");
+  await expect(zotero.getByRole("status")).toContainText(
+    "Added 4 papers, 2 highlights and comments",
+  );
   expect(api.imports).toEqual([{ source: "computer", collections: ["C2"], annotations: false }]);
 
   await zotero.getByRole("link", { name: "Open the library" }).click();

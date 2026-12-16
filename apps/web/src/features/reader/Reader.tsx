@@ -11,7 +11,6 @@ import {
   FileDown,
   FileText,
   Headphones,
-  Highlighter,
   Minus,
   MoveHorizontal,
   Plus,
@@ -60,6 +59,7 @@ import { type Box, Cutter } from "./Cutter";
 import { inside } from "./geometry";
 import { type Colour, groupsOf, MAIN, type Mark, mapMarks, OWN, ownMarks } from "./highlights";
 import { readable, startAt } from "./listen";
+import { MapMarks } from "./MapMarks";
 import { type FindState, PdfView, type Selected } from "./pdfView";
 import { Sidebar, TABS, type Tab } from "./Sidebar";
 import { useReadingTime } from "./useReadingTime";
@@ -505,6 +505,15 @@ export function Reader({
   const pages = view?.doc.numPages ?? paper.page_count ?? 0;
   const tools = (
     <>
+      <IconButton
+        tooltipSide="left"
+        icon={Search}
+        label="Find in the PDF"
+        shortcut={SEARCH_KEY}
+        pressed={finding}
+        onClick={() => (finding ? closeFind() : openFind())}
+      />
+      <span aria-hidden className="my-1 h-px w-4 bg-line-strong" />
       {brief && (
         <IconButton
           tooltipSide="left"
@@ -523,24 +532,6 @@ export function Reader({
           onClick={() => (listening ? useVoice.getState().stop() : listen())}
         />
       )}
-      {doc && (
-        <IconButton
-          tooltipSide="left"
-          icon={Scissors}
-          label="Cut out part of a page"
-          pressed={cutting}
-          onClick={() => setCutting(!cutting)}
-        />
-      )}
-      <IconButton
-        tooltipSide="left"
-        icon={Highlighter}
-        label="Show the map's highlights"
-        pressed={showMarks}
-        onClick={() => {
-          setShowMarks(!showMarks);
-        }}
-      />
       <IconButton
         tooltipSide="left"
         icon={SunMoon}
@@ -551,14 +542,23 @@ export function Reader({
           setTheme(next);
         }}
       />
+      <span aria-hidden className="my-1 h-px w-4 bg-line-strong" />
       <IconButton
         tooltipSide="left"
-        icon={Search}
-        label="Find in the PDF"
-        shortcut={SEARCH_KEY}
-        pressed={finding}
-        onClick={() => (finding ? closeFind() : openFind())}
+        icon={MapMarks}
+        label="Show the map's highlights"
+        pressed={showMarks}
+        onClick={() => setShowMarks(!showMarks)}
       />
+      {doc && (
+        <IconButton
+          tooltipSide="left"
+          icon={Scissors}
+          label="Cut out part of a page"
+          pressed={cutting}
+          onClick={() => setCutting(!cutting)}
+        />
+      )}
     </>
   );
 

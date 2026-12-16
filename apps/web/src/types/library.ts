@@ -936,7 +936,7 @@ export interface ModelChoice {
    */
   context_window?: number | null;
   /**
-   * An agent harness: it answers questions but cannot build maps
+   * An agent harness, which runs its own models on its own account
    */
   agent?: boolean;
 }

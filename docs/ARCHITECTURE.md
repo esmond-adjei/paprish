@@ -115,7 +115,7 @@ The API has no login. It listens on this machine only, and so do Postgres and GR
 **Chat and agents**
 
 - The assistant proposes changes and never makes them. A citation stays only if the model was shown that sentence.
-- An agent runs in an empty folder and has every permission request refused. It cannot build maps, as ACP has no structured output.
+- An agent runs in an empty folder and has every permission request refused. ACP has no structured output, so for maps the JSON schema goes in the prompt, the reply is checked, and what was wrong is sent back for up to two more tries.
 - The API runs the commands given for agents in Settings, so it must listen on this machine only.
 
 **Cards**

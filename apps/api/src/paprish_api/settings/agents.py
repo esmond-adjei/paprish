@@ -1,4 +1,4 @@
-"""Connecting agent harnesses that speak the Agent Client Protocol, so they can answer questions."""
+"""Connecting agent harnesses that speak the Agent Client Protocol, so they can build maps and answer questions."""
 
 import shlex
 import time

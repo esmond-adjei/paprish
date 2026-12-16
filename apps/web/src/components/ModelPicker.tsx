@@ -82,11 +82,7 @@ export function ModelPicker() {
     return value ? value.slice(value.indexOf("/") + 1) : null;
   };
   const nameOf = (ref: string | null): string => {
-    if (!status) return "Model";
-    if (ref === null) {
-      const map = status.choices.find((c) => c.ref === status.model);
-      return map?.name ?? modelOf(status.model);
-    }
+    if (!status || ref === null) return "Model";
     const choice = status.choices.find((c) => c.ref === ref);
     if (choice) return choice.name;
     const aid = provider(ref);
@@ -98,7 +94,7 @@ export function ModelPicker() {
     Boolean(status?.choices.some((c) => c.agent && provider(c.ref) === provider(ref)));
   /** An agent's model shows its maker's logo when its value names one ("maker/model"), else the agent's. */
   const logoOf = (ref: string | null): string => {
-    if (ref === null) return status?.model ?? "";
+    if (ref === null) return "";
     if (!isAgent(ref)) return ref;
     const own = agents[provider(ref)];
     const model =
@@ -125,8 +121,7 @@ export function ModelPicker() {
 
   const q = query.trim().toLowerCase();
   /** An agent's long list starts folded unless the current choice is in it; a search opens everything. */
-  const foldedAtFirst = (key: string, agent: boolean) =>
-    agent && provider(current ?? status?.model ?? "") !== key;
+  const foldedAtFirst = (key: string, agent: boolean) => agent && provider(answering ?? "") !== key;
   const fold = (key: string, agent: boolean) => ({
     folded: !q && (folds[key] ?? foldedAtFirst(key, agent)),
     onFold: () => setFolds((f) => ({ ...f, [key]: !(f[key] ?? foldedAtFirst(key, agent)) })),
@@ -147,12 +142,12 @@ export function ModelPicker() {
         type="button"
         popoverTarget={id}
         aria-haspopup="dialog"
-        aria-label={`Chat model: ${nameOf(current)}`}
+        aria-label={`Chat model: ${nameOf(answering)}`}
         className="tooltip-anchor flex h-control-sm max-w-full min-w-0 items-center gap-1 rounded-sm px-1.5 text-caption text-muted hover:bg-hover hover:text-ink"
         style={anchor}
       >
-        {status && <ProviderLogo id={logoOf(current)} name={nameOf(current)} />}
-        <span className="fade-end">{shownOf(current)}</span>
+        {status && <ProviderLogo id={logoOf(answering)} name={nameOf(answering)} />}
+        <span className="fade-end">{shownOf(answering)}</span>
         <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
       </button>
       <div
@@ -254,7 +249,8 @@ export function ModelPicker() {
                             logo={o.value}
                             label={withoutMaker(o.name)}
                             on={
-                              current === ref || (current === c.ref && models?.current === o.value)
+                              answering === ref ||
+                              (answering === c.ref && models?.current === o.value)
                             }
                             onPick={() => void pick(ref)}
                           />

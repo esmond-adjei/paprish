@@ -12,11 +12,12 @@ from dataclasses import dataclass
 from typing import Any
 
 import structlog
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from paprish_llm.config import ProviderConfig
 from paprish_llm.types import (
     ChatRequest,
+    ChatTurn,
     LLMError,
     LLMRefusalError,
     LLMResult,
@@ -38,6 +39,8 @@ QUIET_SECONDS = 600
 CLIENT = {"name": "paprish", "title": "Paprish", "version": "0.1.0"}
 DONE = object()
 OWN_MODEL = "agent"
+JSON_TRIES = 3
+MAX_FAULTS = 12
 
 
 class AcpError(LLMError):
@@ -280,8 +283,32 @@ def _text(update: dict[str, Any]) -> str:
     return str(content.get("text", "")) if content.get("type") == "text" else ""
 
 
+def ask_for_json(request: StructuredRequest[Any]) -> ChatRequest:
+    """ACP has no structured output, so the schema travels in the prompt and the reply is checked here."""
+    schema = json.dumps(request.output.model_json_schema())
+    wanted = (
+        f"{request.instructions}\n\nReply with one JSON object that matches this JSON schema, and nothing else: "
+        f"no explanation and no code fence.\n\n{schema}"
+    )
+    return ChatRequest(turns=[ChatTurn("user", wanted)], document=request.document, system=request.system)
+
+
+def _faults(e: ValidationError) -> str:
+    found = e.errors(include_url=False, include_input=False, include_context=False)
+    return "\n".join(f"- {'.'.join(map(str, f['loc'])) or 'reply'}: {f['msg']}" for f in found[:MAX_FAULTS])
+
+
+@dataclass
+class _Session:
+    conn: _Connection
+    sid: str
+    model: str | None
+    """The agent's name for the model answering, when it says."""
+    running: bool = False
+
+
 class AcpProvider:
-    """Answers questions through a coding agent's own model and account; it cannot build maps."""
+    """Answers questions and builds maps through a coding agent's own model and account."""
 
     def __init__(self, name: str, config: ProviderConfig) -> None:
         if not config.command:
@@ -304,62 +331,92 @@ class AcpProvider:
         else:
             await conn.request("session/set_model", {"sessionId": sid, "modelId": model})
 
-    async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
-        raise LLMError(f"{self.label} is an agent: it answers questions, but a model builds maps")
-
-    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
+    @contextlib.asynccontextmanager
+    async def _session(self, model: str, pictures: bool = False) -> AsyncIterator[_Session]:
+        """One agent process in an empty folder, with the model chosen; a turn left unfinished is cancelled."""
         cwd = tempfile.mkdtemp(prefix="paprish-agent-")
         conn: _Connection | None = None
-        sid: str | None = None
-        finished = False
+        session: _Session | None = None
         try:
             conn, init = await _open(self.argv, self.label, cwd)
-            pictures = request.turns[-1].images if request.turns else ()
             if pictures and not init.get("agentCapabilities", {}).get("promptCapabilities", {}).get("image"):
                 raise LLMError(f"{self.label} can't look at pictures. Choose a model that can in Settings.")
-            session = await _new_session(conn, self.label, cwd)
-            sid = str(session["sessionId"])
-            if spec.ref.model != OWN_MODEL:
-                await self._use_model(conn, sid, session, spec.ref.model)
-            prompt: list[dict[str, Any]] = [{"type": "text", "text": render(request)}]
-            for url in pictures:
-                media, data = image_parts(url)
-                prompt.append({"type": "image", "mimeType": media, "data": data})
-            turn = asyncio.create_task(conn.request("session/prompt", {"sessionId": sid, "prompt": prompt}))
-            while not (turn.done() and conn.updates.empty()):
-                getter = asyncio.ensure_future(conn.updates.get())
-                done, _ = await asyncio.wait({getter, turn}, timeout=QUIET_SECONDS, return_when=asyncio.FIRST_COMPLETED)
-                if not getter.done():
-                    getter.cancel()
-                    if not done:
-                        raise LLMError(f"{self.label} went quiet for {QUIET_SECONDS // 60} minutes")
-                    continue
-                update = getter.result()
-                if update is DONE:
-                    break
-                kind = update.get("sessionUpdate")
-                if kind == "agent_message_chunk" and (text := _text(update)):
-                    yield text
-                elif kind == "agent_thought_chunk" and (text := _text(update)):
-                    yield Thought(text)
-                elif kind == "tool_call":
-                    yield Thought(f"\n{update.get('title') or 'Using a tool'}\n")
-                elif kind == "paprish_declined":
-                    yield Thought(f"\nPaprish declined: {update['title']}\n")
-            try:
-                result = await turn
-            except AcpError as e:
-                # Some agents open a session and only ask for a login when their model is first called.
-                raise _signin(self.label, e) from e
-            finished = True
-            stop = (result or {}).get("stopReason")
-            if stop == "refusal":
-                raise LLMRefusalError(self.label)
-            if stop in ("max_tokens", "max_turn_requests"):
-                raise LLMTruncatedError(f"{self.label} stopped early ({stop})")
+            opened = await _new_session(conn, self.label, cwd)
+            sid = str(opened["sessionId"])
+            if model == OWN_MODEL:
+                session = _Session(conn, sid, session_models(opened).current)
+            else:
+                await self._use_model(conn, sid, opened, model)
+                session = _Session(conn, sid, model)
+            yield session
         finally:
             if conn:
-                if sid and not finished:
-                    await conn.notify("session/cancel", {"sessionId": sid})
+                if session and session.running:
+                    await conn.notify("session/cancel", {"sessionId": session.sid})
                 await conn.close()
             shutil.rmtree(cwd, ignore_errors=True)
+
+    async def _turn(self, session: _Session, prompt: list[dict[str, Any]]) -> AsyncIterator[str | Thought]:
+        conn = session.conn
+        session.running = True
+        turn = asyncio.create_task(conn.request("session/prompt", {"sessionId": session.sid, "prompt": prompt}))
+        while not (turn.done() and conn.updates.empty()):
+            getter = asyncio.ensure_future(conn.updates.get())
+            done, _ = await asyncio.wait({getter, turn}, timeout=QUIET_SECONDS, return_when=asyncio.FIRST_COMPLETED)
+            if not getter.done():
+                getter.cancel()
+                if not done:
+                    raise LLMError(f"{self.label} went quiet for {QUIET_SECONDS // 60} minutes")
+                continue
+            update = getter.result()
+            if update is DONE:
+                break
+            kind = update.get("sessionUpdate")
+            if kind == "agent_message_chunk" and (text := _text(update)):
+                yield text
+            elif kind == "agent_thought_chunk" and (text := _text(update)):
+                yield Thought(text)
+            elif kind == "tool_call":
+                yield Thought(f"\n{update.get('title') or 'Using a tool'}\n")
+            elif kind == "paprish_declined":
+                yield Thought(f"\nPaprish declined: {update['title']}\n")
+        try:
+            result = await turn
+        except AcpError as e:
+            # Some agents open a session and only ask for a login when their model is first called.
+            raise _signin(self.label, e) from e
+        session.running = False
+        stop = (result or {}).get("stopReason")
+        if stop == "refusal":
+            raise LLMRefusalError(self.label)
+        if stop in ("max_tokens", "max_turn_requests"):
+            raise LLMTruncatedError(f"{self.label} stopped early ({stop})")
+
+    async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
+        text = render(ask_for_json(request))
+        async with self._session(spec.ref.model) as session:
+            for attempt in range(1, JSON_TRIES + 1):
+                pieces = self._turn(session, [{"type": "text", "text": text}])
+                reply = "".join([p async for p in pieces if isinstance(p, str)])
+                try:
+                    output = request.output.model_validate_json(reply[reply.find("{") : reply.rfind("}") + 1])
+                except ValidationError as e:
+                    faults = _faults(e)
+                    log.warning("agent reply did not fit", agent=self.name, attempt=attempt, faults=faults)
+                    text = (
+                        f"That reply could not be used:\n{faults}\n\n"
+                        "Send the whole JSON object again with this fixed, and nothing else."
+                    )
+                    continue
+                return LLMResult(output=output, served_by=f"{self.name}:{session.model or OWN_MODEL}")
+        raise LLMError(f"{self.label} didn't answer in the form Paprish needs, after {JSON_TRIES} tries")
+
+    async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
+        pictures = request.turns[-1].images if request.turns else ()
+        prompt: list[dict[str, Any]] = [{"type": "text", "text": render(request)}]
+        for url in pictures:
+            media, data = image_parts(url)
+            prompt.append({"type": "image", "mimeType": media, "data": data})
+        async with self._session(spec.ref.model, bool(pictures)) as session:
+            async for piece in self._turn(session, prompt):
+                yield piece

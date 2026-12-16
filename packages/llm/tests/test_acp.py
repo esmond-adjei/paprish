@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from pydantic import BaseModel
 
 from paprish_llm import (
     AgentModel,
@@ -16,6 +17,7 @@ from paprish_llm import (
     ProviderConfig,
     Stage,
     StageSpec,
+    StructuredRequest,
     agent_models,
     check_agent,
 )
@@ -110,16 +112,28 @@ async def test_a_missing_program_says_it_is_not_installed() -> None:
         await check_agent(["no-such-agent-xyz"], "Nothing")
 
 
-async def test_an_agent_cannot_build_maps(tmp_path: Path) -> None:
-    from pydantic import BaseModel
+class Out(BaseModel):
+    x: int
 
-    class Out(BaseModel):
-        x: int
 
-    from paprish_llm import StructuredRequest
+WANTED = StructuredRequest(instructions="Count it.", output=Out, document="[s0001] Seven.", system="Be exact.")
 
-    with pytest.raises(LLMError, match="a model builds maps"):
-        await agent("ok", tmp_path / "j").structured(StructuredRequest(instructions="", output=Out), SPEC)
+
+async def test_an_agent_is_shown_the_schema_and_told_what_was_wrong_with_its_reply(tmp_path: Path) -> None:
+    journal = tmp_path / "journal"
+    result = await agent("json", journal).structured(WANTED, SPEC)
+    assert (result.output, result.served_by) == (Out(x=7), "fake:small")
+    first, second = (json.loads(line.removeprefix("prompt:")) for line in journal.read_text().splitlines())
+    assert "[s0001] Seven." in first
+    assert json.dumps(Out.model_json_schema()) in first
+    assert "- x: Input should be a valid integer" in second
+
+
+async def test_an_agent_that_never_fits_the_schema_gives_up(tmp_path: Path) -> None:
+    journal = tmp_path / "journal"
+    with pytest.raises(LLMError, match="after 3 tries"):
+        await agent("stubborn", journal).structured(WANTED, SPEC)
+    assert len(journal.read_text().splitlines()) == 3
 
 
 @pytest.mark.parametrize("mode", ["ok", "old-models"])

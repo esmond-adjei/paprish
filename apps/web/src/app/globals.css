@@ -637,6 +637,12 @@
     border-radius: var(--radius-full);
   }
 
+  input[type="radio"].tick::before {
+    margin: 0;
+    border-radius: 0;
+    mask: var(--tick) center / 85% no-repeat;
+  }
+
   input:is([type="checkbox"], [type="radio"]):checked {
     border-color: var(--accent);
     background: var(--accent);

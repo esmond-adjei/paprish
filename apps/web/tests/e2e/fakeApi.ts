@@ -502,6 +502,9 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           !api.status.choices.some((c) => c.ref === api.status.chat_model)
         )
           api.status.chat_model = null;
+        const mapper = api.status.model.slice(0, api.status.model.indexOf(":"));
+        if (!api.status.choices.some((c) => c.ref.startsWith(`${mapper}:`)))
+          api.status.model = "local:small";
       };
       const id = pathname.split("/")[3];
       if (pathname.endsWith("/models"))

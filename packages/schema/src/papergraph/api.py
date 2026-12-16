@@ -267,7 +267,7 @@ class ModelChoice(Strict):
     context_window: int | None = Field(
         default=None, description="Tokens the model reads at once, when the provider says"
     )
-    agent: bool = Field(default=False, description="An agent harness: it answers questions but cannot build maps")
+    agent: bool = Field(default=False, description="An agent harness, which runs its own models on its own account")
 
 
 class AppStatus(Strict):

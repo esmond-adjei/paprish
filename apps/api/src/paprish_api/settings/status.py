@@ -70,7 +70,8 @@ async def app_status(library: Library | None, grobid_url: str) -> AppStatus:
         database=library is not None,
         parser=parser,
         model=model,
-        model_ready=any(c.ref == model for c in choices),
+        # An agent lists only itself here, so any model of a connected agent counts.
+        model_ready=any(c.ref == model for c in choices) or model.partition(":")[0] in {a.id for a in agents},
         choices=choices,
         auto_map=library.auto_map if library else False,
         chat_model=await library.chat_model() if library else None,

@@ -13,6 +13,7 @@ def note(text: str) -> None:
 
 
 waiting: dict[int, str] = {}
+asked = 0
 MODELS = [{"value": "small", "name": "Small"}, {"value": "large", "name": "Large"}]
 
 
@@ -76,6 +77,13 @@ for line in sys.stdin:
         if mode == "eyes":
             note("images:" + json.dumps([b["mimeType"] for b in msg["params"]["prompt"][1:]]))
         if mode == "hang":
+            continue
+        if mode in ("json", "stubborn"):
+            asked += 1
+            good = mode == "json" and asked > 1
+            reply = 'Here it is:\n```json\n{"x": 7}\n```' if good else '{"x": "many"}'
+            update("s1", sessionUpdate="agent_message_chunk", content={"type": "text", "text": reply})
+            send({"id": msg["id"], "result": {"stopReason": "end_turn"}})
             continue
         if mode == "late-auth":
             send({"id": msg["id"], "error": {"code": -32000, "message": "Authentication required: provider"}})

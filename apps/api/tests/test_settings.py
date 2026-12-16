@@ -167,7 +167,8 @@ def test_an_agent_connects_answers_questions_and_never_builds_maps(
     assert agents["agents"] == [{"id": "fake", "preset": "custom", "label": "Fake", "command": command}]
     choice = next(c for c in client.get("/status").json()["choices"] if c["ref"] == "fake:agent")
     assert (choice["agent"], choice["name"]) == (True, "Fake")
-    assert client.put("/settings/model", json={"model": "fake:agent"}).status_code == 422
+    mapped = client.put("/settings/model", json={"model": "fake:large"}).json()
+    assert (mapped["model"], mapped["model_ready"]) == ("fake:large", True)
     assert client.put("/settings/chat-model", json={"model": "fake:agent"}).json()["chat_model"] == "fake:agent"
 
     pid = add(client, build=False)
@@ -193,4 +194,6 @@ def test_an_agent_connects_answers_questions_and_never_builds_maps(
     assert "session/set_config_option:large" in (tmp_path / "journal").read_text()
 
     assert client.delete("/settings/agents/fake").status_code == 204
-    assert client.get("/status").json()["chat_model"] is None
+    after = client.get("/status").json()
+    assert after["chat_model"] is None
+    assert not after["model"].startswith("fake:")

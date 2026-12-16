@@ -43,7 +43,7 @@ ollama pull <model>
 
 Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 37 GB download. Smaller models work, but the maps are less complete and less accurate.
 
-**A coding agent you already use.** Claude Code, Codex, Gemini CLI and others can answer questions about papers. Connect one under **Settings > Connections > Connect an agent**. Agents can't build maps, so a model is still needed for those.
+**A coding agent you already use.** Claude Code, Codex, Gemini CLI and others can build maps and answer questions. Connect one under **Settings > Connections > Connect an agent**. Then choose it, or one of its models, under **Settings > Models**. A map takes a dozen or more requests, which count against your plan with that agent.
 
 ## 4. Optional extras
 

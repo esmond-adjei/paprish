@@ -10,7 +10,6 @@ import {
   Plug,
 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
-import { ProviderLogo } from "@/components/ProviderLogo";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { usePoll } from "@/hooks/usePoll";
@@ -20,10 +19,9 @@ import { type Density, useDensity } from "@/stores/density";
 import { useReading } from "@/stores/reading";
 import { BUILT_IN, useSpeechHealth } from "@/stores/speech";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
-import type { AppStatus, ModelChoice } from "@/types/library";
 import { Agents } from "./Agents";
-import { tokens } from "./format";
 import { Look } from "./Look";
+import { ModelTable } from "./ModelTable";
 import { Providers } from "./Providers";
 import { Row } from "./parts";
 import { VoiceSettings } from "./Voice";
@@ -63,35 +61,6 @@ const Service = ({ name, up, down }: { name: string; up: boolean; down: string }
     <span className="w-36 shrink-0 text-ink">{name}</span>
     <span className="text-muted">{up ? "Running" : down}</span>
   </li>
-);
-
-const Choice = ({
-  group,
-  logo,
-  label,
-  note,
-  checked,
-  onPick,
-}: {
-  group: string;
-  logo?: string;
-  label: string;
-  note?: string;
-  checked: boolean;
-  onPick: () => void;
-}) => (
-  <label className="flex min-h-row cursor-pointer items-center gap-3 rounded-sm px-2 text-ui text-ink hover:bg-hover has-checked:bg-selected">
-    <input
-      type="radio"
-      name={group}
-      className="size-4 cursor-pointer"
-      checked={checked}
-      onChange={onPick}
-    />
-    {logo && <ProviderLogo id={logo} name={label} />}
-    <span className="flex-1">{label}</span>
-    {note && <span className="text-caption text-muted">{note}</span>}
-  </label>
 );
 
 const DENSITIES: { value: Density; label: string }[] = [
@@ -166,6 +135,9 @@ export function SettingsPage() {
     status.refresh();
   };
 
+  const maps = picked ?? status.data?.model ?? "";
+  const chat = chatPicked === undefined ? (status.data?.chat_model ?? null) : chatPicked;
+
   const keys = (e: KeyboardEvent, i: number) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step) return;
@@ -223,27 +195,28 @@ export function SettingsPage() {
           )}
 
           {tab === "models" && status.data && (
-            <div className="grid gap-8">
-              <section>
-                <h2 className="eyebrow mb-2">Maps</h2>
-                <Models status={status.data} model={picked ?? status.data.model} onPick={pick} />
+            <section>
+              <div className="mb-4 grid justify-items-start px-2">
                 <Checkbox
-                  className="mt-3 px-2"
+                  checked={chat === null}
+                  onChange={(e) => pickChat(e.target.checked ? null : maps)}
+                >
+                  Chat with the mapping model
+                </Checkbox>
+                <Checkbox
                   checked={autoMap ?? status.data.auto_map ?? false}
                   onChange={(e) => toggleAutoMap(e.target.checked)}
                 >
                   Map new papers automatically
                 </Checkbox>
-              </section>
-              <section>
-                <h2 className="eyebrow mb-2">Chat</h2>
-                <Answerers
-                  status={status.data}
-                  model={chatPicked === undefined ? (status.data.chat_model ?? null) : chatPicked}
-                  onPick={pickChat}
-                />
-              </section>
-            </div>
+              </div>
+              <ModelTable
+                status={status.data}
+                maps={maps}
+                chat={chat ?? maps}
+                onPick={(use, ref) => (use === "maps" ? pick(ref) : pickChat(ref))}
+              />
+            </section>
           )}
 
           {tab === "voice" && <VoiceSettings />}
@@ -322,92 +295,5 @@ export function SettingsPage() {
         </div>
       </div>
     </main>
-  );
-}
-
-function Models({
-  status,
-  model,
-  onPick,
-}: {
-  status: AppStatus;
-  model: string;
-  onPick: (ref: string) => void;
-}) {
-  const models = status.choices.filter((c) => !c.agent);
-  const listed = models.some((c) => c.ref === model);
-  return (
-    <div role="radiogroup" aria-label="Mapping model" className="grid gap-0.5">
-      {!listed && (
-        <Choice group="model" label={model} note="Not answering" checked onPick={() => {}} />
-      )}
-      {models.map((c) => (
-        <Choice
-          key={c.ref}
-          group="model"
-          logo={c.ref}
-          label={c.name}
-          note={[
-            c.local ? "Local, free" : `${c.provider}, paid`,
-            c.context_window ? `${tokens(c.context_window)} context` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          checked={c.ref === model}
-          onPick={() => onPick(c.ref)}
-        />
-      ))}
-    </div>
-  );
-}
-
-const noteFor = (c: AppStatus["choices"][number]) =>
-  c.agent
-    ? "Agent, uses its own account"
-    : [
-        c.local ? "Local, free" : `${c.provider}, paid`,
-        c.context_window ? `${tokens(c.context_window)} context` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-
-function Answerers({
-  status,
-  model,
-  onPick,
-}: {
-  status: AppStatus;
-  model: string | null;
-  onPick: (ref: string | null) => void;
-}) {
-  const owner = model?.slice(0, model.indexOf(":"));
-  // An agent's own model is chosen in the chat; here it counts as that agent.
-  const agentModel = (c: ModelChoice) =>
-    Boolean(c.agent) && c.ref !== model && c.ref.startsWith(`${owner}:`);
-  const listed = model === null || status.choices.some((c) => c.ref === model || agentModel(c));
-  return (
-    <div role="radiogroup" aria-label="Chat model" className="grid gap-0.5">
-      <Choice
-        group="chat-model"
-        logo={status.model}
-        label="Same as mapping model"
-        checked={model === null}
-        onPick={() => onPick(null)}
-      />
-      {!listed && model && (
-        <Choice group="chat-model" label={model} note="Not answering" checked onPick={() => {}} />
-      )}
-      {status.choices.map((c) => (
-        <Choice
-          key={c.ref}
-          group="chat-model"
-          logo={c.ref}
-          label={c.name}
-          note={agentModel(c) && model ? model.slice(model.indexOf(":") + 1) : noteFor(c)}
-          checked={c.ref === model || agentModel(c)}
-          onPick={() => onPick(c.ref)}
-        />
-      ))}
-    </div>
   );
 }

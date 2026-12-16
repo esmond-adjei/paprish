@@ -316,11 +316,9 @@ class Library:
         return ModelSelector(self.stores.connections.settings(model, chat_model))
 
     async def use_model(self, ref: str) -> None:
-        """Raises ValueError for an unknown provider, a malformed name, or an agent, which cannot build maps."""
+        """Raises ValueError for an unknown provider or a malformed name."""
         selector = await self._selector(model=ref)
-        spec = selector.spec(Stage.SECTION)
-        if selector.settings.providers[spec.ref.provider].kind == "acp":
-            raise ValueError("An agent can answer your questions but can't build maps. Choose a model instead.")
+        selector.spec(Stage.SECTION)
         await self.stores.settings.put(MODEL_SETTING, ref)
         self.selector = selector
 
@@ -348,11 +346,12 @@ class Library:
         saved = await self.stores.settings.get(MODEL_SETTING) or await self.stores.settings.get(CHAT_MODEL_SETTING)
         if not (saved or store.all() or store.agents()):
             return
-        chat = await self.stores.settings.get(CHAT_MODEL_SETTING)
         selector = await self._selector()
-        if chat and chat.partition(":")[0] not in selector.settings.providers:
-            await self.stores.settings.delete(CHAT_MODEL_SETTING)
-            selector = await self._selector()
+        for setting in (MODEL_SETTING, CHAT_MODEL_SETTING):
+            ref = await self.stores.settings.get(setting)
+            if ref and ref.partition(":")[0] not in selector.settings.providers:
+                await self.stores.settings.delete(setting)
+                selector = await self._selector()
         self.selector = selector
 
     async def resume_interrupted(self) -> None:

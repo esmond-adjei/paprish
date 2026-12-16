@@ -2682,7 +2682,7 @@
         },
         "agent": {
           "default": false,
-          "description": "An agent harness: it answers questions but cannot build maps",
+          "description": "An agent harness, which runs its own models on its own account",
           "title": "Agent",
           "type": "boolean"
         }

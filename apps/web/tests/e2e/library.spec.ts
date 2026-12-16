@@ -172,10 +172,22 @@ test("the library recovers by itself when the server comes back", async ({ page 
 test("settings choose the model and say what is not running", async ({ page }) => {
   const api = await fakeApi(page, []);
   await page.goto("/settings");
-  const maps = page.getByRole("radiogroup", { name: "Mapping model" });
-  await expect(maps.getByLabel(/small/)).toBeChecked();
-  await maps.getByLabel(/large/).check();
-  expect(api.status.model).toBe("local:large");
+  const models = page.getByRole("table", { name: "Models" });
+  const follow = page.getByLabel("Chat with the mapping model");
+  await expect(models.getByLabel("Maps: small")).toBeChecked();
+  await models.getByLabel("Maps: large").check();
+  await expect.poll(() => api.status.model).toBe("local:large");
+
+  // Chat has no model of its own until one is ticked, so its tick follows the maps column.
+  await expect(follow).toBeChecked();
+  await expect(models.getByLabel("Chat: large")).toBeChecked();
+  await models.getByLabel("Chat: small").check();
+  await expect.poll(() => api.status.chat_model).toBe("local:small");
+  await expect(follow).not.toBeChecked();
+  await expect(models.getByLabel("Maps: large")).toBeChecked();
+  await follow.check();
+  await expect.poll(() => api.status.chat_model).toBeNull();
+  await expect(models.getByLabel("Chat: large")).toBeChecked();
 
   const auto = page.getByLabel("Map new papers automatically");
   await expect(auto).not.toBeChecked();
@@ -876,12 +888,12 @@ test("a provider connects with a key, offers its models with their context, and 
   await expect(connected).toContainText("1 model");
   await expect(page.getByText("sk-ant-1234")).toHaveCount(0);
   await page.getByRole("tab", { name: "Models" }).click();
-  const maps = page.getByRole("radiogroup", { name: "Mapping model" });
-  const opus = maps.getByLabel(/^Claude Opus 5.5/);
+  const maps = page.getByRole("table", { name: "Models" });
+  const opus = maps.getByLabel("Maps: Claude Opus 5.5");
   await expect(opus).toBeVisible();
   await expect(maps.getByText("Anthropic, paid · 1M context")).toBeVisible();
   await opus.check();
-  expect(api.status.model).toBe("anthropic:claude-opus-5-5");
+  await expect.poll(() => api.status.model).toBe("anthropic:claude-opus-5-5");
 
   await page.getByRole("tab", { name: "Connections" }).click();
   await connected.getByRole("button", { name: "Change Anthropic" }).click();
@@ -903,10 +915,10 @@ test("a provider connects with a key, offers its models with their context, and 
   await connected.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(connected).toHaveCount(0);
   await page.getByRole("tab", { name: "Models" }).click();
-  await expect(maps.getByLabel(/^Claude Opus 5.5/)).toHaveCount(0);
+  await expect(opus).toHaveCount(0);
 });
 
-test("an agent connects after a check and answers questions, but never builds maps", async ({
+test("an agent connects after a check, and its models build maps and answer questions", async ({
   page,
 }) => {
   const api = await fakeApi(page, []);
@@ -930,19 +942,35 @@ test("an agent connects after a check and answers questions, but never builds ma
   const connected = page.getByRole("list", { name: "Connected agents" });
   await expect(connected).toContainText("opencode acp");
   await page.getByRole("tab", { name: "Models" }).click();
-  const answers = page.getByRole("radiogroup", { name: "Chat model" });
-  const maps = page.getByRole("radiogroup", { name: "Mapping model" });
-  await expect(answers.getByLabel("Same as mapping model")).toBeChecked();
-  await expect(maps.getByLabel(/^OpenCode/)).toHaveCount(0);
-  await answers.getByLabel(/^OpenCode/).check();
+  const models = page.getByRole("table", { name: "Models", exact: true });
+  await models.getByLabel("Chat: OpenCode").check();
   await expect.poll(() => api.status.chat_model).toBe("opencode:agent");
-  await expect(answers.getByText("Agent, uses its own account")).toBeVisible();
+
+  const unfold = models.getByRole("button", { name: "OpenCode's models" });
+  await expect(models.getByLabel("Maps: Qwen3 VL")).toHaveCount(0);
+  await unfold.click();
+  await models.getByLabel("Maps: Qwen3 VL").check();
+  await expect.poll(() => api.status.model).toBe("opencode:ollama/qwen3vl:latest");
+  await expect(models.getByLabel("Maps: Big Pickle")).toBeVisible();
+  const left = async (label: string) => (await models.getByLabel(label).boundingBox())?.x;
+  expect(await left("Chat: Qwen3 VL")).toBeCloseTo((await left("Chat: small")) ?? 0, 0);
+  const wide = await models.boundingBox();
+  expect((wide?.x ?? 0) + (wide?.width ?? 0)).toBeLessThan(1440);
+
+  // Folded, an agent still shows the model in use.
+  await unfold.click();
+  await expect(models.getByLabel("Maps: Big Pickle")).toHaveCount(0);
+  await expect(models.getByLabel("Maps: Qwen3 VL")).toBeChecked();
+  await page.getByRole("searchbox", { name: "Find a model" }).fill("pickle");
+  await expect(models.getByLabel("Maps: Big Pickle")).toBeVisible();
+  await expect(models.getByLabel("Maps: small")).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Connections" }).click();
   await connected.getByRole("button", { name: "Remove OpenCode" }).click();
   await connected.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("tab", { name: "Models" }).click();
-  await expect(answers.getByLabel("Same as mapping model")).toBeChecked();
+  await expect(page.getByLabel("Chat with the mapping model")).toBeChecked();
+  await expect(models.getByLabel("Maps: small")).toBeChecked();
   expect(api.status.chat_model).toBeNull();
 });
 

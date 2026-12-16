@@ -159,7 +159,12 @@ async def test_a_rebuild_reuses_every_stage_whose_input_did_not_change(tmp_path:
 
 async def test_nothing_extracted_is_an_error() -> None:
     with pytest.raises(LLMError, match="found nothing"):
-        await _extract(SectionOut=LLMError("no"))
+        await _extract(SectionOut={"candidates": []})
+
+
+async def test_a_model_that_never_answers_is_named_as_the_problem() -> None:
+    with pytest.raises(LLMError, match=r"did not answer.*refused"):
+        await _extract(SectionOut=LLMError("connection refused"))
 
 
 @pytest.mark.parametrize(

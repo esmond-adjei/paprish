@@ -11,7 +11,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/001-extensions.sql:ro
-    ports: ["${PAPRISH_PG_PORT:-5434}:5432"]
+    ports: ["127.0.0.1:${PAPRISH_PG_PORT:-5434}:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U paprish -d paprish"]
       interval: 5s
@@ -20,7 +20,7 @@ services:
 
   grobid:
     image: grobid/grobid:0.9.1-crf
-    ports: ["${PAPRISH_GROBID_PORT:-8070}:8070"]
+    ports: ["127.0.0.1:${PAPRISH_GROBID_PORT:-8070}:8070"]
     # Uncapped, the JVM takes a quarter of the machine's RAM and keeps it.
     environment:
       JAVA_OPTS: -Xmx2g -XX:+UseSerialGC

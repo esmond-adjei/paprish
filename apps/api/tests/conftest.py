@@ -13,6 +13,7 @@ from paprish_api import main
 from paprish_api.config import Settings
 from paprish_api.papers import library
 from paprish_api.testing import PDF, upload
+from paprish_pipeline.sources import discover
 from paprish_pipeline.sources.arxiv import ArxivMeta
 from paprish_pipeline.sources.discover import Found
 from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
@@ -62,7 +63,7 @@ def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
     monkeypatch.setattr(library, "fetch_meta", meta)
     monkeypatch.setattr(library, "fetch_pdf", pdf)
     monkeypatch.setattr(library, "lookup", nothing_found)
-    monkeypatch.setattr(library.discover, "find", found)
+    monkeypatch.setattr(discover, "find", found)
     monkeypatch.setattr(library, "ModelSelector", lambda: FakeSelector(small_paper_answers()))
     with TestClient(main.create_app()) as c:
         yield c

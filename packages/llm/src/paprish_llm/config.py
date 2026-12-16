@@ -43,7 +43,7 @@ class StageConfig(BaseModel):
 def _default_providers() -> dict[str, ProviderConfig]:
     return {
         # A local model reading a whole paper with thinking on can take far longer than a hosted one.
-        "local": ProviderConfig(kind="openai_compatible", base_url="http://ollama-server.home:11434/v1", timeout=1800),
+        "local": ProviderConfig(kind="openai_compatible", base_url="http://localhost:11434/v1", timeout=1800),
         "anthropic": ProviderConfig(kind="anthropic", api_key_env="ANTHROPIC_API_KEY"),
         "openai": ProviderConfig(kind="openai_compatible", api_key_env="OPENAI_API_KEY", reasoning_effort=True),
         "openrouter": ProviderConfig(

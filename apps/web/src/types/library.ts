@@ -10,15 +10,7 @@ export type PaperStatus = "fetching" | "parsing" | "extracting" | "verifying" | 
  * via the `definition` "CardKind".
  */
 export type CardKind =
-  | "redacted"
-  | "result"
-  | "figure"
-  | "link"
-  | "forgery"
-  | "defend"
-  | "term"
-  | "versus"
-  | "own";
+  "redacted" | "result" | "figure" | "link" | "forgery" | "defend" | "term" | "versus" | "own";
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
  * via the `definition` "NodeType".

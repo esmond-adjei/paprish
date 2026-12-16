@@ -6,9 +6,9 @@
       "**",
       "!**/src/types/papergraph.ts",
       "!**/src/types/viewstate.ts",
+      "!**/src/types/library.ts",
       "!**/*.schema.json",
       "!fixtures",
-      "!docs/reference",
       "!packages/pipeline/src/paprish_pipeline/prompts",
       "!**/.cache",
       "!eval"

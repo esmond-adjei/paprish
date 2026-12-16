@@ -104,6 +104,7 @@ async def test_the_model_searches_then_answers_with_checked_citations() -> None:
     events, s = await run(model)
     using, used = [e for e in events if isinstance(e, assistant.Using | assistant.Used)]
     assert using == assistant.Using(0, 'Searched the papers for "items sorted seconds"')
+    assert isinstance(used, assistant.Used)
     assert used.result.endswith("papers")
     assert not used.error
     done = events[-1]

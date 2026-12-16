@@ -81,6 +81,7 @@ class Extraction:
     async def section_pass(self, parts: list[Part]) -> list[Candidate]:
         gate = asyncio.Semaphore(self.concurrency)
         done = 0
+        failures: list[LLMError] = []
 
         idf = Idf(s.text for s in self.doc.sentences)
         bounds = section_bounds(self.doc)
@@ -100,6 +101,7 @@ class Extraction:
                     out = await self._ask(Stage.SECTION, instructions, SectionOut, document)
                 except LLMError as exc:
                     log.warning("section pass failed", part=part.name, error=str(exc))
+                    failures.append(exc)
                     out = SectionOut(candidates=[])
             done += 1
             await self.report("extracting", 35 + 30 * done / len(parts), f"Read {done} of {len(parts)} parts")
@@ -113,6 +115,10 @@ class Extraction:
 
         results = await asyncio.gather(*(one(p) for p in parts))
         candidates = [c for r in results for c in r]
+        if len(failures) == len(parts):
+            raise LLMError(
+                f"The model did not answer. Check it under Models and Connections in Settings. ({failures[-1]})"
+            ) from failures[-1]
         if not candidates:
             raise LLMError("the section pass found nothing in any part of the paper")
         return candidates

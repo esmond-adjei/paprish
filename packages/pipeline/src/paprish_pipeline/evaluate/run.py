@@ -1,4 +1,4 @@
-"""Coverage, faithfulness and glance budget for one paper's map (SPEC section 8)."""
+"""Coverage, faithfulness and glance budget for one paper's map."""
 
 import asyncio
 from datetime import UTC, datetime

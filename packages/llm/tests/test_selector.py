@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -36,13 +38,15 @@ def test_model_ref_rejects_malformed(raw: str) -> None:
         ModelRef.parse(raw)
 
 
-def test_defaults_use_local_server() -> None:
+def test_defaults_use_local_server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # A developer's own .env must not decide what the defaults are.
+    monkeypatch.chdir(tmp_path)
     s = ModelSelector()
     provider, spec = s.for_stage(Stage.SYNTHESIS)
     assert isinstance(provider, OpenAICompatibleProvider)
     assert str(spec.ref) == "local:qwen4:35b-a3b"
     assert spec.effort == "high"
-    assert s.settings.providers["local"].base_url == "http://ollama-server.home:11434/v1"
+    assert s.settings.providers["local"].base_url == "http://localhost:11434/v1"
 
 
 def test_env_overrides_one_stage_without_losing_other_defaults(monkeypatch: pytest.MonkeyPatch) -> None:

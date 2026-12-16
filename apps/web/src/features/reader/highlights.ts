@@ -1,5 +1,5 @@
-import { branchOf, type GraphIndex, isFailed } from "@/lib/graph";
-import { type BranchKey, branchKey, ink } from "@/lib/palette";
+import { branchOf, type GraphIndex, hueOf, isFailed } from "@/lib/graph";
+import { type BranchKey, ink } from "@/lib/palette";
 import type { Annotation, BBox } from "@/types/library";
 
 export const COLOURS = ["yellow", "red", "green", "blue", "purple"] as const;
@@ -55,7 +55,7 @@ export function mapMarks(index: GraphIndex, hideFailed: boolean): Mark[] {
     if (n.synthetic || (hideFailed && isFailed(n))) continue;
     const branch = branchOf(index, n.id);
     // The gist has no branch of its own; it is the paper's main claim.
-    const key = branch ? branchKey(index.byId.get(branch)?.type) : "claim";
+    const key = branch ? hueOf(index, branch) : "claim";
     n.spans?.forEach((s, i) => {
       const boxes = s.bboxes ?? [];
       if (!boxes.length) return;

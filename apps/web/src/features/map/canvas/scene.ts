@@ -1,8 +1,8 @@
 import { ROLES } from "@/features/map/views/mind/style";
 import type { Note, Placed, ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
-import { isUnverified } from "@/lib/graph";
-import { branchKey, type Palette } from "@/lib/palette";
+import { hueOf, isUnverified } from "@/lib/graph";
+import type { Palette } from "@/lib/palette";
 import type { Edge } from "@/types/papergraph";
 import { textWidth } from "./engine/text";
 
@@ -179,8 +179,7 @@ export function buildScene(input: SceneInput): Scene {
   const focus = sel.size ? new Set([...sel, ...neighbours, ...path]) : null;
   const kept = (id: string) => (sel.has(id) ? 1 : FAINT + (1 - FAINT) * (fade?.get(id) ?? 1));
   const dim = (id: string) => Math.min(kept(id), focus && !focus.has(id) ? DIM : 1);
-  const colourOf = (pl: Placed) =>
-    p.branch[branchKey(pl.branch ? index.byId.get(pl.branch)?.type : undefined)];
+  const colourOf = (pl: Placed) => p.branch[hueOf(index, pl.branch)];
   const expanded = new Set(layout.links.map(([a]) => a));
 
   const nodes: NodeVisual[] = [];

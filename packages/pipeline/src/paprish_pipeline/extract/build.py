@@ -1,6 +1,7 @@
 """The synthesis plan to a PaperGraph: a valid contains tree, prior work, and verification from the judge's scores."""
 
 import re
+from collections import Counter
 
 from papergraph import (
     BibEntry,
@@ -17,32 +18,24 @@ from papergraph import (
     Verification,
     VerificationStatus,
 )
-from paprish_pipeline.extract.models import BranchKey, Candidate, SynthesisOut
+from paprish_pipeline.extract.models import Candidate, Group, Placement, SynthesisOut
 from paprish_pipeline.extract.spans import Spans
 
-BRANCH_OF_TYPE: dict[str, BranchKey] = {
-    "question": "claims",
-    "claim": "claims",
-    "method": "method",
-    "result": "results",
-    "figure": "results",
-    "limitation": "limitations",
-    "definition": "definitions",
-}
-BRANCH_NODE: dict[BranchKey, tuple[str, NodeType]] = {
-    "claims": ("a1", NodeType.CLAIM),
-    "method": ("m1", NodeType.METHOD),
-    "results": ("r1", NodeType.RESULT),
-    "limitations": ("l1", NodeType.LIMITATION),
-    "definitions": ("k1", NodeType.DEFINITION),
-}
-# For a branch the model left unnamed, so one blank name does not fail the map.
-BRANCH_NAME: dict[BranchKey, str] = {
-    "claims": "Claims",
+ROOT = "root"
+# The main claim is at depth 0, so a map has at most five levels.
+MAX_DEPTH = 4
+# Beyond this many points directly under one topic, or main branches around the centre, the map is hard to scan.
+CROWDED = 8
+CROWDED_ROOT = 12
+# For a plan without usable topics, so a poor answer does not fail the map.
+TOPIC_OF_TYPE = {
+    "question": "Claims",
+    "claim": "Claims",
     "method": "Method",
-    "results": "Results",
-    "limitations": "Limitations",
-    "definitions": "Definitions",
+    "result": "Results",
+    "figure": "Results",
+    "limitation": "Limitations",
+    "definition": "Definitions",
 }
 ID_PREFIX = {
     "question": "q",
@@ -126,7 +119,7 @@ def number_found(value: float, numbers: set[float]) -> bool:
 
 
 class GraphBuilder:
-    """Turns the synthesis plan into a valid contains tree; candidates the plan misplaces go by their type."""
+    """Turns the synthesis plan into a valid contains tree: `arrange`, `split` what is crowded, then `assemble`."""
 
     def __init__(self, paper: PaperMeta, spans: Spans, cids: dict[str, Candidate], plan: SynthesisOut) -> None:
         self.paper = paper
@@ -136,7 +129,11 @@ class GraphBuilder:
         self.nodes: dict[str, Node] = {}
         self.edges: list[Edge] = []
         self.final_id: dict[str, str] = {}
-        self._counters: dict[str, int] = {"q": 1, "m": 1, "r": 1, "l": 1}
+        self.topics: dict[str, str] = {}
+        self.parent: dict[str, str] = {}
+        self._dropped: dict[str, str] = {}
+        self._placements: dict[str, Placement] = {}
+        self._counters: dict[str, int] = {"q": 1}
 
     def _new_id(self, prefix: str) -> str:
         self._counters[prefix] = self._counters.get(prefix, 0) + 1
@@ -169,6 +166,163 @@ class GraphBuilder:
         ]
         return self.spans.build([abstract[min(fallback, len(abstract) - 1)]])
 
+    def arrange(self) -> None:
+        """Gives every topic and kept candidate a parent, repairing what the plan got wrong."""
+        dropped = self._dropped
+        for m in self.plan.merges:
+            keep = _cid(m.keep)
+            if keep in self.cids:
+                for d in map(_cid, m.drop):
+                    if d in self.cids and d != keep and d not in dropped and keep not in dropped:
+                        dropped[d] = keep
+        for t in self.plan.topics:
+            tid = t.id.strip()
+            if tid and tid != ROOT and _cid(tid) not in self.cids and _clip(t.label):
+                self.topics[tid] = _clip(t.label)
+                self.parent[tid] = t.parent.strip()
+        for tid in self.topics:
+            if self.parent[tid] not in self.topics or self._loops(tid):
+                self.parent[tid] = ROOT
+
+        for p in self.plan.placements:
+            pid = _cid(p.id)
+            if pid in self.cids and pid not in dropped:
+                self._placements[pid] = p.model_copy(update={"id": pid})
+        trust_plan = len(self._placements) >= 0.3 * len(self.cids)
+        kept = [
+            cid
+            for cid, cand in self.cids.items()
+            if cid not in dropped and (cid in self._placements or not trust_plan or cand.importance >= 0.35)
+        ]
+        for cid in kept:
+            if placed := self._placements.get(cid):
+                key = placed.parent.strip()
+                target = key if key in self.topics or key == ROOT else dropped.get(_cid(key), _cid(key))
+                if target in self.topics or target == ROOT or (target in kept and target != cid):
+                    self.parent[cid] = target
+        for cid in kept:
+            if cid in self.parent and self._loops(cid):
+                del self.parent[cid]
+        settled = [cid for cid in kept if cid in self.parent and not self._loops(cid)]
+        for cid in kept:
+            if cid not in settled:
+                self.parent[cid] = self._home(cid, settled)
+        self._tidy()
+
+    def _loops(self, key: str) -> bool:
+        """Whether going up from here never reaches the root."""
+        seen = {key}
+        cur = self.parent.get(key, "")
+        while cur != ROOT:
+            if cur in seen or cur not in self.parent:
+                return True
+            seen.add(cur)
+            cur = self.parent[cur]
+        return False
+
+    def _home(self, cid: str, settled: list[str]) -> str:
+        """The topic of the nearest placed point in the paper, of the same type if there is one."""
+        cand = self.cids[cid]
+
+        def at(c: str) -> int:
+            ids = self.spans.valid(self.cids[c].sentence_ids)
+            return self.spans.order[ids[0]] if ids else 0
+
+        under = {c: t for c in settled if (t := self._topic_of(c))}
+        if under:
+            near = min(under, key=lambda c: (self.cids[c].type != cand.type, abs(at(c) - at(cid))))
+            return under[near]
+        label = TOPIC_OF_TYPE[cand.type]
+        self.topics.setdefault(label, label)
+        self.parent.setdefault(label, ROOT)
+        return label
+
+    def _topic_of(self, key: str) -> str | None:
+        while key not in self.topics:
+            if key == ROOT:
+                return None
+            key = self.parent[key]
+        return key
+
+    def children(self) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for key, above in self.parent.items():
+            out.setdefault(above, []).append(key)
+        return out
+
+    def depth(self, key: str) -> int:
+        n = 0
+        while key != ROOT:
+            key, n = self.parent[key], n + 1
+        return n
+
+    def name(self, key: str) -> str:
+        return self.plan.gist.label if key == ROOT else self.topics.get(key) or self.cids[key].label
+
+    def _tidy(self) -> None:
+        self._prune()
+        for key in sorted(self.parent, key=self.depth):
+            while self.depth(key) > MAX_DEPTH:
+                self.parent[key] = self.parent[self.parent[key]]
+        self._prune()
+
+    def _prune(self) -> None:
+        """Removes empty topics, topics of one, and a lone topic holding the whole map."""
+        changed = True
+        while changed:
+            changed = False
+            kids = self.children()
+            for tid in list(self.topics):
+                inside = kids.get(tid, [])
+                if len(inside) < 2 or kids[ROOT] == [tid]:
+                    for k in inside:
+                        self.parent[k] = self.parent[tid]
+                    del self.topics[tid], self.parent[tid]
+                    changed = True
+                    break
+
+    def crowded(self) -> list[str]:
+        """Topics and points with too much directly under them, where there is still a level to split into."""
+        return [
+            key
+            for key, kids in self.children().items()
+            if len(kids) > (CROWDED_ROOT if key == ROOT else CROWDED) and self.depth(key) <= MAX_DEPTH - 2
+        ]
+
+    def split_by_type(self) -> None:
+        """Groups what is around the centre when the model could not, as a last resort."""
+        loose: dict[str, list[str]] = {}
+        for k in self.children()[ROOT]:
+            if k in self.cids:
+                loose.setdefault(TOPIC_OF_TYPE[self.cids[k].type], []).append(k)
+        self.split(ROOT, [Group(label=label, members=ids) for label, ids in loose.items()])
+
+    def split(self, key: str, groups: list[Group]) -> bool:
+        """Moves points under one parent into named groups; false when the groups would not help."""
+        left = {k: k for k in self.children().get(key, [])}
+        total = len(left)
+        usable: list[tuple[str, list[str]]] = []
+        for g in groups:
+            ids = [
+                left.pop(k)
+                for k in dict.fromkeys(m.strip() if m.strip() in left else _cid(m) for m in g.members)
+                if k in left
+            ]
+            if len(ids) >= 2 and len(ids) < total and _clip(g.label):
+                usable.append((_clip(g.label), ids))
+        if not usable:
+            return False
+        for label, ids in usable:
+            tid = f"g{len(self.topics) + 1}"
+            while tid in self.parent:
+                tid += "x"
+            self.topics[tid] = label
+            self.parent[tid] = key
+            for k in ids:
+                self.parent[k] = tid
+        self._tidy()
+        return True
+
     def assemble(self) -> None:
         plan = self.plan
         self.nodes["g0"] = Node(
@@ -189,50 +343,10 @@ class GraphBuilder:
         )
         self._edge("g0", "q1", EdgeType.CONTAINS)
 
-        dropped: dict[str, str] = {}
-        for m in plan.merges:
-            keep = _cid(m.keep)
-            if keep in self.cids:
-                for d in map(_cid, m.drop):
-                    if d in self.cids and d != keep and d not in dropped and keep not in dropped:
-                        dropped[d] = keep
-        placements = {}
-        for p in plan.placements:
-            pid = _cid(p.id)
-            if pid in self.cids and pid not in dropped:
-                parent_key = p.parent.strip() if p.parent.strip() in BRANCH_NODE else _cid(p.parent)
-                placements[pid] = p.model_copy(update={"id": pid, "parent": parent_key})
-        trust_plan = len(placements) >= 0.3 * len(self.cids)
-
-        parent: dict[str, str] = {}
-        for cid, cand in self.cids.items():
-            if cid in dropped:
-                continue
-            placed = placements.get(cid)
-            if placed is None:
-                if trust_plan and cand.importance < 0.35:
-                    continue
-                parent[cid] = BRANCH_OF_TYPE[cand.type]
-                continue
-            target = dropped.get(placed.parent, placed.parent)
-            parent[cid] = (
-                target
-                if (target in BRANCH_NODE or target in self.cids) and target != cid
-                else BRANCH_OF_TYPE[cand.type]
-            )
-        for cid in list(parent):
-            seen = {cid}
-            cur = parent[cid]
-            while cur not in BRANCH_NODE:
-                if cur in seen or cur not in parent:
-                    parent[cid] = BRANCH_OF_TYPE[self.cids[cid].type]
-                    break
-                seen.add(cur)
-                cur = parent[cur]
-
+        parent = {k: v for k, v in self.parent.items() if k in self.cids}
         for cid in parent:
             cand = self.cids[cid]
-            plan_entry = placements.get(cid)
+            plan_entry = self._placements.get(cid)
             nid = self._new_id(ID_PREFIX[cand.type])
             self.final_id[cid] = nid
             figure_kind = None
@@ -266,36 +380,37 @@ class GraphBuilder:
                 artifact_kind=figure_kind,
             )
 
-        branch = {cid: self._branch_of(cid, parent) for cid in parent}
-        for key in ("claims", "method", "results", "limitations", "definitions"):
-            members = [self.nodes[self.final_id[c]].importance for c in parent if branch[c] == key]
-            if not members:
-                continue
-            gid, gtype = BRANCH_NODE[key]
-            self.nodes[gid] = Node(
-                id=gid,
-                type=gtype,
-                label=_clip(getattr(self.plan.branches, key)) or BRANCH_NAME[key],
-                importance=round(max(members), 2),
+        kids = self.children()
+        for tid, label in self.topics.items():
+            inside = [self.nodes[self.final_id[c]] for c in self._points(tid, kids)]
+            nid = self._new_id("t")
+            self.final_id[tid] = nid
+            kind = Counter(n.type for n in inside).most_common(1)[0][0]
+            self.nodes[nid] = Node(
+                id=nid,
+                type=NodeType.RESULT if kind == NodeType.FIGURE else kind,
+                label=label,
+                importance=max(n.importance for n in inside),
                 synthetic=True,
                 verification=Verification(status=VerificationStatus.NOT_APPLICABLE),
             )
-            self._edge("g0", gid, EdgeType.CONTAINS)
-        for cid, target in parent.items():
-            source = BRANCH_NODE[target][0] if target in BRANCH_NODE else self.final_id[target]
-            self._edge(source, self.final_id[cid], EdgeType.CONTAINS)
+        for key, above in self.parent.items():
+            self._edge("g0" if above == ROOT else self.final_id[above], self.final_id[key], EdgeType.CONTAINS)
 
         for r in self.plan.relations:
-            s = self.final_id.get(dropped.get(_cid(r.source), _cid(r.source)))
-            t = self.final_id.get(dropped.get(_cid(r.target), _cid(r.target)))
+            s = self.final_id.get(self._dropped.get(_cid(r.source), _cid(r.source)))
+            t = self.final_id.get(self._dropped.get(_cid(r.target), _cid(r.target)))
             if s and t:
                 self._edge(s, t, EdgeType(r.type), r.rationale)
 
-    def _branch_of(self, cid: str, parent: dict[str, str]) -> str:
-        cur = parent[cid]
-        while cur not in BRANCH_NODE:
-            cur = parent[cur]
-        return cur
+    def _points(self, key: str, kids: dict[str, list[str]]) -> list[str]:
+        """Every candidate below a topic."""
+        out = []
+        for k in kids.get(key, []):
+            if k in self.cids:
+                out.append(k)
+            out += self._points(k, kids)
+        return out
 
     def add_prior_work(
         self,

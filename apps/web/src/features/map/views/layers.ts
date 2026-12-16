@@ -80,15 +80,13 @@ export function layoutLayers(index: GraphIndex, opts: LayersOptions): Laid {
   };
 }
 
-/** The shared open and closed state for "open to this depth": closed are the nodes at `depth` with children. */
+/** The shared open and closed state for "open to this depth": closed are the nodes at `depth` with children, and
+ *  the groups inside them, so opening a branch shows its groups before their points. */
 export function closedAtDepth(index: GraphIndex, depth: number): Set<string> {
   const out = new Set<string>();
   const walk = (id: string, d: number) => {
     const kids = layersChildren(index, id, false);
-    if (d >= depth && kids.length) {
-      out.add(id);
-      return;
-    }
+    if (kids.length && (d === depth || (d > depth && index.byId.get(id)?.synthetic))) out.add(id);
     for (const k of kids) walk(k, d + 1);
   };
   walk(index.graph.root_id, 0);

@@ -5,8 +5,8 @@ import { ClipText } from "@/components/ui/ClipText";
 import { useMap, useMapStore } from "@/features/map/store";
 import { mindChildren, mindPivot } from "@/features/map/views/mind/layout";
 import type { ViewId } from "@/features/map/views/types";
-import type { GraphIndex } from "@/lib/graph";
-import { branchKey, branchVar } from "@/lib/palette";
+import { type GraphIndex, hueOf } from "@/lib/graph";
+import { branchVar } from "@/lib/palette";
 import { useEdits } from "@/stores/edits";
 
 const LINE: Record<string, string> = {
@@ -116,7 +116,7 @@ export function KeyPanel({
             <li key={b} className="flex items-start gap-2.5">
               <span
                 className="mt-[3px] h-3.5 w-7 shrink-0 rounded-xs"
-                style={{ background: branchVar(branchKey(n.type), "fill") }}
+                style={{ background: branchVar(hueOf(index, b), "fill") }}
               />
               <ClipText className="flex-1">{n.label}</ClipText>
               <span className="text-muted tabular-nums">{count(index, b)}</span>

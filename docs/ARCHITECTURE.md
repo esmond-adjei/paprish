@@ -110,6 +110,7 @@ The API has no login. It listens on this machine only, and so do Postgres and GR
 **Maps**
 
 - Building starts only when asked, so importing a large library does not keep a local model busy for days.
+- The model names each map's topics and nests them as the paper needs, within five levels. Topics that stay crowded are sent back to be split, and code removes empty topics and topics of one.
 - Points are checked by rules first, then a small entailment model, and only the rest by the language model. The entailment model misses wrong numbers, so the number rules must run before it. It scores pairs one at a time, as padding a batch shifts its scores.
 
 **Chat and agents**

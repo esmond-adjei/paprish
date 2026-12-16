@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from papergraph import EdgeType, NodeType, PaperGraph, PaperMeta, VerificationStatus
+from papergraph import EdgeType, NodeType, PaperGraph, PaperMeta, VerificationStatus, compute_depths
 from paprish_llm import LLMError
 from paprish_pipeline.extract.build import number_found, numbers_in
 from paprish_pipeline.extract.cache import StageCache
@@ -89,15 +89,109 @@ async def test_survives_a_bad_plan_and_failed_passes() -> None:
         "merges": [],
         "gist": {"label": "Gist", "summary": "", "sentence_ids": ["s9999"]},
     }
-    answers["SynthesisOut"]["branches"]["results"] = " "
+    answers["SynthesisOut"]["topics"] = [{"id": "t1", "label": " "}]
     graph = await _extract(**(answers | {"VerifyOut": LLMError("no")}))
     assert {"Sorts 40,000 items in 2.5 s", "Uses twice the memory"} <= {n.label for n in graph.nodes}
-    assert next(n for n in graph.nodes if n.id == "r1").label == "Results"
     assert all(
         n.verification.status == VerificationStatus.UNVERIFIED
         for n in graph.nodes
         if not n.synthetic and n.type != NodeType.PRIOR_WORK
     )
+
+
+def _point(n: int, kind: str = "claim") -> dict[str, Any]:
+    return {"type": kind, "label": f"Point {n}", "summary": "", "sentence_ids": ["s0005"], "importance": 0.6}
+
+
+def _tree(graph: PaperGraph) -> dict[str, list[str]]:
+    """Labels under each label, without the question and cited works."""
+    names = {n.id: n.label for n in graph.nodes if n.type != NodeType.PRIOR_WORK}
+    out: dict[str, list[str]] = {}
+    for e in graph.edges:
+        if e.type == EdgeType.CONTAINS and e.target in names and e.target != "q1":
+            out.setdefault(names[e.source], []).append(names[e.target])
+    return out
+
+
+async def _shape(points: int, topics: list[dict[str, str]], parents: dict[int, str], **more: Any) -> PaperGraph:
+    plan = small_paper_answers()["SynthesisOut"] | {
+        "topics": topics,
+        "placements": [{"id": f"c{n:02d}", "parent": p, "importance": 0.6} for n, p in parents.items()],
+        "merges": [],
+        "relations": [],
+    }
+    sections = iter(
+        [{"candidates": [_point(n) for n in range(1 + i, min(points, i + 14) + 1)]} for i in range(0, points, 14)]
+    )
+    return await _extract(SectionOut=lambda _: next(sections, {"candidates": []}), SynthesisOut=plan, **more)
+
+
+async def test_the_map_takes_the_shape_the_plan_gives_it() -> None:
+    topics = [
+        {"id": "t1", "label": "Speed"},
+        {"id": "t2", "label": "On one machine", "parent": "t1"},
+        {"id": "t3", "label": "Alone"},
+        {"id": "t4", "label": "Empty"},
+    ]
+    graph = await _shape(5, topics, {1: "t1", 2: "t2", 3: "t2", 4: "t3", 5: "c2"})
+    # A topic with one point gives way to the point, and an empty one goes.
+    assert _tree(graph) == {
+        "A faster sort": ["Speed", "Point 4"],
+        "Speed": ["On one machine", "Point 1"],
+        "On one machine": ["Point 2", "Point 3"],
+        "Point 2": ["Point 5"],
+    }
+
+
+async def test_a_map_never_goes_below_five_levels() -> None:
+    graph = await _shape(8, [{"id": "t1", "label": "Deep"}], {1: "t1", 8: "t1"} | {n: f"c{n - 1}" for n in range(2, 8)})
+    assert max(compute_depths(graph).values()) == 4
+    assert {f"Point {n}" for n in range(1, 9)} <= {n.label for n in graph.nodes}
+
+
+async def test_a_crowded_topic_is_split_into_named_groups() -> None:
+    asked: list[str] = []
+
+    def group(request: Any) -> dict[str, Any]:
+        asked.append(request.instructions)
+        return {
+            "groups": [
+                {"label": "First half", "members": ["c1", "c02", "c03", "c04", "c05"]},
+                {"label": "Second half", "members": ["c05", "c06", "c07", "c08", "c99"]},
+                {"label": "One only", "members": ["c09"]},
+            ]
+        }
+
+    topics = [{"id": "t1", "label": "Everything"}, {"id": "t2", "label": "Rest"}]
+    parents = {n: "t1" for n in range(1, 11)} | {11: "t2", 12: "t2"}
+    tree = _tree(await _shape(12, topics, parents, GroupsOut=group))
+    assert len(asked) == 1
+    assert "Topic: Everything" in asked[0]
+    assert tree["Everything"] == ["Point 9", "Point 10", "First half", "Second half"]
+    assert tree["First half"] == [f"Point {n}" for n in range(1, 6)]
+    assert tree["Second half"] == ["Point 6", "Point 7", "Point 8"]
+
+    whole = _tree(await _shape(12, topics, parents, GroupsOut=LLMError("no")))
+    assert len(whole["Everything"]) == 10
+
+
+async def test_one_topic_holding_everything_gives_way_to_branches() -> None:
+    topics = [{"id": "t1", "label": "The paper"}]
+    halves = {
+        "groups": [
+            {"label": "Early", "members": [f"c{n:02d}" for n in range(1, 8)]},
+            {"label": "Late", "members": [f"c{n:02d}" for n in range(8, 15)]},
+        ]
+    }
+    tree = _tree(await _shape(14, topics, {1: "t1"}, GroupsOut=halves))
+    assert tree["A faster sort"] == ["Early", "Late"]
+
+    by_type = await _extract(
+        SectionOut={"candidates": [_point(n, "claim" if n < 8 else "result") for n in range(1, 15)]},
+        SynthesisOut=small_paper_answers()["SynthesisOut"] | {"topics": [], "placements": [], "merges": []},
+        GroupsOut=LLMError("no"),
+    )
+    assert {"Claims", "Results"} <= set(_tree(by_type)["A faster sort"])
 
 
 async def test_entailment_settles_points_so_the_judge_sees_only_the_rest() -> None:

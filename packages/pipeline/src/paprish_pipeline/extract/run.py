@@ -10,9 +10,17 @@ from pydantic import BaseModel
 
 from papergraph import BibEntry, DocModel, Node, NodeType, PaperGraph, PaperMeta, Provenance
 from paprish_llm import LLMError, ModelSelector, Stage, StructuredRequest
-from paprish_pipeline.extract.build import GraphBuilder, number_found
+from paprish_pipeline.extract.build import ROOT, GraphBuilder, number_found
 from paprish_pipeline.extract.cache import StageCache
-from paprish_pipeline.extract.models import Candidate, ReferencesOut, SectionOut, SynthesisOut, VerifyOut
+from paprish_pipeline.extract.models import (
+    Candidate,
+    Group,
+    GroupsOut,
+    ReferencesOut,
+    SectionOut,
+    SynthesisOut,
+    VerifyOut,
+)
 from paprish_pipeline.extract.render import Part, render_document, split_parts
 from paprish_pipeline.extract.shortlist import render_shortlist, section_bounds, shortlist
 from paprish_pipeline.extract.spans import Spans
@@ -26,8 +34,8 @@ log = structlog.get_logger()
 
 OnDraft = Callable[[PaperGraph], Awaitable[None]]
 
-PIPELINE_VERSION = "0.3.0"
-PROMPT_VERSION = "2026-12-14.1"
+PIPELINE_VERSION = "0.4.0"
+PROMPT_VERSION = "2026-12-16.1"
 
 SECTION_LIMIT = 8
 MAX_PRIOR_WORK = 14
@@ -135,7 +143,10 @@ class Extraction:
             f" | cites {', '.join(c.sentence_ids)}"
             for cid, c in cids.items()
         )
-        synthesis = await self._ask(Stage.SYNTHESIS, prompt("synthesis").format(candidates=listing), SynthesisOut)
+        # A survey yields many times the points of a short paper, and its map may hold more of them.
+        low, high = max(30, min(70, len(cids) // 5)), max(50, min(110, len(cids) // 3))
+        instructions = prompt("synthesis").format(candidates=listing, low=low, high=high)
+        synthesis = await self._ask(Stage.SYNTHESIS, instructions, SynthesisOut)
         log.info(
             "synthesis plan",
             placed=len(synthesis.placements),
@@ -143,6 +154,8 @@ class Extraction:
             relations=len(synthesis.relations),
         )
         builder = GraphBuilder(self.paper, self.spans, cids, synthesis)
+        builder.arrange()
+        await self.split_crowded(builder)
         builder.assemble()
         if self.on_draft:
             # Readable now; checking and cited works take the rest of the time and fill in after.
@@ -158,6 +171,31 @@ class Extraction:
         graph = builder.graph(self._provenance())
         await self.report("verifying", 99, "Map ready")
         return graph
+
+    async def split_crowded(self, builder: GraphBuilder) -> None:
+        """Has the model sort overfull topics into named groups, and those groups again while there are levels left."""
+        tried: set[str] = set()
+        gate = asyncio.Semaphore(self.concurrency)
+
+        async def groups(key: str) -> tuple[str, list[Group]]:
+            kids = builder.children()[key]
+            points = "\n".join(f"{k} | {builder.name(k)}" for k in kids)
+            low, high = max(2, len(kids) // 8), max(3, min(9, len(kids) // 3))
+            instructions = prompt("regroup").format(topic=builder.name(key), points=points, low=low, high=high)
+            about = f"{self.doc.title or ''}\n{builder.name(ROOT)}"
+            async with gate:
+                try:
+                    return key, (await self._ask(Stage.SYNTHESIS, instructions, GroupsOut, about)).groups
+                except LLMError as exc:
+                    log.warning("splitting a topic failed", topic=builder.name(key), error=str(exc))
+                    return key, []
+
+        while todo := [k for k in builder.crowded() if k not in tried]:
+            await self.report("extracting", 76, "Grouping the crowded topics")
+            tried.update(todo)
+            for key, found in await asyncio.gather(*(groups(k) for k in todo)):
+                if not builder.split(key, found) and key == ROOT:
+                    builder.split_by_type()
 
     def _provenance(self, draft: bool = False) -> Provenance:
         return Provenance(

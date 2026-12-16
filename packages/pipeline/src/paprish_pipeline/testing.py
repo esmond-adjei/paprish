@@ -206,22 +206,16 @@ def small_paper_answers() -> dict[str, Any]:
         "SynthesisOut": {
             "gist": {"label": "A faster sort", "summary": "It sorts.", "sentence_ids": ["s0001"]},
             "question": {"label": "How to sort faster?", "summary": "Speed.", "sentence_ids": ["s0003"]},
-            "branches": {
-                "claims": "Claims",
-                "method": "Method",
-                "results": "Results",
-                "limitations": "Limits",
-                "definitions": "Terms",
-            },
+            "topics": [{"id": "t1", "label": "Sorting speed"}, {"id": "t2", "label": "What it costs"}],
             "placements": [
-                {"id": "c1", "parent": "results", "importance": 0.9},
-                {"id": "c02", "parent": "limitations", "importance": 0.6},
+                {"id": "c1", "parent": "t1", "importance": 0.9},
+                {"id": "c02", "parent": "t2", "importance": 0.6},
             ],
             "merges": [{"keep": "c01", "drop": ["c03"]}],
             "relations": [{"source": "c03", "target": "c02", "type": "mitigates", "rationale": "Speed pays."}],
         },
         "ReferencesOut": {"references": [{"bib_id": "b0", "role": "builds_on", "theme": "Sorting", "importance": 0.7}]},
-        "VerifyOut": {"items": [{"id": "r2", "support": 0.95}, {"id": "l2", "support": 0.2, "note": "Not stated"}]},
+        "VerifyOut": {"items": [{"id": "r1", "support": 0.95}, {"id": "l1", "support": 0.2, "note": "Not stated"}]},
     }
 
 

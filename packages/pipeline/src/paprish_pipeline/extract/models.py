@@ -5,7 +5,6 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 CandidateType = Literal["question", "claim", "method", "result", "limitation", "definition", "figure"]
-BranchKey = Literal["claims", "method", "results", "limitations", "definitions"]
 RelationType = Literal["supports", "contradicts", "mitigates", "builds_on", "illustrates"]
 RefRole = Literal["builds_on", "departs_from", "compared_with", "background"]
 
@@ -53,17 +52,15 @@ class Lead(BaseModel):
     sentence_ids: list[str] = Field(min_length=1, max_length=4)
 
 
-class Branches(BaseModel):
-    claims: str
-    method: str
-    results: str
-    limitations: str
-    definitions: str
+class Topic(BaseModel):
+    id: str = Field(description="t1, t2 and so on")
+    label: str
+    parent: str = Field(default="root", description="root, or the id of the topic this one sits inside")
 
 
 class Placement(BaseModel):
     id: str
-    parent: str = Field(description="A branch key or another candidate id")
+    parent: str = Field(description="A topic id, another candidate id, or root")
     importance: float = Field(ge=0, le=1)
     contribution: bool = False
 
@@ -83,10 +80,19 @@ class Relation(BaseModel):
 class SynthesisOut(BaseModel):
     gist: Lead
     question: Lead
-    branches: Branches
+    topics: list[Topic]
     placements: list[Placement]
     merges: list[Merge] = Field(default_factory=list)
     relations: list[Relation] = Field(default_factory=list)
+
+
+class Group(BaseModel):
+    label: str
+    members: list[str] = Field(description="Ids from the list")
+
+
+class GroupsOut(BaseModel):
+    groups: list[Group]
 
 
 class RefJudgement(BaseModel):

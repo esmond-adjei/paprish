@@ -1,3 +1,4 @@
+import { BRANCHES, type BranchKey, branchKey } from "@/lib/palette";
 import type { MapEdit } from "@/types/library";
 import type { Edge, Node, PaperGraph } from "@/types/papergraph";
 
@@ -7,6 +8,8 @@ export interface GraphIndex {
   children: Map<string, string[]>;
   parent: Map<string, string>;
   edgesOf: Map<string, Edge[]>;
+  /** Each main branch's colour. */
+  hues: Map<string, BranchKey>;
   /** The paper whose map this is; absent on the demo, which cannot be changed. */
   paperId?: string;
   /** The map version shown. */
@@ -37,8 +40,38 @@ export function indexGraph(graph: PaperGraph): GraphIndex {
       else edgesOf.set(id, [e]);
     }
   }
-  return { graph, byId, children, parent, edgesOf };
+  const hues = branchHues((children.get(graph.root_id) ?? []).flatMap((id) => byId.get(id) ?? []));
+  return { graph, byId, children, parent, edgesOf, hues };
 }
+
+const HUES = BRANCHES.filter((b) => b !== "other");
+
+/** Each branch takes its type's colour, or the least used one when another branch has that already. */
+function branchHues(branches: Node[]): Map<string, BranchKey> {
+  const out = new Map<string, BranchKey>();
+  const used = new Map<BranchKey, number>();
+  const take = (id: string, key: BranchKey) => {
+    out.set(id, key);
+    used.set(key, (used.get(key) ?? 0) + 1);
+  };
+  for (const n of branches) {
+    const own = branchKey(n.type);
+    if (own === "other" || !used.has(own)) take(n.id, own);
+  }
+  for (const n of branches) {
+    if (out.has(n.id)) continue;
+    const times = (k: BranchKey) => used.get(k) ?? 0;
+    take(
+      n.id,
+      HUES.reduce((best, k) => (times(k) < times(best) ? k : best)),
+    );
+  }
+  return out;
+}
+
+/** A main branch's colour; any other topic's is its type's. */
+export const hueOf = (index: GraphIndex, id: string | null): BranchKey =>
+  (id && index.hues.get(id)) || branchKey(id ? index.byId.get(id)?.type : undefined);
 
 export function node(index: GraphIndex, id: string): Node {
   const n = index.byId.get(id);

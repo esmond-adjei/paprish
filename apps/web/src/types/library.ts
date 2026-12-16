@@ -67,6 +67,7 @@ export interface LibraryContract {
   reading_day: ReadingDay;
   deck: Deck;
   card_in: CardIn;
+  card_edit: CardEdit;
   card_answer: CardAnswer;
   daily_cards: DailyCards;
   defence: Defence;
@@ -436,6 +437,11 @@ export interface Deck {
    * A model has written questions for this paper
    */
   written: boolean;
+  /**
+   * Those only the daily cards ask
+   */
+  daily?: Card[];
+  archived?: Card[];
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -497,6 +503,11 @@ export interface Card {
    * Null until first answered
    */
   memory?: CardMemory | null;
+  pictures?: CardPicture[];
+  /**
+   * Kept in the list but not asked
+   */
+  archived?: boolean;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -596,6 +607,19 @@ export interface CardMemory {
   correct: boolean;
 }
 /**
+ * A figure or table that a card, or the sentence behind it, names.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardPicture".
+ */
+export interface CardPicture {
+  figure: CardFigure;
+  /**
+   * Shown only once answered, as it may give the answer away
+   */
+  after: boolean;
+}
+/**
  * A card the reader makes.
  *
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -606,6 +630,24 @@ export interface CardIn {
   answer?: string;
   spans?: SourceSpan[];
   picture?: string | null;
+}
+/**
+ * What to change in a card; what is left out stays.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardEdit".
+ */
+export interface CardEdit {
+  prompt?: string | null;
+  answer?: string | null;
+  accept?: string[] | null;
+  /**
+   * The answer among them
+   */
+  choices?: string[] | null;
+  points?: string[] | null;
+  why?: string | null;
+  archived?: boolean | null;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

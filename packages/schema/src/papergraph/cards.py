@@ -21,6 +21,13 @@ class CardFigure(Strict):
     caption: str | None = None
 
 
+class CardPicture(Strict):
+    """A figure or table that a card, or the sentence behind it, names."""
+
+    figure: CardFigure
+    after: bool = Field(description="Shown only once answered, as it may give the answer away")
+
+
 class CardEnd(Strict):
     id: str
     label: str
@@ -81,11 +88,15 @@ class Card(CardBody):
     by: Literal["map", "model", "reader"] = Field(description="Where it came from")
     rivals: list[CardPaper] = Field(default_factory=list, description="The papers to tell apart, for versus")
     memory: CardMemory | None = Field(default=None, description="Null until first answered")
+    pictures: list[CardPicture] = Field(default_factory=list)
+    archived: bool = Field(default=False, description="Kept in the list but not asked")
 
 
 class Deck(Strict):
     cards: list[Card] = Field(description="In the order to ask them; those due come first")
     written: bool = Field(description="A model has written questions for this paper")
+    daily: list[Card] = Field(default_factory=list, description="Those only the daily cards ask")
+    archived: list[Card] = Field(default_factory=list)
 
 
 class CardIn(Strict):
@@ -95,6 +106,18 @@ class CardIn(Strict):
     answer: str = Field(default="", max_length=6000)
     spans: list[SourceSpan] = Field(default_factory=list)
     picture: str | None = Field(default=None, max_length=300)
+
+
+class CardEdit(Strict):
+    """What to change in a card; what is left out stays."""
+
+    prompt: str | None = Field(default=None, min_length=1, max_length=1000)
+    answer: str | None = Field(default=None, max_length=6000)
+    accept: list[str] | None = None
+    choices: list[str] | None = Field(default=None, description="The answer among them")
+    points: list[str] | None = None
+    why: str | None = Field(default=None, max_length=6000)
+    archived: bool | None = None
 
 
 class CardAnswer(Strict):

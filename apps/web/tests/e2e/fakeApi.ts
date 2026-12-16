@@ -373,6 +373,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
   };
 
   const told: DuplicateGroup[] = [];
+  const deleted: Card[] = [];
   const answer = async (route: Route) => {
     const req = route.request();
     const { pathname, searchParams } = new URL(req.url());
@@ -401,7 +402,9 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       });
     }
     const deckOf = (id: string) => ({
-      cards: api.cards.filter((c) => c.paper.id === id && c.kind !== "versus"),
+      cards: api.cards.filter((c) => c.paper.id === id && c.kind !== "versus" && !c.archived),
+      daily: api.cards.filter((c) => c.paper.id === id && c.kind === "versus" && !c.archived),
+      archived: api.cards.filter((c) => c.paper.id === id && c.archived),
       written: api.calls.includes(`POST /papers/${id}/cards/write`),
     });
     const deck = pathname.match(/^\/papers\/([^/]+)\/cards(\/write)?$/);
@@ -430,9 +433,16 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
             return { sure, asked: of.length, right: of.filter((a) => a.correct).length };
           }),
         );
+      if (action === "restore") {
+        const back = deleted.find((x) => x.id === id);
+        if (back) api.cards.push(back);
+        return json(back);
+      }
       const c = api.cards.find((x) => x.id === id);
       if (!c) return json({ detail: "No such card" }, 404);
+      if (method === "PATCH") return json(Object.assign(c, req.postDataJSON()));
       if (method === "DELETE") {
+        deleted.push(c);
         api.cards = api.cards.filter((x) => x !== c);
         return route.fulfill({ status: 204 });
       }

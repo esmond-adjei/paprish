@@ -1,5 +1,14 @@
 import type { GraphIndex } from "@/lib/graph";
-import type { BBox, Card, CardKind, CardMemory, Judgement, Sureness } from "@/types/library";
+import type {
+  BBox,
+  Card,
+  CardKind,
+  CardMemory,
+  Deck,
+  Judgement,
+  SourceSpan,
+  Sureness,
+} from "@/types/library";
 
 export const KIND: Record<CardKind, string> = {
   redacted: "Under the ink",
@@ -35,6 +44,58 @@ export function nextDue(cards: Card[], day: string): number | null {
   );
   return dues.length ? Math.min(...dues) : null;
 }
+
+export interface Group {
+  name: string;
+  cards: Card[];
+}
+
+/** Every question of a paper, by when it is asked; empty groups are left out. */
+export function grouped(deck: Deck, day: string, search = ""): Group[] {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = (c: Card) => {
+    const text = `${KIND[c.kind]} ${c.prompt} ${c.passage ?? ""}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  };
+  const groups: [string, Card[]][] = [
+    ["Due", deck.cards.filter((c) => c.memory && askable(c, day))],
+    ["New", deck.cards.filter((c) => !c.memory)],
+    ["Not due yet", deck.cards.filter((c) => !askable(c, day))],
+    ["Only in the daily five", deck.daily ?? []],
+    ["Archived", deck.archived ?? []],
+  ];
+  return groups
+    .map(([name, cards]) => ({ name, cards: cards.filter(found) }))
+    .filter((g) => g.cards.length);
+}
+
+/** Puts a card where it belongs in its deck, in its old place if it had one. */
+export function placed(deck: Deck, card: Card): Deck {
+  const home = card.archived ? "archived" : card.kind === "versus" ? "daily" : "cards";
+  const into = (key: "cards" | "daily" | "archived") => {
+    const list = deck[key] ?? [];
+    if (key !== home) return list.filter((c) => c.id !== card.id);
+    return list.some((c) => c.id === card.id)
+      ? list.map((c) => (c.id === card.id ? card : c))
+      : [...list, card];
+  };
+  return { ...deck, cards: into("cards"), daily: into("daily"), archived: into("archived") };
+}
+
+const order = (cites: SourceSpan[]) => cites.flatMap((c) => c.sentence_ids?.[0] ?? []);
+
+/** An explanation with its sentence ids as the source numbers the reader sees. */
+export const numbered = (why: string, cites: SourceSpan[]) =>
+  why.replace(/s\d{3,}/g, (id) => {
+    const n = order(cites).indexOf(id);
+    return n < 0 ? id : String(n + 1);
+  });
+
+/** The reverse of `numbered`. */
+export const unnumbered = (why: string, cites: SourceSpan[]) =>
+  why.replace(/\[([\d\s,;]+)\]/g, (all) =>
+    all.replace(/\d+/g, (n) => order(cites)[Number(n) - 1] ?? n),
+  );
 
 /** How much of an answer is likely still there, from 1 just after a right answer to half when it is due. */
 export function strength(m: CardMemory | null | undefined, day: string): number {

@@ -4,10 +4,10 @@ from typing import Any
 
 import pytest
 
-from papergraph import BBox, CardBody, FigureInfo, Glossary, PaperGraph, Term
+from papergraph import BBox, CardBody, CardFigure, FigureInfo, Glossary, PaperGraph, SourceSpan, Term
 from paprish_pipeline.cards import judge, link_cards, term_cards, write_cards
 from paprish_pipeline.cards.defend import verdict
-from paprish_pipeline.cards.figures import drawing_box
+from paprish_pipeline.cards.figures import drawing_box, picture_box, pictures
 from paprish_pipeline.chat import cards_wanted, shown_until, studied
 from paprish_pipeline.testing import FakeSelector, small_doc, text_doc
 
@@ -161,6 +161,43 @@ def figure(*boxes: tuple[float, float]) -> FigureInfo:
 def test_a_figure_is_cut_out_down_to_its_caption(boxes: Any, cut: tuple[float, float] | None) -> None:
     box = drawing_box(figure(*boxes), DOC)
     assert (box and (box.y0, box.y1)) == cut
+
+
+def test_a_card_shows_the_figures_it_names_and_waits_with_those_its_source_names() -> None:
+    def info(kind: Any, number: int, height: int = 100) -> FigureInfo:
+        box = BBox(page=1, x0=0, y0=0, x1=100, y1=height)
+        label = f"{kind.title()} {number}"
+        return FigureInfo(id=f"{kind}{number}", label=label, kind=kind, page=1, bboxes=[box])
+
+    doc = DOC.model_copy(
+        update={"figures": [info("figure", 1), info("figure", 2), info("figure", 3, 10), info("table", 1)]}
+    )
+
+    def shown(kind: Any, prompt: str, quote: str = "x", **over: Any) -> list[tuple[str, bool]]:
+        span = SourceSpan(quote=quote, page=1)
+        card = CardBody(kind=kind, prompt=prompt, answer="a", spans=[span], **over)
+        return [(p.figure.id, p.after) for p in pictures(card, doc)]
+
+    assert shown("result", "What does Fig. 1a show?", "As in Figure 2.") == [("figure1", False), ("figure2", True)]
+    assert shown("defend", "Is it faster?", "See figures 2 and 3.") == [("figure2", False)]
+    assert shown("result", "What does Table 1 say?") == [("table1", True)]
+    assert shown("result", "What next?", "Figure 3 and Figure 12 show it.") == []
+    own = CardFigure(id="figure2", label="Figure 2", page=1)
+    assert shown("figure", "What is this?", "Figure 2 shows it.", figure=own) == []
+
+
+def test_a_figure_known_only_by_its_caption_is_the_space_over_it() -> None:
+    def info(label: str, y: float) -> FigureInfo:
+        return FigureInfo(id="f", label=label, page=1, bboxes=[BBox(page=1, x0=20, y0=y, x1=60, y1=y + 10)])
+
+    lowest = 90
+    line = DOC.sentences[0].model_copy(update={"bboxes": [BBox(page=1, x0=0, y0=80, x1=100, y1=lowest)]})
+    doc = DOC.model_copy(update={"sentences": [line]})
+    box = picture_box(info("Figure 1", lowest + 200), doc)
+    assert box
+    assert (box.y0, box.y1) == (lowest + 1, lowest + 199)
+    assert picture_box(info("Figure 1", lowest + 20), doc) is None
+    assert picture_box(info("Figure", lowest + 200), doc) is None
 
 
 def test_a_cited_work_shows_its_title_authors_and_sentences() -> None:

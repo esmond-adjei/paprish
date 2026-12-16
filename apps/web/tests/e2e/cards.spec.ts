@@ -110,9 +110,101 @@ test("questions are written from the paper on request and join the round", async
   await expect(cards.getByText(/Have questions set from this paper/)).toBeVisible();
   await cards.getByRole("button", { name: "Set questions" }).click();
   await expect(bar(page).getByText("0 of 2")).toBeVisible();
-  await cards.getByRole("button", { name: "Remove this question" }).click();
+  await cards.getByRole("button", { name: "Actions for this question" }).click();
+  await cards.getByRole("button", { name: "Delete" }).click();
   await expect(bar(page).getByText("0 of 1")).toBeVisible();
   expect(api.cards.map((c) => c.id)).toEqual(["result"]);
+});
+
+test("all questions are listed, and can be added, edited, archived and deleted", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  api.cards = [...only("ink", "result", "versus"), card({ id: "old", archived: true })];
+  const cards = await openCards(page);
+  await page.getByText("All questions").click();
+  const group = (name: string) => cards.getByRole("region", { name, exact: true });
+  await expect(group("New").getByRole("listitem")).toHaveCount(2);
+  await expect(group("Only in the daily five").getByRole("listitem")).toHaveCount(1);
+  await expect(group("Archived").getByRole("listitem")).toHaveCount(1);
+  // An answer shows only once its question is opened.
+  await expect(cards.getByText("At length")).toHaveCount(0);
+  await cards.getByRole("button", { name: /Call the result/ }).click();
+  await expect(cards.getByText("At length")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add a question" }).click();
+  const adding = cards.getByRole("form", { name: "Add a question" });
+  await expect(adding.getByRole("button", { name: "Add question" })).toBeDisabled();
+  await adding.getByLabel("Question").fill("Why does it work?");
+  await adding.getByLabel("Answer").fill("It splits once.");
+  await adding.getByRole("button", { name: "Add question" }).click();
+  await expect(adding).toHaveCount(0);
+  const row = (text: string | RegExp) => cards.getByRole("listitem").filter({ hasText: text });
+  const act = async (text: string | RegExp, name: string) => {
+    await row(text).getByRole("button", { name: "Actions for this question" }).click();
+    await row(text).getByRole("button", { name, exact: true }).click();
+  };
+
+  await act(/Call the result/, "Edit");
+  const editing = cards.getByRole("form", { name: "Edit question" });
+  await editing.getByLabel("Answer").fill("In depth");
+  await editing.getByRole("button", { name: "Save" }).click();
+  await expect(editing).toHaveCount(0);
+  expect(api.cards.find((c) => c.id === "result")).toMatchObject({
+    answer: "In depth",
+    choices: ["Not at all", "In depth", "Only once"],
+  });
+
+  await act("Why does it work?", "Archive");
+  await expect(group("Archived").getByRole("listitem")).toHaveCount(2);
+  await expect(bar(page).getByText("0 of 2")).toBeVisible();
+  await act("Why does it work?", "Restore");
+  await expect(group("Archived").getByRole("listitem")).toHaveCount(1);
+
+  await act("Why does it work?", "Delete");
+  await expect(row("Why does it work?")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).last().click();
+  await expect(row("Why does it work?")).toHaveCount(1);
+
+  await cards.getByRole("searchbox", { name: "Search questions" }).fill("ink");
+  await expect(cards.getByRole("listitem")).toHaveCount(1);
+});
+
+test("the question being asked can be edited, and a half-written answer is kept", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  api.cards = only("defend");
+  const cards = await openCards(page);
+  await cards.getByLabel("Your defence").fill("It is fast.");
+  await cards.getByRole("button", { name: "Actions for this question" }).click();
+  await cards.getByRole("button", { name: "Edit" }).click();
+  await cards.getByLabel(/Points a good answer makes/).fill("Speed\n\nMemory");
+  await cards.getByRole("button", { name: "Save" }).click();
+  await expect(cards.getByRole("form")).toHaveCount(0);
+  expect(api.cards[0]?.points).toEqual(["Speed", "Memory"]);
+  await page.getByText("Practice", { exact: true }).click();
+  await expect(cards.getByLabel("Your defence")).toHaveValue("It is fast.");
+});
+
+test("a named figure shows with its question, and one from the source after the answer", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  const figure = (n: number, after: boolean) => ({
+    after,
+    figure: { id: `fig_${n}`, label: `Figure ${n}`, page: 1, caption: `Caption ${n}.` },
+  });
+  api.cards = [
+    card({ ...only("result")[0], id: "r", pictures: [figure(1, false), figure(2, true)] }),
+  ];
+  const cards = await openCards(page);
+  await expect(cards.getByRole("img", { name: "Figure 1 from the paper" })).toBeVisible();
+  await expect(cards.getByRole("img", { name: "Figure 2 from the paper" })).toHaveCount(0);
+  await expect(cards.getByText("Caption 1.")).toHaveCount(0);
+  await cards.getByRole("button", { name: "I don't know" }).click();
+  await expect(cards.getByRole("img", { name: "Figure 2 from the paper" })).toBeVisible();
+  await expect(cards.getByText("Caption 1.")).toBeVisible();
 });
 
 test("the daily five mixes papers and counts up to done", async ({ page }) => {

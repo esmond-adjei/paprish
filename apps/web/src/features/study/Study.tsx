@@ -1,17 +1,21 @@
 "use client";
 
-import { PenLine, Trash2 } from "lucide-react";
+import { PenLine, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Menu } from "@/components/Menu";
 import { PanelEmpty } from "@/components/PanelEmpty";
+import { PanelHeader } from "@/components/PanelHeader";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { explain } from "@/lib/api";
 import { askable, nextDue } from "@/lib/cards";
 import { localDay } from "@/lib/reading";
 import { useCards } from "@/stores/cards";
-import type { Card, SourceSpan } from "@/types/library";
+import type { Card, Deck, SourceSpan } from "@/types/library";
 import { Calibration } from "./Calibration";
 import { Question } from "./Question";
+import { CardActions, type Editing, QuestionList } from "./QuestionList";
 
 const later = (days: number | null) =>
   days === null
@@ -35,7 +39,13 @@ const roundOf = (cards: Card[]): Round => ({
   skipped: new Set(),
 });
 
-/** Test yourself on one paper, with cards brought back on a widening schedule. */
+type View = "ask" | "list";
+const VIEWS: { value: View; label: string }[] = [
+  { value: "ask", label: "Practice" },
+  { value: "list", label: "All questions" },
+];
+
+/** One paper's questions: a round of those due, and the list of all of them. */
 export function Study({
   paperId,
   readable,
@@ -50,10 +60,9 @@ export function Study({
   onOpenSource?: (spans: SourceSpan[]) => void;
 }) {
   const deck = useCards((s) => s.decks[paperId]);
-  const writing = useCards((s) => s.writing[paperId] ?? false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [round, setRound] = useState<Round | null>(null);
-  const day = localDay();
+  const [view, setView] = useState<View>("ask");
+  const [editing, setEditing] = useState<Editing>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new map is a reason to ask again
   useEffect(() => {
@@ -66,10 +75,64 @@ export function Study({
       );
   }, [paperId, revision]);
 
-  const byId = useMemo(() => new Map(deck?.cards.map((c) => [c.id, c])), [deck]);
+  if (!deck) return <PanelEmpty>{problem ?? "Gathering the cards."}</PanelEmpty>;
+  const edit = (id: Editing) => {
+    setEditing(id);
+    if (id) setView("list");
+  };
+  return (
+    <section aria-label="Cards" className="flex size-full min-h-0 flex-col">
+      <PanelHeader className="gap-1 pr-1 pl-2">
+        <SegmentedControl label="Show" size="sm" options={VIEWS} value={view} onChange={setView} />
+        <span className="flex-1" />
+        <IconButton icon={Plus} size="sm" label="Add a question" onClick={() => edit("new")} />
+      </PanelHeader>
+      <div className="min-h-0 flex-1">
+        {/* Kept while the list shows, so the round and a half-written answer are not lost. */}
+        <div className="size-full" hidden={view !== "ask"}>
+          <Practice
+            paperId={paperId}
+            deck={deck}
+            readable={readable}
+            onEdit={edit}
+            onOpenSource={onOpenSource}
+          />
+        </div>
+        {view === "list" && (
+          <QuestionList
+            paperId={paperId}
+            deck={deck}
+            editing={editing}
+            onEdit={edit}
+            onOpenSource={onOpenSource}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Test yourself on one paper, with cards brought back on a widening schedule. */
+function Practice({
+  paperId,
+  deck,
+  readable,
+  onEdit,
+  onOpenSource,
+}: {
+  paperId: string;
+  deck: Deck;
+  readable: boolean;
+  onEdit: (id: Editing) => void;
+  onOpenSource?: (spans: SourceSpan[]) => void;
+}) {
+  const writing = useCards((s) => s.writing[paperId] ?? false);
+  const [round, setRound] = useState<Round | null>(null);
+  const day = localDay();
+
+  const byId = useMemo(() => new Map(deck.cards.map((c) => [c.id, c])), [deck]);
   // A round starts once; cards written or made meanwhile join its end.
   useEffect(() => {
-    if (!deck) return;
     const ready = deck.cards.filter((c) => askable(c, day));
     setRound((was) => {
       if (!was) return roundOf(ready);
@@ -91,12 +154,11 @@ export function Study({
   const write = () => void useCards.getState().write(paperId);
   const writer = readable && (
     <Button icon={PenLine} loading={writing} onClick={write}>
-      {writing ? "Setting questions" : deck?.written ? "Set more questions" : "Set questions"}
+      {writing ? "Setting questions" : deck.written ? "Set more questions" : "Set questions"}
     </Button>
   );
 
-  if (problem && !deck) return <PanelEmpty>{problem}</PanelEmpty>;
-  if (!deck || !round) return <PanelEmpty>Gathering the cards.</PanelEmpty>;
+  if (!round) return null;
   if (!deck.cards.length)
     return (
       <Centre>
@@ -105,7 +167,12 @@ export function Study({
             ? "Have questions set from this paper, ask for some in the chat, or make your own from a highlight or a figure."
             : "Questions can be set once the paper has been processed."}
         </p>
-        {writer}
+        <div className="flex flex-wrap justify-center gap-2">
+          {writer}
+          <Button icon={Plus} onClick={() => onEdit("new")}>
+            Add a question
+          </Button>
+        </div>
       </Centre>
     );
 
@@ -159,10 +226,7 @@ export function Study({
       return { ...r, queue: gone ? rest : [...rest, card.id], skipped };
     });
   return (
-    <section
-      aria-label="Cards"
-      className="flex size-full flex-col gap-5 overflow-auto bg-page px-[max(1rem,calc(50%-23rem))] py-4"
-    >
+    <div className="flex size-full flex-col gap-5 overflow-auto bg-page px-[max(1rem,calc(50%-23rem))] py-4">
       <div className="rounded-md border border-line bg-surface p-5">
         <Question
           key={`${card.id}:${round.again.has(card.id)}`}
@@ -172,30 +236,18 @@ export function Study({
           onSkip={skip}
           onOpenSource={onOpenSource}
           action={
-            <IconButton
-              icon={Trash2}
-              size="sm"
-              danger
-              label="Remove this question"
-              onClick={() =>
-                void useCards
-                  .getState()
-                  .remove(card)
-                  .catch(() => {})
-              }
-            />
+            <Menu label="Actions for this question" size="sm">
+              {(item) => <CardActions card={card} item={item} onEdit={() => onEdit(card.id)} />}
+            </Menu>
           }
         />
       </div>
-    </section>
+    </div>
   );
 }
 
 const Centre = ({ children }: { children: ReactNode }) => (
-  <section
-    aria-label="Cards"
-    className="grid size-full place-items-center overflow-auto bg-page px-8 py-6 text-center"
-  >
+  <div className="grid size-full place-items-center overflow-auto bg-page px-8 py-6 text-center">
     <div className="grid w-full max-w-md justify-items-center gap-4">{children}</div>
-  </section>
+  </div>
 );

@@ -8,9 +8,9 @@ import { MathText } from "@/components/MathText";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { API, api, explain } from "@/lib/api";
-import { around, daysBetween, KIND, matches, SURENESS } from "@/lib/cards";
+import { around, daysBetween, escaped, KIND, matches, SURENESS } from "@/lib/cards";
 import { localDay } from "@/lib/reading";
-import type { Card, Defence, SourceSpan, Sureness } from "@/types/library";
+import type { Card, CardFigure, Defence, SourceSpan, Sureness } from "@/types/library";
 import { Cited } from "./Cited";
 import { LinkPicture } from "./LinkPicture";
 
@@ -112,6 +112,7 @@ export function Question({
         </div>
       </header>
 
+      <Pictures card={card} after={false} shown={shown} />
       {card.kind === "redacted" ? (
         <Redacted card={card} value={value} onChange={setValue} shown={shown} right={right} />
       ) : card.kind === "defend" ? (
@@ -211,6 +212,7 @@ export function Question({
               <Cited text={card.why} cites={card.cites ?? []} onOpenSource={onOpenSource} />
             </p>
           )}
+          <Pictures card={card} after shown />
           {spans.length > 0 && onOpenSource && (
             <button
               type="button"
@@ -272,6 +274,53 @@ function Sure({
   );
 }
 
+// The parser often keeps the label at the start of the caption.
+const captionOf = (f: CardFigure) =>
+  (f.caption ?? "").replace(new RegExp(`^${escaped(f.label)}\\s*[:.]?\\s*`, "i"), "");
+
+function Shot({
+  src,
+  alt,
+  figure,
+  captioned,
+}: {
+  src: string;
+  alt: string;
+  figure?: CardFigure | null;
+  captioned: boolean;
+}) {
+  return (
+    <figure className="grid gap-2">
+      {/* biome-ignore lint/performance/noImgElement: drawn by the API, which next/image cannot reach */}
+      <img
+        src={src}
+        alt={alt}
+        className="max-h-80 w-full rounded-sm border border-line bg-white object-contain p-2"
+      />
+      {captioned && figure && (
+        <figcaption className="text-caption text-muted">
+          {figure.label}. <MathText text={captionOf(figure)} />
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
+/** The figures and tables a question names; `after` picks those that wait for the answer. */
+export function Pictures({ card, after, shown }: { card: Card; after: boolean; shown: boolean }) {
+  return card.pictures
+    ?.filter((p) => p.after === after)
+    .map(({ figure }) => (
+      <Shot
+        key={figure.id}
+        src={api.figureUrl(card.paper.id, figure.id)}
+        alt={`${figure.label} from the paper`}
+        figure={figure}
+        captioned={shown}
+      />
+    ));
+}
+
 function Prompt({ card, shown }: { card: Card; shown: boolean }) {
   const picture = card.figure
     ? api.figureUrl(card.paper.id, card.figure.id)
@@ -279,21 +328,12 @@ function Prompt({ card, shown }: { card: Card; shown: boolean }) {
   return (
     <div className="grid min-w-0 gap-3">
       {picture && (
-        <figure className="grid gap-2">
-          {/* biome-ignore lint/performance/noImgElement: drawn by the API, which next/image cannot reach */}
-          <img
-            src={picture}
-            alt={
-              card.figure ? "A figure from the paper, its caption left out" : "Cut from the paper"
-            }
-            className="max-h-80 w-full rounded-sm border border-line bg-white object-contain p-2"
-          />
-          {shown && card.figure && (
-            <figcaption className="text-caption text-muted">
-              {card.figure.label}. <MathText text={card.figure.caption ?? ""} />
-            </figcaption>
-          )}
-        </figure>
+        <Shot
+          src={picture}
+          alt={card.figure ? "A figure from the paper, its caption left out" : "Cut from the paper"}
+          figure={card.figure}
+          captioned={shown}
+        />
       )}
       <h3 className={card.kind === "versus" ? "text-reading text-ink" : "text-title text-ink"}>
         {card.kind === "versus" ? (

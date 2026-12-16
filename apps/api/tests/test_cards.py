@@ -4,7 +4,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from papergraph import Card, CardMemory, CardPaper, Sureness
+from papergraph import Card, CardBody, CardEdit, CardMemory, CardPaper, Sureness
+from paprish_api.cards.edit import edited
 from paprish_api.cards.schedule import after, daily, in_order
 from paprish_api.testing import add, finish, upload
 from paprish_llm import LLMError
@@ -187,3 +188,83 @@ def test_figures_are_drawn_without_their_page(client: TestClient) -> None:
     pid = add(client, build=False)
     found = client.get(f"/papers/{pid}/figures/nope")
     assert found.status_code == 404
+
+
+def deck_of(client: TestClient, pid: str) -> dict[str, Any]:
+    found: dict[str, Any] = client.get(f"/papers/{pid}/cards", params={"today": str(DAY)}).json()
+    return found
+
+
+def test_an_archived_card_is_listed_but_not_asked(client: TestClient) -> None:
+    pid, deck = written(client)
+    assert [c["kind"] for c in deck["daily"]] == ["versus"]
+    cid = deck["cards"][0]["id"]
+    body = {"day": str(DAY), "sure": "think", "correct": True}
+    client.post(f"/cards/{cid}/answers", json=body)
+    assert client.patch(f"/cards/{cid}", json={"archived": True}).json()["archived"] is True
+    now = deck_of(client, pid)
+    assert cid not in [c["id"] for c in now["cards"]]
+    assert [c["id"] for c in now["archived"]] == [cid]
+    later = client.get("/cards/daily", params={"today": str(DAY + timedelta(days=9))}).json()
+    assert later["cards"]
+    assert cid not in [c["id"] for c in later["cards"]]
+    back = client.patch(f"/cards/{cid}", json={"archived": False}).json()
+    assert back["memory"]["box"] == 1
+    assert deck_of(client, pid)["archived"] == []
+
+
+def test_a_deleted_card_can_be_brought_back_and_is_not_written_again(client: TestClient) -> None:
+    pid, deck = written(client)
+    cid = next(c["id"] for c in deck["cards"] if c["kind"] == "redacted")
+    client.delete(f"/cards/{cid}")
+    assert client.patch(f"/cards/{cid}", json={"archived": True}).status_code == 404
+    again = client.post(f"/papers/{pid}/cards/write", params={"today": str(DAY)}).json()
+    assert "redacted" not in [c["kind"] for c in again["cards"]]
+    assert client.post(f"/cards/{cid}/restore").json()["id"] == cid
+    assert cid in [c["id"] for c in deck_of(client, pid)["cards"]]
+
+
+def test_the_readers_wording_outlives_a_new_map(client: TestClient) -> None:
+    pid = add(client)
+    terms = [{"term": "Sorting", "forms": ["sorting"], "meaning": "Putting many things into their right order."}]
+    answers(client)["TermsOut"] = {"terms": terms}
+    client.post(f"/papers/{pid}/terms")
+    [term] = [c for c in deck_of(client, pid)["cards"] if c["kind"] == "term"]
+    new = client.patch(f"/cards/{term['id']}", json={"prompt": " Ordering things. ", "accept": ["ordering", ""]}).json()
+    assert (new["prompt"], new["accept"]) == ("Ordering things.", ["Sorting", "ordering"])
+    answers(client)["TermsOut"] = {"terms": [{"term": "Memory", "forms": [], "meaning": "Where values are kept."}]}
+    client.post(f"/papers/{pid}/terms")
+    assert "Ordering things." in [c["prompt"] for c in deck_of(client, pid)["cards"]]
+
+
+def body_of(kind: Any, **over: Any) -> CardBody:
+    return CardBody(**{"kind": kind, "prompt": "?", "answer": "a", **over})
+
+
+@pytest.mark.parametrize(
+    ("body", "edit"),
+    [
+        (body_of("own"), {"answer": " "}),
+        (body_of("own"), {"prompt": " "}),
+        (body_of("redacted", passage="a b b"), {"answer": "b"}),
+        (body_of("redacted", passage="a bc"), {"answer": "b"}),
+        (body_of("result", choices=["a", "b"]), {"answer": "c"}),
+        (body_of("result", choices=["a", "b"]), {"choices": ["a", "a"]}),
+        (body_of("result", choices=["a", "b"]), {"choices": ["a"]}),
+        (body_of("defend", points=["a"]), {"points": [" "]}),
+        (body_of("forgery", choices=["a", "b"]), {"answer": "b"}),
+        (body_of("link", choices=["a", "b"]), {"choices": ["a", "c"]}),
+    ],
+)
+def test_an_edit_that_leaves_no_answer_is_refused(body: CardBody, edit: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match=r"^[A-Z]"):
+        edited(body, CardEdit(**edit))
+
+
+def test_an_edit_changes_the_answer_wherever_it_is_kept() -> None:
+    ink = edited(body_of("redacted", passage="a b", accept=["a", "A."]), CardEdit(answer="b"))
+    assert (ink.answer, ink.accept) == ("b", ["b", "A."])
+    ask = edited(body_of("defend", points=["a"]), CardEdit(points=["b", "c"]))
+    assert ask.answer == "b c"
+    result = edited(body_of("result", choices=["a", "b"], why="x"), CardEdit(answer="c", choices=["c", "b"], why=""))
+    assert (result.answer, result.why) == ("c", None)

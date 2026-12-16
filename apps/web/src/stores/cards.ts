@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import type { Point } from "@/components/Floating";
 import { api, explain } from "@/lib/api";
+import { placed } from "@/lib/cards";
 import { localDay } from "@/lib/reading";
 import { useFocus } from "@/stores/focus";
 import { notify } from "@/stores/notices";
-import type { Card, Deck, SourceSpan, Sureness } from "@/types/library";
+import type { Card, CardEdit, Deck, SourceSpan, Sureness } from "@/types/library";
 
 /** A card the reader is making, from something they picked out. */
 export interface Draft {
@@ -31,6 +32,9 @@ interface CardsState {
   write: (paperId: string) => Promise<void>;
   answer: (card: Card, sure: Sureness, correct: boolean, daily?: boolean) => Promise<Card | null>;
   remove: (card: Card) => Promise<void>;
+  archive: (card: Card, archived: boolean) => Promise<void>;
+  edit: (card: Card, edit: CardEdit) => Promise<void>;
+  add: (paperId: string, prompt: string, answer: string) => Promise<void>;
   make: (draft: Draft, prompt: string, answer: string) => Promise<void>;
   start: (draft: Draft) => void;
   ask: (paperId: string, ids: string[], at: Point) => void;
@@ -43,6 +47,18 @@ export const useCards = create<CardsState>()((set, get) => {
       const deck = s.decks[paperId];
       return deck ? { decks: { ...s.decks, [paperId]: { ...deck, cards: to(deck.cards) } } } : s;
     });
+  const put = (card: Card) =>
+    set((s) => {
+      const deck = s.decks[card.paper.id];
+      return deck ? { decks: { ...s.decks, [card.paper.id]: placed(deck, card) } } : s;
+    });
+  const attempt = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      notify({ text: `Couldn't ${what} the question: ${explain(e)}` });
+    }
+  };
   return {
     decks: {},
     writing: {},
@@ -78,14 +94,42 @@ export const useCards = create<CardsState>()((set, get) => {
         return null;
       }
     },
-    remove: async (card) => {
-      try {
+    remove: (card) =>
+      attempt("delete", async () => {
         await api.removeCard(card.id);
-        change(card.paper.id, (cards) => cards.filter((c) => c.id !== card.id));
-      } catch (e) {
-        notify({ text: explain(e) });
-        throw e;
-      }
+        const without = (cards: Card[] = []) => cards.filter((c) => c.id !== card.id);
+        set((s) => {
+          const deck = s.decks[card.paper.id];
+          if (!deck) return s;
+          const left = {
+            ...deck,
+            cards: without(deck.cards),
+            daily: without(deck.daily),
+            archived: without(deck.archived),
+          };
+          return { decks: { ...s.decks, [card.paper.id]: left } };
+        });
+        notify({
+          text: "Question deleted.",
+          action: {
+            label: "Undo",
+            run: () => void attempt("restore", async () => put(await api.restoreCard(card.id))),
+          },
+        });
+      }),
+    archive: (card, archived) =>
+      attempt(archived ? "archive" : "restore", async () => {
+        put(await api.editCard(card.id, { archived }));
+        if (archived)
+          notify({
+            text: "Question archived.",
+            action: { label: "Undo", run: () => void get().archive(card, false) },
+          });
+      }),
+    edit: async (card, edit) => put(await api.editCard(card.id, edit)),
+    add: async (paperId, prompt, answer) => {
+      const card = await api.addCard(paperId, { prompt, answer, spans: [], picture: null });
+      change(paperId, (cards) => [card, ...cards]);
     },
     make: async (draft, prompt, answer) => {
       const picture = draft.image

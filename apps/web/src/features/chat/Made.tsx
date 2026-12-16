@@ -1,9 +1,9 @@
 import { Check, Play } from "lucide-react";
 import { type MouseEvent, useEffect } from "react";
-import { MathText } from "@/components/MathText";
+import { Asked } from "@/components/Asked";
 import { Button } from "@/components/ui/Button";
 import { CardsWindow } from "@/components/ui/WindowIcons";
-import { around, KIND } from "@/lib/cards";
+import { KIND } from "@/lib/cards";
 import { useCards } from "@/stores/cards";
 import type { Card } from "@/types/library";
 
@@ -23,7 +23,9 @@ export function Made({ paperId, ids }: { paperId: string; ids: string[] }) {
   const cards = ids.flatMap((id) => deck?.cards.find((c) => c.id === id) ?? []);
   if (!loaded) return null;
   if (!cards.length)
-    return <p className="mb-3 text-ui text-muted">These questions have been removed.</p>;
+    return (
+      <p className="mb-3 text-ui text-muted">These questions have been archived or deleted.</p>
+    );
   const ask = (list: Card[]) => (e: MouseEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     useCards.getState().ask(
@@ -65,22 +67,5 @@ export function Made({ paperId, ids }: { paperId: string; ids: string[] }) {
         )}
       </div>
     </div>
-  );
-}
-
-/** What a card asks, without giving away what is under the ink. */
-function Asked({ card }: { card: Card }) {
-  if (card.kind !== "redacted" || !card.passage) return <MathText text={card.prompt} />;
-  const [before, after] = around(card.passage, card.answer);
-  return (
-    <>
-      <MathText text={before} />
-      <span
-        role="img"
-        aria-label="hidden words"
-        className={`rounded-xs bg-ink px-4 ${after.startsWith(" ") ? "mr-1" : ""}`}
-      />
-      <MathText text={after} />
-    </>
   );
 }

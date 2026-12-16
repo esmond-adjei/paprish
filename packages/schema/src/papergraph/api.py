@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import Field, model_validator
 
 from papergraph.base import BBox, Strict
-from papergraph.cards import CardAnswer, CardIn, DailyCards, Deck, Defence, DefenceIn, Judgement
+from papergraph.cards import CardAnswer, CardEdit, CardIn, DailyCards, Deck, Defence, DefenceIn, Judgement
 from papergraph.graph import SourceSpan
 from papergraph.kinds import PaperKind, guess
 
@@ -648,6 +648,7 @@ class LibraryContract(Strict):
     reading_day: ReadingDay
     deck: Deck
     card_in: CardIn
+    card_edit: CardEdit
     card_answer: CardAnswer
     daily_cards: DailyCards
     defence: Defence

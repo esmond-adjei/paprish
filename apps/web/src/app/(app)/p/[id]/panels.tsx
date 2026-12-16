@@ -177,13 +177,16 @@ export function NotebookPanel(_: IDockviewPanelProps) {
 
 export function CardsPanel(_: IDockviewPanelProps) {
   const p = usePanels();
+  const header = useHeaderSlot("cards");
   return (
-    <Study
-      paperId={p.paper.id}
-      readable={p.paper.has_document ?? false}
-      revision={p.graphKey}
-      onOpenSource={p.onOpenSource}
-    />
+    <HeaderSlot value={header}>
+      <Study
+        paperId={p.paper.id}
+        readable={p.paper.has_document ?? false}
+        revision={p.graphKey}
+        onOpenSource={p.onOpenSource}
+      />
+    </HeaderSlot>
   );
 }
 

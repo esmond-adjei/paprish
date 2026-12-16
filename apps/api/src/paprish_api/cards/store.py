@@ -10,7 +10,7 @@ SURENESS: tuple[Sureness, ...] = ("guess", "think", "certain")
 READ_SECONDS = 180
 
 _CARDS = """
-  select c.id, c.paper_id, c.made_by, c.body, p.title,
+  select c.id, c.paper_id, c.made_by, c.body, c.archived, p.title,
          a.box, a.due, a.day as last, a.sure, a.correct
   from cards c
   join papers p on p.id = c.paper_id
@@ -26,6 +26,7 @@ def _card(r: asyncpg.Record) -> Card:
         id=r["id"],
         paper=CardPaper(id=r["paper_id"], title=r["title"]),
         by=r["made_by"],
+        archived=r["archived"],
         memory=CardMemory(box=r["box"], due=r["due"], last=r["last"], sure=r["sure"], correct=r["correct"])
         if seen
         else None,
@@ -40,6 +41,13 @@ class CardStore:
         rows = await self.pool.fetch(f"{_CARDS} and c.paper_id = $1 order by c.created_at, c.id", paper_id)
         return [_card(r) for r in rows]
 
+    async def by_model(self, paper_id: str) -> list[CardBody]:
+        """Every card a model wrote, deleted ones too, so that none is written twice."""
+        rows = await self.pool.fetch(
+            "select body from cards where paper_id = $1 and made_by = 'model' order by created_at, id", paper_id
+        )
+        return [CardBody(**r["body"]) for r in rows]
+
     async def get(self, card_id: str) -> Card | None:
         row = await self.pool.fetchrow(f"{_CARDS} and c.id = $1", card_id)
         return _card(row) if row else None
@@ -47,7 +55,7 @@ class CardStore:
     async def studied(self) -> list[Card]:
         """Cards of every paper the reader has spent time in, or answered or made cards for."""
         rows = await self.pool.fetch(
-            f"""{_CARDS} and (
+            f"""{_CARDS} and not c.archived and (
                   c.paper_id in (select paper_id from reading_time group by paper_id having sum(seconds) >= $1)
                   or exists (select from cards x join card_answers y on y.card_id = x.id where x.paper_id = c.paper_id)
                   or exists (select from cards x where x.paper_id = c.paper_id and x.made_by <> 'map')
@@ -84,14 +92,15 @@ class CardStore:
                 made_from,
             )
             await conn.execute(
-                "delete from cards where paper_id = $1 and made_by = 'map' and not removed and id <> all($2)",
+                """delete from cards where paper_id = $1 and made_by = 'map'
+                   and not (removed or archived or edited) and id <> all($2)""",
                 paper_id,
                 list(cards),
             )
             for cid, body in cards.items():
                 await conn.execute(
                     """insert into cards (id, paper_id, made_by, body) values ($1, $2, 'map', $3)
-                       on conflict (id) do update set body = excluded.body""",
+                       on conflict (id) do update set body = excluded.body where not cards.edited""",
                     cid,
                     paper_id,
                     body.model_dump(mode="json"),
@@ -132,6 +141,17 @@ class CardStore:
     async def remove(self, card_id: str) -> bool:
         done: str = await self.pool.execute("update cards set removed = true where id = $1 and not removed", card_id)
         return done == "UPDATE 1"
+
+    async def restore(self, card_id: str) -> None:
+        await self.pool.execute("update cards set removed = false where id = $1", card_id)
+
+    async def edit(self, card_id: str, body: CardBody) -> None:
+        await self.pool.execute(
+            "update cards set body = $2, edited = true where id = $1", card_id, body.model_dump(mode="json")
+        )
+
+    async def archive(self, card_id: str, archived: bool) -> None:
+        await self.pool.execute("update cards set archived = $2 where id = $1", card_id, archived)
 
     async def answer(
         self, card_id: str, day: date, sure: Sureness, correct: bool, daily: bool, box: int, due: date

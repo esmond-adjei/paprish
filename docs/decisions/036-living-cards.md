@@ -48,4 +48,21 @@ Every answer comes with Guess, Think so or Certain, chosen before the answer sho
 - **Daily five** in the library: five questions mixed from papers read for at least three minutes, at most two from one paper while others have some.
 - **Focus breaks.**
 
-Cards and answers are in the database. Progress kept in the browser before this is not carried over. A removed card stays in the database, hidden, so the map cannot make it again. Merging duplicates moves the reader's own cards to the kept paper.
+## Managing questions
+
+The Cards window has two views: **Practice**, the round, and **All questions**, a searchable list grouped by when each is asked. The list hides answers until a question is opened.
+
+- **Add** a question with its answer.
+- **Edit** one. Each kind shows only what can change in it; the answers of a missing link or a forgery cannot, as they are tied to the map or to the altered sentence. The server refuses an edit that leaves a question without a possible answer. An edited card keeps its schedule, and a new map does not replace it.
+- **Archive** one to stop it being asked anywhere while it stays in the list with its schedule.
+- **Delete** one, with Undo. It stays in the database, hidden, so neither the map nor the model makes it again.
+
+## Pictures
+
+A question shows the figures it names. They are looked up when the cards are loaded, so older cards have them too. Figures named only by the source sentence or the explanation, and all tables, wait until the question is answered, as they may give the answer away. "Defend it" shows its source's figures at once, as the reader argues from them.
+
+Where the parser found only a figure's caption, the picture is the empty space above it. That space can hold text the parser missed, so these figures are shown but no figure questions are set from them.
+
+## Storage
+
+Cards and answers are in the database. Progress kept in the browser before this is not carried over. Merging duplicates moves the reader's own cards to the kept paper.

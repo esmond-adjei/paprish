@@ -196,6 +196,9 @@ create table if not exists cards (
   created_at timestamptz not null default clock_timestamp()
 );
 create index if not exists cards_paper on cards (paper_id);
+alter table cards add column if not exists archived boolean not null default false;
+-- The reader's wording, which a new map does not replace.
+alter table cards add column if not exists edited boolean not null default false;
 
 -- Which map and glossary a paper's free cards were made from, and whether a model has written it questions.
 create table if not exists card_decks (

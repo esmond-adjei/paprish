@@ -5,13 +5,17 @@ import type { PaperGraph } from "@/types/papergraph";
 import {
   around,
   askable,
+  grouped,
   judged,
   marginAsks,
   matches,
   nextDue,
+  numbered,
+  placed,
   strength,
   topicMemory,
   topicOf,
+  unnumbered,
 } from "./cards";
 
 const DAY = "2026-12-16";
@@ -151,4 +155,43 @@ test("judgement is spoken of only with enough answers, and the overconfident are
   expect(judged([level("certain", 10, 6)])).toContain("wrong 40% of the time");
   expect(judged([level("certain", 10, 9), level("guess", 10, 8)])).toContain("mostly right");
   expect(judged([level("certain", 10, 9)])).toContain("usually right");
+});
+
+describe("the list of questions", () => {
+  const deck = {
+    written: true,
+    cards: [
+      card({ id: "due", memory: memory({ due: DAY }) }),
+      card({ id: "new", kind: "term", prompt: "Sorting in place" }),
+      card({ id: "later", memory: memory() }),
+    ],
+    archived: [card({ id: "old", archived: true })],
+  };
+  const ids = (search?: string) =>
+    grouped(deck, DAY, search).map((g) => [g.name, ...g.cards.map((c) => c.id)]);
+
+  test("is in groups by when each is asked, and can be searched", () => {
+    expect(ids()).toEqual([
+      ["Due", "due"],
+      ["New", "new"],
+      ["Not due yet", "later"],
+      ["Archived", "old"],
+    ]);
+    expect(ids("place name")).toEqual([["New", "new"]]);
+  });
+
+  test("moves a card between its parts and keeps its place", () => {
+    const away = placed(deck, card({ id: "new", archived: true }));
+    expect(away.cards.map((c) => c.id)).toEqual(["due", "later"]);
+    expect(away.archived?.map((c) => c.id)).toEqual(["old", "new"]);
+    const same = placed(deck, card({ id: "new", prompt: "Changed" }));
+    expect(same.cards.map((c) => c.prompt)).toEqual(["?", "Changed", "?"]);
+  });
+});
+
+test("an explanation is edited with source numbers and saved with sentence ids", () => {
+  const cites = ["s0040", "s0041"].map((id) => ({ quote: "q", page: 1, sentence_ids: [id] }));
+  const why = "It grows [s0041] in 2020 [s0040, s0041].";
+  expect(numbered(why, cites)).toBe("It grows [2] in 2020 [1, 2].");
+  expect(unnumbered(numbered(why, cites), cites)).toBe(why);
 });

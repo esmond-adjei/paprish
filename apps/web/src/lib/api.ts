@@ -10,6 +10,7 @@ import type {
   AppStatus,
   Card,
   CardAnswer,
+  CardEdit,
   CardIn,
   ChatAsk,
   ChatEvent,
@@ -197,6 +198,8 @@ export const api = {
   writeCards: (id: string, today: string) =>
     call<Deck>(`${paper(id)}/cards/write?today=${today}`, { method: "POST" }),
   addCard: (id: string, card: CardIn) => call<Card>(`${paper(id)}/cards`, json("POST", card)),
+  editCard: (card: string, edit: CardEdit) => call<Card>(`/cards/${card}`, json("PATCH", edit)),
+  restoreCard: (card: string) => call<Card>(`/cards/${card}/restore`, { method: "POST" }),
   removeCard: (card: string) => call<void>(`/cards/${card}`, { method: "DELETE" }),
   answerCard: (card: string, answer: CardAnswer) =>
     call<Card>(`/cards/${card}/answers`, json("POST", answer)),

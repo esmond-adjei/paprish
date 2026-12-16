@@ -10,7 +10,7 @@ from papergraph import Card, CardBody, CardPaper, DailyCards, Deck, DocModel, Pa
 from paprish_api.cards import schedule
 from paprish_api.stores import Stores
 from paprish_llm import ModelSelector
-from paprish_pipeline.cards import link_cards, term_cards, write_cards
+from paprish_pipeline.cards import link_cards, pictures, term_cards, write_cards
 from paprish_pipeline.rules.nli import MODEL_FOLDER
 from paprish_pipeline.rules.nli import load as load_entailment
 from paprish_pipeline.rules.text import content
@@ -39,8 +39,23 @@ class Decks:
 
     async def deck(self, paper_id: str, day: date) -> Deck:
         await self._freshen(paper_id)
-        cards = [c for c in await self.stores.cards.for_paper(paper_id) if c.kind != "versus"]
-        return Deck(cards=schedule.in_order(cards, day), written=await self.stores.cards.written(paper_id))
+        cards = await self._illustrated(await self.stores.cards.for_paper(paper_id))
+        live = [c for c in cards if not c.archived]
+        return Deck(
+            cards=schedule.in_order([c for c in live if c.kind != "versus"], day),
+            written=await self.stores.cards.written(paper_id),
+            daily=[c for c in live if c.kind == "versus"],
+            archived=[c for c in cards if c.archived],
+        )
+
+    async def card(self, card_id: str) -> Card | None:
+        card = await self.stores.cards.get(card_id)
+        return (await self._illustrated([card]))[0] if card else None
+
+    async def _illustrated(self, cards: list[Card]) -> list[Card]:
+        """Adds the figures each card names, looked up now so that older cards have them too."""
+        docs = {pid: await self.stores.papers.document(pid) for pid in {c.paper.id for c in cards}}
+        return [c.model_copy(update={"pictures": pictures(c, doc)}) if (doc := docs[c.paper.id]) else c for c in cards]
 
     async def _freshen(self, paper_id: str) -> None:
         """Makes the free cards again when the map or the terms have changed."""
@@ -70,9 +85,9 @@ class Decks:
         doc = await self.stores.papers.document(paper_id)
         if doc is None:
             raise KeyError(paper_id)
-        known = [c for c in await self.stores.cards.for_paper(paper_id) if c.by == "model"]
+        known = await self.stores.cards.by_model(paper_id)
         async with self.gate:
-            cards = await write_cards(doc, self.selector(), list(known), await self._entailment())
+            cards = await write_cards(doc, self.selector(), known, await self._entailment())
         if not cards and not known:
             raise ValueError("None of the questions held up against the paper")
         await self.stores.cards.add_written(paper_id, cards)
@@ -82,9 +97,9 @@ class Decks:
 
     async def write_asked(self, paper_id: str, doc: DocModel, about: str, count: int) -> list[str]:
         """Writes what the reader asked for in the chat; the ids of the cards that held up, maybe none."""
-        known = [c for c in await self.stores.cards.for_paper(paper_id) if c.by == "model"]
+        known = await self.stores.cards.by_model(paper_id)
         async with self.gate:
-            cards = await write_cards(doc, self.selector(), list(known), await self._entailment(), (about, count))
+            cards = await write_cards(doc, self.selector(), known, await self._entailment(), (about, count))
         return await self.stores.cards.add_asked(paper_id, cards)
 
     async def daily(self, day: date) -> DailyCards:
@@ -99,7 +114,8 @@ class Decks:
             picked = schedule.daily([c for c in pool if dealt.get(c.id, c)], day, want)
             fresh = [c for c in picked if c.id not in dealt]
             if not fresh:
-                return DailyCards(done=len(done), cards=[c for c in (dealt[p.id] for p in picked) if c])
+                left = [c for c in (dealt[p.id] for p in picked) if c]
+                return DailyCards(done=len(done), cards=await self._illustrated(left))
             for c in fresh:
                 dealt[c.id] = await self._with_rival(c, papers)
 

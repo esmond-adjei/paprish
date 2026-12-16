@@ -827,6 +827,19 @@
           ],
           "default": null,
           "description": "Null until first answered"
+        },
+        "pictures": {
+          "items": {
+            "$ref": "#/$defs/CardPicture"
+          },
+          "title": "Pictures",
+          "type": "array"
+        },
+        "archived": {
+          "default": false,
+          "description": "Kept in the list but not asked",
+          "title": "Archived",
+          "type": "boolean"
         }
       },
       "required": [
@@ -868,6 +881,112 @@
         "correct"
       ],
       "title": "CardAnswer",
+      "type": "object"
+    },
+    "CardEdit": {
+      "additionalProperties": false,
+      "description": "What to change in a card; what is left out stays.",
+      "properties": {
+        "prompt": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "maxLength": 6000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer"
+        },
+        "accept": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accept"
+        },
+        "choices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The answer among them",
+          "title": "Choices"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points"
+        },
+        "why": {
+          "anyOf": [
+            {
+              "maxLength": 6000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Why"
+        },
+        "archived": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Archived"
+        }
+      },
+      "title": "CardEdit",
       "type": "object"
     },
     "CardEnd": {
@@ -1100,6 +1219,26 @@
         "title"
       ],
       "title": "CardPaper",
+      "type": "object"
+    },
+    "CardPicture": {
+      "additionalProperties": false,
+      "description": "A figure or table that a card, or the sentence behind it, names.",
+      "properties": {
+        "figure": {
+          "$ref": "#/$defs/CardFigure"
+        },
+        "after": {
+          "description": "Shown only once answered, as it may give the answer away",
+          "title": "After",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "figure",
+        "after"
+      ],
+      "title": "CardPicture",
       "type": "object"
     },
     "ChatAsk": {
@@ -1587,6 +1726,21 @@
           "description": "A model has written questions for this paper",
           "title": "Written",
           "type": "boolean"
+        },
+        "daily": {
+          "description": "Those only the daily cards ask",
+          "items": {
+            "$ref": "#/$defs/Card"
+          },
+          "title": "Daily",
+          "type": "array"
+        },
+        "archived": {
+          "items": {
+            "$ref": "#/$defs/Card"
+          },
+          "title": "Archived",
+          "type": "array"
         }
       },
       "required": [
@@ -4013,6 +4167,9 @@
     "card_in": {
       "$ref": "#/$defs/CardIn"
     },
+    "card_edit": {
+      "$ref": "#/$defs/CardEdit"
+    },
     "card_answer": {
       "$ref": "#/$defs/CardAnswer"
     },
@@ -4163,6 +4320,7 @@
     "reading_day",
     "deck",
     "card_in",
+    "card_edit",
     "card_answer",
     "daily_cards",
     "defence",

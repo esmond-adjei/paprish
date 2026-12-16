@@ -17,7 +17,7 @@ log = structlog.get_logger()
 
 SAVE_EVERY = 1.0
 NO_CARDS = (
-    "I could not write a question about that which the paper backs up. Try naming another part of it, or ask for fewer."
+    "I could not set a question about that which the paper backs up. Try naming another part of it, or ask for fewer."
 )
 
 # Writes cards about something in a paper, so many at most, and gives their ids.

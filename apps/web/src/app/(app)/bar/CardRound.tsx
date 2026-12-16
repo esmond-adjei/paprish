@@ -71,7 +71,7 @@ export function CardRound({ paper }: { paper: PaperRecord }) {
             void useCards.getState().write(paper.id);
           }}
         >
-          {writing ? "Writing questions" : "Write more questions"}
+          {writing ? "Setting questions" : "Set more questions"}
         </Button>
       )}
     </BarPopover>
@@ -86,12 +86,12 @@ export function WriteCards({ paper }: { paper: PaperRecord }) {
   if (!round || written !== false || writing || !paper.has_document) return null;
   return (
     <BarButton
-      label="Have questions written from the whole paper"
+      label="Have questions set from the whole paper"
       className="@max-[760px]:hidden"
       onClick={() => void useCards.getState().write(paper.id)}
     >
       <PenLine className={ICON} strokeWidth={1.75} aria-hidden />
-      Write questions
+      Set questions
     </BarButton>
   );
 }

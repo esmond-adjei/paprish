@@ -91,7 +91,7 @@ export function Study({
   const write = () => void useCards.getState().write(paperId);
   const writer = readable && (
     <Button icon={PenLine} loading={writing} onClick={write}>
-      {writing ? "Writing questions" : deck?.written ? "Write more questions" : "Write questions"}
+      {writing ? "Setting questions" : deck?.written ? "Set more questions" : "Set questions"}
     </Button>
   );
 
@@ -102,7 +102,7 @@ export function Study({
       <Centre>
         <p className="max-w-xs text-ui text-muted">
           {readable
-            ? "Have questions written from this paper, or make your own from a highlight, a figure or an answer in the chat."
+            ? "Have questions set from this paper, ask for some in the chat, or make your own from a highlight or a figure."
             : "Questions can be written once the paper has been read."}
         </p>
         {writer}

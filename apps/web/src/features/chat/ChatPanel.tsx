@@ -489,7 +489,7 @@ export function ChatPanel({
             ) : null}
             {live &&
               (live.cards ? (
-                <Working label="Writing your questions" className="mb-5" />
+                <Working label="Setting your questions" className="mb-5" />
               ) : live.text || live.thinking ? (
                 <Answer
                   paperId={paperId}

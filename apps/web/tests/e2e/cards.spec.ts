@@ -107,8 +107,8 @@ test("questions are written from the paper on request and join the round", async
   const api = await fakeApi(page, [paper({ graph_version: null })]);
   api.toWrite = only("ink", "result");
   const cards = await openCards(page);
-  await expect(cards.getByText(/Have questions written from this paper/)).toBeVisible();
-  await cards.getByRole("button", { name: "Write questions" }).click();
+  await expect(cards.getByText(/Have questions set from this paper/)).toBeVisible();
+  await cards.getByRole("button", { name: "Set questions" }).click();
   await expect(bar(page).getByText("0 of 2")).toBeVisible();
   await cards.getByRole("button", { name: "Remove this question" }).click();
   await expect(bar(page).getByText("0 of 1")).toBeVisible();
@@ -240,10 +240,10 @@ test("the status bar says what is left and has questions written", async ({ page
   await expect(facts).toContainText("New1");
   await page.keyboard.press("Escape");
   await bar(page)
-    .getByRole("button", { name: /questions written/ })
+    .getByRole("button", { name: /questions set/ })
     .click();
   await expect(bar(page).getByText("0 of 2")).toBeVisible();
-  await expect(bar(page).getByRole("button", { name: /questions written/ })).toHaveCount(0);
+  await expect(bar(page).getByRole("button", { name: /questions set/ })).toHaveCount(0);
 });
 
 test("a source lights up in a PDF that is slow to draw", async ({ page }) => {

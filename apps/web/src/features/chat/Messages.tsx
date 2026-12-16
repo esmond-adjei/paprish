@@ -255,7 +255,7 @@ export function Answer({
         <Button
           size="sm"
           className="mb-2 rounded-full"
-          title="Writes a question and keeps it in this paper's cards"
+          title="Sets a question and keeps it in this paper's cards"
           onClick={onStudy}
         >
           <CardsWindow className="size-4 shrink-0" aria-hidden />

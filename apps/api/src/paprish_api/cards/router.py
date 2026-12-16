@@ -48,7 +48,7 @@ async def write(library: Lib, paper: Existing, today: date) -> Deck:
     try:
         await library.decks.write(paper.id)
     except LLMError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model could not write questions: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The model could not set questions: {exc}") from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{exc}. Try again.") from exc
     return await library.decks.deck(paper.id, today)

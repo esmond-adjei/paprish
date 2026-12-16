@@ -35,7 +35,7 @@ function jobs(papers: PaperRecord[], rewording: string[], writing: string[]): Jo
     }),
     ...writing.map((id) => ({
       key: `cards:${id}`,
-      what: "Writing questions",
+      what: "Setting questions",
       title: title(id),
       paperId: id,
     })),

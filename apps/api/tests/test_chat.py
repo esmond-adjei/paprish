@@ -523,7 +523,7 @@ def test_asking_the_chat_for_questions_makes_cards(client: TestClient) -> None:
 
     answers |= {"chat": "Sure.\n[[cards: zebras]]", "CardsOut": {}}
     sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "Quiz me on zebras"}).text)
-    assert sent[-1]["message"]["content"].startswith("I could not write a question")
+    assert sent[-1]["message"]["content"].startswith("I could not set a question")
 
 
 def test_an_answer_worth_remembering_offers_a_question(client: TestClient) -> None:

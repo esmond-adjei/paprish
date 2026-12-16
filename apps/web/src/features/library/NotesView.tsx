@@ -633,8 +633,8 @@ export function NotesView({
               >
                 {!filtering &&
                   (view === "notebooks"
-                    ? "Write notes on any paper to see them here."
-                    : "Highlight a passage in any PDF to see it here.")}
+                    ? "Notes from all your papers are listed here."
+                    : "Highlights from all your papers are listed here.")}
               </EmptyState>
             ) : (
               <div className="mx-auto grid max-w-[48rem] gap-8 px-gutter py-6">

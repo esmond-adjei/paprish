@@ -81,8 +81,8 @@ export function Waiting({
             </Button>
           }
         >
-          See the paper's claims, methods, results and limits, each linked to its source sentences.
-          With a local model, building the map takes several minutes.
+          The map shows the paper's claims, methods, results and limits, each linked to its source
+          sentences. With a local model, building the map takes several minutes.
         </EmptyState>
       </div>
     );

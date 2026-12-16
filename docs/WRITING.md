@@ -15,6 +15,7 @@ Write about the reader's actions and experience. Use literal language, give acti
 
 - Write short, declarative sentences in the active voice.
 - Use the imperative for instructions and for what is possible: "Add a PDF", not "You can add a PDF".
+- Do not use the imperative for a status. Write "Due again tomorrow", not "See it again tomorrow".
 - Cut openers such as "You can", "It allows you to" and "With Paprish, you can".
 - Avoid subordinate clauses that are not needed.
 

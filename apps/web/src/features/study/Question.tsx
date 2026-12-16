@@ -16,8 +16,8 @@ import { LinkPicture } from "./LinkPicture";
 
 const back = (card: Card) => {
   const days = card.memory ? daysBetween(localDay(), card.memory.due) : 0;
-  if (days <= 0) return "See it again today.";
-  return days === 1 ? "See it again tomorrow." : `See it again in ${days} days.`;
+  if (days <= 0) return "Due again today.";
+  return days === 1 ? "Due again tomorrow." : `Due again in ${days} days.`;
 };
 
 const VERDICT: Record<Defence["verdict"], string> = {

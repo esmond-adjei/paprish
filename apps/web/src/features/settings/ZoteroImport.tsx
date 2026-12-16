@@ -181,7 +181,8 @@ function Importer({ where }: { where: Where }) {
           {busy ? "Importing" : "Import"}
         </Button>
         <span className="text-caption text-muted">
-          Read papers as soon as they are imported. Maps are built only when you ask for them.
+          Papers are ready to read as soon as they are imported. Maps are built only when you ask
+          for them.
         </span>
       </div>
       {(result || problem) && (

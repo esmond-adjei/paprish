@@ -103,7 +103,7 @@ export function Study({
         <p className="max-w-xs text-ui text-muted">
           {readable
             ? "Have questions set from this paper, ask for some in the chat, or make your own from a highlight or a figure."
-            : "Set questions once the paper has been processed."}
+            : "Questions can be set once the paper has been processed."}
         </p>
         {writer}
       </Centre>

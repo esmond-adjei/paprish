@@ -30,7 +30,7 @@ test("typing on the ink answers it, and a sure mistake is asked again", async ({
 
   await cards.getByLabel("At length").check({ force: true });
   await cards.getByRole("button", { name: "Think so" }).click();
-  await expect(cards.getByText("See it again in 3 days.")).toBeVisible();
+  await expect(cards.getByText("Due again in 3 days.")).toBeVisible();
   await expect(cards.getByText("The paper says so in its second sentence.")).toBeVisible();
   await cards.getByRole("button", { name: "Show the source in the paper" }).click();
   await expect(page.getByRole("tab", { name: /PDF/ }).first()).toBeVisible();

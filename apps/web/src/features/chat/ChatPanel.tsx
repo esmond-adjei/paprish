@@ -355,7 +355,7 @@ export function ChatPanel({
     }
   }, [pendingTick, doc, active]);
 
-  if (!doc) return <PanelEmpty>Ask about the paper once it has been processed.</PanelEmpty>;
+  if (!doc) return <PanelEmpty>Chat is available once the paper has been processed.</PanelEmpty>;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

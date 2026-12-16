@@ -119,7 +119,7 @@ export function KeyPanel({
                 style={{ background: branchVar(branchKey(n.type), "fill") }}
               />
               <ClipText className="flex-1">{n.label}</ClipText>
-              <span className="font-mono text-muted tabular-nums">{count(index, b)}</span>
+              <span className="text-muted tabular-nums">{count(index, b)}</span>
             </li>
           );
         })}
@@ -128,7 +128,7 @@ export function KeyPanel({
       <ul className="space-y-1">
         <Row
           mark={
-            <span className="flex size-4 items-center justify-center rounded-full border-[1.5px] border-muted font-mono text-[11px] text-muted">
+            <span className="flex size-4 items-center justify-center rounded-full border-[1.5px] border-muted text-[11px] text-muted">
               4
             </span>
           }

@@ -51,7 +51,7 @@ export function TrashView({
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-gutter">
         <Trash2 className="size-4.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
         <h1 className="font-sans text-title font-medium text-ink">Trash</h1>
-        <span className="font-mono text-caption text-muted tabular-nums">{count || ""}</span>
+        <span className="text-caption text-muted tabular-nums">{count || ""}</span>
         <span className="flex-1" />
         {count > 0 && (
           <Button variant="danger" size="sm" onClick={() => setAsking("all")}>

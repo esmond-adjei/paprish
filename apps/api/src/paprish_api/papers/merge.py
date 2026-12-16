@@ -42,6 +42,9 @@ async def _places(stores: Stores, keep: PaperRecord, other: str) -> _Places:
     for thread in await stores.chat.threads(other):
         for m in await stores.chat.messages(thread.id):
             quotes.update(Quote(c.quote, c.page) for c in m.citations)
+    for card in await stores.cards.for_paper(other):
+        if card.by == "reader":
+            quotes.update(Quote(s.quote, s.page) for s in card.spans)
     wanted = list(quotes)
     path = stores.papers.pdf_path(keep.id)
     boxes: list[Any] = [None] * len(wanted)
@@ -67,10 +70,12 @@ async def merge(stores: Stores, keep_id: str, other_id: str) -> None:
         both = {r["id"]: r for r in rows}
         if len(both) < 2:
             raise KeyError(other_id)
+        _copy_pictures(stores, other_id, keep_id)
         record = {
             **await _move_details(conn, both[keep_id], both[other_id]),
             "annotations": await _move_highlights(conn, keep_id, other_id, places),
             **await _move_chats(conn, keep_id, other_id, places),
+            "cards": await _move_cards(conn, keep_id, other_id, places),
             "note": await _copy_notes(conn, stores, both[keep_id], both[other_id]),
         }
         await conn.execute(
@@ -131,15 +136,35 @@ async def _move_chats(conn: Conn, keep: str, other: str, places: _Places) -> dic
     return {"chats": [c["id"] for c in chats], "citations": citations}
 
 
+async def _move_cards(conn: Conn, keep: str, other: str, places: _Places) -> list[dict[str, Any]]:
+    """Moves the cards the reader made; the others belong to the other copy's text and map."""
+    moved = []
+    for c in await conn.fetch("select id, body from cards where paper_id = $1 and made_by = 'reader'", other):
+        body = json.loads(json.dumps(c["body"]).replace(*_picture_paths(other, keep)))
+        for span in body["spans"]:
+            span["page"], span["bboxes"] = places.of(span["quote"], span["page"], span["bboxes"])
+            span["sentence_ids"] = []
+        await conn.execute("update cards set paper_id = $2, body = $3 where id = $1", c["id"], keep, body)
+        moved.append({"id": c["id"], "body": c["body"]})
+    return moved
+
+
+def _picture_paths(was: str, now: str) -> tuple[str, str]:
+    return f"/papers/{was}/notebook/pictures/", f"/papers/{now}/notebook/pictures/"
+
+
+def _copy_pictures(stores: Stores, other: str, keep: str) -> None:
+    pictures = stores.papers.pdf_path(other).with_name("notes")
+    if pictures.is_dir():
+        shutil.copytree(pictures, stores.papers.pdf_path(keep).with_name("notes"), dirs_exist_ok=True)
+
+
 async def _copy_notes(conn: Conn, stores: Stores, keep: asyncpg.Record, other: asyncpg.Record) -> dict[str, Any] | None:
     """Adds the other's notes below the kept ones. They are copied, so the other still has its own in the trash."""
     note = await conn.fetchrow("select * from notes where paper_id = $1", other["id"])
     if note is None:
         return None
-    pictures = stores.papers.pdf_path(other["id"]).with_name("notes")
-    if pictures.is_dir():
-        shutil.copytree(pictures, stores.papers.pdf_path(keep["id"]).with_name("notes"), dirs_exist_ok=True)
-    was, now = (f"/papers/{pid}/notebook/pictures/" for pid in (other["id"], keep["id"]))
+    was, now = _picture_paths(other["id"], keep["id"])
     doc, text = json.loads(json.dumps(note["doc"]).replace(was, now)), note["text"].replace(was, now)
     mine = await conn.fetchrow("select * from notes where paper_id = $1", keep["id"])
     if mine is None:
@@ -192,6 +217,8 @@ async def _take_back(conn: Conn, paper_id: str, kept: str | None, record: dict[s
             a["bboxes"],
             a["node_id"],
         )
+    for c in record.get("cards", []):
+        await conn.execute("update cards set paper_id = $2, body = $3 where id = $1", c["id"], paper_id, c["body"])
     await conn.execute("update chats set paper_id = $2 where id = any($1)", record["chats"], paper_id)
     await conn.execute("update chat_messages set paper_id = $2 where chat_id = any($1)", record["chats"], paper_id)
     for message, citations in record["citations"].items():

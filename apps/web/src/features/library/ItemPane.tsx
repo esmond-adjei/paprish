@@ -315,7 +315,7 @@ function Preview({ paper }: { paper: PaperRecord }) {
               disabled={page <= 1}
               onClick={() => setPage(page - 1)}
             />
-            <span className="px-1 font-mono text-caption text-body tabular-nums">
+            <span className="px-1 text-caption text-body tabular-nums">
               {page} / {last}
             </span>
             <IconButton

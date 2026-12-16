@@ -15,8 +15,10 @@ import { CopyButton } from "@/components/CopyButton";
 import { Markdown } from "@/components/Markdown";
 import { answerLogo, ProviderLogo, shortModel } from "@/components/ProviderLogo";
 import { Thinking } from "@/components/Thinking";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Stop } from "@/components/ui/Stop";
+import { CardsWindow } from "@/components/ui/WindowIcons";
 import { api, explain } from "@/lib/api";
 import { cleanSection } from "@/lib/describe";
 import { useAsk } from "@/stores/ask";
@@ -25,7 +27,8 @@ import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatMessage } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { BEYOND, keptMarkdown, noteText, prepare, sourcesOf } from "./answer";
+import { BEYOND, keptMarkdown, noteText, prepare, quizOn, sourcesOf } from "./answer";
+import { Made } from "./Made";
 
 const MAP_MODEL = "paprish:map";
 
@@ -120,6 +123,9 @@ export function Answer({
   onToggleMap,
   onMap = false,
   onRetry,
+  cards = [],
+  study,
+  onStudy,
 }: {
   /** The saved message's id; a live answer has none. */
   id?: string;
@@ -140,6 +146,11 @@ export function Answer({
   onMap?: boolean;
   /** Asks its question again for a fresh answer; only the latest answer offers it. */
   onRetry?: () => void;
+  /** Questions written because the reader asked for some. */
+  cards?: string[];
+  /** What the answer taught that is worth being asked about later. */
+  study?: string | null;
+  onStudy?: () => void;
 }) {
   const [kept, setKept] = useState<string | null>(null);
   const reading = useVoice((s) => id !== undefined && s.reading === id);
@@ -239,6 +250,18 @@ export function Answer({
         </div>
       )}
       {md.after.trim() && <Markdown text={md.after} cite={cite} />}
+      {cards.length > 0 && <Made paperId={paperId} ids={cards} />}
+      {study && onStudy && (
+        <Button
+          size="sm"
+          className="mb-2 rounded-full"
+          title="Writes a question and keeps it in this paper's cards"
+          onClick={onStudy}
+        >
+          <CardsWindow className="size-4 shrink-0" aria-hidden />
+          {quizOn(study)}
+        </Button>
+      )}
       {saved !== undefined && (
         <div className="flex min-h-control-sm items-center gap-2 text-caption text-muted">
           {kept && <span role="status">{kept}</span>}
@@ -246,7 +269,7 @@ export function Answer({
           <div
             className={`flex min-w-0 flex-1 items-center gap-2 ${reading || latest ? "" : "opacity-0"} transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100`}
           >
-            {listen && id && (
+            {listen && id && !cards.length && (
               <IconButton
                 icon={reading ? Stop : Volume2}
                 size="sm"
@@ -258,18 +281,20 @@ export function Answer({
                 }
               />
             )}
-            <CopyButton
-              label="Copy answer"
-              className={listen && id ? "" : "-ml-1"}
-              text={() => noteText(text, sources)}
-            />
+            {!cards.length && (
+              <CopyButton
+                label="Copy answer"
+                className={listen && id ? "" : "-ml-1"}
+                text={() => noteText(text, sources)}
+              />
+            )}
             {onRetry && (
               <IconButton icon={RotateCcw} size="sm" label="Answer again" onClick={onRetry} />
             )}
-            {!kept && (
+            {!kept && !cards.length && (
               <IconButton icon={NotebookPen} size="sm" label="Keep in my notes" onClick={keep} />
             )}
-            {onToggleMap && (
+            {onToggleMap && !cards.length && (
               <IconButton
                 icon={GitBranchPlus}
                 size="sm"

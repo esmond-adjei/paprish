@@ -2,6 +2,7 @@
 
 import {
   Box,
+  Brain,
   CircleHelp,
   Grip,
   Layers as LayersIcon,
@@ -74,6 +75,7 @@ export function ViewBar({
   const outlineOpen = useMap((s) => s.outlineOpen);
   const panel = useMap((s) => s.panel);
   const dots = useMap((s) => s.dots);
+  const memory = useMap((s) => s.memory);
   const group = inline ? INLINE : FLOATING;
   const allOpen = collapsed.size === 0;
   const depth = allOpen ? 1 : sameSet(collapsed, closedAtDepth(index, 1)) ? 0 : -1;
@@ -170,6 +172,14 @@ export function ViewBar({
           palette={palette}
           view={VIEWS.find((v) => v.id === view)?.label ?? "Map"}
         />
+        {index.paperId && (
+          <IconButton
+            icon={Brain}
+            label={memory ? "Hide what you remember" : "Show what you remember"}
+            pressed={memory}
+            onClick={() => map.getState().setMemory(!memory)}
+          />
+        )}
         <IconButton
           icon={Grip}
           label={dots ? "Hide the dot grid" : "Show a dot grid"}

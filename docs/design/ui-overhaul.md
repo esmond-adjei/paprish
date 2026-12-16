@@ -140,7 +140,7 @@ Our 11 steps are close, but they lack a pressed or selected background and an in
 
 Esmond agreed on 12 December 2026:
 
-- **Identity.** Keep the look derived from OpenCode: mono headings, square corners (rounded slightly since decision 026), no shadows. Fix the system underneath it.
+- **Identity.** Keep the look derived from OpenCode: mono headings (sans since December 2026; mono is now only for code, keys and ids), square corners (rounded slightly since decision 026), no shadows. Fix the system underneath it.
 - **Item pane.** Add one to the library page.
 - **Density.** Comfortable by default, with Compact in settings.
 

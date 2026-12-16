@@ -57,6 +57,8 @@ export function BarPopover({
   className = "",
   panel,
   onOpen,
+  onClose,
+  wide = false,
   children,
 }: {
   label: string;
@@ -65,6 +67,8 @@ export function BarPopover({
   className?: string;
   panel?: Ref<HTMLDivElement>;
   onOpen?: () => void;
+  onClose?: () => void;
+  wide?: boolean;
   children: ReactNode;
 }) {
   const id = `bar-${useId().replace(/[^\w-]/g, "")}`;
@@ -96,8 +100,9 @@ export function BarPopover({
           const opening = e.newState === "open";
           setOpen(opening);
           if (opening) onOpen?.();
+          else onClose?.();
         }}
-        className="anchored w-72 rounded-md whitespace-normal border border-line-strong bg-surface p-3 text-ui text-body"
+        className={`anchored ${wide ? "w-96" : "w-72"} rounded-md whitespace-normal border border-line-strong bg-surface p-3 text-ui text-body`}
       >
         {open && children}
       </div>

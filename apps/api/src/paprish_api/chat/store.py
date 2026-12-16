@@ -91,16 +91,21 @@ class ChatStore:
         citations: list[ChatCitation],
         model: str,
         thinking: str | None,
+        cards: list[str] | None = None,
+        study: str | None = None,
     ) -> ChatMessage | None:
         """None when the paper or conversation was deleted while the answer was written."""
         row = await self.pool.fetchrow(
-            """update chat_messages set content = $2, citations = $3, model = $4, thinking = $5, status = 'done'
+            """update chat_messages set content = $2, citations = $3, model = $4, thinking = $5, cards = $6, study = $7,
+                 status = 'done'
                where id = $1 returning *""",
             message_id,
             content,
             [c.model_dump() for c in citations],
             model,
             thinking,
+            cards or [],
+            study,
         )
         return ChatMessage.model_validate(dict(row)) if row else None
 

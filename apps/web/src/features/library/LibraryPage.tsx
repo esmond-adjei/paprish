@@ -14,7 +14,15 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type DragEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTabActive } from "@/components/TabActions";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchField } from "@/components/ui/Field";
@@ -34,7 +42,18 @@ import type { PaperRecord } from "@/types/library";
 import { AddPapers } from "./AddPapers";
 import { DuplicatesView } from "./DuplicatesView";
 import { Folders } from "./Folders";
-import { ALL, DUPLICATES, inFolder, isView, movedTo, NOTES, SEP, TRASH, UNFILED } from "./folders";
+import {
+  ALL,
+  DAILY,
+  DUPLICATES,
+  inFolder,
+  isView,
+  movedTo,
+  NOTES,
+  SEP,
+  TRASH,
+  UNFILED,
+} from "./folders";
 import { ItemPane } from "./ItemPane";
 import { NotesView } from "./NotesView";
 import { PaperGallery } from "./PaperGallery";
@@ -97,7 +116,7 @@ const placeholder = (file: File, i: number, into: string | null): PaperRecord =>
   };
 };
 
-export function LibraryPage() {
+export function LibraryPage({ daily }: { daily: ReactNode }) {
   const router = useRouter();
   const active = useTabActive();
   const papers = usePoll(api.papers, (list) => (list === null || list.some(isBusy) ? 1500 : 10000));
@@ -325,7 +344,9 @@ export function LibraryPage() {
         </div>
       </Pane>
 
-      {folder === TRASH ? (
+      {folder === DAILY ? (
+        daily
+      ) : folder === TRASH ? (
         <TrashView
           trash={aside.trash}
           papers={all}
@@ -354,7 +375,7 @@ export function LibraryPage() {
             <div className="flex min-w-0 items-center gap-2">
               <TitleIcon className="size-4.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
               <h1 className="fade-end font-sans text-title font-medium text-ink">{title}</h1>
-              <span className="font-mono text-caption text-muted tabular-nums">{shown.length}</span>
+              <span className="text-caption text-muted tabular-nums">{shown.length}</span>
             </div>
             <div className="flex min-w-0 items-center gap-1">
               <SearchField

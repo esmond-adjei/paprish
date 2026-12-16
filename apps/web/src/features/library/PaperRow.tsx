@@ -179,7 +179,7 @@ export function ReadBar({ read, fill = false }: { read: ReadTo; fill?: boolean }
           style={{ width: `${Math.round((read.page / read.of) * 100)}%` }}
         />
       </span>
-      <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
+      <span className="shrink-0 whitespace-nowrap tabular-nums">
         {done ? "read" : `p. ${read.page}`}
       </span>
     </span>

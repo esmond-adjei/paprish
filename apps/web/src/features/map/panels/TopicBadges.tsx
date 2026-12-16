@@ -1,7 +1,8 @@
 "use client";
 
-import { NotebookPen } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { type RefObject, useEffect, useRef } from "react";
+import type { Point } from "@/components/Floating";
 import { useMapApi } from "@/features/map/canvas/api";
 import type { GraphIndex } from "@/lib/graph";
 
@@ -9,21 +10,29 @@ const SIZE = 18;
 // Cards drawn smaller than this are too far away to carry a badge.
 const MIN_WIDTH = 28;
 
-/** A mark on each topic the notes link with `@`, opening the notes where they do. */
-export function NoteBadges({
+/** A small button on the corner of some topics, for what the reader has there. */
+export function TopicBadges<T>({
   index,
-  mentions,
+  topics,
   pane,
+  icon: Icon,
+  side = "right",
+  testId,
+  label,
   onOpen,
 }: {
   index: GraphIndex;
-  mentions: ReadonlyMap<string, number[]>;
+  topics: ReadonlyMap<string, T[]>;
   pane: RefObject<HTMLElement | null>;
-  onOpen: (block: number) => void;
+  icon: LucideIcon;
+  side?: "left" | "right";
+  testId: string;
+  label: (items: T[], topic: string) => string;
+  onOpen: (items: T[], at: Point) => void;
 }) {
   const api = useMapApi();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const ids = [...mentions.keys()].filter((id) => index.byId.has(id));
+  const ids = [...topics.keys()].filter((id) => index.byId.has(id));
   const key = ids.join(" ");
 
   useEffect(() => {
@@ -36,19 +45,19 @@ export function NoteBadges({
         const on = box && r && r.w >= MIN_WIDTH;
         el.style.visibility = on ? "visible" : "hidden";
         if (on)
-          el.style.transform = `translate(${r.x + r.w - box.left - SIZE / 2}px, ${r.y - box.top - SIZE / 2}px)`;
+          el.style.transform = `translate(${r.x + (side === "right" ? r.w : 0) - box.left - SIZE / 2}px, ${r.y - box.top - SIZE / 2}px)`;
       }
       raf = requestAnimationFrame(place);
     };
     place();
     return () => cancelAnimationFrame(raf);
-  }, [key, api, pane]);
+  }, [key, api, pane, side]);
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {ids.map((id) => {
-        const blocks = mentions.get(id) ?? [];
-        const label = `In your notes${blocks.length > 1 ? `, ${blocks.length} places` : ""}: ${index.byId.get(id)?.label}`;
+        const items = topics.get(id) ?? [];
+        const text = label(items, index.byId.get(id)?.label ?? "");
         return (
           <button
             key={id}
@@ -57,14 +66,17 @@ export function NoteBadges({
               else buttons.current.delete(id);
             }}
             type="button"
-            data-testid="note-badge"
-            aria-label={label}
-            title={label}
+            data-testid={testId}
+            aria-label={text}
+            title={text}
             className="pointer-events-auto absolute top-0 left-0 grid place-items-center rounded-full border border-line-strong bg-surface text-accent shadow-sm hover:bg-hover"
             style={{ width: SIZE, height: SIZE, visibility: "hidden" }}
-            onClick={() => blocks[0] !== undefined && onOpen(blocks[0])}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              onOpen(items, { x: r.left + r.width / 2, y: r.bottom });
+            }}
           >
-            <NotebookPen className="size-2.5" strokeWidth={2} />
+            <Icon className="size-2.5" strokeWidth={2} aria-hidden />
           </button>
         );
       })}

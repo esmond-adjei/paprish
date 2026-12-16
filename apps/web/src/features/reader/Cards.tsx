@@ -18,7 +18,7 @@ import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
 import { OnTop } from "@/components/OnTop";
 import { IconButton } from "@/components/ui/IconButton";
-import { PaperChat } from "@/components/ui/WindowIcons";
+import { CardsWindow, PaperChat } from "@/components/ui/WindowIcons";
 import { ink } from "@/lib/palette";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
@@ -97,12 +97,14 @@ export function SelectionBar({
   selected,
   onHighlight,
   onToNotes,
+  onMakeCard,
   onExplain,
   onListen,
 }: {
   selected: Selected;
   onHighlight: (colour: Colour, note: boolean) => void;
   onToNotes: () => void;
+  onMakeCard: () => void;
   onExplain?: () => void;
   onListen?: () => void;
 }) {
@@ -121,6 +123,7 @@ export function SelectionBar({
       <div className="grid p-1">
         <Action icon={MessageSquareText} label="Note" onClick={() => onHighlight("yellow", true)} />
         <Action icon={NotebookPen} label="To notes" onClick={onToNotes} />
+        <Action icon={CardsWindow} label="Make a card" onClick={onMakeCard} />
         <CopyAction text={selected.quote} />
         {onExplain && <Action icon={Sparkles} label="Explain" onClick={onExplain} />}
         {onListen && <Action icon={Volume2} label="Listen" onClick={onListen} />}
@@ -135,6 +138,7 @@ export function CutMenu({
   image,
   onAsk,
   onToNotes,
+  onMakeCard,
   onDownload,
   onClose,
 }: {
@@ -142,6 +146,7 @@ export function CutMenu({
   image: string;
   onAsk?: () => void;
   onToNotes: () => void;
+  onMakeCard: () => void;
   onDownload: () => void;
   onClose: () => void;
 }) {
@@ -179,6 +184,7 @@ export function CutMenu({
         <div ref={card} className="grid p-1">
           {onAsk && <Action icon={PaperChat} label="Ask in the chat" onClick={onAsk} />}
           <Action icon={NotebookPen} label="To notes" onClick={onToNotes} />
+          <Action icon={CardsWindow} label="Make a card" onClick={onMakeCard} />
           <CopyAction image={image} />
           <Action icon={Download} label="Download" onClick={onDownload} />
         </div>
@@ -194,6 +200,7 @@ export function NoteCard({
   onColour,
   onDelete,
   onToNotes,
+  onMakeCard,
   onClose,
 }: {
   note: Annotation;
@@ -202,6 +209,7 @@ export function NoteCard({
   onColour: (colour: Colour) => void;
   onDelete: () => void;
   onToNotes: () => void;
+  onMakeCard: () => void;
   onClose: () => void;
 }) {
   const [sent, setSent] = useState(false);
@@ -247,6 +255,7 @@ export function NoteCard({
               setSent(true);
             }}
           />
+          <Action icon={CardsWindow} label="Make a card" onClick={onMakeCard} />
           <CopyAction text={note.quote} />
         </div>
       )}

@@ -36,9 +36,7 @@ export function MapBadge({ paper }: { paper: PaperRecord }) {
   return (
     <Badge tone={badge[0]}>
       {badge[1]}
-      {mapping(paper) && (
-        <span className="font-mono tabular-nums">{Math.round(workPercent(paper))}%</span>
-      )}
+      {mapping(paper) && <span className="tabular-nums">{Math.round(workPercent(paper))}%</span>}
     </Badge>
   );
 }

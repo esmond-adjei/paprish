@@ -299,7 +299,7 @@ test.describe("reader", () => {
     await page.getByRole("button", { name: "Close find" }).click();
 
     await page.getByRole("button", { name: "Highlights", exact: true }).click();
-    await page.getByRole("button", { name: /^Question/ }).click();
+    await page.getByRole("button", { name: /^Question(?!s in the margin)/ }).click();
     // The topic clicked above may still be selected, and the selected one always shows.
     await expect(page.locator('[data-mark="q1"]:not(.mark-active)')).toHaveCount(0);
     await page.getByRole("button", { name: "Outline", exact: true }).click();

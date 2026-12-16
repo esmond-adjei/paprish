@@ -8,14 +8,21 @@ import type {
   AnnotationIn,
   AnnotationPatch,
   AppStatus,
+  Card,
+  CardAnswer,
+  CardIn,
   ChatAsk,
   ChatEvent,
   ChatMessage,
   ChatSuggestions,
   ChatThread,
   ConnectionIn,
+  DailyCards,
+  Deck,
+  Defence,
   DuplicateGroup,
   Glossary,
+  Judgement,
   Lens,
   LibraryAnswer,
   LibraryEvent,
@@ -185,6 +192,19 @@ export const api = {
     form.append("file", picture, "picture");
     return call<NotePicture>(`${paper(id)}/notebook/pictures`, { method: "POST", body: form });
   },
+  cards: (id: string, today: string) => call<Deck>(`${paper(id)}/cards?today=${today}`),
+  writeCards: (id: string, today: string) =>
+    call<Deck>(`${paper(id)}/cards/write?today=${today}`, { method: "POST" }),
+  addCard: (id: string, card: CardIn) => call<Card>(`${paper(id)}/cards`, json("POST", card)),
+  removeCard: (card: string) => call<void>(`/cards/${card}`, { method: "DELETE" }),
+  answerCard: (card: string, answer: CardAnswer) =>
+    call<Card>(`/cards/${card}/answers`, json("POST", answer)),
+  defend: (card: string, text: string) =>
+    call<Defence>(`/cards/${card}/defence`, json("POST", { text })),
+  dailyCards: (today: string) => call<DailyCards>(`/cards/daily?today=${today}`),
+  judgement: () => call<Judgement[]>("/cards/judgement"),
+  figureUrl: (id: string, figure: string) =>
+    `${API}${paper(id)}/figures/${encodeURIComponent(figure)}`,
   searchNotes: (q: string) => call<NoteHit[]>(`/notes/search?q=${encodeURIComponent(q)}`),
   saveNotebook: (id: string, note: NoteSave, leaving = false) =>
     call<Note>(`${paper(id)}/notebook`, { ...json("PUT", note), keepalive: leaving }),

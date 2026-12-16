@@ -27,6 +27,53 @@ def citations(answer: str, doc: DocModel) -> list[ChatCitation]:
     return list(out.values())
 
 
+CARDS, STUDY = "[[cards", "[[study"
+CARDS_USUAL, CARDS_MOST = 3, 10
+LONGEST_STUDY = 60
+_WANTED = re.compile(r"\[\[cards\s*(\d*)\s*:\s*(?:what to ask about\s*)?([^\n]+)", re.I)
+_STUDY = re.compile(r"\s*\[\[study\s*:\s*([^\n]*)", re.I)
+
+
+def shown_until(text: str) -> int:
+    """Where a line meant for the app starts, or may be starting, in an answer still being written."""
+    low = text.lower()
+    for found in re.finditer(r"\[", low):
+        rest = low[found.start() :][: len(CARDS)]
+        if CARDS.startswith(rest) or STUDY.startswith(rest):
+            return found.start()
+    return len(text)
+
+
+def studied(answer: str) -> tuple[str, str | None]:
+    """The answer without its last line for the app, and what that line says is worth remembering."""
+    found = _STUDY.search(answer)
+    if not found:
+        return answer, None
+    about = MARKER.sub("", found[1]).replace("]", "").strip(" .")
+    return answer[: found.start()], about if 0 < len(about) <= LONGEST_STUDY else None
+
+
+def study_line(about: str) -> str:
+    return f"{STUDY}: {about}]]"
+
+
+def quiz_request(about: str) -> str:
+    """What the reader asks by taking up an offer; the web app sends the same words."""
+    return f"Quiz me on {about}"
+
+
+def cards_wanted(answer: str) -> tuple[str, int] | None:
+    """What to ask about and how many, when the model passed on a request for cards instead of answering."""
+    found = _WANTED.search(answer)
+    if not found or not (about := found[2].strip().removesuffix("]]").strip()):
+        return None
+    return about, min(CARDS_MOST, max(1, int(found[1] or CARDS_USUAL)))
+
+
+def cards_line(about: str, count: int) -> str:
+    return f"{CARDS} {count}: {' '.join(about.split())}]]"
+
+
 LIKELY = 3
 
 

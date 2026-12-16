@@ -47,7 +47,7 @@ export function SpeechControls({
         />
         <select
           aria-label="Reading speed"
-          className="h-control-sm rounded-sm border-transparent bg-transparent px-1 font-mono text-caption text-body hover:bg-hover"
+          className="h-control-sm rounded-sm border-transparent bg-transparent px-1 text-caption text-body hover:bg-hover"
           value={speed}
           onChange={(e) => voice.setSpeed(Number(e.target.value))}
         >

@@ -31,6 +31,8 @@ export interface MapState {
   threeD: boolean;
   /** A dot grid behind the map that pans and zooms with it. */
   dots: boolean;
+  /** Draws each topic as strongly as the reader remembers it. */
+  memory: boolean;
   /** The map's current layout, for panels that show map details outside the map. */
   layout: ViewLayout | null;
   load: (graphKey: string, collapsed: Set<string>, opts?: { allEdges?: boolean }) => void;
@@ -49,6 +51,7 @@ export interface MapState {
   setView: (view: ViewId) => void;
   setThreeD: (on: boolean) => void;
   setDots: (on: boolean) => void;
+  setMemory: (on: boolean) => void;
 }
 
 export type MapStore = StoreApi<MapState>;
@@ -60,6 +63,7 @@ export const createMapStore = (): MapStore =>
     view: "mind",
     threeD: false,
     dots: false,
+    memory: false,
     layout: null,
     selected: [],
     hovered: null,
@@ -126,6 +130,7 @@ export const createMapStore = (): MapStore =>
       localStorage.setItem(VIEW_KEY, view);
       set((s) => ({ view, hovered: null, threeD: s.threeD || view === "stack" }));
     },
+    setMemory: (memory) => set({ memory }),
     setDots: (dots) => {
       localStorage.setItem(DOTS_KEY, dots ? "1" : "0");
       set({ dots });

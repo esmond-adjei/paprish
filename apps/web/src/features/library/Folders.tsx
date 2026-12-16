@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CalendarCheck2,
   ChevronRight,
   CornerLeftUp,
   Folder,
@@ -22,6 +23,7 @@ import type { PaperRecord } from "@/types/library";
 import {
   ALL,
   canMove,
+  DAILY,
   DUPLICATES,
   FOLDER_DRAG,
   followed,
@@ -323,7 +325,7 @@ export function Folders({
           </span>
           <span
             aria-hidden
-            className="pr-9 font-mono text-caption text-muted tabular-nums opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
+            className="pr-9 text-caption text-muted tabular-nums opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
           >
             {count || ""}
           </span>
@@ -347,7 +349,7 @@ export function Folders({
       <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
       <span className="min-w-0 flex-1 fade-end">{name}</span>
       {count > 0 && (
-        <span aria-hidden className="pr-9 font-mono text-caption text-muted tabular-nums">
+        <span aria-hidden className="pr-9 text-caption text-muted tabular-nums">
           {count}
         </span>
       )}
@@ -456,6 +458,7 @@ export function Folders({
       <ul className="grid gap-0.5 px-1.5">
         <li>{row(ALL, null, Library, "All papers", papers.length, 0)}</li>
         {folders.length > 0 && <li>{row(UNFILED, null, Inbox, "Library", count(UNFILED), 0)}</li>}
+        <li>{view(DAILY, CalendarCheck2, "Daily five")}</li>
         <li>{view(NOTES, NotebookPen, "Notes")}</li>
         <li>{view(DUPLICATES, Layers2, "Duplicates", duplicates)}</li>
         <li

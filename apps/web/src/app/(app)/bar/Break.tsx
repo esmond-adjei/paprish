@@ -2,22 +2,13 @@
 
 import { Coffee, Lightbulb } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { MathText } from "@/components/MathText";
-import { Button } from "@/components/ui/Button";
 import { CardsWindow } from "@/components/ui/WindowIcons";
-import {
-  answer,
-  type Card,
-  deckOf,
-  dueCards,
-  loadProgress,
-  saveProgress,
-  today,
-} from "@/features/study/deck";
-import { api } from "@/lib/api";
-import { clock } from "@/lib/reading";
+import { Question } from "@/features/study/Question";
+import { askable, KIND } from "@/lib/cards";
+import { clock, localDay } from "@/lib/reading";
+import { useCards } from "@/stores/cards";
 import { useFocus } from "@/stores/focus";
-import { useReading } from "@/stores/reading";
+import type { Card } from "@/types/library";
 import { BarButton, BarPopover, ICON, useNow } from "./parts";
 
 const CARDS = 3;
@@ -42,29 +33,32 @@ export function BreakClock() {
 
 /** One question to recall, then a few due cards, then nothing: a break should end up a rest. */
 export function BreakPrompt({ paperId, onRecall }: { paperId: string; onRecall: () => void }) {
-  const index = useReading((s) => s.about[paperId]?.index ?? null);
   const [cards, setCards] = useState<Card[] | null>(null);
   const [recalled, setRecalled] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const finished = useRef(false);
 
   // Dealt once, so a card answered now is not dealt again.
   useEffect(() => {
     let alive = true;
-    const deal = (terms: Parameters<typeof deckOf>[0]) => {
-      if (!alive) return;
-      setCards(
-        (was) =>
-          was ?? dueCards(deckOf(terms, index), loadProgress(paperId), today()).slice(0, CARDS),
-      );
-    };
-    api.terms(paperId).then(
-      (g) => deal(g?.terms ?? []),
-      () => deal([]),
+    const { load } = useCards.getState();
+    load(paperId).then(
+      () => {
+        const deck = useCards.getState().decks[paperId]?.cards ?? [];
+        if (alive)
+          setCards(
+            (was) =>
+              was ??
+              // A defence takes thought and writing, which is no rest.
+              deck.filter((c) => c.kind !== "defend" && askable(c, localDay())).slice(0, CARDS),
+          );
+      },
+      () => alive && setCards([]),
     );
     return () => {
       alive = false;
     };
-  }, [paperId, index]);
+  }, [paperId]);
 
   if (!recalled)
     return (
@@ -83,37 +77,38 @@ export function BreakPrompt({ paperId, onRecall }: { paperId: string; onRecall: 
 
   const card = cards?.[0];
   if (!card) return <span className="fade-end">Rest your eyes for a while.</span>;
-  const mark = (knew: boolean) => {
-    saveProgress(paperId, answer(loadProgress(paperId), card.id, knew, today()));
-    panel.current?.hidePopover();
-    setCards((all) => all?.slice(1) ?? null);
-  };
   return (
     <BarPopover
-      label="Card"
+      label="Question"
       panel={panel}
+      wide
+      onClose={() => {
+        if (!finished.current) return;
+        finished.current = false;
+        setCards((all) => all?.slice(1) ?? null);
+      }}
       className="min-w-0 shrink! text-ink"
       button={
         <>
           <CardsWindow className={ICON} strokeWidth={1.75} aria-hidden />
-          <span className="min-w-0 fade-end">
-            <MathText text={card.front} />
-          </span>
-          <span className="shrink-0 text-muted @max-[860px]:hidden">{card.ask}</span>
+          <span className="min-w-0 fade-end">{KIND[card.kind]}</span>
         </>
       }
     >
-      <p className="text-muted">{card.ask}</p>
-      <p className="mt-1 max-h-60 overflow-y-auto text-ink">
-        <MathText text={card.back} />
-      </p>
-      <div className="mt-3 flex gap-2">
-        <Button className="flex-1" onClick={() => mark(false)}>
-          Again
-        </Button>
-        <Button className="flex-1" variant="primary" onClick={() => mark(true)}>
-          Got it
-        </Button>
+      <div className="max-h-[min(34rem,75vh)] overflow-y-auto p-1">
+        <Question
+          card={card}
+          nextLabel="Done"
+          onAnswer={(sure, correct) => {
+            finished.current = true;
+            return useCards.getState().answer(card, sure, correct);
+          }}
+          onNext={() => panel.current?.hidePopover()}
+          onSkip={() => {
+            finished.current = true;
+            panel.current?.hidePopover();
+          }}
+        />
       </div>
     </BarPopover>
   );

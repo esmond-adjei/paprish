@@ -5,9 +5,11 @@ export const ALL = "";
 export const UNFILED = "\u0000unfiled";
 /** Not a folder: the view of every notebook and highlight. */
 export const NOTES = "\u0000notes";
+/** The day's questions, which the app puts together. */
+export const DAILY = "\u0000daily";
 export const DUPLICATES = "\u0000duplicates";
 export const TRASH = "\u0000trash";
-const VIEWS: string[] = [NOTES, DUPLICATES, TRASH];
+const VIEWS: string[] = [DAILY, NOTES, DUPLICATES, TRASH];
 /** Whether a choice in the sidebar is its own view rather than a list of papers. */
 export const isView = (choice: string) => VIEWS.includes(choice);
 export const PAPER_DRAG = "application/x-paprish-paper";

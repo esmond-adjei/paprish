@@ -479,3 +479,72 @@ def test_papers_the_assistant_finds_outside_the_library_come_back_as_suggestions
     ]
     kept = client.get(f"/library/threads/{answer['thread_id']}").json()[-1]
     assert kept["suggestions"] == answer["suggestions"]
+
+
+CARDS_ASKED = {
+    "redacted": [
+        {"sentence_id": "s0005", "hidden": "2.5 seconds"},
+        {"sentence_id": "s0006", "hidden": "no such words"},
+    ],
+    "traits": [{"sentence_id": "s0006", "text": "Needs twice the memory of its baseline"}],
+    "challenges": [
+        {"sentence_ids": ["s0006"], "challenge": "What is the cost?", "points": ["It needs twice the memory"]}
+    ],
+}
+
+
+def test_asking_the_chat_for_questions_makes_cards(client: TestClient) -> None:
+    pid = add(client)
+    answers = client.app.state.library.selector.answers  # type: ignore[attr-defined]
+    asked: list[str] = []
+
+    def write(request: Any) -> dict[str, Any]:
+        asked.append(request.instructions)
+        return CARDS_ASKED
+
+    answers |= {"chat": "[[cards 2: how fast it sorts [s0005]]]", "CardsOut": write}
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "Quiz me on speed"}).text)
+    kinds = [e["kind"] for e in sent]
+    assert "text" not in kinds
+    assert kinds[-2:] == ["cards", "answer"]
+    assert "how fast it sorts [s0005]" in asked[0]
+    message = sent[-1]["message"]
+    assert message["content"] == "Here are 2 questions for you."
+    deck = client.get(f"/papers/{pid}/cards", params={"today": "2026-12-16"}).json()
+    kept = {c["id"]: c["kind"] for c in deck["cards"]}
+    assert [kept[i] for i in message["cards"]] == ["redacted", "defend"]
+    assert not deck["written"]
+
+    # A later request sees what was really replied, so the model does not just claim to have made cards.
+    answers["chat"] = "It takes 2.5 seconds [s0005]."
+    again = {"question": "How fast?", "chat_id": message["chat_id"]}
+    assert _events(client.post(f"/papers/{pid}/chat", json=again).text)[-1]["message"]["cards"] == []
+    assert answers["chat_requests"][-1].turns[1].content == "[[cards 2: Quiz me on speed]]"
+
+    answers |= {"chat": "Sure.\n[[cards: zebras]]", "CardsOut": {}}
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "Quiz me on zebras"}).text)
+    assert sent[-1]["message"]["content"].startswith("I could not write a question")
+
+
+def test_an_answer_worth_remembering_offers_a_question(client: TestClient) -> None:
+    pid = add(client)
+    answers = _answers(client)
+    answers["chat"] = "It takes 2.5 seconds [s0005].\n[[study: the sorting speed]]"
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "How quick is it overall?"}).text)
+    assert "".join(e["text"] for e in sent if e["kind"] == "text").strip() == "It takes 2.5 seconds [s0005]."
+    message = sent[-1]["message"]
+    assert (message["content"], message["study"]) == ("It takes 2.5 seconds [s0005].", "the sorting speed")
+
+    requests: list[Any] = []
+
+    def write(request: Any) -> dict[str, Any]:
+        requests.append(request)
+        return CARDS_ASKED
+
+    answers["CardsOut"] = write
+    talked = len(answers["chat_requests"])
+    taken = {"question": "Quiz me on the sorting speed", "chat_id": message["chat_id"]}
+    made = _events(client.post(f"/papers/{pid}/chat", json=taken).text)[-1]["message"]
+    assert len(made["cards"]) == 1
+    assert len(answers["chat_requests"]) == talked
+    assert "the sorting speed [s0005]" in requests[0].instructions

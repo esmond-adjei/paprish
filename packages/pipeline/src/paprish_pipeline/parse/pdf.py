@@ -44,13 +44,19 @@ def page_info(data: bytes) -> list[PageInfo]:
         return [PageInfo(n=i + 1, width=pdf[i].get_width(), height=pdf[i].get_height()) for i in range(len(pdf))]
 
 
-def page_png(data: bytes, width: int, page: int = 0) -> bytes:
-    """One page, counted from 0, drawn `width` pixels wide, for library previews."""
+def page_png(data: bytes, width: int, page: int = 0, box: BBox | None = None) -> bytes:
+    """One page, counted from 0, or the part of it in `box`, drawn `width` pixels wide."""
     with open_pdf(data) as pdf:
         if not 0 <= page < len(pdf):
             raise PdfError(f"the PDF has no page {page + 1}")
         drawn = pdf[page]
-        bitmap = drawn.render(scale=width / drawn.get_width(), rev_byteorder=True)
+        w, h = drawn.get_width(), drawn.get_height()
+        left, top, right, bottom = (
+            (max(0, box.x0), max(0, box.y0), min(w, box.x1), min(h, box.y1)) if box else (0, 0, w, h)
+        )
+        if right - left < 1 or bottom - top < 1:
+            raise PdfError("that part of the page is empty")
+        bitmap = drawn.render(scale=width / (right - left), crop=(left, h - bottom, w - right, top), rev_byteorder=True)
         w, h, stride, channels = bitmap.width, bitmap.height, bitmap.stride, bitmap.n_channels
         raw = bytes(bitmap.buffer)
     return _png(raw, w, h, stride, channels)

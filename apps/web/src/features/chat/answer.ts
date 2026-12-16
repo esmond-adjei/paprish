@@ -88,3 +88,6 @@ export function keptMarkdown(text: string, sources: Map<string, ChatCitation>): 
     .replace(/\s+([.,;:])/g, "$1")
     .trim();
 }
+
+/** What taking up an offered question asks; the server knows these words. */
+export const quizOn = (topic: string) => `Quiz me on ${topic}`;

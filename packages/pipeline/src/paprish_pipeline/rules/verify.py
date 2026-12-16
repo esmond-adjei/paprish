@@ -58,14 +58,18 @@ def _numbers(text: str) -> set[float]:
     return found
 
 
+def _times(text: str) -> set[float]:
+    return {v for w, v in TIMES.items() if re.search(rf"\b{w}\b", text, re.I)}
+
+
 def quoted_numbers(text: str) -> set[float]:
-    return numbers_in(text, words=True) | _numbers(text)
+    return numbers_in(text, words=True) | _numbers(text) | _times(text)
 
 
 def claimed_numbers(label: str, summary: str) -> set[float]:
     """Numbers a point states, leaving out names like "Table 2" and the counts 0 and 1 that prose is full of."""
     claimed = {n for n in numbers_in(_NAMED_NUMBER.sub(" ", f"{label}. {summary}")) if n not in (0, 1)}
-    return claimed | {v for w, v in TIMES.items() if re.search(rf"\b{w}\b", label, re.I)}
+    return claimed | _times(label)
 
 
 def _cover(claim: str, quoted: set[str], idf: Idf) -> float:

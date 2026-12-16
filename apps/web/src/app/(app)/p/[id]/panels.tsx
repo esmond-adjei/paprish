@@ -177,7 +177,14 @@ export function NotebookPanel(_: IDockviewPanelProps) {
 
 export function CardsPanel(_: IDockviewPanelProps) {
   const p = usePanels();
-  return <Study paperId={p.paper.id} index={p.index} onOpenSource={p.onOpenSource} />;
+  return (
+    <Study
+      paperId={p.paper.id}
+      readable={p.paper.has_document ?? false}
+      revision={p.graphKey}
+      onOpenSource={p.onOpenSource}
+    />
+  );
 }
 
 export const COMPONENTS = {

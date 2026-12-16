@@ -6,6 +6,7 @@ import { useFocus } from "@/stores/focus";
 import { useReading } from "@/stores/reading";
 import type { PaperRecord } from "@/types/library";
 import { BreakClock, BreakPrompt } from "./bar/Break";
+import { CardRound, WriteCards } from "./bar/CardRound";
 import {
   AfterSession,
   AgainButton,
@@ -63,8 +64,11 @@ export function StatusBar({ papers, current, onOpen }: StatusBarProps) {
           <PaperTools key={paper.id} paper={paper} papers={papers} onOpen={onOpen} />
         ) : (
           <>
-            <div role="status" className={LEFT}>
-              <Jobs papers={papers} onOpen={onOpen} />
+            <div className={LEFT}>
+              {paper && <CardTools paper={paper} />}
+              <div role="status" className="flex h-full min-w-0 items-center">
+                <Jobs papers={papers} onOpen={onOpen} />
+              </div>
             </div>
             {on && phase === "focus" && session && (
               <SessionElsewhere session={session} onOpen={onOpen} />
@@ -80,6 +84,13 @@ export function StatusBar({ papers, current, onOpen }: StatusBarProps) {
     </section>
   );
 }
+
+const CardTools = ({ paper }: { paper: PaperRecord }) => (
+  <>
+    <CardRound paper={paper} />
+    <WriteCards paper={paper} />
+  </>
+);
 
 function PaperTools({
   paper,
@@ -139,6 +150,7 @@ function PaperTools({
           {state === "focus" && mine && <SessionGoal session={mine} place={place} />}
           {state === "break" && <BreakClock />}
           {state === "done" && mine && <Receipt session={mine} />}
+          <CardTools paper={paper} />
           <div role="status" className="flex h-full min-w-0 items-center">
             <Jobs papers={papers} onOpen={onOpen} compact={state !== "idle"} />
           </div>

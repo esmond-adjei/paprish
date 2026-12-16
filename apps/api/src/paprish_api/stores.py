@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from paprish_api.annotations.store import AnnotationStore
+from paprish_api.cards.store import CardStore
 from paprish_api.chat.library_store import LibraryAnswerStore
 from paprish_api.chat.store import ChatStore
 from paprish_api.db import Pool
@@ -30,6 +31,7 @@ class Stores:
     annotations: AnnotationStore
     notes: NoteStore
     reading: ReadingStore
+    cards: CardStore
     chat: ChatStore
     library_answers: LibraryAnswerStore
     settings: SettingStore
@@ -47,6 +49,7 @@ class Stores:
             AnnotationStore(pool),
             NoteStore(pool),
             ReadingStore(pool),
+            CardStore(pool),
             ChatStore(pool),
             LibraryAnswerStore(pool),
             SettingStore(pool),

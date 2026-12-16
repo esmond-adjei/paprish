@@ -152,8 +152,8 @@ const COLOURS: [string, [string, string, string][]][] = [
 ];
 
 const TYPE: [string, string, string, string][] = [
-  ["text-display", "26 / 32", "page titles, one per page", "font-mono"],
-  ["text-heading", "20 / 28", "pane and section headings", "font-mono"],
+  ["text-display", "26 / 32", "page titles, one per page", "font-sans"],
+  ["text-heading", "20 / 28", "pane and section headings", "font-sans"],
   ["text-title", "17 / 24", "paper titles, dialog titles", "font-sans font-medium"],
   ["text-reading", "15 / 24", "abstracts, answers, anything read at length", "font-sans"],
   ["text-ui", "14 / 20", "controls, lists, table cells", "font-sans"],

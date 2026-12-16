@@ -1,6 +1,13 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CircleQuestionMark,
+  NotebookPen,
+} from "lucide-react";
 import dynamic from "next/dynamic";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -30,17 +37,20 @@ import { useMindLayout } from "@/features/map/views/mind/useMindLayout";
 import { spatialStep, stackStep } from "@/features/map/views/navigate";
 import { layoutStack } from "@/features/map/views/stack";
 import { type Laid, VIEWS, type ViewId } from "@/features/map/views/types";
+import { topicMemory } from "@/lib/cards";
 import { announce } from "@/lib/describe";
 import { ancestors, type GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
+import { localDay } from "@/lib/reading";
 import { useSearchKey } from "@/lib/searchKey";
+import { useCards } from "@/stores/cards";
 import type { SourceSpan } from "@/types/papergraph";
 import { HoverCard } from "./panels/HoverCard";
 import { Inspector } from "./panels/Inspector";
 import { KeyPanel } from "./panels/KeyPanel";
-import { NoteBadges } from "./panels/NoteBadges";
 import { Outline } from "./panels/Outline";
 import { SearchPalette } from "./panels/SearchPalette";
+import { TopicBadges } from "./panels/TopicBadges";
 import { OffView, ViewBar } from "./panels/ViewBar";
 import { ZoomControls } from "./panels/ZoomControls";
 
@@ -227,6 +237,21 @@ export function MapPane({
     return out;
   }, [index, hideFailed]);
 
+  const paperId = index.paperId;
+  const remembering = useMap((s) => s.memory) && paperId !== undefined;
+  const cards = useCards((s) => (paperId ? s.decks[paperId]?.cards : undefined));
+  useEffect(() => {
+    if (remembering && paperId)
+      void useCards
+        .getState()
+        .load(paperId)
+        .catch(() => {});
+  }, [remembering, paperId]);
+  const memory = useMemo(
+    () => (remembering && cards ? topicMemory(cards, index, localDay()) : null),
+    [remembering, cards, index],
+  );
+
   const scene = useMemo(
     () =>
       layout && palette && lines
@@ -239,9 +264,10 @@ export function MapPane({
             hovered,
             hideFailed,
             allEdges,
+            fade: memory?.strength,
           })
         : null,
-    [index, layout, lines, palette, selected, hovered, hideFailed, allEdges],
+    [index, layout, lines, palette, selected, hovered, hideFailed, allEdges, memory],
   );
 
   useEffect(() => {
@@ -383,7 +409,37 @@ export function MapPane({
           )}
         </section>
         {notes && notes.mentions.size > 0 && (
-          <NoteBadges index={index} mentions={notes.mentions} pane={pane} onOpen={notes.open} />
+          <TopicBadges
+            index={index}
+            topics={notes.mentions}
+            pane={pane}
+            icon={NotebookPen}
+            testId="note-badge"
+            label={(blocks, name) =>
+              `In your notes${blocks.length > 1 ? `, ${blocks.length} places` : ""}: ${name}`
+            }
+            onOpen={(blocks) => blocks[0] !== undefined && notes.open(blocks[0])}
+          />
+        )}
+        {memory && paperId && memory.asks.size > 0 && (
+          <TopicBadges
+            index={index}
+            topics={memory.asks}
+            pane={pane}
+            icon={CircleQuestionMark}
+            side="left"
+            testId="ask-badge"
+            label={(cards, name) =>
+              `Ask me about ${name}${cards.length > 1 ? `, ${cards.length} questions` : ""}`
+            }
+            onOpen={(cards, at) =>
+              useCards.getState().ask(
+                paperId,
+                cards.map((c) => c.id),
+                at,
+              )
+            }
+          />
         )}
 
         {!detachedOutline && (

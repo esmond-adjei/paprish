@@ -2,11 +2,13 @@
 
 import { CircleCheck, Languages } from "lucide-react";
 import { type CSSProperties, useId } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Spinner } from "@/components/ui/Loading";
 import { STAGE } from "@/features/library/Progress";
 import { workPercent } from "@/features/library/parts";
 import { useLens } from "@/features/map/lens/store";
 import { isBusy } from "@/lib/api";
+import { useCards } from "@/stores/cards";
 import type { PaperRecord } from "@/types/library";
 
 interface Job {
@@ -17,7 +19,7 @@ interface Job {
   paperId: string;
 }
 
-function jobs(papers: PaperRecord[], rewording: string[]): Job[] {
+function jobs(papers: PaperRecord[], rewording: string[], writing: string[]): Job[] {
   const title = (id: string) => papers.find((p) => p.id === id)?.title ?? "A paper";
   return [
     ...papers.filter(isBusy).map((p) => ({
@@ -31,6 +33,12 @@ function jobs(papers: PaperRecord[], rewording: string[]): Job[] {
       const paperId = key.split("@")[0] ?? "";
       return { key, what: "Rewording the map", title: title(paperId), paperId };
     }),
+    ...writing.map((id) => ({
+      key: `cards:${id}`,
+      what: "Writing questions",
+      title: title(id),
+      paperId: id,
+    })),
   ];
 }
 
@@ -75,7 +83,7 @@ function JobLine({
       {pct !== null && (
         <>
           <Meter percent={pct} />
-          <span className="w-8 shrink-0 text-right font-mono tabular-nums">{pct}%</span>
+          <span className="w-8 shrink-0 text-right tabular-nums">{pct}%</span>
         </>
       )}
     </button>
@@ -96,7 +104,8 @@ export function Jobs({
   const rewording = Object.entries(byMap)
     .filter(([, v]) => v === "making")
     .map(([k]) => k);
-  const running = jobs(papers ?? [], rewording);
+  const writing = useCards(useShallow((s) => Object.keys(s.writing).filter((id) => s.writing[id])));
+  const running = jobs(papers ?? [], rewording, writing);
   const list = `status-jobs-${useId().replace(/:/g, "")}`;
   const anchor = { "--anchor": `--${list}` } as CSSProperties;
   const [first, ...rest] = running;

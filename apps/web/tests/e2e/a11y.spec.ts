@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { fakeApi, paper } from "./fakeApi";
+import { everyKind, fakeApi, paper } from "./fakeApi";
 import { openWindow } from "./helpers";
 
 async function scan(page: Page) {
@@ -31,6 +31,24 @@ for (const theme of ["light", "dark"])
       await page.getByRole("row").nth(1).click();
       await expect(page.getByRole("complementary", { name: "Paper details" })).toBeVisible();
       expect(await scan(page)).toEqual([]);
+    });
+
+    test("cards, asked and answered, have no accessibility problems", async ({ page }) => {
+      test.setTimeout(90_000);
+      const api = await fakeApi(page, PAPERS());
+      api.cards = everyKind();
+      await page.goto("/p/p1");
+      await openWindow(page, "Cards");
+      const question = page.getByTestId("question");
+      const kinds = everyKind().filter((c) => c.kind !== "versus").length;
+      for (let i = 0; i < kinds; i++) {
+        await expect(question.getByRole("button", { name: "I don't know" })).toBeVisible();
+        expect(await scan(page)).toEqual([]);
+        await question.getByRole("button", { name: "I don't know" }).click();
+        await page.waitForTimeout(500);
+        expect(await scan(page)).toEqual([]);
+        await question.getByRole("button", { name: "Next" }).click();
+      }
     });
 
     test("the library's notes, with filters, have no accessibility problems", async ({ page }) => {

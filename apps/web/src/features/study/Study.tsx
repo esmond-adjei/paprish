@@ -1,32 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { MathText } from "@/components/MathText";
+import { PenLine, Trash2 } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { PanelEmpty } from "@/components/PanelEmpty";
 import { Button } from "@/components/ui/Button";
-import { api } from "@/lib/api";
-import type { GraphIndex } from "@/lib/graph";
-import { useFocus } from "@/stores/focus";
-import type { Term } from "@/types/library";
-import type { SourceSpan } from "@/types/papergraph";
-import {
-  answer,
-  type Card,
-  deckOf,
-  dueCards,
-  loadProgress,
-  nextDue,
-  saveProgress,
-  today,
-} from "./deck";
-
-const KIND: Record<string, string> = {
-  term: "Term",
-  method: "Method",
-  result: "Result",
-  claim: "Claim",
-  limitation: "Limitation",
-};
+import { IconButton } from "@/components/ui/IconButton";
+import { explain } from "@/lib/api";
+import { askable, nextDue } from "@/lib/cards";
+import { localDay } from "@/lib/reading";
+import { useCards } from "@/stores/cards";
+import type { Card, SourceSpan } from "@/types/library";
+import { Calibration } from "./Calibration";
+import { Question } from "./Question";
 
 const later = (days: number | null) =>
   days === null
@@ -35,135 +20,182 @@ const later = (days: number | null) =>
       ? "The next cards come back tomorrow."
       : `The next cards come back in ${days} days.`;
 
-/** Test-yourself cards from the paper's terms and map, brought back on a widening schedule. */
+/** A round of cards: the ones to ask, in order, with a missed card asked once more at the end. */
+interface Round {
+  queue: string[];
+  done: number;
+  again: ReadonlySet<string>;
+  skipped: ReadonlySet<string>;
+}
+
+const roundOf = (cards: Card[]): Round => ({
+  queue: cards.map((c) => c.id),
+  done: 0,
+  again: new Set(),
+  skipped: new Set(),
+});
+
+/** Test yourself on one paper, with cards brought back on a widening schedule. */
 export function Study({
   paperId,
-  index,
+  readable,
+  revision,
   onOpenSource,
 }: {
   paperId: string;
-  index: GraphIndex | null;
+  /** The paper's text is read, so questions can be written from it. */
+  readable: boolean;
+  /** Changes with the map, whose links the cards are made from. */
+  revision: string | null;
   onOpenSource?: (spans: SourceSpan[]) => void;
 }) {
-  const [terms, setTerms] = useState<Term[] | null>(null);
-  const [progress, setProgress] = useState(() => loadProgress(paperId));
-  const [round, setRound] = useState<{ queue: Card[]; of: number } | null>(null);
-  const [shown, setShown] = useState(false);
+  const deck = useCards((s) => s.decks[paperId]);
+  const writing = useCards((s) => s.writing[paperId] ?? false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [round, setRound] = useState<Round | null>(null);
+  const day = localDay();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new map is a reason to ask again
   useEffect(() => {
-    let live = true;
-    api.terms(paperId).then(
-      (g) => live && setTerms(g?.terms ?? []),
-      () => live && setTerms([]),
-    );
-    return () => {
-      live = false;
-    };
-  }, [paperId]);
+    useCards
+      .getState()
+      .load(paperId)
+      .then(
+        () => setProblem(null),
+        (e) => setProblem(explain(e)),
+      );
+  }, [paperId, revision]);
 
-  const deck = useMemo(() => (terms ? deckOf(terms, index) : []), [terms, index]);
-  const start = (cards: Card[]) => {
-    setRound({ queue: cards, of: cards.length });
-    setShown(false);
-  };
-  const queue = round?.queue ?? (terms ? dueCards(deck, progress, today()) : []);
-  const of = round?.of ?? queue.length;
-  const card = queue[0];
+  const byId = useMemo(() => new Map(deck?.cards.map((c) => [c.id, c])), [deck]);
+  // A round starts once; cards written or made meanwhile join its end.
+  useEffect(() => {
+    if (!deck) return;
+    const ready = deck.cards.filter((c) => askable(c, day));
+    setRound((was) => {
+      if (!was) return roundOf(ready);
+      const known = new Set([...was.queue, ...was.skipped]);
+      const fresh = ready.filter((c) => !known.has(c.id) && !c.memory).map((c) => c.id);
+      const queue = [...was.queue.filter((id) => byId.has(id)), ...fresh];
+      return queue.join() === was.queue.join() ? was : { ...was, queue };
+    });
+  }, [deck, byId, day]);
 
-  const mark = (knew: boolean) => {
-    if (!card) return;
-    // The break's cards in the status bar keep the same record, so start from what is saved.
-    const next = answer(loadProgress(paperId), card.id, knew, today());
-    saveProgress(paperId, next);
-    useFocus.getState().answered(paperId);
-    setProgress(next);
-    const rest = queue.slice(1);
-    setRound({ queue: knew ? rest : [...rest, card], of });
-    setShown(false);
-  };
+  const done = round?.done ?? 0;
+  const left = round?.queue.length ?? 0;
+  // The status bar shows how far the round is, while this window is open.
+  useEffect(() => {
+    useCards.getState().setRound(paperId, left ? { done, of: done + left } : null);
+  }, [paperId, done, left]);
+  useEffect(() => () => useCards.getState().setRound(paperId, null), [paperId]);
 
-  if (!terms) return <PanelEmpty>Gathering the cards.</PanelEmpty>;
-  if (!deck.length)
+  const write = () => void useCards.getState().write(paperId);
+  const writer = readable && (
+    <Button icon={PenLine} loading={writing} onClick={write}>
+      {writing ? "Writing questions" : deck?.written ? "Write more questions" : "Write questions"}
+    </Button>
+  );
+
+  if (problem && !deck) return <PanelEmpty>{problem}</PanelEmpty>;
+  if (!deck || !round) return <PanelEmpty>Gathering the cards.</PanelEmpty>;
+  if (!deck.cards.length)
     return (
-      <PanelEmpty>
-        Cards come from the paper's key terms and its map. Find the terms from the PDF's Terms list,
-        or build the map.
-      </PanelEmpty>
+      <Centre>
+        <p className="max-w-xs text-ui text-muted">
+          {readable
+            ? "Have questions written from this paper, or make your own from a highlight, a figure or an answer in the chat."
+            : "Questions can be written once the paper has been read."}
+        </p>
+        {writer}
+      </Centre>
+    );
+
+  const id = round.queue[0];
+  const card = id ? byId.get(id) : undefined;
+  const passed = deck.cards.filter((c) => round.skipped.has(c.id) && askable(c, day));
+  if (!card && passed.length)
+    return (
+      <Centre>
+        <p className="text-reading text-ink">Round done.</p>
+        <p className="text-ui text-muted">
+          You skipped {passed.length} {passed.length === 1 ? "question" : "questions"}.
+        </p>
+        <Button variant="primary" onClick={() => setRound(roundOf(passed))}>
+          {passed.length === 1 ? "Ask it now" : "Ask them now"}
+        </Button>
+        <Calibration />
+      </Centre>
     );
   if (!card)
     return (
-      <div className="grid size-full place-items-center bg-page px-8 text-center">
-        <div className="grid justify-items-center gap-3">
-          <p className="text-reading text-ink">All caught up.</p>
-          <p className="text-ui text-muted">{later(nextDue(deck, progress, today()))}</p>
-          <Button onClick={() => start(deck)}>Go through all {deck.length} again</Button>
+      <Centre>
+        <p className="text-reading text-ink">All caught up.</p>
+        <p className="text-ui text-muted">{later(nextDue(deck.cards, day))}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button onClick={() => setRound(roundOf(deck.cards))}>
+            Go through all {deck.cards.length} again
+          </Button>
+          {writer}
         </div>
-      </div>
+        <Calibration />
+      </Centre>
     );
 
-  const done = of - queue.length;
+  const next = () =>
+    setRound((r) => {
+      if (!r) return r;
+      const missed = byId.get(card.id)?.memory?.correct === false && !r.again.has(card.id);
+      const rest = r.queue.slice(1);
+      return missed
+        ? { ...r, queue: [...rest, card.id], again: new Set([...r.again, card.id]) }
+        : { ...r, queue: rest, done: r.done + 1 };
+    });
+  // Skipped once, it waits at the end of the round; skipped again, it leaves it.
+  const skip = () =>
+    setRound((r) => {
+      if (!r) return r;
+      const rest = r.queue.slice(1);
+      const gone = r.skipped.has(card.id) || !rest.length;
+      const skipped = new Set([...r.skipped, card.id]);
+      return { ...r, queue: gone ? rest : [...rest, card.id], skipped };
+    });
   return (
     <section
       aria-label="Cards"
-      className="flex size-full flex-col gap-4 overflow-auto bg-page px-[max(1rem,calc(50%-23rem))] py-4"
+      className="flex size-full flex-col gap-5 overflow-auto bg-page px-[max(1rem,calc(50%-23rem))] py-4"
     >
-      <div className="flex items-center gap-3 text-caption text-muted">
-        <span
-          role="progressbar"
-          aria-label="Cards done"
-          aria-valuemin={0}
-          aria-valuemax={of}
-          aria-valuenow={done}
-          className="block h-1 flex-1 overflow-hidden rounded-full bg-line"
-        >
-          <span
-            className="block h-full rounded-full bg-accent"
-            style={{ width: `${(done / of) * 100}%` }}
-          />
-        </span>
-        <span className="tabular-nums">
-          {done} of {of}
-        </span>
-      </div>
-      <article className="grid gap-3 rounded-md border border-line bg-surface p-5">
-        <p className="text-caption font-medium text-accent">{KIND[card.kind] ?? "Topic"}</p>
-        <h3 className="text-title text-ink">
-          <MathText text={card.front} />
-        </h3>
-        <p className="text-ui text-muted">{card.ask}</p>
-        {shown && (
-          <div className="grid gap-2 border-t border-line pt-3">
-            <p className="text-reading text-body">
-              <MathText text={card.back} />
-            </p>
-            {card.spans?.length && onOpenSource ? (
-              <button
-                type="button"
-                className="justify-self-start text-caption text-accent underline-offset-2 hover:underline"
-                onClick={() => card.spans && onOpenSource(card.spans)}
-              >
-                Show where the paper says this
-              </button>
-            ) : null}
-          </div>
-        )}
-      </article>
-      <div className="flex gap-2">
-        {shown ? (
-          <>
-            <Button className="flex-1" onClick={() => mark(false)}>
-              Again
-            </Button>
-            <Button className="flex-1" variant="primary" onClick={() => mark(true)}>
-              Got it
-            </Button>
-          </>
-        ) : (
-          <Button className="flex-1" variant="primary" onClick={() => setShown(true)}>
-            Show the answer
-          </Button>
-        )}
+      <div className="rounded-md border border-line bg-surface p-5">
+        <Question
+          key={`${card.id}:${round.again.has(card.id)}`}
+          card={card}
+          onAnswer={(sure, correct) => useCards.getState().answer(card, sure, correct)}
+          onNext={next}
+          onSkip={skip}
+          onOpenSource={onOpenSource}
+          action={
+            <IconButton
+              icon={Trash2}
+              size="sm"
+              danger
+              label="Remove this question"
+              onClick={() =>
+                void useCards
+                  .getState()
+                  .remove(card)
+                  .catch(() => {})
+              }
+            />
+          }
+        />
       </div>
     </section>
   );
 }
+
+const Centre = ({ children }: { children: ReactNode }) => (
+  <section
+    aria-label="Cards"
+    className="grid size-full place-items-center overflow-auto bg-page px-8 py-6 text-center"
+  >
+    <div className="grid w-full max-w-md justify-items-center gap-4">{children}</div>
+  </section>
+);

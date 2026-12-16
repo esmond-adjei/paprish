@@ -20,6 +20,7 @@ import { applyLens, lensKey, useLens } from "@/features/map/lens/store";
 import { showGraph } from "@/features/map/MapPane";
 import { createMapStore, MapStoreProvider } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
+import { CardDesk } from "@/features/study/CardDesk";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
 import { ApiError, api, explain, isBusy } from "@/lib/api";
@@ -309,6 +310,12 @@ export function PaperPage({ id }: { id: string }) {
     );
   }
 
+  const openSource = paper.has_pdf
+    ? (spans: SourceSpan[]) => {
+        reveal("pdf");
+        showSource(spans);
+      }
+    : undefined;
   const notice = actions.error ?? problem ?? (poll.error ? explain(poll.error) : null);
 
   return (
@@ -385,12 +392,7 @@ export function PaperPage({ id }: { id: string }) {
               palette,
               goTo,
               present,
-              onOpenSource: paper.has_pdf
-                ? (spans) => {
-                    reveal("pdf");
-                    showSource(spans);
-                  }
-                : undefined,
+              onOpenSource: openSource,
               openTopic,
               brief:
                 voice && brief.length > 1
@@ -415,6 +417,7 @@ export function PaperPage({ id }: { id: string }) {
         </div>
         {actions.dialog}
       </div>
+      <CardDesk paperId={id} onOpenSource={openSource} />
       {briefing && !showPdf && (
         <SpeechControls className="fixed bottom-4 left-1/2 z-(--layer-popover) -translate-x-1/2 shadow-overlay" />
       )}

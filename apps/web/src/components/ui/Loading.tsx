@@ -89,7 +89,7 @@ export function Progress({ label, value, stage }: ProgressProps) {
         <span className="fade-end min-w-0 flex-1 overflow-hidden whitespace-nowrap text-body">
           {stage ?? label}
         </span>
-        {pct !== undefined && <span className="font-mono text-muted tabular-nums">{pct}%</span>}
+        {pct !== undefined && <span className="text-muted tabular-nums">{pct}%</span>}
       </div>
       <div
         role="progressbar"

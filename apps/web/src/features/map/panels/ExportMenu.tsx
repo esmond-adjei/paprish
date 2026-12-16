@@ -84,7 +84,7 @@ export function ExportMenu({
     notify({ text: "Drawing saved." });
   };
   const heading = (text: ReactNode) => (
-    <p className="px-3 pt-1.5 pb-1 font-mono text-caption text-muted uppercase">{text}</p>
+    <p className="px-3 pt-1.5 pb-1 text-caption text-muted uppercase">{text}</p>
   );
   return (
     <Menu label="Export the map" icon={Download}>

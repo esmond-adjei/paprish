@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from paprish_api import db, ops
 from paprish_api.annotations.router import router as annotations
+from paprish_api.cards.router import router as cards
 from paprish_api.chat.router import router as chat
 from paprish_api.chat.turns import ChatTurns
 from paprish_api.config import get_settings
@@ -54,7 +55,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await library.restore_settings()
         await library.resume_interrupted()
         library.embed_missing()
-        turns = ChatTurns(library.stores, lambda: library.selector)
+        turns = ChatTurns(library.stores, lambda: library.selector, library.decks.write_asked)
         await turns.recover()
         app.state.turns = turns
         await seed_sample(library, settings.data_dir)
@@ -102,6 +103,7 @@ def create_app() -> FastAPI:
         annotations,
         notes,
         reading,
+        cards,
         folders,
         chat,
         zotero,

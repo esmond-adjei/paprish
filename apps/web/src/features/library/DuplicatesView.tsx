@@ -305,9 +305,7 @@ export function DuplicatesView({
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-gutter">
         <Layers2 className="size-4.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
         <h1 className="font-sans text-title font-medium text-ink">Duplicates</h1>
-        <span className="font-mono text-caption text-muted tabular-nums">
-          {shown?.length || ""}
-        </span>
+        <span className="text-caption text-muted tabular-nums">{shown?.length || ""}</span>
         <span className="flex-1" />
         {(shown?.length ?? 0) > 1 && (
           <Button size="sm" disabled={merging.size > 0} onClick={() => void merge(shown ?? [])}>

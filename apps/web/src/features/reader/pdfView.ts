@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import { escaped, type MarginAsk } from "@/lib/cards";
 import type { BBox, Term } from "@/types/library";
 import { inside, mergeLines, type Rect, toBoxes } from "./geometry";
 import type { Mark } from "./highlights";
@@ -35,11 +36,15 @@ export interface ViewEvents {
   onScale: (percent: number) => void;
   onFind: (state: FindState) => void;
   onMoved: (fraction: number) => void;
+  onAsk: (id: string, x: number, y: number) => void;
 }
 
 const FLASH_MS = 2000;
 /** Longest a smooth scroll is waited for before the passage lights up anyway. */
 const SETTLE_MS = 900;
+
+/** Least distance between two questions in the same margin, in points. */
+const ASK_GAP = 20;
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 6;
@@ -53,8 +58,12 @@ export class PdfView {
   private readonly viewer: PDFViewer;
   private readonly bus: EventBus;
   private readonly container: HTMLDivElement;
+  private readonly onAsk: ViewEvents["onAsk"];
   private readonly stop = new AbortController();
   private readonly layers = new Map<number, HTMLDivElement>();
+  private readonly askLayers = new Map<number, HTMLDivElement>();
+  private asks: MarginAsk[] = [];
+  private readonly inked = new Map<string, BBox[]>();
   private marks: Mark[] = [];
   private active: string | null = null;
   private focused: BBox[] = [];
@@ -76,6 +85,7 @@ export class PdfView {
     this.viewer = viewer;
     this.bus = bus;
     this.container = container;
+    this.onAsk = events.onAsk;
     const signal = this.stop.signal;
     const on = <T>(name: string, fn: (e: T) => void) =>
       bus.on(name, fn as (e: object) => void, { signal } as never);
@@ -83,10 +93,15 @@ export class PdfView {
     // Term boxes stay in PDF units: pdf.js rescales a text layer without redrawing it, so it is never measured again.
     on<{ scale: number }>("scalechanging", (e) => events.onScale(Math.round(e.scale * 100)));
     // pdf.js drops everything inside a page when it draws it again.
-    on<{ pageNumber: number }>("pagerendered", (e) => this.draw(e.pageNumber));
+    on<{ pageNumber: number }>("pagerendered", (e) => {
+      this.draw(e.pageNumber);
+      this.timeFocus(e.pageNumber);
+    });
     on<{ pageNumber: number }>("textlayerrendered", (e) => {
       this.readTerms(e.pageNumber);
+      this.readInk(e.pageNumber);
       this.draw(e.pageNumber);
+      this.timeFocus(e.pageNumber);
     });
     const found =
       (pending: boolean) => (e: { matchesCount?: Partial<FindState>; state?: number }) =>
@@ -355,10 +370,43 @@ export class PdfView {
     return uses.find((u) => u.boxes.some((b) => inside(b, s.page, s.x, s.y)))?.term ?? null;
   }
 
-  private readTerms(n: number) {
+  /** Questions beside their passages, with the words they ask for inked out. */
+  setAsks(asks: MarginAsk[]) {
+    this.asks = asks;
+    for (const n of this.layers.keys()) {
+      this.readInk(n);
+      this.draw(n);
+    }
+  }
+
+  private readInk(n: number) {
+    const wanted = this.asks.filter((a) => a.page === n && a.ink && !this.inked.has(a.id));
+    if (!wanted.length) return;
+    const read = this.pageText(n);
+    for (const a of wanted) {
+      if (a.ink === "all") {
+        this.inked.set(a.id, a.boxes);
+        continue;
+      }
+      if (!read || !a.ink) continue;
+      // A line break in the PDF may fall between any two words, or inside a hyphenated one.
+      const words = a.ink.split(/\s+/).map((w) => [...w].map(escaped).join("(?:-?\\s+)?"));
+      for (const hit of read.text.matchAll(new RegExp(words.join("\\s*"), "g"))) {
+        const boxes = read.boxesOf({ start: hit.index, end: hit.index + hit[0].length });
+        const here = (b: BBox) =>
+          a.boxes.some((s) => inside(s, b.page, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2));
+        if (!boxes.length || !boxes.every(here)) continue;
+        this.inked.set(a.id, boxes);
+        break;
+      }
+    }
+  }
+
+  /** A page's words as one text, and where any stretch of it sits on the page. */
+  private pageText(n: number) {
     const p = this.page(n);
     const layer = p?.div.querySelector(".textLayer");
-    if (!p || !layer || !this.terms.length || this.termUses.has(n)) return;
+    if (!p || !layer) return null;
     const parts: { node: Node; start: number }[] = [];
     let text = "";
     const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
@@ -370,9 +418,9 @@ export class PdfView {
         text += node.textContent ?? "";
       }
     }
-    if (!text) return;
+    if (!text) return null;
     const frame = p.div.getBoundingClientRect();
-    const boxesOf = (hit: TermHit) => {
+    const boxesOf = (hit: Pick<TermHit, "start" | "end">) => {
       const rects: Rect[] = [];
       for (const { node, start } of parts) {
         const from = Math.max(hit.start - start, 0);
@@ -385,6 +433,14 @@ export class PdfView {
       }
       return mergeLines(toBoxes(rects, n, frame, p.viewport.scale));
     };
+    return { text, boxesOf };
+  }
+
+  private readTerms(n: number) {
+    if (!this.terms.length || this.termUses.has(n)) return;
+    const read = this.pageText(n);
+    if (!read) return;
+    const { text, boxesOf } = read;
     const banned = (b: BBox) =>
       this.notHere.some((x) => inside(x, n, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2));
     const hits = firstUses(text, this.terms, (hit) => boxesOf(hit).some(banned));
@@ -401,11 +457,19 @@ export class PdfView {
   focus(boxes: BBox[]) {
     this.focused = boxes;
     window.clearTimeout(this.focusTimer);
+    for (const n of this.layers.keys()) this.draw(n);
+    const first = boxes[0]?.page;
+    if (first && this.layers.get(first)?.isConnected) this.timeFocus(first);
+  }
+
+  /** The light's time starts when its page is drawn; a slow page would otherwise appear after it has gone. */
+  private timeFocus(page: number) {
+    if (this.focused[0]?.page !== page) return;
+    window.clearTimeout(this.focusTimer);
     this.focusTimer = window.setTimeout(() => {
       this.focused = [];
       for (const n of this.layers.keys()) this.draw(n);
     }, FLASH_MS);
-    for (const n of this.layers.keys()) this.draw(n);
   }
 
   private draw(n: number) {
@@ -456,10 +520,61 @@ export class PdfView {
         cells.push(el);
       }
     }
+    for (const a of this.asks) {
+      for (const b of this.inked.get(a.id) ?? []) {
+        if (b.page !== n) continue;
+        const el = document.createElement("div");
+        el.className = "mark-ink";
+        el.style.cssText = place(b);
+        cells.push(el);
+      }
+    }
     // pdf.js updates this the moment a zoom starts, before it draws the page again, so marks follow a pinch.
     layer.style.setProperty("--mark-scale", "var(--total-scale-factor)");
     layer.replaceChildren(...cells);
     if (layer.previousElementSibling !== canvas) canvas.after(layer);
+    this.drawAsks(n, p);
+  }
+
+  private drawAsks(n: number, p: PageView) {
+    const here = this.asks
+      .filter((a) => a.page === n && a.boxes.some((b) => b.page === n))
+      .sort((a, b) => (a.boxes[0]?.y0 ?? 0) - (b.boxes[0]?.y0 ?? 0));
+    let layer = this.askLayers.get(n);
+    if (!layer) {
+      if (!here.length) return;
+      layer = document.createElement("div");
+      layer.className = "ask-layer";
+      // The reader would take a press here for one on the page's text.
+      layer.addEventListener("pointerup", (e) => e.stopPropagation());
+      this.askLayers.set(n, layer);
+    }
+    const wide = p.viewport.width / p.viewport.scale;
+    const last = { left: -ASK_GAP, right: -ASK_GAP };
+    const buttons = here.map((a) => {
+      const boxes = a.boxes.filter((b) => b.page === n);
+      const x0 = Math.min(...boxes.map((b) => b.x0));
+      const side = x0 < wide / 2 ? "left" : "right";
+      const y = Math.max(boxes[0]?.y0 ?? 0, last[side] + ASK_GAP);
+      last[side] = y;
+      const x = side === "left" ? x0 - 12 : Math.max(...boxes.map((b) => b.x1)) + 12;
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "ask-mark";
+      el.dataset.ask = a.id;
+      el.textContent = "?";
+      el.title = a.label;
+      el.setAttribute("aria-label", `${a.label}: answer this question`);
+      el.style.cssText = `left:calc(${x}px*var(--mark-scale));top:calc(${y}px*var(--mark-scale));`;
+      el.addEventListener("click", () => {
+        const r = el.getBoundingClientRect();
+        this.onAsk(a.id, r.left + r.width / 2, r.bottom);
+      });
+      return el;
+    });
+    layer.style.setProperty("--mark-scale", "var(--total-scale-factor)");
+    layer.replaceChildren(...buttons);
+    if (layer.parentElement !== p.div) p.div.append(layer);
   }
 
   /** The place on a page under a pointer. */

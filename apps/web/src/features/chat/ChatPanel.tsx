@@ -13,16 +13,19 @@ import { useTabActive } from "@/components/TabActions";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Working } from "@/components/ui/Loading";
+import { CardsWindow } from "@/components/ui/WindowIcons";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
 import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
+import { quizOn } from "./answer";
 import { Answer, Question } from "./Messages";
 import { useAnswersOnMap } from "./useAnswersOnMap";
 
 /** Offered when the paper's own questions could not be made. */
+const QUIZ = "Quiz me on this paper";
 const SUGGESTIONS = [
   "What is the main finding?",
   "Explain the method in plain words.",
@@ -30,7 +33,7 @@ const SUGGESTIONS = [
 ];
 
 /** The answer being written, with the sentences found for it before the model began. */
-type Live = { text: string; thinking: string; sources?: ChatCitation[] };
+type Live = { text: string; thinking: string; sources?: ChatCitation[]; cards?: boolean };
 
 // Pictures are sent to the model but never saved, so the question shows its own only while the page stays open.
 const pictures = new Map<string, string>();
@@ -155,6 +158,8 @@ export function ChatPanel({
         setLive((l) => ({ ...l, text: l?.text ?? "", thinking: (l?.thinking ?? "") + e.text }));
       } else if (e.kind === "text") {
         setLive((l) => ({ ...l, text: (l?.text ?? "") + e.text, thinking: l?.thinking ?? "" }));
+      } else if (e.kind === "cards") {
+        setLive((l) => ({ text: "", thinking: l?.thinking ?? "", cards: true }));
       } else if (e.kind === "answer" && m) {
         setMessages((list) => [...(list ?? []).filter((x) => x.id !== m.id), m]);
         setLive(null);
@@ -456,6 +461,13 @@ export function ChatPanel({
                   listen={voice}
                   paperId={paperId}
                   text={m.content}
+                  cards={m.cards}
+                  study={m.study}
+                  onStudy={
+                    m.study && !busy && messages[i + 1]?.content !== quizOn(m.study)
+                      ? () => void send(quizOn(m.study ?? ""), null)
+                      : undefined
+                  }
                   saved={m.citations ?? []}
                   model={m.model ?? null}
                   thinking={m.thinking ?? null}
@@ -476,7 +488,9 @@ export function ChatPanel({
               <Likely sources={live.sources} onOpenSource={onOpenSource} />
             ) : null}
             {live &&
-              (live.text || live.thinking ? (
+              (live.cards ? (
+                <Working label="Writing your questions" className="mb-5" />
+              ) : live.text || live.thinking ? (
                 <Answer
                   paperId={paperId}
                   // A citation mark still being written would show as stray text.
@@ -583,7 +597,7 @@ function Likely({
 }) {
   return (
     <section aria-label="Likely in the paper" className="mb-4">
-      <h3 className="mb-1.5 font-mono text-caption text-muted uppercase">Likely in the paper</h3>
+      <h3 className="mb-1.5 text-caption text-muted uppercase">Likely in the paper</h3>
       <ul className="grid gap-1">
         {sources.map((c) => (
           <li key={c.sentence_id}>
@@ -623,18 +637,22 @@ function Starters({
         className="flex w-full max-w-sm flex-col gap-2"
       >
         {questions
-          ? questions.map((q) => (
+          ? [...questions, QUIZ].map((q) => (
               <li key={q}>
                 <button
                   type="button"
                   onClick={() => onAsk(q)}
                   className="group/card flex w-full items-center gap-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-left text-ui text-body transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
                 >
-                  <MessageCircleQuestion
-                    className="size-4 shrink-0 text-icon"
-                    strokeWidth={1.75}
-                    aria-hidden
-                  />
+                  {q === QUIZ ? (
+                    <CardsWindow className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  ) : (
+                    <MessageCircleQuestion
+                      className="size-4 shrink-0 text-icon"
+                      strokeWidth={1.75}
+                      aria-hidden
+                    />
+                  )}
                   <span className="min-w-0 flex-1">{q}</span>
                   <ArrowUpRight
                     className="size-4 shrink-0 text-icon opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-visible/card:opacity-100"

@@ -2,20 +2,26 @@
 
 import asyncio
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 
 import structlog
 
 from papergraph import ChatAsk, ChatCitation, ChatEvent, ChatMessage, DocModel
 from paprish_api.stores import Stores
-from paprish_llm import ChatTurn, ModelSelector, Thought
+from paprish_llm import ChatTurn, ModelSelector, Stage, Thought
 from paprish_pipeline import chat
 from paprish_pipeline.mapanswer import MAP_MODEL, answer_from_map
 
 log = structlog.get_logger()
 
 SAVE_EVERY = 1.0
+NO_CARDS = (
+    "I could not write a question about that which the paper backs up. Try naming another part of it, or ask for fewer."
+)
+
+# Writes cards about something in a paper, so many at most, and gives their ids.
+type WriteCards = Callable[[str, DocModel, str, int], Awaitable[list[str]]]
 
 
 class UnknownChatError(LookupError):
@@ -49,13 +55,20 @@ class Turn:
             queue.put_nowait(event)
 
 
+def _made(count: int) -> str:
+    if not count:
+        return NO_CARDS
+    return "Here is a question for you." if count == 1 else f"Here are {count} questions for you."
+
+
 async def _once(text: str) -> AsyncIterator[str | Thought]:
     yield text
 
 
 class ChatTurns:
-    def __init__(self, stores: Stores, selector: Callable[[], ModelSelector]) -> None:
+    def __init__(self, stores: Stores, selector: Callable[[], ModelSelector], write_cards: WriteCards) -> None:
         self.stores = stores
+        self.write_cards = write_cards
         self.selector = selector
         self.running: dict[str, Turn] = {}
 
@@ -63,20 +76,15 @@ class ChatTurns:
         """Saves the question and starts the answer; it goes on whether or not anyone follows it."""
         store = self.stores.chat
         if body.chat_id is None:
-            chat_id, history = (await store.start(paper_id, body.question)).id, []
+            chat_id, history, earlier = (await store.start(paper_id, body.question)).id, [], []
         else:
             if await store.thread(paper_id, body.chat_id) is None:
                 raise UnknownChatError(body.chat_id)
             if body.chat_id in self.running:
                 raise StillAnsweringError(body.chat_id)
             chat_id = body.chat_id
-            history = [
-                ChatTurn(
-                    m.role, chat.question_with_context(m.content, None, m.context) if m.role == "user" else m.content
-                )
-                for m in await store.messages(chat_id)
-                if m.status == "done"
-            ]
+            earlier = [m for m in await store.messages(chat_id) if m.status == "done"]
+            history = self._history(earlier)
         question = await store.add(paper_id, chat_id, "user", body.question, context=body.context)
         prompt = chat.question_with_context(body.question, body.context_kind, body.context)
         if body.spoken:
@@ -86,7 +94,9 @@ class ChatTurns:
             None if body.image or body.context else answer_from_map(body.question, await self.stores.maps.get(paper_id))
         )
         sources: list[ChatCitation] = []
-        if known:
+        if offer := self._offer(body.question, earlier):
+            model, pieces = str(self.selector().for_stage(Stage.TERMS)[1].ref), _once(offer)
+        elif known:
             model, pieces = MAP_MODEL, _once(known)
         else:
             notes = await self._notes(paper_id)
@@ -99,6 +109,30 @@ class ChatTurns:
         self.running[chat_id] = turn
         turn.task = asyncio.create_task(self._run(turn, doc, model, pieces))
         return turn
+
+    @staticmethod
+    def _offer(question: str, earlier: list[ChatMessage]) -> str | None:
+        """An offered question taken up needs no model to understand it."""
+        for m in reversed(earlier):
+            if m.study and question.strip() == chat.quiz_request(m.study):
+                return chat.cards_line(m.study + "".join(f" [{c.sentence_id}]" for c in m.citations), 1)
+        return None
+
+    @staticmethod
+    def _history(messages: list[ChatMessage]) -> list[ChatTurn]:
+        turns: list[ChatTurn] = []
+        for m in messages:
+            if m.role == "user":
+                turns.append(ChatTurn("user", chat.question_with_context(m.content, None, m.context)))
+            elif m.cards:
+                # Shown what it really replied, the model does so again instead of claiming to have made cards.
+                asked = turns[-1].content if turns else "the paper"
+                turns.append(ChatTurn("assistant", chat.cards_line(asked, len(m.cards))))
+            else:
+                turns.append(
+                    ChatTurn("assistant", f"{m.content}\n{chat.study_line(m.study)}" if m.study else m.content)
+                )
+        return turns
 
     async def _notes(self, paper_id: str) -> str:
         """The paper's notebook, then each highlight the reader commented on."""
@@ -126,7 +160,7 @@ class ChatTurns:
                     kind="writing", message=turn.answer.model_copy(update={"content": content, "thinking": thinking})
                 )
             ]
-            backlog += [e for e in turn.log if e.kind in ("sources", "answer", "error")]
+            backlog += [e for e in turn.log if e.kind in ("sources", "cards", "answer", "error")]
         if not turn.finished:
             turn.listeners.add(queue)
         try:
@@ -172,6 +206,9 @@ class ChatTurns:
         store = self.stores.chat
         failure: str | None = None
         stopped = False
+        cards: list[str] = []
+        study: str | None = None
+        raw = ""
         saved_at = time.monotonic()
         try:
             async for piece in pieces:
@@ -179,11 +216,22 @@ class ChatTurns:
                     turn.thoughts.append(piece.text)
                     turn.publish(ChatEvent(kind="thinking", text=piece.text))
                 else:
-                    turn.written.append(piece)
-                    turn.publish(ChatEvent(kind="text", text=piece))
+                    shown = chat.shown_until(raw)
+                    raw += piece
+                    if new := raw[shown : chat.shown_until(raw)]:
+                        turn.written.append(new)
+                        turn.publish(ChatEvent(kind="text", text=new))
                 if time.monotonic() - saved_at >= SAVE_EVERY:
                     saved_at = time.monotonic()
                     await store.write(turn.answer.id, *turn.so_far())
+            if wanted := chat.cards_wanted(raw):
+                turn.written.clear()
+                turn.publish(ChatEvent(kind="cards"))
+                cards = await self.write_cards(turn.answer.paper_id, doc, *wanted)
+                turn.written.append(_made(len(cards)))
+            else:
+                text, study = chat.studied(raw)
+                turn.written[:] = [text]
         except asyncio.CancelledError:
             stopped = True
         except Exception as exc:
@@ -193,7 +241,13 @@ class ChatTurns:
             if content:
                 text = chat.clean(content, doc)
                 saved = await store.finish(
-                    turn.answer.id, text, citations=chat.citations(text, doc), model=model, thinking=thinking
+                    turn.answer.id,
+                    text,
+                    citations=chat.citations(text, doc),
+                    model=model,
+                    thinking=thinking,
+                    cards=cards,
+                    study=study,
                 )
                 if saved:
                     turn.publish(ChatEvent(kind="answer", message=saved))

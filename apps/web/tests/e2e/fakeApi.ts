@@ -5,6 +5,8 @@ import type {
   AgentConnection,
   Annotation,
   AppStatus,
+  Card,
+  CardAnswer,
   ChatMessage,
   ChatThread,
   DuplicateGroup,
@@ -134,6 +136,110 @@ export const paper = (over: Partial<PaperRecord> = {}): PaperRecord => ({
   ...over,
 });
 
+export const card = (over: Partial<Card> & { id: string }): Card => ({
+  kind: "term",
+  prompt: "Putting every item into its right order.",
+  answer: "Sorting",
+  accept: ["Sorting"],
+  paper: { id: "p1", title: "A small paper" },
+  by: "model",
+  ...over,
+});
+
+/** One card of every kind, answered from the hand-drawn PDF. */
+export const everyKind = (): Card[] => {
+  const span = (quote: string, line: number) => ({
+    quote,
+    page: 1,
+    sentence_ids: [`s${line + 1}`],
+    bboxes: [lineBox(line)],
+  });
+  return [
+    card({
+      id: "ink",
+      kind: "redacted",
+      prompt: "What is under the ink?",
+      passage: LINE,
+      answer: "faster",
+      accept: ["faster"],
+      spans: [span(LINE, 0)],
+    }),
+    card({
+      id: "result",
+      kind: "result",
+      prompt: "Sorting was looked at before this paper. How closely?",
+      answer: "At length",
+      choices: ["Not at all", "At length", "Only once"],
+      why: "The paper says so in its second sentence.",
+      spans: [span(CITING, 1)],
+    }),
+    card({
+      id: "forgery",
+      kind: "forgery",
+      prompt: "One of these was altered. Which?",
+      answer: "We present a slower sorting method today.",
+      choices: [
+        "Sorting was studied before at length.",
+        "We present a slower sorting method today.",
+        "The second page has a result.",
+      ],
+      forgery: { choice: 1, was: "faster", now: "slower" },
+      spans: [span(LINE, 0)],
+    }),
+    card({
+      id: "link",
+      kind: "link",
+      prompt: "What does this back up?",
+      answer: "Sorting can be faster",
+      choices: ["Memory is cheap", "Sorting can be faster", "Pivots do not matter"],
+      link: {
+        source: { id: "r2", label: "Sorts 40 million items in 2.5 s", type: "result" },
+        target: { id: "q1", label: "Sorting can be faster", type: "claim" },
+        relation: "supports",
+        blank: "target",
+      },
+      why: "Speed is what it shows [s0002][s9999].",
+      cites: [{ ...span(CITING, 1), sentence_ids: ["s0002"] }],
+      bylines: { "Memory is cheap": "Cortes and Vapnik, 1995" },
+    }),
+    card({
+      id: "figure",
+      kind: "figure",
+      prompt: "What happens to the time as the list grows?",
+      answer: "It grows slowly",
+      choices: ["It grows slowly", "It stays flat", "It doubles"],
+      figure: { id: "fig_0", label: "Figure 1", page: 1, caption: "Time against length." },
+    }),
+    card({
+      id: "defend",
+      kind: "defend",
+      prompt: "Your method is fast, but what does it cost?",
+      answer: "",
+      points: ["It sorts in 2.5 seconds", "It needs twice the memory"],
+      spans: [span(CITING, 1)],
+    }),
+    card({ id: "term" }),
+    card({
+      id: "versus",
+      kind: "versus",
+      prompt: "Sorts without a pivot",
+      answer: "A small paper",
+      choices: ["A small paper", "Other"],
+      rivals: [
+        { id: "p1", title: "A small paper" },
+        { id: "p2", title: "Other" },
+      ],
+    }),
+    card({
+      id: "own",
+      kind: "own",
+      by: "reader",
+      prompt: "Why read this?",
+      answer: "For the **pivot**.",
+    }),
+  ];
+};
+
 export interface FakeApi {
   papers: PaperRecord[];
   trash: PaperRecord[];
@@ -153,6 +259,14 @@ export interface FakeApi {
   lenses: Partial<Record<Lens["kind"], Lens>>;
   lensMade: number;
   glossary: Glossary | null;
+  /** Every card, in the order to ask them. */
+  cards: Card[];
+  /** Cards the model writes when asked. */
+  toWrite: Card[];
+  /** Questions the chat makes when asked to quiz the reader. */
+  toMake: Card[];
+  study: string | null;
+  answers: (CardAnswer & { id: string })[];
   status: AppStatus;
   zotero: ZoteroStatus;
   zoteroKey: string | null;
@@ -198,6 +312,11 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     lenses: {},
     lensMade: 0,
     glossary: null,
+    cards: [],
+    toWrite: [],
+    toMake: [],
+    study: null,
+    answers: [],
     status: {
       database: true,
       parser: false,
@@ -253,6 +372,57 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
 
     if (pathname === "/status") return json(api.status);
     if (pathname === "/reading/days") return json([]);
+    const deckOf = (id: string) => ({
+      cards: api.cards.filter((c) => c.paper.id === id && c.kind !== "versus"),
+      written: api.calls.includes(`POST /papers/${id}/cards/write`),
+    });
+    const deck = pathname.match(/^\/papers\/([^/]+)\/cards(\/write)?$/);
+    if (deck) {
+      const [, id = "", write] = deck;
+      if (write) api.cards.push(...api.toWrite.splice(0));
+      else if (method === "POST") {
+        const made = card({ ...req.postDataJSON(), id: `own${api.cards.length}`, kind: "own" });
+        api.cards.unshift(made);
+        return json(made, 201);
+      }
+      return json(deckOf(id));
+    }
+    if (pathname.startsWith("/cards/")) {
+      const [, , id, action] = pathname.split("/");
+      const today = searchParams.get("today") ?? "";
+      if (id === "daily") {
+        const done = api.answers.filter((a) => a.daily && a.day === today).map((a) => a.id);
+        const left = api.cards.filter((c) => !done.includes(c.id)).slice(0, 5 - done.length);
+        return json({ done: done.length, cards: left });
+      }
+      if (id === "judgement")
+        return json(
+          (["guess", "think", "certain"] as const).map((sure) => {
+            const of = api.answers.filter((a) => a.sure === sure);
+            return { sure, asked: of.length, right: of.filter((a) => a.correct).length };
+          }),
+        );
+      const c = api.cards.find((x) => x.id === id);
+      if (!c) return json({ detail: "No such card" }, 404);
+      if (method === "DELETE") {
+        api.cards = api.cards.filter((x) => x !== c);
+        return route.fulfill({ status: 204 });
+      }
+      if (action === "defence")
+        return json({
+          verdict: "fair",
+          reply: "Good on speed, but you left out the memory.",
+          covered: [true, false],
+        });
+      const a: CardAnswer = req.postDataJSON();
+      api.answers.push({ ...a, id: c.id });
+      const days = a.correct ? 3 : 0;
+      const due = new Date(Date.parse(a.day) + days * 86_400_000).toISOString().slice(0, 10);
+      c.memory = { box: a.correct ? 2 : 0, due, last: a.day, sure: a.sure, correct: a.correct };
+      return json(c);
+    }
+    if (/\/figures\//.test(pathname))
+      return route.fulfill({ contentType: "image/png", body: Buffer.from(DOT_PNG, "base64") });
     if (pathname === "/settings/model") {
       api.status.model = req.postDataJSON().model;
       return json(api.status);
@@ -833,7 +1003,10 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           events.push({ kind: "error", text: api.reply.error });
           if (!body.chat_id) api.chats = api.chats.filter((t) => t.id !== chatId);
         } else {
-          const text = api.reply;
+          const made = /^quiz me/i.test(body.question) ? api.toMake : [];
+          const text = made.length ? "Here are questions for you." : api.reply;
+          api.cards.push(...made);
+          if (made.length) events.push({ kind: "cards" });
           if (api.thinking) events.push({ kind: "thinking", text: api.thinking });
           for (let i = 0; i < text.length; i += 6)
             events.push({ kind: "text", text: text.slice(i, i + 6) });
@@ -854,6 +1027,8 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
             role: "assistant",
             content: text,
             citations: cited,
+            cards: made.map((c) => c.id),
+            study: made.length ? null : api.study,
             model: "local:small",
             thinking: api.thinking || null,
             created_at: at,

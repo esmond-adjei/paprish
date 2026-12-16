@@ -585,8 +585,8 @@
   h2,
   h3,
   h4 {
-    font-family: var(--font-mono);
-    font-weight: 400;
+    font-family: var(--font-sans);
+    font-weight: 500;
     color: var(--g11);
     font-feature-settings: "calt" 0;
   }
@@ -1153,9 +1153,36 @@ dialog.overlay[open]::backdrop {
   cursor: pointer;
 }
 
+/* The accent for light and dark PDF pages, which are chosen apart from the app's theme. */
+:root {
+  --glow-light: #1240e0;
+  --glow-dark: #7d97ff;
+}
+:root[data-accent="teal"] {
+  --glow-light: #0b7a6f;
+  --glow-dark: #4fd1c0;
+}
+:root[data-accent="rose"] {
+  --glow-light: #c8264f;
+  --glow-dark: #ff7d9c;
+}
+:root[data-accent="amber"] {
+  --glow-light: #9a5300;
+  --glow-dark: #f5b54a;
+}
+:root[data-accent="violet"] {
+  --glow-light: #6d3ae0;
+  --glow-dark: #b197ff;
+}
+:root[data-accent="graphite"] {
+  --glow-light: #262626;
+  --glow-dark: #e8e8e8;
+}
+
 /* Fills are solid inside one blended layer, so overlapping marks cover each other and never go muddy. */
 .mark-layer {
   --mark-ink: #000000;
+  --glow: var(--glow-light);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -1177,14 +1204,83 @@ dialog.overlay[open]::backdrop {
 
 .mark-focus {
   position: absolute;
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--glow) 28%, transparent);
+  outline: 2px solid var(--glow);
+}
+
+.mark-ink {
+  position: absolute;
+  background: var(--mark-ink);
+}
+
+.ask-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ask-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 12px / 1 var(--font-sans, sans-serif);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.ask-mark:hover {
+  background: var(--accent-hover);
+}
+
+.ask-mark:focus-visible {
   outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Ink drawn back off the words once they are answered. */
+.ink-lift {
+  transform: scaleX(0);
+  transform-origin: right;
+}
+
+.stamp {
+  rotate: -6deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ink-lift {
+    animation: ink-lift 420ms var(--ease);
+  }
+
+  .stamp {
+    animation: stamp 220ms var(--ease);
+  }
+}
+
+@keyframes ink-lift {
+  from {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 1.6;
+  }
 }
 
 .mark-spoken {
   position: absolute;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  box-shadow: inset 0 -2px var(--accent);
+  background: color-mix(in srgb, var(--glow) 18%, transparent);
+  box-shadow: inset 0 -2px var(--glow);
 }
 
 /* Without motion the light stays solid until the reader removes it. */
@@ -1272,6 +1368,7 @@ dialog.overlay[open]::backdrop {
 
 .pdf-dark .mark-layer {
   --mark-ink: #ffffff;
+  --glow: var(--glow-dark);
   mix-blend-mode: lighten;
 }
 

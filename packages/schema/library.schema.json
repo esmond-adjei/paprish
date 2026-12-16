@@ -658,6 +658,450 @@
       "title": "BuildRequest",
       "type": "object"
     },
+    "Card": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/CardKind"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        },
+        "accept": {
+          "description": "Other typed answers that count",
+          "items": {
+            "type": "string"
+          },
+          "title": "Accept",
+          "type": "array"
+        },
+        "choices": {
+          "description": "Empty when the answer is typed or recalled",
+          "items": {
+            "type": "string"
+          },
+          "title": "Choices",
+          "type": "array"
+        },
+        "passage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The sentence the answer is inked out of",
+          "title": "Passage"
+        },
+        "why": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "May cite sentences, as in [s0040]",
+          "title": "Why"
+        },
+        "cites": {
+          "description": "The sentences `why` cites",
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          },
+          "title": "Cites",
+          "type": "array"
+        },
+        "bylines": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Who wrote the cited works among the choices and topics, by name",
+          "title": "Bylines",
+          "type": "object"
+        },
+        "points": {
+          "description": "What a good defence says",
+          "items": {
+            "type": "string"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "spans": {
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          },
+          "title": "Spans",
+          "type": "array"
+        },
+        "figure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CardFigure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "link": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CardLink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "forgery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CardForgery"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "picture": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "API path of a picture the reader cut out",
+          "title": "Picture"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "paper": {
+          "$ref": "#/$defs/CardPaper"
+        },
+        "by": {
+          "description": "Where it came from",
+          "enum": [
+            "map",
+            "model",
+            "reader"
+          ],
+          "title": "By",
+          "type": "string"
+        },
+        "rivals": {
+          "description": "The papers to tell apart, for versus",
+          "items": {
+            "$ref": "#/$defs/CardPaper"
+          },
+          "title": "Rivals",
+          "type": "array"
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CardMemory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null until first answered"
+        }
+      },
+      "required": [
+        "kind",
+        "prompt",
+        "answer",
+        "id",
+        "paper",
+        "by"
+      ],
+      "title": "Card",
+      "type": "object"
+    },
+    "CardAnswer": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "description": "The reader's own calendar day",
+          "format": "date",
+          "title": "Day",
+          "type": "string"
+        },
+        "sure": {
+          "$ref": "#/$defs/Sureness"
+        },
+        "correct": {
+          "title": "Correct",
+          "type": "boolean"
+        },
+        "daily": {
+          "default": false,
+          "title": "Daily",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "day",
+        "sure",
+        "correct"
+      ],
+      "title": "CardAnswer",
+      "type": "object"
+    },
+    "CardEnd": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/NodeType"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "type"
+      ],
+      "title": "CardEnd",
+      "type": "object"
+    },
+    "CardFigure": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Caption"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "page"
+      ],
+      "title": "CardFigure",
+      "type": "object"
+    },
+    "CardForgery": {
+      "additionalProperties": false,
+      "properties": {
+        "choice": {
+          "description": "Which of the choices was altered",
+          "minimum": 0,
+          "title": "Choice",
+          "type": "integer"
+        },
+        "was": {
+          "description": "The paper's own words",
+          "title": "Was",
+          "type": "string"
+        },
+        "now": {
+          "description": "What they were changed to",
+          "title": "Now",
+          "type": "string"
+        }
+      },
+      "required": [
+        "choice",
+        "was",
+        "now"
+      ],
+      "title": "CardForgery",
+      "type": "object"
+    },
+    "CardIn": {
+      "additionalProperties": false,
+      "description": "A card the reader makes.",
+      "properties": {
+        "prompt": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "answer": {
+          "default": "",
+          "maxLength": 6000,
+          "title": "Answer",
+          "type": "string"
+        },
+        "spans": {
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          },
+          "title": "Spans",
+          "type": "array"
+        },
+        "picture": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Picture"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "title": "CardIn",
+      "type": "object"
+    },
+    "CardKind": {
+      "enum": [
+        "redacted",
+        "result",
+        "figure",
+        "link",
+        "forgery",
+        "defend",
+        "term",
+        "versus",
+        "own"
+      ],
+      "type": "string"
+    },
+    "CardLink": {
+      "additionalProperties": false,
+      "description": "Two topics and what joins them, one of them left for the reader to name.",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/CardEnd"
+        },
+        "target": {
+          "$ref": "#/$defs/CardEnd"
+        },
+        "relation": {
+          "$ref": "#/$defs/EdgeType"
+        },
+        "blank": {
+          "enum": [
+            "source",
+            "target"
+          ],
+          "title": "Blank",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "relation",
+        "blank"
+      ],
+      "title": "CardLink",
+      "type": "object"
+    },
+    "CardMemory": {
+      "additionalProperties": false,
+      "properties": {
+        "box": {
+          "description": "How many steps apart its reviews have grown",
+          "minimum": 0,
+          "title": "Box",
+          "type": "integer"
+        },
+        "due": {
+          "format": "date",
+          "title": "Due",
+          "type": "string"
+        },
+        "last": {
+          "format": "date",
+          "title": "Last",
+          "type": "string"
+        },
+        "sure": {
+          "$ref": "#/$defs/Sureness"
+        },
+        "correct": {
+          "title": "Correct",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "box",
+        "due",
+        "last",
+        "sure",
+        "correct"
+      ],
+      "title": "CardMemory",
+      "type": "object"
+    },
+    "CardPaper": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "title": "CardPaper",
+      "type": "object"
+    },
     "ChatAsk": {
       "additionalProperties": false,
       "properties": {
@@ -773,7 +1217,7 @@
     },
     "ChatEvent": {
       "additionalProperties": false,
-      "description": "A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.",
+      "description": "A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.\n\nKind cards means the reader asked for questions, which are now being written.",
       "properties": {
         "kind": {
           "enum": [
@@ -782,6 +1226,7 @@
             "sources",
             "thinking",
             "text",
+            "cards",
             "answer",
             "error"
           ],
@@ -864,6 +1309,27 @@
             "$ref": "#/$defs/ChatCitation"
           },
           "title": "Citations",
+          "type": "array"
+        },
+        "study": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the answer taught that is worth a question, as a phrase",
+          "title": "Study"
+        },
+        "cards": {
+          "description": "Ids of cards written because the reader asked",
+          "items": {
+            "type": "string"
+          },
+          "title": "Cards",
           "type": "array"
         },
         "model": {
@@ -1081,6 +1547,104 @@
       "title": "ConnectionIn",
       "type": "object"
     },
+    "DailyCards": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "description": "Answered today",
+          "minimum": 0,
+          "title": "Done",
+          "type": "integer"
+        },
+        "cards": {
+          "description": "Those left for today",
+          "items": {
+            "$ref": "#/$defs/Card"
+          },
+          "title": "Cards",
+          "type": "array"
+        }
+      },
+      "required": [
+        "done",
+        "cards"
+      ],
+      "title": "DailyCards",
+      "type": "object"
+    },
+    "Deck": {
+      "additionalProperties": false,
+      "properties": {
+        "cards": {
+          "description": "In the order to ask them; those due come first",
+          "items": {
+            "$ref": "#/$defs/Card"
+          },
+          "title": "Cards",
+          "type": "array"
+        },
+        "written": {
+          "description": "A model has written questions for this paper",
+          "title": "Written",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "cards",
+        "written"
+      ],
+      "title": "Deck",
+      "type": "object"
+    },
+    "Defence": {
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "enum": [
+            "strong",
+            "fair",
+            "weak"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "reply": {
+          "title": "Reply",
+          "type": "string"
+        },
+        "covered": {
+          "description": "For each of the card's points, whether the defence made it",
+          "items": {
+            "type": "boolean"
+          },
+          "title": "Covered",
+          "type": "array"
+        }
+      },
+      "required": [
+        "verdict",
+        "reply",
+        "covered"
+      ],
+      "title": "Defence",
+      "type": "object"
+    },
+    "DefenceIn": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 6000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "DefenceIn",
+      "type": "object"
+    },
     "DuplicateCopy": {
       "additionalProperties": false,
       "description": "One copy of a paper, with what the reader has made in it.",
@@ -1133,6 +1697,20 @@
       ],
       "title": "DuplicateGroup",
       "type": "object"
+    },
+    "EdgeType": {
+      "enum": [
+        "contains",
+        "supports",
+        "contradicts",
+        "mitigates",
+        "builds_on",
+        "departs_from",
+        "compared_with",
+        "illustrates"
+      ],
+      "title": "EdgeType",
+      "type": "string"
     },
     "FolderIn": {
       "additionalProperties": false,
@@ -1238,6 +1816,32 @@
         "percent"
       ],
       "title": "JobEvent",
+      "type": "object"
+    },
+    "Judgement": {
+      "additionalProperties": false,
+      "description": "How often the reader was right at one level of sureness.",
+      "properties": {
+        "sure": {
+          "$ref": "#/$defs/Sureness"
+        },
+        "asked": {
+          "minimum": 0,
+          "title": "Asked",
+          "type": "integer"
+        },
+        "right": {
+          "minimum": 0,
+          "title": "Right",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sure",
+        "asked",
+        "right"
+      ],
+      "title": "Judgement",
       "type": "object"
     },
     "Lens": {
@@ -1951,6 +2555,21 @@
       ],
       "title": "ModelUpdate",
       "type": "object"
+    },
+    "NodeType": {
+      "enum": [
+        "gist",
+        "question",
+        "claim",
+        "method",
+        "result",
+        "limitation",
+        "definition",
+        "prior_work",
+        "figure"
+      ],
+      "title": "NodeType",
+      "type": "string"
     },
     "NotDuplicates": {
       "additionalProperties": false,
@@ -3015,6 +3634,14 @@
       "title": "SourceSpan",
       "type": "object"
     },
+    "Sureness": {
+      "enum": [
+        "guess",
+        "think",
+        "certain"
+      ],
+      "type": "string"
+    },
     "Term": {
       "additionalProperties": false,
       "properties": {
@@ -3326,6 +3953,27 @@
     "reading_day": {
       "$ref": "#/$defs/ReadingDay"
     },
+    "deck": {
+      "$ref": "#/$defs/Deck"
+    },
+    "card_in": {
+      "$ref": "#/$defs/CardIn"
+    },
+    "card_answer": {
+      "$ref": "#/$defs/CardAnswer"
+    },
+    "daily_cards": {
+      "$ref": "#/$defs/DailyCards"
+    },
+    "defence": {
+      "$ref": "#/$defs/Defence"
+    },
+    "defence_in": {
+      "$ref": "#/$defs/DefenceIn"
+    },
+    "judgement": {
+      "$ref": "#/$defs/Judgement"
+    },
     "map_edit": {
       "$ref": "#/$defs/MapEdit"
     },
@@ -3456,6 +4104,13 @@
     "reading_beat",
     "paper_reading",
     "reading_day",
+    "deck",
+    "card_in",
+    "card_answer",
+    "daily_cards",
+    "defence",
+    "defence_in",
+    "judgement",
     "map_edit",
     "map_edit_in",
     "added_topic",

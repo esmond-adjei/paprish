@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeApi, paper } from "./fakeApi";
+import { everyKind, fakeApi, paper } from "./fakeApi";
 
 const bar = (page: Page) => page.getByRole("region", { name: "Status bar" });
 const button = (page: Page, name: string | RegExp) => bar(page).getByRole("button", { name });
@@ -72,6 +72,8 @@ test("the strip of pages moves through the paper by click and by key", async ({ 
 
 test("a focus session runs from goal to receipt to break", async ({ page }) => {
   const api = await fakeApi(page, [paper(), paper({ id: "p2", title: "Other" })]);
+  // A defence is never asked in a break.
+  api.cards = everyKind().filter((c) => c.kind === "result" || c.kind === "defend");
   await open(page);
   await button(page, "Start a focus session").click();
   const start = popover(page, "Start a focus session");
@@ -122,9 +124,14 @@ test("a focus session runs from goal to receipt to break", async ({ page }) => {
     .getByRole("textbox", { name: "What was the main idea?" })
     .fill("sorting can be faster");
   await page.keyboard.press("Enter");
-  await button(page, /^Card/).click();
+  await button(page, "Question").click();
   await fits(page);
-  await popover(page, /^Card/).getByRole("button", { name: "Got it" }).click();
+  const question = popover(page, "Question");
+  await question.getByLabel("At length").check({ force: true });
+  await question.getByRole("button", { name: "Think so" }).click();
+  await question.getByRole("button", { name: "Done" }).click();
+  expect(api.answers).toMatchObject([{ id: "result", sure: "think", correct: true }]);
+  await expect(bar(page)).toContainText("Rest your eyes for a while.");
   await button(page, "Back to reading").click();
   await expect(button(page, "Start a focus session")).toBeVisible();
 });

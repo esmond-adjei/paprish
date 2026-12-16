@@ -5,6 +5,52 @@
  * via the `definition` "PaperStatus".
  */
 export type PaperStatus = "fetching" | "parsing" | "extracting" | "verifying" | "ready" | "failed";
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardKind".
+ */
+export type CardKind =
+  | "redacted"
+  | "result"
+  | "figure"
+  | "link"
+  | "forgery"
+  | "defend"
+  | "term"
+  | "versus"
+  | "own";
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "NodeType".
+ */
+export type NodeType =
+  | "gist"
+  | "question"
+  | "claim"
+  | "method"
+  | "result"
+  | "limitation"
+  | "definition"
+  | "prior_work"
+  | "figure";
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "EdgeType".
+ */
+export type EdgeType =
+  | "contains"
+  | "supports"
+  | "contradicts"
+  | "mitigates"
+  | "builds_on"
+  | "departs_from"
+  | "compared_with"
+  | "illustrates";
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Sureness".
+ */
+export type Sureness = "guess" | "think" | "certain";
 
 /**
  * Bundles the API records into one JSON Schema for TypeScript generation; never sent on the wire.
@@ -27,6 +73,13 @@ export interface LibraryContract {
   reading_beat: ReadingBeat;
   paper_reading: PaperReading;
   reading_day: ReadingDay;
+  deck: Deck;
+  card_in: CardIn;
+  card_answer: CardAnswer;
+  daily_cards: DailyCards;
+  defence: Defence;
+  defence_in: DefenceIn;
+  judgement: Judgement;
   map_edit: MapEdit;
   map_edit_in: MapEditIn;
   added_topic: AddedTopic;
@@ -379,6 +432,247 @@ export interface ReadingDay {
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Deck".
+ */
+export interface Deck {
+  /**
+   * In the order to ask them; those due come first
+   */
+  cards: Card[];
+  /**
+   * A model has written questions for this paper
+   */
+  written: boolean;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Card".
+ */
+export interface Card {
+  kind: CardKind;
+  prompt: string;
+  answer: string;
+  /**
+   * Other typed answers that count
+   */
+  accept?: string[];
+  /**
+   * Empty when the answer is typed or recalled
+   */
+  choices?: string[];
+  /**
+   * The sentence the answer is inked out of
+   */
+  passage?: string | null;
+  /**
+   * May cite sentences, as in [s0040]
+   */
+  why?: string | null;
+  /**
+   * The sentences `why` cites
+   */
+  cites?: SourceSpan[];
+  /**
+   * Who wrote the cited works among the choices and topics, by name
+   */
+  bylines?: {
+    [k: string]: string;
+  };
+  /**
+   * What a good defence says
+   */
+  points?: string[];
+  spans?: SourceSpan[];
+  figure?: CardFigure | null;
+  link?: CardLink | null;
+  forgery?: CardForgery | null;
+  /**
+   * API path of a picture the reader cut out
+   */
+  picture?: string | null;
+  id: string;
+  paper: CardPaper;
+  /**
+   * Where it came from
+   */
+  by: "map" | "model" | "reader";
+  /**
+   * The papers to tell apart, for versus
+   */
+  rivals?: CardPaper[];
+  /**
+   * Null until first answered
+   */
+  memory?: CardMemory | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "SourceSpan".
+ */
+export interface SourceSpan {
+  /**
+   * Verbatim text from the parsed document, copied by code
+   */
+  quote: string;
+  page: number;
+  section?: string | null;
+  /**
+   * Ids from the parsed document, e.g. 's0142'
+   */
+  sentence_ids?: string[];
+  /**
+   * For highlighting in the PDF reader
+   */
+  bboxes?: BBox[];
+  /**
+   * e.g. 'Table 2', 'Equation 1'
+   */
+  figure_ref?: string | null;
+  char_start?: number | null;
+  char_end?: number | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardFigure".
+ */
+export interface CardFigure {
+  id: string;
+  label: string;
+  page: number;
+  caption?: string | null;
+}
+/**
+ * Two topics and what joins them, one of them left for the reader to name.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardLink".
+ */
+export interface CardLink {
+  source: CardEnd;
+  target: CardEnd;
+  relation: EdgeType;
+  blank: "source" | "target";
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardEnd".
+ */
+export interface CardEnd {
+  id: string;
+  label: string;
+  type: NodeType;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardForgery".
+ */
+export interface CardForgery {
+  /**
+   * Which of the choices was altered
+   */
+  choice: number;
+  /**
+   * The paper's own words
+   */
+  was: string;
+  /**
+   * What they were changed to
+   */
+  now: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardPaper".
+ */
+export interface CardPaper {
+  id: string;
+  title: string;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardMemory".
+ */
+export interface CardMemory {
+  /**
+   * How many steps apart its reviews have grown
+   */
+  box: number;
+  due: string;
+  last: string;
+  sure: Sureness;
+  correct: boolean;
+}
+/**
+ * A card the reader makes.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardIn".
+ */
+export interface CardIn {
+  prompt: string;
+  answer?: string;
+  spans?: SourceSpan[];
+  picture?: string | null;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "CardAnswer".
+ */
+export interface CardAnswer {
+  /**
+   * The reader's own calendar day
+   */
+  day: string;
+  sure: Sureness;
+  correct: boolean;
+  daily?: boolean;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "DailyCards".
+ */
+export interface DailyCards {
+  /**
+   * Answered today
+   */
+  done: number;
+  /**
+   * Those left for today
+   */
+  cards: Card[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Defence".
+ */
+export interface Defence {
+  verdict: "strong" | "fair" | "weak";
+  reply: string;
+  /**
+   * For each of the card's points, whether the defence made it
+   */
+  covered: boolean[];
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "DefenceIn".
+ */
+export interface DefenceIn {
+  text: string;
+}
+/**
+ * How often the reader was right at one level of sureness.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "Judgement".
+ */
+export interface Judgement {
+  sure: Sureness;
+  asked: number;
+  right: number;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
  * via the `definition` "MapEdit".
  */
 export interface MapEdit {
@@ -425,32 +719,6 @@ export interface AddedTopic {
   label: string;
   summary?: string;
   spans?: SourceSpan[];
-}
-/**
- * This interface was referenced by `LibraryContract`'s JSON-Schema
- * via the `definition` "SourceSpan".
- */
-export interface SourceSpan {
-  /**
-   * Verbatim text from the parsed document, copied by code
-   */
-  quote: string;
-  page: number;
-  section?: string | null;
-  /**
-   * Ids from the parsed document, e.g. 's0142'
-   */
-  sentence_ids?: string[];
-  /**
-   * For highlighting in the PDF reader
-   */
-  bboxes?: BBox[];
-  /**
-   * e.g. 'Table 2', 'Equation 1'
-   */
-  figure_ref?: string | null;
-  char_start?: number | null;
-  char_end?: number | null;
 }
 /**
  * The reader's change to one topic, kept apart from the built map so a rebuild never loses it.
@@ -968,6 +1236,14 @@ export interface ChatMessage {
    */
   context?: string | null;
   citations?: ChatCitation[];
+  /**
+   * What the answer taught that is worth a question, as a phrase
+   */
+  study?: string | null;
+  /**
+   * Ids of cards written because the reader asked
+   */
+  cards?: string[];
   model?: string | null;
   /**
    * The model's reasoning before it answered, when it shows it
@@ -1016,11 +1292,13 @@ export interface ChatAsk {
 /**
  * A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.
  *
+ * Kind cards means the reader asked for questions, which are now being written.
+ *
  * This interface was referenced by `LibraryContract`'s JSON-Schema
  * via the `definition` "ChatEvent".
  */
 export interface ChatEvent {
-  kind: "question" | "writing" | "sources" | "thinking" | "text" | "answer" | "error";
+  kind: "question" | "writing" | "sources" | "thinking" | "text" | "cards" | "answer" | "error";
   text?: string;
   message?: ChatMessage | null;
   /**

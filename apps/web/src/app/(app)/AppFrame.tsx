@@ -26,12 +26,14 @@ import { useReading } from "@/stores/reading";
 import { useTabs } from "@/stores/tabs";
 import { useVoice } from "@/stores/voice";
 import type { LibraryCitation } from "@/types/library";
+import { DailyFive } from "./DailyFive";
 import { PaperPage } from "./p/[id]/PaperPage";
 import { StatusBar } from "./StatusBar";
 
 // A tab switch re-renders the frame; kept papers that did not change should not render with it.
 const KeptPaper = memo(PaperPage);
 const KeptLibrary = memo(LibraryPage);
+const DAILY = <DailyFive />;
 
 const LIBRARY = "/";
 // Each kept paper holds a WebGL canvas, and browsers allow only a handful at once.
@@ -169,7 +171,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             )}
             {(libraryKept || onLibrary) && (
               <Kept name="library" on={onLibrary}>
-                <KeptLibrary />
+                <KeptLibrary daily={DAILY} />
               </Kept>
             )}
             {/* Sorted so a paper never moves in the tree, which would remount it. */}

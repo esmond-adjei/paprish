@@ -485,7 +485,7 @@ export function PaperTable({
                       key={c.key}
                       className={`fade-end px-2 ${
                         c.align === "right"
-                          ? "text-right font-mono text-caption text-muted tabular-nums"
+                          ? "text-right text-caption text-muted tabular-nums"
                           : c.key === "title"
                             ? reading
                               ? "text-muted"

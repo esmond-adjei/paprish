@@ -11,6 +11,7 @@ import {
   FileDown,
   FileText,
   Headphones,
+  MessageCircleQuestionMark,
   Minus,
   MoveHorizontal,
   Plus,
@@ -42,12 +43,15 @@ import { Stop } from "@/components/ui/Stop";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { readStored, useStored, useStoredFlag } from "@/hooks/useStored";
 import { api, explain } from "@/lib/api";
+import { marginAsks } from "@/lib/cards";
 import { download, safeName } from "@/lib/download";
 import type { GraphIndex } from "@/lib/graph";
 import { ink } from "@/lib/palette";
+import { localDay } from "@/lib/reading";
 import { noteRead } from "@/lib/readTo";
 import { useAnnotations } from "@/stores/annotations";
 import { useAsk } from "@/stores/ask";
+import { useCards } from "@/stores/cards";
 import { quoteOf, useNoteInbox } from "@/stores/noteInbox";
 import { notify, useNotices } from "@/stores/notices";
 import { useReading } from "@/stores/reading";
@@ -130,6 +134,8 @@ export function Reader({
   const [mainOnly, setMainOnly] = useStoredFlag("paprish.reader.main", false);
   const [twoPages, setTwoPages] = useStoredFlag("paprish.reader.spread", false);
   const [showMarks, setShowMarks] = useStoredFlag("paprish.reader.marks", true);
+  const [quizzing, setQuizzing] = useStoredFlag("paprish.reader.questions", false);
+  const cards = useCards((s) => s.decks[paper.id]?.cards);
   const [cutting, setCutting] = useState(false);
   const stopCutting = useCallback(() => setCutting(false), []);
   const [cut, setCut] = useState<{ image: string; page: number; box: Box } | null>(null);
@@ -192,6 +198,7 @@ export function Reader({
         onPage: setPage,
         onScale: setPercent,
         onFind: setFound,
+        onAsk: (card, x, y) => useCards.getState().ask(id, [card], { x, y }),
         onMoved: (fraction) => {
           setSelected(null);
           setHover(null);
@@ -345,6 +352,26 @@ export function Reader({
     },
     [aloud],
   );
+
+  useEffect(() => {
+    if (quizzing)
+      useCards
+        .getState()
+        .load(id)
+        .catch((e) => setProblem(explain(e)));
+  }, [quizzing, id]);
+  useEffect(
+    () => view?.setAsks(quizzing && cards ? marginAsks(cards, localDay()) : []),
+    [view, quizzing, cards],
+  );
+
+  const makeCard = (quote: string, boxes: BBox[], page: number, at: Point) =>
+    useCards.getState().start({
+      paperId: id,
+      at,
+      answer: quote,
+      spans: [{ quote, page, bboxes: boxes }],
+    });
 
   const pickTab = (key: Tab) => {
     if (sidebar && tab === key) return toggleSidebar(false);
@@ -550,6 +577,13 @@ export function Reader({
         pressed={showMarks}
         onClick={() => setShowMarks(!showMarks)}
       />
+      <IconButton
+        tooltipSide="left"
+        icon={MessageCircleQuestionMark}
+        label="Questions in the margin"
+        pressed={quizzing}
+        onClick={() => setQuizzing(!quizzing)}
+      />
       {doc && (
         <IconButton
           tooltipSide="left"
@@ -579,7 +613,7 @@ export function Reader({
           }}
         >
           <input
-            className="h-control-sm w-10 rounded-sm border border-edge bg-surface text-center font-mono text-ink outline-none focus:border-accent"
+            className="h-control-sm w-10 rounded-sm border border-edge bg-surface text-center text-ink outline-none focus:border-accent"
             aria-label="Page"
             inputMode="numeric"
             value={typed ?? page}
@@ -592,7 +626,7 @@ export function Reader({
         <IconButton icon={Minus} label="Zoom out of the PDF" onClick={() => view?.zoom(-1)} />
         <button
           type="button"
-          className="h-control-sm w-11 rounded-sm text-center font-mono text-muted select-none hover:bg-hover hover:text-ink"
+          className="h-control-sm w-11 rounded-sm text-center text-muted select-none hover:bg-hover hover:text-ink"
           data-testid="pdf-zoom"
           title="Double-click for 100%"
           onDoubleClick={() => view?.actualSize()}
@@ -820,6 +854,12 @@ export function Reader({
           selected={selected}
           onHighlight={highlight}
           onToNotes={toNotes}
+          onMakeCard={() => {
+            const { quote, boxes, x, y } = selected;
+            setSelected(null);
+            window.getSelection()?.removeAllRanges();
+            makeCard(quote, boxes, boxes[0]?.page ?? page, { x, y });
+          }}
           onExplain={doc ? explainSelection : undefined}
           onListen={
             voice && doc
@@ -842,6 +882,10 @@ export function Reader({
           onColour={(color) => edit(note.id, { color })}
           onDelete={() => remove(note.id)}
           onToNotes={() => useNoteInbox.getState().send(id, { quote: quoteOf(note) })}
+          onMakeCard={() => {
+            setOpenNote(null);
+            makeCard(note.quote ?? "", note.bboxes ?? [], note.page, openNote.at);
+          }}
           onClose={() => setOpenNote(null)}
         />
       )}
@@ -861,6 +905,13 @@ export function Reader({
                 )
               : undefined
           }
+          onMakeCard={withCut(({ image }) =>
+            useCards.getState().start({
+              paperId: id,
+              at: { x: (cut.box.x0 + cut.box.x1) / 2, y: cut.box.y1 },
+              image,
+            }),
+          )}
           onToNotes={withCut((picture) => useNoteInbox.getState().send(id, { picture }))}
           onDownload={withCut(
             ({ image, page }) =>

@@ -1,6 +1,6 @@
 # 029: Test-yourself cards and saying a paper's abbreviations
 
-Date: 13 December 2026. Status: built.
+Date: 13 December 2026. Status: built; the cards were replaced by [036](036-living-cards.md).
 
 ## Cards
 

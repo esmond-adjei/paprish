@@ -308,10 +308,7 @@ export function Inspector({
                 </Badge>
               )
             )}
-            <span
-              title="How central it is to the paper"
-              className="font-mono text-muted tabular-nums"
-            >
+            <span title="How central it is to the paper" className="text-muted tabular-nums">
               <span className="sr-only">Importance </span>
               {Math.round(n.importance * 100)}%
             </span>
@@ -390,7 +387,7 @@ export function Inspector({
                       {m.name}
                       {m.dataset && <span className="text-muted">, {m.dataset}</span>}
                     </span>
-                    <span className="font-mono text-reading whitespace-nowrap text-ink">
+                    <span className="text-reading whitespace-nowrap text-ink">
                       {formatNumber(m.value)}
                       {m.unit ? ` ${m.unit}` : ""}
                     </span>
@@ -413,9 +410,7 @@ export function Inspector({
               {Object.entries(n.attributes).map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-muted">{k.replaceAll("_", " ")}</dt>
-                  <dd className="font-mono text-ink">
-                    {typeof v === "number" ? formatNumber(v) : v}
-                  </dd>
+                  <dd className="text-ink">{typeof v === "number" ? formatNumber(v) : v}</dd>
                 </div>
               ))}
             </dl>

@@ -18,6 +18,7 @@ from papergraph import (
     PaperRecord,
     PaperStatus,
 )
+from paprish_api.cards.decks import Decks
 from paprish_api.papers import merge
 from paprish_api.papers.sample import seed_graph
 from paprish_api.stores import Stores
@@ -81,6 +82,7 @@ class Library:
         # The local model serves one request at a time well; extracting two papers at once only slows both.
         self._extract_gate = asyncio.Semaphore(1)
         self.auto_map = False
+        self.decks = Decks(stores, lambda: self.selector, self._extract_gate, models_dir)
         # GROBID slows to a crawl with many PDFs at once, which a library import would otherwise send.
         self._parse_gate = asyncio.Semaphore(2)
 
@@ -276,6 +278,7 @@ class Library:
             *backfill,
         ]:
             task.cancel()
+        await self.decks.shutdown()
 
     async def _halt(self, paper_id: str) -> None:
         await self.cancel(paper_id)

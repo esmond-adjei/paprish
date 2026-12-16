@@ -107,3 +107,20 @@ test.each([
       expect(contrast(icon, t.get(bg) ?? ""), `${branch} on ${bg}`).toBeGreaterThanOrEqual(3);
   }
 });
+
+test("the light on a passage follows the page's colour, not the app's theme", () => {
+  for (const accent of ["teal", "rose", "amber", "violet", "graphite"]) {
+    const glow = block(`:root[data-accent="${accent}"] {`);
+    const own = block(`:is(:root, [data-look])[data-accent="${accent}"] {`);
+    const onDark = block(`[data-theme="dark"] [data-look][data-accent="${accent}"] {`);
+    expect(glow.get("glow-light"), accent).toBe(own.get("accent"));
+    expect(glow.get("glow-dark"), accent).toBe(onDark.get("accent"));
+    expect(contrast(glow.get("glow-light") ?? "", "#ffffff"), accent).toBeGreaterThanOrEqual(3);
+    expect(contrast(glow.get("glow-dark") ?? "", "#1c1c1c"), accent).toBeGreaterThanOrEqual(3);
+  }
+  for (const mark of [".mark-focus", ".mark-spoken"]) {
+    const rule = css.split(`\n${mark} {`)[1]?.split("}")[0];
+    expect(rule).toContain("var(--glow)");
+    expect(rule).not.toContain("var(--accent)");
+  }
+});

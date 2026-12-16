@@ -135,6 +135,8 @@ create table if not exists chat_messages (
 );
 create index if not exists chat_messages_paper on chat_messages (paper_id, created_at);
 alter table chat_messages add column if not exists thinking text;
+alter table chat_messages add column if not exists study text;
+alter table chat_messages add column if not exists cards jsonb not null default '[]';
 
 create table if not exists chats (
   id text primary key,
@@ -183,3 +185,34 @@ create table if not exists not_duplicates (
   b text not null references papers on delete cascade,
   primary key (a, b)
 );
+
+create table if not exists cards (
+  id text primary key,
+  paper_id text not null references papers on delete cascade,
+  made_by text not null,
+  body jsonb not null,
+  -- Kept once removed, so a card made from the map does not come back.
+  removed boolean not null default false,
+  created_at timestamptz not null default clock_timestamp()
+);
+create index if not exists cards_paper on cards (paper_id);
+
+-- Which map and glossary a paper's free cards were made from, and whether a model has written it questions.
+create table if not exists card_decks (
+  paper_id text primary key references papers on delete cascade,
+  made_from text,
+  written boolean not null default false
+);
+
+create table if not exists card_answers (
+  id bigint generated always as identity primary key,
+  card_id text not null references cards on delete cascade,
+  day date not null,
+  sure text not null,
+  correct boolean not null,
+  daily boolean not null default false,
+  box int not null,
+  due date not null
+);
+create index if not exists card_answers_card on card_answers (card_id, id desc);
+create index if not exists card_answers_day on card_answers (day) where daily;

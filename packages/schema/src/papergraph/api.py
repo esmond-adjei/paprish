@@ -9,6 +9,7 @@ from typing import Any, Literal
 from pydantic import Field, model_validator
 
 from papergraph.base import BBox, Strict
+from papergraph.cards import CardAnswer, CardIn, DailyCards, Deck, Defence, DefenceIn, Judgement
 from papergraph.graph import SourceSpan
 from papergraph.kinds import PaperKind, guess
 
@@ -474,6 +475,8 @@ class ChatMessage(Strict):
     content: str
     context: str | None = Field(default=None, description="The selected passage or topic a question was about")
     citations: list[ChatCitation] = Field(default_factory=list)
+    study: str | None = Field(default=None, description="What the answer taught that is worth a question, as a phrase")
+    cards: list[str] = Field(default_factory=list, description="Ids of cards written because the reader asked")
     model: str | None = None
     thinking: str | None = Field(default=None, description="The model's reasoning before it answered, when it shows it")
     status: Literal["writing", "done"] = Field(
@@ -497,9 +500,12 @@ class ChatAsk(Strict):
 
 
 class ChatEvent(Strict):
-    """A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error."""
+    """A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.
 
-    kind: Literal["question", "writing", "sources", "thinking", "text", "answer", "error"]
+    Kind cards means the reader asked for questions, which are now being written.
+    """
+
+    kind: Literal["question", "writing", "sources", "thinking", "text", "cards", "answer", "error"]
     text: str = ""
     message: ChatMessage | None = None
     sources: list[ChatCitation] = Field(
@@ -630,6 +636,13 @@ class LibraryContract(Strict):
     reading_beat: ReadingBeat
     paper_reading: PaperReading
     reading_day: ReadingDay
+    deck: Deck
+    card_in: CardIn
+    card_answer: CardAnswer
+    daily_cards: DailyCards
+    defence: Defence
+    defence_in: DefenceIn
+    judgement: Judgement
     map_edit: MapEdit
     map_edit_in: MapEditIn
     added_topic: AddedTopic

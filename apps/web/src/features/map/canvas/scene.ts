@@ -103,6 +103,8 @@ export const EDGE_STYLE: Record<Edge["type"], { dash: DashStyle; strength: numbe
 
 const DIM = 0.35;
 const BADGE_R = 10;
+/** A forgotten topic can still be read. */
+const FAINT = 0.5;
 
 export interface SceneInput {
   index: GraphIndex;
@@ -113,6 +115,8 @@ export interface SceneInput {
   hovered: string | null;
   hideFailed?: boolean;
   allEdges?: boolean;
+  /** How strongly each topic is drawn, from 0 to 1; those left out are drawn in full. */
+  fade?: ReadonlyMap<string, number>;
 }
 
 export interface Scene {
@@ -160,7 +164,7 @@ function pathToPivot(layout: ViewLayout, id: string): string[] {
 }
 
 export function buildScene(input: SceneInput): Scene {
-  const { index, layout, lines, palette: p, selected, hovered, allEdges } = input;
+  const { index, layout, lines, palette: p, selected, hovered, allEdges, fade } = input;
   const sel = new Set(selected.filter((id) => layout.placed.has(id)));
   const neighbours = new Set<string>();
   const path = new Set<string>();
@@ -173,7 +177,8 @@ export function buildScene(input: SceneInput): Scene {
     for (const x of pathToPivot(layout, id)) path.add(x);
   }
   const focus = sel.size ? new Set([...sel, ...neighbours, ...path]) : null;
-  const dim = (id: string) => (focus && !focus.has(id) ? DIM : 1);
+  const kept = (id: string) => (sel.has(id) ? 1 : FAINT + (1 - FAINT) * (fade?.get(id) ?? 1));
+  const dim = (id: string) => Math.min(kept(id), focus && !focus.has(id) ? DIM : 1);
   const colourOf = (pl: Placed) =>
     p.branch[branchKey(pl.branch ? index.byId.get(pl.branch)?.type : undefined)];
   const expanded = new Set(layout.links.map(([a]) => a));
@@ -257,7 +262,7 @@ export function buildScene(input: SceneInput): Scene {
       from: a,
       to: b,
       color: colourOf(to).line,
-      alpha: focus && !onPath && !(focus.has(a) && focus.has(b)) ? DIM : 1,
+      alpha: Math.min(kept(b), focus && !onPath && !(focus.has(a) && focus.has(b)) ? DIM : 1),
       w0: width[0] ?? 2,
       w1: width[1] ?? 2,
       elbow: layout.elbow,

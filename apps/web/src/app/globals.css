@@ -772,16 +772,25 @@
     *::after {
       /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component transition */
       animation-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: an endless 0.01ms loop would flicker */
+      animation-iteration-count: 1 !important;
       /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component transition */
       transition-duration: 0.01ms !important;
     }
   }
 
-  :root[data-motion="calm"] :is(*, *::before, *::after) {
-    /* biome-ignore lint/complexity/noImportantStyles: calm motion must beat every component transition */
-    animation-duration: 0.01ms !important;
+  :root[data-motion="calm"] * {
     /* biome-ignore lint/complexity/noImportantStyles: calm motion must beat every component transition */
     transition-duration: 0.01ms !important;
+  }
+
+  /* Signs of work under way keep moving; any other loop plays once, as an endless 0.01ms one flickers. */
+  :root[data-motion="calm"]
+    :not(.dot, .live-dots > span, .animate-spin, [role="progressbar"] > span) {
+    /* biome-ignore lint/complexity/noImportantStyles: calm motion must beat every component animation */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: calm motion must beat every component animation */
+    animation-iteration-count: 1 !important;
   }
 }
 

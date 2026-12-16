@@ -501,6 +501,10 @@ test("a part of a page cut out, or a picture pasted, goes into the notes", async
   await expect
     .poll(() => api.notebooks.p1?.text ?? "")
     .toContain("![Cut from page 1](/papers/p1/notebook/pictures/0000000000000001.png)");
+  // Typing straight after goes below the picture, not over it.
+  await page.keyboard.type("The model");
+  await expect(notes.locator("p", { hasText: "The model" })).toBeVisible();
+  await expect(cut).toBeVisible();
 
   await notes.locator("p").first().click();
   await notes.evaluate(async (editor) => {

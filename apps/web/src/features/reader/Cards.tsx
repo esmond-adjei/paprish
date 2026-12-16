@@ -6,7 +6,6 @@ import {
   Download,
   type LucideIcon,
   MessageSquareText,
-  NotebookPen,
   Plus,
   Sparkles,
   Trash2,
@@ -18,7 +17,7 @@ import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
 import { OnTop } from "@/components/OnTop";
 import { IconButton } from "@/components/ui/IconButton";
-import { CardsWindow, PaperChat } from "@/components/ui/WindowIcons";
+import { CardsWindow, NotesWindow, PaperChat } from "@/components/ui/WindowIcons";
 import { ink } from "@/lib/palette";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
@@ -122,7 +121,7 @@ export function SelectionBar({
       </div>
       <div className="grid p-1">
         <Action icon={MessageSquareText} label="Note" onClick={() => onHighlight("yellow", true)} />
-        <Action icon={NotebookPen} label="To notes" onClick={onToNotes} />
+        <Action icon={NotesWindow} label="To notes" onClick={onToNotes} />
         <Action icon={CardsWindow} label="Make a card" onClick={onMakeCard} />
         <CopyAction text={selected.quote} />
         {onExplain && <Action icon={Sparkles} label="Explain" onClick={onExplain} />}
@@ -183,7 +182,7 @@ export function CutMenu({
       >
         <div ref={card} className="grid p-1">
           {onAsk && <Action icon={PaperChat} label="Ask in the chat" onClick={onAsk} />}
-          <Action icon={NotebookPen} label="To notes" onClick={onToNotes} />
+          <Action icon={NotesWindow} label="To notes" onClick={onToNotes} />
           <Action icon={CardsWindow} label="Make a card" onClick={onMakeCard} />
           <CopyAction image={image} />
           <Action icon={Download} label="Download" onClick={onDownload} />
@@ -248,7 +247,7 @@ export function NoteCard({
       {note.quote && (
         <div className="grid border-b border-line p-1">
           <Action
-            icon={sent ? Check : NotebookPen}
+            icon={sent ? Check : NotesWindow}
             label={sent ? "Added to the notes" : "To notes"}
             onClick={() => {
               onToNotes();

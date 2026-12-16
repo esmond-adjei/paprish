@@ -97,6 +97,7 @@ export function NotesPanel({
   const [problem, setProblem] = useState<string | null>(null);
   const { list: annotations } = useAnnotations(paper.id, setProblem);
   const highlightsIn = useAnnotationStore((s) => paper.id in s.byPaper);
+  const [adding, setAdding] = useState(0);
   const book = useNotebook(paper.id);
   const editorRef = useRef<Editor | null>(null);
   const topicsRef = useRef(topics);
@@ -164,17 +165,23 @@ export function NotesPanel({
 
   /** Uploads pictures and puts them at a place in the notes, the cursor, or the end. */
   async function putPictures(pictures: Blob[], at: number | "end" | null, alt = "") {
+    setAdding((n) => n + pictures.length);
     for (const picture of pictures) {
       try {
         const { src } = await api.addNotePicture(paper.id, picture);
         const e = editorRef.current;
-        if (!e) return;
-        const image = { type: "image", attrs: { src, alt } };
+        if (!e || e.isDestroyed) continue;
+        // Without a line after it the picture stays selected, and the next key typed replaces it.
+        const added = [{ type: "image", attrs: { src, alt } }, { type: "paragraph" }];
         const where = at === "end" ? e.state.doc.content.size : at;
         const chain = e.chain().focus();
-        (where === null ? chain.insertContent(image) : chain.insertContentAt(where, image)).run();
+        (where === null ? chain.insertContent(added) : chain.insertContentAt(where, added))
+          .scrollIntoView()
+          .run();
       } catch (err) {
-        setProblem(explain(err));
+        setProblem(`Couldn't add the picture: ${explain(err)}`);
+      } finally {
+        setAdding((n) => n - 1);
       }
     }
   }
@@ -324,6 +331,11 @@ export function NotesPanel({
         >
           {warning}
         </p>
+      )}
+      {adding > 0 && (
+        <div className="border-b border-line bg-surface px-4 py-2">
+          <Spinner label={adding === 1 ? "Adding the picture" : `Adding ${adding} pictures`} />
+        </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {!ready && (

@@ -23,14 +23,14 @@ down:
 # API on :8000 and web on :3000, both reloading on save. Ctrl-C stops both.
 dev:
 	@trap 'kill 0' INT TERM EXIT; \
-	uv run uvicorn paprish_api.main:app --reload --port 8000 & \
+	uv run uvicorn paprish_api.main:app --reload --port 8000 --timeout-graceful-shutdown 3 & \
 	pnpm dev & \
 	wait
 
 # For reading rather than coding: the built web app takes a tenth of the dev server's memory and opens pages at once.
 serve:
 	@trap 'kill 0' INT TERM EXIT; \
-	uv run uvicorn paprish_api.main:app --port 8000 & \
+	uv run uvicorn paprish_api.main:app --port 8000 --timeout-graceful-shutdown 3 & \
 	pnpm serve & \
 	wait
 

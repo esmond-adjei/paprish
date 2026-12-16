@@ -149,10 +149,18 @@ test("a brief of the paper is read from its map, showing each topic as it is hea
   const { read } = await open(page);
   await page.waitForFunction(() => "__paprish" in window);
   const tools = page.getByRole("toolbar", { name: "PDF tools" }).getByRole("button");
-  await expect(tools.nth(0)).toHaveAccessibleName("Find in the PDF");
-  await expect(tools.nth(1)).toHaveAccessibleName("Listen to a brief of the paper");
-  await expect(tools.nth(2)).toHaveAccessibleName("Read aloud from here");
-  await tools.nth(1).click();
+  const names = [
+    "Find in the PDF",
+    /^Page colours/,
+    "Listen to a brief of the paper",
+    "Read aloud from here",
+    "Show the map's highlights",
+    "Questions in the margin",
+    "Cut out part of a page",
+  ];
+  await expect(tools).toHaveCount(names.length);
+  for (const [i, name] of names.entries()) await expect(tools.nth(i)).toHaveAccessibleName(name);
+  await tools.nth(2).click();
   await expect
     .poll(() => read[0])
     .toMatch(/^Attention Is All You Need by .+ and colleagues, 2017\.$/);

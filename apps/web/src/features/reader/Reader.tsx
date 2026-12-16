@@ -103,6 +103,8 @@ export interface ReaderProps {
   onSavePdf: () => Promise<void>;
 }
 
+const Rule = () => <span aria-hidden className="my-1 h-px w-4 bg-line-strong" />;
+
 export function Reader({
   paper,
   doc,
@@ -540,7 +542,17 @@ export function Reader({
         pressed={finding}
         onClick={() => (finding ? closeFind() : openFind())}
       />
-      <span aria-hidden className="my-1 h-px w-4 bg-line-strong" />
+      <IconButton
+        tooltipSide="left"
+        icon={SunMoon}
+        label={`Page colours: ${theme}`}
+        onClick={() => {
+          const next = PAGE_THEMES[(PAGE_THEMES.indexOf(theme) + 1) % PAGE_THEMES.length];
+          if (!next) return;
+          setTheme(next);
+        }}
+      />
+      {(brief || (voice && doc)) && <Rule />}
       {brief && (
         <IconButton
           tooltipSide="left"
@@ -559,17 +571,7 @@ export function Reader({
           onClick={() => (listening ? useVoice.getState().stop() : listen())}
         />
       )}
-      <IconButton
-        tooltipSide="left"
-        icon={SunMoon}
-        label={`Page colours: ${theme}`}
-        onClick={() => {
-          const next = PAGE_THEMES[(PAGE_THEMES.indexOf(theme) + 1) % PAGE_THEMES.length];
-          if (!next) return;
-          setTheme(next);
-        }}
-      />
-      <span aria-hidden className="my-1 h-px w-4 bg-line-strong" />
+      <Rule />
       <IconButton
         tooltipSide="left"
         icon={MapMarks}
@@ -585,13 +587,16 @@ export function Reader({
         onClick={() => setQuizzing(!quizzing)}
       />
       {doc && (
-        <IconButton
-          tooltipSide="left"
-          icon={Scissors}
-          label="Cut out part of a page"
-          pressed={cutting}
-          onClick={() => setCutting(!cutting)}
-        />
+        <>
+          <Rule />
+          <IconButton
+            tooltipSide="left"
+            icon={Scissors}
+            label="Cut out part of a page"
+            pressed={cutting}
+            onClick={() => setCutting(!cutting)}
+          />
+        </>
       )}
     </>
   );

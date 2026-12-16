@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import type { Term } from "@/types/library";
 import { type FakeApi, fakeApi, lineBox, paper } from "./fakeApi";
-import { openDetails, openWindow, probe } from "./helpers";
+import { display, openDetails, openWindow, probe } from "./helpers";
 
 const drawer = (page: Page) => page.getByTestId("inspector").getByRole("heading", { level: 2 });
 const line = (page: Page, text: string) => page.locator(".textLayer span", { hasText: text });
@@ -380,10 +380,10 @@ test.describe("reader", () => {
     });
     await change("Hide from the map");
     await expect.poll(() => known("m1")).toBeNull();
-    await page.getByRole("button", { name: "Key" }).click();
+    await display(page, "Key");
     await page.getByRole("button", { name: "Show “Method: the Transformer” again" }).click();
     await expect.poll(() => known("m1")).toBe("How the Transformer works");
-    await page.getByRole("button", { name: "Key" }).click();
+    await page.keyboard.press("Escape");
 
     await page.evaluate(() => {
       const w = window as unknown as import("@/features/map/testHook").HookWindow;
@@ -429,13 +429,11 @@ test.describe("reader", () => {
         return w.__paprish?.index.byId.get("m1")?.label;
       });
     const choose = async (name: string) => {
-      await page.getByRole("button", { name: /^(Wording|Rewording)/ }).click();
-      await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+      await display(page, name);
     };
     await expect.poll(label).toBe("Method: the Transformer");
     await choose("Layman");
     await expect.poll(label).toBe("How it works, in plain words");
-    await expect(page.getByRole("button", { name: "Wording: Layman" })).toBeVisible();
     await page.reload();
     await expect.poll(label).toBe("How it works, in plain words");
     expect(api.lensMade).toBe(1);

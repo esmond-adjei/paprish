@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { card, everyKind, fakeApi, paper } from "./fakeApi";
-import { openWindow } from "./helpers";
+import { display, openWindow } from "./helpers";
 
 const only = (...ids: string[]) => everyKind().filter((c) => ids.includes(c.id));
 
@@ -288,7 +288,7 @@ test("the map fades what is not remembered and asks about it", async ({ page }) 
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   api.cards = [card({ ...only("link")[0], id: "link" })];
   await page.goto("/p/p1?show=map");
-  await page.getByRole("button", { name: "Show what you remember" }).click();
+  await display(page, "What you remember");
   const badge = page.getByTestId("ask-badge");
   await expect(badge).toHaveCount(1);
   await expect(badge).toBeVisible();

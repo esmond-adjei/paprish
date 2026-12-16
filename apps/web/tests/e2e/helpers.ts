@@ -88,7 +88,7 @@ export async function renderer(page: Page): Promise<string> {
 
 /** The details drawer opens only on request, so tests that read a topic's details open it first. */
 export async function openDetails(page: Page) {
-  await page.getByRole("button", { name: "Show details" }).click();
+  await display(page, "Details");
 }
 
 /** Fits the map to the room the open drawers leave, so no topic sits under one. */
@@ -143,4 +143,13 @@ export async function openWindow(page: Page, name: string, edge = "right") {
   await menu.getByRole("button", { name: `Open ${name} on the ${edge}` }).click();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
+}
+
+/** Picks from the map's Display menu. */
+export async function display(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Display/ }).click();
+  await page
+    .locator("[popover]:popover-open")
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .click();
 }

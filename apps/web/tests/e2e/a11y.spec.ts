@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { everyKind, fakeApi, paper } from "./fakeApi";
-import { openWindow } from "./helpers";
+import { display, openWindow } from "./helpers";
 
 async function scan(page: Page) {
   const { violations } = await new AxeBuilder({ page })
@@ -94,7 +94,7 @@ for (const theme of ["light", "dark"])
     test("the paper page has no accessibility problems", async ({ page }) => {
       await page.goto("/p/p1");
       await expect(page.locator(".mark-map").first()).toBeVisible();
-      await page.getByRole("button", { name: "Show details" }).click();
+      await display(page, "Details");
       await page.locator(".textLayer span", { hasText: "faster sorting" }).click();
       await expect(page.getByTestId("inspector")).toBeVisible();
       expect(await scan(page)).toEqual([]);
@@ -115,7 +115,7 @@ for (const theme of ["light", "dark"])
       await expect(page.locator(".mark-map").first()).toBeVisible();
       await openWindow(page, "Outline", "left");
       await page.getByRole("button", { name: "Highlights", exact: true }).click();
-      await page.getByRole("button", { name: "Key" }).click();
+      await display(page, "Key");
       await expect(page.getByTestId("key")).toBeVisible();
       expect(await scan(page)).toEqual([]);
       await page.getByTestId("open-search").click();

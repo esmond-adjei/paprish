@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { HookWindow, PaprishHook } from "@/features/map/testHook";
-import { badgeOf, centreOf, fitMap, openDetails, openMap, probe, settle } from "./helpers";
+import { badgeOf, centreOf, display, fitMap, openDetails, openMap, probe, settle } from "./helpers";
 
 const canvas = (page: Page) => page.getByTestId("canvas");
 const drawerHeading = (page: Page) =>
@@ -212,10 +212,11 @@ test.describe("mind map", () => {
 
     await openDetails(page);
     await expect(drawerHeading(page)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Hide details" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await page.getByRole("button", { name: "Display" }).click();
+    await expect(
+      page.locator("[popover]:popover-open").getByRole("button", { name: /^Details/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Display" }).click();
     await page.getByRole("button", { name: "Collapse details" }).click();
     await expect(page.getByTestId("inspector")).toHaveCount(0);
     await page.getByRole("button", { name: "Expand details" }).click();
@@ -280,8 +281,8 @@ test.describe("mind map", () => {
 
   test("the key's button sits on the map, and the key opens right under it", async ({ page }) => {
     await openDetails(page);
-    const button = page.getByRole("button", { name: "Key" });
-    await button.click();
+    const button = page.getByRole("button", { name: "Display" });
+    await display(page, "Key");
     const b = await button.boundingBox();
     const k = await page.getByTestId("key").boundingBox();
     const m = await canvas(page).boundingBox();
@@ -316,7 +317,7 @@ test.describe("mind map", () => {
   });
 
   test("the key explains the marks and can show failed claims", async ({ page }) => {
-    await page.getByRole("button", { name: "Key" }).click();
+    await display(page, "Key");
     const key = page.getByTestId("key");
     await expect(key).toContainText("Results: better translation");
     await expect(key).toContainText("Only partly found in the paper");
@@ -337,7 +338,7 @@ test.describe("mind map", () => {
     await page.keyboard.press("Escape");
     await expect(key).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Key" }).click();
+    await display(page, "Key");
     await key.getByText("Only partly found in the paper").click();
     await expect(key).toBeVisible();
     await page.getByRole("button", { name: "Zoom in" }).click();

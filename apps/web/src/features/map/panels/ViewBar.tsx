@@ -2,17 +2,12 @@
 
 import {
   Box,
-  Brain,
-  CircleHelp,
-  Grip,
   Layers as LayersIcon,
   List,
   ListTree,
   type LucideIcon,
   Network,
-  PanelBottom,
   PanelLeftOpen,
-  PanelRight,
   Quote,
   Scale,
   SquareStack,
@@ -25,9 +20,9 @@ import { VIEWS, type ViewId, type ViewLayout } from "@/features/map/views/types"
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
 import type { Scene } from "../canvas/scene";
+import { DisplayMenu } from "./DisplayMenu";
 import { ExportMenu } from "./ExportMenu";
 import { MapSearch } from "./MapTools";
-import { WordingMenu } from "./WordingMenu";
 
 const FLOATING =
   "flex max-w-full flex-wrap rounded-md border border-line bg-surface shadow-overlay";
@@ -71,11 +66,7 @@ export function ViewBar({
   const view = useMap((s) => s.view);
   const threeD = useMap((s) => s.threeD);
   const collapsed = useMap((s) => s.collapsed);
-  const detailsOpen = useMap((s) => s.detailsOpen);
   const outlineOpen = useMap((s) => s.outlineOpen);
-  const panel = useMap((s) => s.panel);
-  const dots = useMap((s) => s.dots);
-  const memory = useMap((s) => s.memory);
   const group = inline ? INLINE : FLOATING;
   const allOpen = collapsed.size === 0;
   const depth = allOpen ? 1 : sameSet(collapsed, closedAtDepth(index, 1)) ? 0 : -1;
@@ -163,46 +154,13 @@ export function ViewBar({
       )}
       <div className={`${group} ml-auto gap-0.5`}>
         <MapSearch />
-        {index.paperId && index.version != null && (
-          <WordingMenu paperId={index.paperId} version={index.version} />
-        )}
+        <DisplayMenu paperId={index.paperId} version={index.version} details={detailsToggle} />
         <ExportMenu
           index={index}
           scene={scene}
           palette={palette}
           view={VIEWS.find((v) => v.id === view)?.label ?? "Map"}
         />
-        {index.paperId && (
-          <IconButton
-            icon={Brain}
-            label={memory ? "Hide what you remember" : "Show what you remember"}
-            pressed={memory}
-            onClick={() => map.getState().setMemory(!memory)}
-          />
-        )}
-        <IconButton
-          icon={Grip}
-          label={dots ? "Hide the dot grid" : "Show a dot grid"}
-          pressed={dots}
-          onClick={() => map.getState().setDots(!dots)}
-        />
-        <IconButton
-          icon={CircleHelp}
-          label="Key"
-          pressed={panel === "key"}
-          aria-expanded={panel === "key"}
-          aria-controls="map-key"
-          onClick={() => map.getState().setPanel(panel === "key" ? null : "key")}
-        />
-        {detailsToggle && (
-          <IconButton
-            icon={detailsToggle === "below" ? PanelBottom : PanelRight}
-            label={detailsOpen ? "Hide details" : "Show details"}
-            shortcut="I"
-            pressed={detailsOpen}
-            onClick={() => map.getState().setDetails(!detailsOpen)}
-          />
-        )}
       </div>
       {!inline && <OffView layout={layout} />}
     </div>

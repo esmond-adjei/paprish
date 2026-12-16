@@ -280,11 +280,12 @@ test.describe("reader", () => {
     await expect(page.getByTestId("term")).toBeVisible();
   });
 
-  test("the open highlight is outlined in its own colour", async ({ page }) => {
+  test("the open highlight is underlined in its own colour", async ({ page }) => {
     await line(page, "faster sorting").click();
     const mark = page.locator('[data-mark="q1"]');
     await expect(mark).toHaveClass(/mark-active/);
-    await expect(mark).toHaveCSS("outline-color", "rgb(139, 104, 221)");
+    await expect(mark).toHaveCSS("box-shadow", "rgb(139, 104, 221) 0px -2px 0px 0px inset");
+    await expect(mark).toHaveCSS("outline-style", "none");
   });
 
   test("find, outline and filters", async ({ page }) => {

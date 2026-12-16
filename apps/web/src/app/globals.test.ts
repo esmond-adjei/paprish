@@ -124,3 +124,11 @@ test("the light on a passage follows the page's colour, not the app's theme", ()
     expect(rule).not.toContain("var(--accent)");
   }
 });
+
+test("a highlight in focus is underlined, never boxed", () => {
+  for (const mark of [".mark-own", ".mark-active", ".mark-focus", ".mark-spoken", ".cite-focus"]) {
+    const rule = css.split(`\n${mark} {`)[1]?.split("}")[0];
+    expect(rule, mark).toMatch(/box-shadow: inset 0 -\dpx/);
+    expect(rule, mark).not.toMatch(/outline|border/);
+  }
+});

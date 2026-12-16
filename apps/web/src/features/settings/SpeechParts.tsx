@@ -13,11 +13,11 @@ import type { SpeechPart } from "@/types/library";
 type PartId = SpeechPart["id"];
 
 const ABOUT: Record<PartId, { name: string; text: string }> = {
-  voice: { name: "28 voices", text: "Hear your papers, notes and answers in English" },
-  dictation: { name: "English", text: "The best choice if you speak English" },
+  voice: { name: "28 voices", text: "Listen to papers, notes and answers in English" },
+  dictation: { name: "English", text: "More accurate for English" },
   "dictation-europe": {
     name: "25 European languages",
-    text: "Speak any of them, without choosing first",
+    text: "Detects the language as you speak",
   },
 };
 

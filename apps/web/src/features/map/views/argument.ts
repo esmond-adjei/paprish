@@ -21,7 +21,7 @@ const GAP_X = 140;
 const GAP_Y = 16;
 const SWEEPS = 4;
 
-/** Read left to right as the paper argues: the question, the methods, the evidence they give, the claims it backs, the thesis. */
+/** Read left to right as the paper argues: the question, the methods, the evidence, the claims it supports, the thesis. */
 export function layoutArgument(index: GraphIndex, opts: { hideFailed: boolean }): Laid {
   const pivot = index.graph.root_id;
   const column = new Map<string, number>();

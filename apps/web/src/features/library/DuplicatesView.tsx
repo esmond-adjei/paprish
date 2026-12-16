@@ -316,8 +316,7 @@ export function DuplicatesView({
       <div className="no-hscrollbar min-h-0 flex-1 overflow-y-auto">
         {shown && !shown.length ? (
           <EmptyState icon={Layers2} title="No duplicates">
-            When two of your papers share an arXiv id, a DOI, or a title and author, you'll find
-            them here.
+            Papers with the same arXiv id, DOI, or title and author are listed here.
           </EmptyState>
         ) : (
           <div className="mx-auto grid max-w-4xl gap-4 p-gutter">

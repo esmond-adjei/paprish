@@ -53,8 +53,8 @@ export function VoiceSettings() {
     <div className="grid gap-8">
       {BUILT_IN ? (
         <p className="max-w-prose text-ui text-muted">
-          Listen to your papers, and talk instead of typing. Download only what you'll use. It all
-          runs on your computer, so your voice stays there.
+          Listen to papers, and dictate instead of typing. Each needs a download. Speech is
+          processed on your computer, and recordings are never sent anywhere.
         </p>
       ) : (
         health === null && (

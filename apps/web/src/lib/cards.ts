@@ -210,9 +210,8 @@ export function judged(levels: Judgement[]): string | null {
   const certain = rate("certain");
   const guess = rate("guess");
   if (certain !== null && certain < 0.8)
-    return `When you are certain, you are wrong ${Math.round((1 - certain) * 100)}% of the time. Slow down there.`;
-  if (guess !== null && guess > 0.6)
-    return "Your guesses are mostly right. You know more than you think.";
-  if (certain !== null) return "When you say you are certain, you are. Trust it.";
+    return `When you are certain, you are wrong ${Math.round((1 - certain) * 100)}% of the time. Take more time before choosing Certain.`;
+  if (guess !== null && guess > 0.6) return "Your guesses are mostly right.";
+  if (certain !== null) return "When you are certain, you are usually right.";
   return null;
 }

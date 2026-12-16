@@ -33,7 +33,7 @@ const CHOICES: { [K in keyof Look]: readonly Look[K][] } = {
 };
 
 export const PRESETS: { name: string; blurb: string; look: Look }[] = [
-  { name: "Studio", blurb: "The default: clean and quiet", look: DEFAULT_LOOK },
+  { name: "Studio", blurb: "The default: Inter, cobalt accent", look: DEFAULT_LOOK },
   {
     name: "Archive",
     blurb: "Serif on warm paper, square corners",
@@ -46,12 +46,12 @@ export const PRESETS: { name: string; blurb: string; look: Look }[] = [
   },
   {
     name: "Bloom",
-    blurb: "Round and rosy",
+    blurb: "Rounded corners, rose accent",
     look: { corners: "round", font: "inter", accent: "rose", tint: "neutral", motion: "full" },
   },
   {
     name: "Ink",
-    blurb: "Graphite on paper, nothing moves",
+    blurb: "Serif, graphite accent, less motion",
     look: { corners: "soft", font: "serif", accent: "graphite", tint: "paper", motion: "calm" },
   },
 ];

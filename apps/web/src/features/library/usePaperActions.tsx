@@ -108,8 +108,8 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
         onClose={() => setAsk(null)}
         onConfirm={() => run(api.buildMap(only.id))}
       >
-        This reads the paper again, which can take several minutes. You keep your highlights, and
-        you can go back to the current map at any time.
+        Building a new map can take several minutes. Your highlights are kept, and the current map
+        is saved as an earlier version.
       </Dialog>
     );
   return {

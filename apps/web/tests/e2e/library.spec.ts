@@ -217,7 +217,7 @@ test("voice settings choose a voice, play a sample of it, and keep the choice", 
   await expect(gallery).toBeHidden();
   await expect.poll(() => voices).toEqual(["bm_george"]);
   await expect(voice).toHaveAccessibleName("Voice: George, British English, male");
-  await page.getByRole("button", { name: "Hear this voice" }).click();
+  await page.getByRole("button", { name: "Play a sample" }).click();
   await expect.poll(() => voices).toEqual(["bm_george", "bm_george"]);
   await page
     .getByRole("group", { name: /^Pause/ })
@@ -308,7 +308,7 @@ test("a Zotero collection imports from settings and can be filtered in the libra
   await zotero.getByLabel("Chosen collections").check();
   await expect(zotero.getByRole("button", { name: "Import" })).toBeDisabled();
   await zotero.getByLabel("CSPs").check();
-  await zotero.getByLabel("Bring my Zotero highlights and notes").uncheck();
+  await zotero.getByLabel("Import my Zotero highlights and notes").uncheck();
   await zotero.getByRole("button", { name: "Import" }).click();
   await expect(zotero.getByRole("status")).toContainText("Added 4 papers, 2 highlights and notes");
   expect(api.imports).toEqual([{ source: "computer", collections: ["C2"], annotations: false }]);

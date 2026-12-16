@@ -53,8 +53,8 @@ export function CardRound({ paper }: { paper: PaperRecord }) {
         rows={[
           ["New", String(fresh.length)],
           ["Due again", String(due.length)],
-          ["Resting", String(deck.cards.length - fresh.length - due.length)],
-          ["Next back", next === null ? null : next === 1 ? "Tomorrow" : `In ${next} days`],
+          ["Not due yet", String(deck.cards.length - fresh.length - due.length)],
+          ["Next due", next === null ? null : next === 1 ? "Tomorrow" : `In ${next} days`],
         ]}
       />
       {kinds.length > 0 && (

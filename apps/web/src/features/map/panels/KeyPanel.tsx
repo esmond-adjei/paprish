@@ -19,7 +19,7 @@ const HEADING = "eyebrow mb-1.5";
 
 const RELATIONS: Partial<Record<ViewId, [style: string, text: string][]>> = {
   argument: [
-    ["solid", "Supports, or builds on: the arrow points at what it backs"],
+    ["solid", "Supports, or builds on: the arrow points at what is supported"],
     ["dashed", "Contradicts"],
     ["dotted", "Illustrates"],
   ],
@@ -35,10 +35,10 @@ const ABOUT: Record<ViewId, string> = {
   layers:
     "The whole paper as an outline, from the main claim down to the sentences each topic came from.",
   argument:
-    "Read left to right: the question, the methods, the evidence they give, the claims it backs, the thesis.",
+    "Read left to right: the question, the methods, the evidence, the claims it supports, the thesis.",
   citations:
     "The work this paper draws on, by theme and year, under the paper's own contributions.",
-  stack: "Each level of the paper on its own floor, the main claim on top. Scroll to dive down.",
+  stack: "Each level of the paper on its own layer, the main claim on top. Scroll to move down.",
 };
 
 function count(index: GraphIndex, id: string): number {

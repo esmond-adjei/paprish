@@ -1,6 +1,6 @@
 # Set up Paprish
 
-You'll run Paprish on your own computer and open it in your browser. It's made for one person and has no login, so keep it on your machine and don't put it on the internet.
+Run Paprish on your own computer and open it in your browser. It is made for one person and has no login, so do not make it available on the internet.
 
 ## 1. Install the tools
 
@@ -12,7 +12,7 @@ You'll run Paprish on your own computer and open it in your browser. It's made f
 | [pnpm](https://pnpm.io/installation)                          | 10                  |
 | Git and Make                                                  | any                 |
 
-You don't need to install Python; uv fetches it for you. Plan for 8 GB of memory and about 5 GB of disk. On Windows, do everything inside [WSL 2](https://learn.microsoft.com/windows/wsl/install).
+uv installs Python. Allow 8 GB of memory and about 5 GB of disk. On Windows, do everything inside [WSL 2](https://learn.microsoft.com/windows/wsl/install).
 
 ## 2. Start it
 
@@ -24,26 +24,26 @@ make up         # database and PDF parser; the first run fetches about 2.4 GB
 make serve      # builds the app, then runs it
 ```
 
-Open http://localhost:3000. Press Ctrl+C when you want to stop.
+Open http://localhost:3000. Press Ctrl+C to stop.
 
-You can already add papers with the **+** button, read them, highlight and take notes. For maps, chat and questions, you need a model.
+Add papers with the **+** button, read them, highlight and take notes. Maps, chat and questions need a model.
 
 ## 3. Connect a model
 
-Pick whichever suits you. You can change it later.
+Choose one of these. Change it at any time in Settings.
 
 **A hosted model (easiest).** In **Settings > Connections**, choose **Connect a provider**, paste your API key and pick the models you want. Then choose one under **Settings > Models**. You pay the provider for what you use, and it receives the text of the papers you use it on.
 
-**A model on your own machine (free and private).** Install [Ollama](https://ollama.com/download) and pull a model your graphics card can hold. It has to read a whole paper at once, so give it room:
+**A model on your own machine (free and private).** Install [Ollama](https://ollama.com/download) and pull a model your graphics card can hold. Set a context length large enough for a whole paper:
 
 ```sh
 OLLAMA_CONTEXT_LENGTH=64000 ollama serve
 ollama pull <model>
 ```
 
-Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 37 GB download. You can use a smaller model, but expect weaker maps.
+Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 37 GB download. Smaller models work, but the maps are less complete and less accurate.
 
-**A coding agent you already use.** Claude Code, Codex, Gemini CLI and others can answer your questions. Connect yours under **Settings > Connections > Connect an agent**. For maps, you still need a model.
+**A coding agent you already use.** Claude Code, Codex, Gemini CLI and others can answer questions about papers. Connect one under **Settings > Connections > Connect an agent**. Agents can't build maps, so a model is still needed for those.
 
 ## 4. Optional extras
 
@@ -53,7 +53,7 @@ Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 3
 | Search your library by meaning, not just words | `ollama pull qwen3-embedding:8b` (4.7 GB)                                   |
 | Bring in your Zotero papers                    | **Settings > Zotero**                                                       |
 | Listen to your papers                          | **Settings > Voice** (121 MB)                                               |
-| Speak instead of typing                        | **Settings > Voice** (about 670 MB; uses up to 2 GB of memory while in use) |
+| Dictate instead of typing                      | **Settings > Voice** (about 670 MB; uses up to 2 GB of memory while in use) |
 
 ## Day to day
 
@@ -63,24 +63,24 @@ make down                # stop the database and parser; your data stays
 git pull && make install # update, then start again
 ```
 
-**Your data** lives in two places: the `data/` folder (PDFs, pictures, API keys) and the Docker volume `paprish_pgdata` (everything else). To keep it safe, back up both:
+**Your data** is stored in two places: the `data/` folder (PDFs, pictures, API keys) and the Docker volume `paprish_pgdata` (everything else). Back up both:
 
 ```sh
 tar czf paprish-files.tgz data
 docker compose exec -T postgres pg_dump -U paprish paprish > paprish.sql
 ```
 
-To get it back, unpack the files, run `make up`, and load the database before starting the app for the first time:
+To restore it, unpack the files, run `make up`, and load the database before starting the app for the first time:
 
 ```sh
 docker compose exec -T postgres psql -U paprish paprish < paprish.sql
 ```
 
-Be careful with `docker compose down -v`: it deletes your database.
+`docker compose down -v` deletes the database. Use `make down` to stop without losing data.
 
 ## When something is wrong
 
-Start with **Settings > Status**, where you can see which parts are running.
+Check **Settings > Status** first. It lists which parts are running.
 
 | What you see                            | What to do                                                                                              |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -92,4 +92,4 @@ Start with **Settings > Status**, where you can see which parts are running.
 | Your papers have no sections or figures | The parser was down when you added them. Run `make up`, then delete the paper for good and add it again |
 | Your Ollama runs on another computer    | Set `PAPRISH_LLM_PROVIDERS__LOCAL__BASE_URL` in `.env`                                                  |
 
-Want to change the code? Read [ARCHITECTURE.md](ARCHITECTURE.md).
+To change the code, read [ARCHITECTURE.md](ARCHITECTURE.md).

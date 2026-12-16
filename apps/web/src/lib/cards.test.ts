@@ -149,6 +149,6 @@ test("judgement is spoken of only with enough answers, and the overconfident are
   });
   expect(judged([level("certain", 4, 0)])).toBeNull();
   expect(judged([level("certain", 10, 6)])).toContain("wrong 40% of the time");
-  expect(judged([level("certain", 10, 9), level("guess", 10, 8)])).toContain("know more");
-  expect(judged([level("certain", 10, 9)])).toContain("Trust it");
+  expect(judged([level("certain", 10, 9), level("guess", 10, 8)])).toContain("mostly right");
+  expect(judged([level("certain", 10, 9)])).toContain("usually right");
 });

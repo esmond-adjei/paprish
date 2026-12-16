@@ -188,7 +188,7 @@ class _Checker:
         choices = shuffled([altered, *(passage_of(t) for t in true)], original)
         return CardBody(
             kind="forgery",
-            prompt="One of these was altered. Which?",
+            prompt="Which of these was altered?",
             answer=altered,
             choices=choices,
             spans=[span_of(s)],

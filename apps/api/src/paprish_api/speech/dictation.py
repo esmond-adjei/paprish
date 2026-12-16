@@ -105,7 +105,7 @@ def _start(message: dict[str, object], speech: Speech, send: Send) -> Recording:
     if language is not None and not isinstance(language, str):
         raise RefusedError("bad_language", "language must be text")
     if speech.dictation and language and language not in speech.languages:
-        raise RefusedError("bad_language", f"The dictation you downloaded doesn't hear {language!r}.")
+        raise RefusedError("bad_language", f"The downloaded dictation model doesn't support {language!r}.")
     try:
         pcm = PcmStream(message.get("format", "pcm_f32le"), message.get("sample_rate", RATE))
     except ValueError as exc:

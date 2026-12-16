@@ -62,7 +62,7 @@ export function TrashView({
       <div className="no-hscrollbar min-h-0 flex-1 overflow-y-auto">
         {trash && !count && (
           <EmptyState icon={Trash2} title="Trash is empty">
-            Papers you delete wait here, with your highlights, notes and chats, until you empty it.
+            Deleted papers stay here, with their highlights, notes and chats, until you empty Trash.
           </EmptyState>
         )}
         <ul>

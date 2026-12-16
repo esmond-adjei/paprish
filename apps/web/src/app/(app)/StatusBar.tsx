@@ -125,7 +125,7 @@ function PaperTools({
 
   const pen = (
     <BarButton
-      label="Park a thought"
+      label="Save a thought"
       shortcut={PARK_KEY.toUpperCase()}
       className="@max-[420px]:hidden"
       onClick={() => setTyping("thought")}
@@ -139,7 +139,7 @@ function PaperTools({
     <>
       {typing && (
         <ThoughtInput
-          prompt={typing === "recall" ? "What was the main idea?" : "Park a thought"}
+          prompt={typing === "recall" ? "What was the main idea?" : "Save a thought"}
           onKeep={(text) => useFocus.getState().park(id, text, place.page)}
           onClose={() => setTyping(null)}
         />

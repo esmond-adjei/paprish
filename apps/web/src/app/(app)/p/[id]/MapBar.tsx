@@ -31,8 +31,7 @@ export function MapBar({
       )}
       {isBusy(paper) && draft && (
         <span data-testid="draft-note" className="min-w-0">
-          You can read your map now. The checks against the paper, and the works it cites, fill in
-          as they finish.
+          The map is ready to read. Checks and cited works are added as they finish.
         </span>
       )}
       {paper.status === "failed" && <span>Your new map couldn't be built. {paper.error}</span>}
@@ -82,8 +81,8 @@ export function Waiting({
             </Button>
           }
         >
-          See what the paper claims, how it got there and where it falls short, with each point tied
-          to its sentences. With a local model, this takes several minutes.
+          See the paper's claims, methods, results and limits, each linked to its source sentences.
+          With a local model, building the map takes several minutes.
         </EmptyState>
       </div>
     );
@@ -93,7 +92,7 @@ export function Waiting({
         <div className="max-w-sm text-center text-ui text-body">
           <p>
             {paper.error === "Stopped"
-              ? "This paper isn't ready: the work on it was stopped."
+              ? "Processing was stopped before this paper was ready."
               : paper.has_document
                 ? `Your map couldn't be built. ${paper.error ?? ""}`
                 : `This paper couldn't be read. ${paper.error ?? ""}`}
@@ -110,7 +109,7 @@ export function Waiting({
           <Progress paper={paper} />
           {paper.has_pdf && MAPPING.has(paper.status) && (
             <p className="mt-4 text-caption text-muted">
-              This can take several minutes. You can read and highlight the PDF now.
+              This can take several minutes. Read and highlight the PDF in the meantime.
             </p>
           )}
         </div>

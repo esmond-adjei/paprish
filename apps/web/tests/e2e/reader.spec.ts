@@ -687,7 +687,7 @@ test.describe("panels", () => {
     );
 
     await page.getByRole("button", { name: "Close PDF" }).click();
-    await expect(page.getByText("All your panels are in windows of their own.")).toBeVisible();
+    await expect(page.getByText("All panels are open in separate windows.")).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("canvas")).toBeVisible();
 

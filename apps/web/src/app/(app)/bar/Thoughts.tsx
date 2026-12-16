@@ -12,18 +12,23 @@ export const useThoughts = (paperId: string) => useFocus((s) => s.thoughts[paper
 
 const line = (t: Thought) => `- ${t.text}${t.page ? ` (p. ${t.page})` : ""}`;
 
-/** Thoughts parked while reading, to send to the paper's notes or let go. */
+/** Thoughts saved while reading, to send to the paper's notes or delete. */
 export function Thoughts({ paperId }: { paperId: string }) {
   const thoughts = useThoughts(paperId);
   if (!thoughts.length) return null;
   const { drop } = useFocus.getState();
   return (
     <div className="mt-3 border-t border-line pt-2">
-      <ul aria-label="Parked thoughts" className="max-h-40 overflow-y-auto">
+      <ul aria-label="Saved thoughts" className="max-h-40 overflow-y-auto">
         {thoughts.map((t) => (
           <li key={t.id} className="flex items-start gap-1">
             <span className="min-w-0 flex-1 py-0.5 text-ink wrap-anywhere">{t.text}</span>
-            <IconButton icon={X} size="sm" label="Let it go" onClick={() => drop(paperId, t.id)} />
+            <IconButton
+              icon={X}
+              size="sm"
+              label="Delete thought"
+              onClick={() => drop(paperId, t.id)}
+            />
           </li>
         ))}
       </ul>

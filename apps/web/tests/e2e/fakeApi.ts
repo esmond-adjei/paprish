@@ -177,7 +177,7 @@ export const everyKind = (): Card[] => {
     card({
       id: "forgery",
       kind: "forgery",
-      prompt: "One of these was altered. Which?",
+      prompt: "Which of these was altered?",
       answer: "We present a slower sorting method today.",
       choices: [
         "Sorting was studied before at length.",
@@ -190,7 +190,7 @@ export const everyKind = (): Card[] => {
     card({
       id: "link",
       kind: "link",
-      prompt: "What does this back up?",
+      prompt: "What does this support?",
       answer: "Sorting can be faster",
       choices: ["Memory is cheap", "Sorting can be faster", "Pivots do not matter"],
       link: {

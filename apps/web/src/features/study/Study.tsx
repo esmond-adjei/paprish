@@ -17,8 +17,8 @@ const later = (days: number | null) =>
   days === null
     ? ""
     : days === 1
-      ? "The next cards come back tomorrow."
-      : `The next cards come back in ${days} days.`;
+      ? "The next cards are due tomorrow."
+      : `The next cards are due in ${days} days.`;
 
 /** A round of cards: the ones to ask, in order, with a missed card asked once more at the end. */
 interface Round {
@@ -103,7 +103,7 @@ export function Study({
         <p className="max-w-xs text-ui text-muted">
           {readable
             ? "Have questions set from this paper, ask for some in the chat, or make your own from a highlight or a figure."
-            : "You can set questions once the paper has been read."}
+            : "Set questions once the paper has been processed."}
         </p>
         {writer}
       </Centre>

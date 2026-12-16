@@ -139,9 +139,7 @@ function Empty({ containerApi, group }: IWatermarkPanelProps) {
     <div className="grid size-full place-items-center bg-page p-gutter text-center">
       <div className="grid justify-items-center gap-3">
         <p className="text-ui text-muted">
-          {away.length
-            ? "All your panels are in windows of their own."
-            : "You have no panels open."}
+          {away.length ? "All panels are open in separate windows." : "No panels are open."}
         </p>
         <button
           type="button"
@@ -151,7 +149,7 @@ function Empty({ containerApi, group }: IWatermarkPanelProps) {
             else split(containerApi);
           }}
         >
-          {away.length ? "Bring them back" : "Reset layout"}
+          {away.length ? "Move them back here" : "Reset layout"}
         </button>
       </div>
     </div>

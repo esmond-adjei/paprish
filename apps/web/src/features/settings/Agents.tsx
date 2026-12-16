@@ -102,9 +102,9 @@ export function Agents({ onChange }: { onChange: () => void }) {
         </div>
       )}
       <p className="text-caption text-muted">
-        Each question you ask starts the agent on your computer, in an empty folder, with the paper
-        inside the question. If it asks to edit files or run commands, the answer is always no. It
-        uses your account with that agent, so it may cost you money there.
+        Each question starts the agent on your computer, in an empty folder, with the paper's text
+        included in the question. Requests to edit files or run commands are refused. Answers use
+        your account with the agent's provider, so they may cost money.
       </p>
     </div>
   );

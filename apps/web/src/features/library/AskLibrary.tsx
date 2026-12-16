@@ -484,9 +484,9 @@ export function AskLibrary({
       >
         {empty && history !== null && (
           <p className="text-ui text-muted">
-            Ask about anything across your papers. You get the answer with the sentences behind it,
-            so you can check. You can also ask for new papers from arXiv and OpenAlex, or for help
-            moving and tagging the ones you have. Nothing moves until you apply it.
+            Ask a question across all your papers, and check the answer against the sentences it
+            cites. Ask for new papers from arXiv and OpenAlex, or for help moving and tagging
+            papers. Changes are made only after you apply them.
           </p>
         )}
         {history?.map((a, i) => (

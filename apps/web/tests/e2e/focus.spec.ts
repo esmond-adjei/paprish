@@ -87,7 +87,7 @@ test("a focus session runs from goal to receipt to break", async ({ page }) => {
 
   await page.locator(".textLayer").first().click();
   await page.keyboard.press("n");
-  const thought = bar(page).getByRole("textbox", { name: "Park a thought" });
+  const thought = bar(page).getByRole("textbox", { name: "Save a thought" });
   await expect(thought).toBeFocused();
   await fits(page);
   await thought.fill("compare with radix sort");

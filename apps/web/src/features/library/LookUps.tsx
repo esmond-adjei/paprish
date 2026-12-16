@@ -192,7 +192,7 @@ function Stop({
   const count = looks.length;
   const title: ReactNode =
     kind === "read"
-      ? `Took down ${count} ${count === 1 ? "paper" : "papers"}`
+      ? `Listed ${count} ${count === 1 ? "paper" : "papers"}`
       : kind === "other"
         ? looks[0]?.subject
         : NAMES[kind];

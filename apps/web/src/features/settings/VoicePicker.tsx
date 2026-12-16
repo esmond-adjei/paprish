@@ -158,8 +158,8 @@ export function VoicePicker({
         <button
           type="button"
           disabled={disabled}
-          aria-label={playing === value ? "Stop the sample" : "Hear this voice"}
-          title={playing === value ? "Stop the sample" : "Hear this voice"}
+          aria-label={playing === value ? "Stop the sample" : "Play a sample"}
+          title={playing === value ? "Stop the sample" : "Play a sample"}
           onClick={() => (playing === value ? onStop() : onHear(value))}
           className="grid size-9 place-items-center rounded-full border border-edge bg-page text-ink transition-[background-color,transform] hover:bg-hover active:scale-95 disabled:opacity-50"
         >
@@ -254,7 +254,7 @@ export function VoicePicker({
                       </label>
                       <button
                         type="button"
-                        aria-label={sounding ? `Stop ${nameOf(v)}` : `Hear ${nameOf(v)}`}
+                        aria-label={sounding ? `Stop ${nameOf(v)}` : `Play ${nameOf(v)}`}
                         onClick={() => (sounding ? onStop() : onHear(v))}
                         className={`absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-page text-ink shadow-[0_1px_3px_rgb(0_0_0/0.25)] transition-[opacity,transform] hover:scale-105 focus-visible:opacity-100 active:scale-95 ${sounding ? "opacity-100" : "opacity-0 group-hover/voice:opacity-100"}`}
                       >

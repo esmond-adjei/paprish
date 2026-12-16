@@ -199,7 +199,7 @@ export function Folders({
             await Promise.all(placed.map((p) => api.move(p.id, p.collections)));
             onChanged(now);
           } catch (e) {
-            notify({ text: `Couldn't bring the folder back: ${explain(e)}` });
+            notify({ text: `Couldn't restore the folder: ${explain(e)}` });
           }
         },
       },

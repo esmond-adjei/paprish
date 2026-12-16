@@ -216,7 +216,7 @@ function Terms({ doc, terms, findingTerms, onFindTerms, onTerm }: SidebarProps) 
       <div className="p-4 text-ui text-muted">
         <p>
           {findingTerms
-            ? "Finding the key terms. This can take a few minutes, so keep reading."
+            ? "Finding the key terms. This can take a few minutes. Keep reading in the meantime."
             : terms
               ? "No key terms were found."
               : "Point at an underlined term in the PDF to see what it means."}
@@ -382,7 +382,7 @@ function Outline({
       <p className="p-4 text-caption text-muted">
         {doc
           ? "This paper has no sections to show."
-          : "You'll see the outline once the pages are read."}
+          : "The outline is shown once the pages have been processed."}
       </p>
     );
   const at = sections.findLast((s) => s.page <= page)?.id;

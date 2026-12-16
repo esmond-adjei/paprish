@@ -28,11 +28,11 @@ CHOICES = 4
 
 # For a blank source and for a blank target.
 ASKS: dict[EdgeType, tuple[str, str]] = {
-    EdgeType.SUPPORTS: ("What evidence backs this up?", "What does this back up?"),
-    EdgeType.CONTRADICTS: ("What pulls against this?", "What does this pull against?"),
-    EdgeType.MITIGATES: ("What softens this problem?", "Which problem does this soften?"),
+    EdgeType.SUPPORTS: ("What evidence supports this?", "What does this support?"),
+    EdgeType.CONTRADICTS: ("What contradicts this?", "What does this contradict?"),
+    EdgeType.MITIGATES: ("What reduces this problem?", "Which problem does this reduce?"),
     EdgeType.BUILDS_ON: ("What in this paper builds on this?", "What does this build on?"),
-    EdgeType.DEPARTS_FROM: ("What in this paper breaks away from this?", "What does this break away from?"),
+    EdgeType.DEPARTS_FROM: ("What in this paper departs from this?", "What does this depart from?"),
     EdgeType.COMPARED_WITH: ("What was measured against this?", "What was this measured against?"),
     EdgeType.ILLUSTRATES: ("Which figure shows this?", "What does this figure show?"),
 }

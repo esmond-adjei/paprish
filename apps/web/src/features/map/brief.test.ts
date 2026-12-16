@@ -18,12 +18,12 @@ describe("the spoken brief", () => {
   it("goes from the paper's gist and question to its method, results, claims and limits", () => {
     expect(parts[0]?.text).toMatch(/^Attention Is All You Need by .+, 2017\.$/);
     const order = [
-      "In short.",
-      "The question it asks.",
-      "How it works.",
-      "What it found.",
-      "What it argues.",
-      "Where it falls short.",
+      "Summary.",
+      "The question.",
+      "The method.",
+      "The results.",
+      "The claims.",
+      "The limits.",
     ];
     const at = order.map((lead) => text.indexOf(lead));
     expect(at.every((i) => i >= 0)).toBe(true);

@@ -26,7 +26,7 @@ async def rename_folder(db: Db, body: FolderRename) -> list[str]:
     if path not in await db.folders.paths():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such folder.")
     if within(to, path) and to != path:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You can't move a folder inside itself.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A folder can't be moved inside itself.")
     await db.folders.rename(path, to)
     return await db.folders.paths()
 

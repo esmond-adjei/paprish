@@ -30,7 +30,7 @@ async def list_papers(library: Lib, q: str | None = None) -> list[PaperRecord]:
 async def upload_paper(library: Lib, file: Annotated[UploadFile, File()]) -> PaperCreated:
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "You can add PDFs up to 100 MB")
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Add a PDF of 100 MB or less")
     try:
         return await library.add_upload(data, file.filename)
     except PdfError as exc:

@@ -48,11 +48,11 @@ export function briefOf(index: GraphIndex): BriefPart[] {
     nodes.forEach((n, i) => {
       parts.push({ text: i === 0 && lead ? `${lead} ${said(n)}` : said(n), id: n.id });
     });
-  add("In short.", top("gist", 1));
-  add("The question it asks.", top("question", 1));
-  add("How it works.", top("method", 2));
-  add("What it found.", top("result", 3));
-  add("What it argues.", top("claim", 2));
-  add("Where it falls short.", top("limitation", 2));
+  add("Summary.", top("gist", 1));
+  add("The question.", top("question", 1));
+  add("The method.", top("method", 2));
+  add("The results.", top("result", 3));
+  add("The claims.", top("claim", 2));
+  add("The limits.", top("limitation", 2));
   return parts;
 }

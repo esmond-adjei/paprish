@@ -139,7 +139,7 @@ async def _get(
     except httpx2.HTTPError as e:
         raise LLMError(f"Could not reach {url}") from e
     if r.status_code in (401, 403):
-        raise LLMError("Your key was turned down. Check that it's right and still active.")
+        raise LLMError("The provider rejected your key. Check that it's correct and still active.")
     if not r.is_success:
         raise LLMError(f"The provider answered {r.status_code} when asked for its models")
     try:

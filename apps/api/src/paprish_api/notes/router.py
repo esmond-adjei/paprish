@@ -51,10 +51,10 @@ async def search_notes(request: Request, library: Lib, q: str = Query(min_length
 async def add_picture(db: Db, paper: Existing, file: Annotated[UploadFile, File()]) -> NotePicture:
     data = await file.read(MAX_PICTURE + 1)
     if len(data) > MAX_PICTURE:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "You can add pictures up to 10 MB")
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Add a picture of 10 MB or less")
     kind = _kind(data)
     if kind is None:
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "You can add PNG, JPEG, GIF and WebP pictures")
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Add a PNG, JPEG, GIF or WebP picture")
     name = f"{hashlib.sha256(data).hexdigest()[:16]}.{kind}"
     folder = _pictures(db, paper.id)
     folder.mkdir(parents=True, exist_ok=True)

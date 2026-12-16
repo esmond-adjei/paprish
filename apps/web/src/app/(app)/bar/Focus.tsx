@@ -83,7 +83,7 @@ export function StartFocus({ paperId, place }: { paperId: string; place: Place }
         Start
       </Button>
       <p className="mt-2 text-caption text-muted">
-        You'll hear about other papers when you finish.
+        Notices about other papers show after you finish.
       </p>
     </BarPopover>
   );
@@ -235,7 +235,7 @@ export function Receipt({ session }: { session: Session }) {
           ["Pages", range(pages)],
           ["Highlights", marks ? String(marks) : null],
           ["Cards", session.cards ? String(session.cards) : null],
-          ["Thoughts parked", parked ? String(parked) : null],
+          ["Thoughts saved", parked ? String(parked) : null],
         ]}
       />
       <Thoughts paperId={session.paperId} />

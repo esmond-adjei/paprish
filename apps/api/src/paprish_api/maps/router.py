@@ -35,7 +35,7 @@ async def list_versions(db: Db, paper: Existing) -> list[MapVersion]:
 async def get_graph(db: Db, paper: Existing, version: int | None = None) -> dict[str, Any]:
     graph = await db.maps.get(paper.id, version)
     if graph is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "You haven't built this map yet")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This map hasn't been built yet")
     return graph
 
 

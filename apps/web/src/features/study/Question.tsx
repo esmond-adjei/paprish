@@ -16,8 +16,8 @@ import { LinkPicture } from "./LinkPicture";
 
 const back = (card: Card) => {
   const days = card.memory ? daysBetween(localDay(), card.memory.due) : 0;
-  if (days <= 0) return "It comes back today.";
-  return days === 1 ? "It comes back tomorrow." : `It comes back in ${days} days.`;
+  if (days <= 0) return "See it again today.";
+  return days === 1 ? "See it again tomorrow." : `See it again in ${days} days.`;
 };
 
 const VERDICT: Record<Defence["verdict"], string> = {
@@ -161,7 +161,7 @@ export function Question({
               recalled
                 ? "Say it to yourself. How sure are you?"
                 : card.kind === "defend"
-                  ? "How well does that hold up?"
+                  ? "How convincing is your answer?"
                   : "How sure are you?"
             }
             disabled={!ready}
@@ -180,7 +180,7 @@ export function Question({
         </div>
       ) : judging ? (
         <p role="status" className="text-ui text-muted">
-          The reviewer is reading your answer.
+          Checking your answer.
         </p>
       ) : (
         <footer className="grid gap-3" role="status">
@@ -196,9 +196,9 @@ export function Question({
                       ? "Lucky guess."
                       : "Right."
                     : sure === "certain"
-                      ? "Not so. You were certain, so this one comes first next time."
+                      ? "Not right. You were certain, so this question is asked first next time."
                       : gaveUp
-                        ? "Now you have seen it."
+                        ? "Answer shown."
                         : "Not this time."}
               </span>{" "}
               {kept && (correct || sure !== "certain") && (
@@ -217,7 +217,7 @@ export function Question({
               className="justify-self-start text-caption text-accent underline-offset-2 hover:underline"
               onClick={() => onOpenSource(spans)}
             >
-              Show where the paper says this
+              Show the source in the paper
             </button>
           )}
           {marking ? (
@@ -546,7 +546,7 @@ function Defend({
         </Said>
       )}
       {(defence || gaveUp) && (
-        <ul className="grid gap-1.5" aria-label="What the paper would say">
+        <ul className="grid gap-1.5" aria-label="Points from the paper">
           {card.points?.map((p, i) => (
             <li key={p} className="flex items-start gap-2 text-ui text-body">
               {!defence ? (

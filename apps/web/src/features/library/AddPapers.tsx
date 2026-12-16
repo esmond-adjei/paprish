@@ -152,15 +152,10 @@ export function AddPapers({
                   close();
                   picker.current?.click();
                 })}
-                {option(
-                  Library,
-                  "Import from Zotero",
-                  "Bring in a collection with its PDFs",
-                  () => {
-                    close();
-                    router.push("/settings#zotero");
-                  },
-                )}
+                {option(Library, "Import from Zotero", "Import a collection with its PDFs", () => {
+                  close();
+                  router.push("/settings#zotero");
+                })}
               </div>
             </div>
           </div>

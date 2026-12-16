@@ -24,15 +24,15 @@ test("typing on the ink answers it, and a sure mistake is asked again", async ({
   // Only the reader can say whether other words meant the same.
   expect(api.answers).toEqual([]);
   await cards.getByRole("button", { name: "I missed it" }).click();
-  await expect(cards.getByText(/You were certain, so this one comes first/)).toBeVisible();
+  await expect(cards.getByText(/You were certain, so this question is asked first/)).toBeVisible();
   expect(api.answers).toMatchObject([{ id: "ink", sure: "certain", correct: false }]);
   await cards.getByRole("button", { name: "Next" }).click();
 
   await cards.getByLabel("At length").check({ force: true });
   await cards.getByRole("button", { name: "Think so" }).click();
-  await expect(cards.getByText("It comes back in 3 days.")).toBeVisible();
+  await expect(cards.getByText("See it again in 3 days.")).toBeVisible();
   await expect(cards.getByText("The paper says so in its second sentence.")).toBeVisible();
-  await cards.getByRole("button", { name: "Show where the paper says this" }).click();
+  await cards.getByRole("button", { name: "Show the source in the paper" }).click();
   await expect(page.getByRole("tab", { name: /PDF/ }).first()).toBeVisible();
   await cards.getByRole("button", { name: "Next" }).click();
 
@@ -42,7 +42,7 @@ test("typing on the ink answers it, and a sure mistake is asked again", async ({
   await expect(cards.getByText("Lucky guess.")).toBeVisible();
   await cards.getByRole("button", { name: "Next" }).click();
   await expect(cards.getByText("All caught up.")).toBeVisible();
-  await expect(cards.getByText("The next cards come back in 3 days.")).toBeVisible();
+  await expect(cards.getByText("The next cards are due in 3 days.")).toBeVisible();
   await expect(cards.getByRole("region", { name: "How well you judge yourself" })).toContainText(
     "0% right of 1",
   );
@@ -85,7 +85,7 @@ test("every kind of question can be asked and answered", async ({ page }) => {
   await cards.getByRole("button", { name: "Think so" }).click();
   await expect(cards.getByText("Half convinced")).toBeVisible();
   await expect(cards.getByText("you left out the memory")).toBeVisible();
-  await expect(cards.getByRole("list", { name: "What the paper would say" })).toContainText(
+  await expect(cards.getByRole("list", { name: "Points from the paper" })).toContainText(
     "It needs twice the memory",
   );
   await next.click();
@@ -218,7 +218,7 @@ test("skipping keeps nothing, while not knowing shows the answer and counts", as
   await expect(cards.getByText("Defend it")).toBeVisible();
   await cards.getByRole("button", { name: "I don't know" }).click();
   await expect(cards.getByText("It needs twice the memory")).toBeVisible();
-  await expect(cards.getByText("Now you have seen it.")).toBeVisible();
+  await expect(cards.getByText("Answer shown.")).toBeVisible();
   expect(api.answers).toMatchObject([{ id: "defend", sure: "guess", correct: false }]);
   await cards.getByRole("button", { name: "Next" }).click();
   await skip.click();

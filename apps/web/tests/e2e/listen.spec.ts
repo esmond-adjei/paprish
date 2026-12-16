@@ -130,7 +130,7 @@ test("the paper's summary can be copied as text or saved as audio from its menu"
   await page.getByRole("button", { name: "Copy as text" }).click();
   await expect(page.getByText("Summary copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-    /^Attention Is All You Need by .+\n\nThe question it asks\./s,
+    /^Attention Is All You Need by .+\n\nThe question\./s,
   );
 
   await page.getByRole("button", { name: "Paper actions" }).click();
@@ -164,7 +164,7 @@ test("a brief of the paper is read from its map, showing each topic as it is hea
   ).toBeVisible();
   await player.getByRole("button", { name: "Next sentence" }).click();
   await player.getByRole("button", { name: "Next sentence" }).click();
-  await expect.poll(() => read.some((r) => r.startsWith("The question it asks."))).toBe(true);
+  await expect.poll(() => read.some((r) => r.startsWith("The question."))).toBe(true);
   await expect.poll(async () => (await probe(page)).selected).toEqual(["q1"]);
   await page.getByRole("button", { name: "Stop the brief" }).click();
   await expect(player).toHaveCount(0);

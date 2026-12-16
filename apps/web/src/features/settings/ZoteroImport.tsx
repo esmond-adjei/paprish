@@ -116,14 +116,14 @@ function Importer({ where }: { where: Where }) {
         Your library has {plural(status.with_pdf ?? 0, "paper")} with a PDF
         {status.imported ? `, ${status.imported} of them already here` : ""}.{" "}
         {where === "web"
-          ? "The PDFs come from zotero.org, and your Zotero library stays as it is."
-          : "Papers are copied, so your Zotero library stays as it is."}{" "}
-        Import again whenever you like: you only get what's new.
+          ? "PDFs are downloaded from zotero.org. Your Zotero library is not changed."
+          : "Papers are copied from Zotero. Your Zotero library is not changed."}{" "}
+        Import again to add only new papers.
       </p>
       {status.files === false && (
         <p className="mt-2 text-ink">
-          With this key you can bring in papers but not their PDFs. Make one that allows file
-          access.
+          This key gives access to your library but not its files, so PDFs can't be imported. Create
+          a key that allows file access.
         </p>
       )}
       <div className="mt-3 divide-y divide-line border-y border-line">
@@ -174,14 +174,14 @@ function Importer({ where }: { where: Where }) {
           checked={annotations}
           onChange={(e) => setAnnotations(e.target.checked)}
         />
-        Bring my Zotero highlights and notes
+        Import my Zotero highlights and notes
       </label>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button variant="primary" disabled={busy || nothing} onClick={run}>
           {busy ? "Importing" : "Import"}
         </Button>
         <span className="text-caption text-muted">
-          You can read your papers as soon as they're in. Maps are built only when you ask.
+          Read papers as soon as they are imported. Maps are built only when you ask for them.
         </span>
       </div>
       {(result || problem) && (
@@ -275,8 +275,8 @@ function Account({
         >
           zotero.org/settings/keys
         </a>{" "}
-        that allows library and file access, then paste it here. It stays on your computer and is
-        used only to read from Zotero.
+        that allows library and file access, then paste it here. The key is stored on your computer
+        and used only to read from Zotero.
       </p>
       <label htmlFor="zotero-key" className="mb-1 block text-muted">
         Private key
@@ -363,8 +363,8 @@ function Folder({
         <p className="mb-2">
           No Zotero library found at{" "}
           <code className="font-mono text-caption break-all">{status.path}</code>. Choose the folder
-          that holds <code className="font-mono text-caption">zotero.sqlite</code>; in Zotero,
-          you'll see it under Settings, Advanced, Files and Folders, Data Directory Location.
+          that holds <code className="font-mono text-caption">zotero.sqlite</code>; in Zotero, find
+          it under Settings, Advanced, Files and Folders, Data Directory Location.
         </p>
       )}
       <label htmlFor="zotero-folder" className="mb-1 block text-muted">

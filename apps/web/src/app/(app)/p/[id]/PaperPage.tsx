@@ -352,7 +352,7 @@ export function PaperPage({ id }: { id: string }) {
                           type="button"
                           className={`${sub} disabled:opacity-50`}
                           disabled={!voice}
-                          title={voice ? undefined : "To use this, get the voices in Settings"}
+                          title={voice ? undefined : "Download the voices in Settings first"}
                           onClick={() => void saveBrief()}
                         >
                           <Download className="size-4 text-icon" /> Download as audio

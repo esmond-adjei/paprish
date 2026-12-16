@@ -1,7 +1,7 @@
 "use client";
 
 import { Selection } from "@tiptap/pm/state";
-import { type Editor, EditorContent, useEditor } from "@tiptap/react";
+import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import {
   Check,
   CloudCheck,
@@ -23,14 +23,14 @@ import { Spinner } from "@/components/ui/Loading";
 import { Stop } from "@/components/ui/Stop";
 import { Waveform } from "@/components/Waveform";
 import { api, explain } from "@/lib/api";
+import { exportPaperNotes } from "@/lib/exportNotes";
+import { printNotes } from "@/lib/printNotes";
 import { useAnnotationStore, useAnnotations } from "@/stores/annotations";
 import { QUOTE_MIME, type QuoteAttrs, useNoteInbox } from "@/stores/noteInbox";
 import type { PaperRecord } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { exportPaperNotes } from "./export";
 import { noteExtensions } from "./extensions";
 import { flashBlock } from "./flash";
-import { printNotes } from "./printNotes";
 import { QuoteContext } from "./QuoteBlock";
 import { SuggestMenu } from "./suggest";
 import { type Topic, TopicContext } from "./topics";
@@ -123,7 +123,7 @@ export function NotesPanel({
     editable: false,
     editorProps: {
       attributes: {
-        class: "note-editor md px-5 py-4 text-body",
+        class: "note-editor md px-[max(1.25rem,calc(50%-23rem))] py-4 text-body",
         "aria-label": "Notes on the paper",
       },
       handlePaste: (_, event) => {
@@ -256,13 +256,14 @@ export function NotesPanel({
       );
   });
 
+  const written = useEditorState({ editor, selector: (s) => s.editor?.isEmpty === false });
   const voice = useNoteVoice(editor, paper.id);
   const warning = book.problem ?? problem;
   return (
     <section aria-label="Notes" className="flex size-full flex-col bg-page">
       <PanelHeader className="gap-1 pr-1 pl-3">
         <span className="flex flex-1 items-center">
-          {ready && <SaveState state={book.state} />}
+          {ready && (written || book.state !== "saved") && <SaveState state={book.state} />}
         </span>
         {book.state === "failed" && (
           <IconButton icon={RotateCw} label="Try saving again" onClick={book.retry} />
@@ -276,7 +277,7 @@ export function NotesPanel({
             disabled={!ready}
           />
         )}
-        {voice.canSpeak && (
+        {voice.canSpeak && (written || voice.reading) && (
           <IconButton
             icon={voice.reading ? Stop : Volume2}
             label={voice.reading ? "Stop reading aloud" : "Read the notes aloud"}
@@ -285,13 +286,15 @@ export function NotesPanel({
             disabled={!ready}
           />
         )}
-        <IconButton
-          icon={copied ? Check : Copy}
-          label={copied ? "Copied" : "Copy the notes as Markdown"}
-          onClick={copy}
-          disabled={!ready}
-        />
-        {ready && (
+        {written && (
+          <IconButton
+            icon={copied ? Check : Copy}
+            label={copied ? "Copied" : "Copy the notes as Markdown"}
+            onClick={copy}
+            disabled={!ready}
+          />
+        )}
+        {ready && (written || annotations.length > 0) && (
           <Menu label="Download the notes" icon={Download}>
             {(item) => (
               <>

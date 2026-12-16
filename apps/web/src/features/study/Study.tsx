@@ -103,7 +103,10 @@ export function Study({
 
   const done = of - queue.length;
   return (
-    <section aria-label="Cards" className="flex size-full flex-col gap-4 overflow-auto bg-page p-4">
+    <section
+      aria-label="Cards"
+      className="flex size-full flex-col gap-4 overflow-auto bg-page px-[max(1rem,calc(50%-23rem))] py-4"
+    >
       <div className="flex items-center gap-3 text-caption text-muted">
         <span
           role="progressbar"

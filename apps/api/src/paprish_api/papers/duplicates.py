@@ -5,11 +5,8 @@ import unicodedata
 from collections import defaultdict
 from collections.abc import Iterable
 from itertools import combinations
-from typing import Literal
 
 from papergraph import DuplicateCopy, DuplicateGroup, PaperRecord
-
-type Reason = Literal["arxiv", "doi", "title"]
 
 _ARXIV_DOI = "10.48550/arxiv."
 # Without authors to compare, a short title such as "Lecture notes" says too little.
@@ -26,7 +23,7 @@ def _surnames(authors: list[str]) -> set[str]:
     return {n[-1] for n in names if n}
 
 
-def _ids(paper: PaperRecord) -> Iterable[tuple[Reason, str]]:
+def _ids(paper: PaperRecord) -> Iterable[tuple[str, str]]:
     doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", (paper.doi or "").strip().lower())
     arxiv = paper.arxiv_id or (doi.removeprefix(_ARXIV_DOI) if doi.startswith(_ARXIV_DOI) else "")
     if arxiv:
@@ -40,9 +37,9 @@ def _same_authors(a: PaperRecord, b: PaperRecord, words: int) -> bool:
     return bool(mine & theirs) if mine and theirs else words >= _TELLING_WORDS
 
 
-def find_groups(papers: list[PaperRecord], apart: set[tuple[str, str]]) -> list[tuple[list[PaperRecord], list[Reason]]]:
-    """Groups of copies with what they share; `apart` holds pairs known to differ, smaller id first."""
-    alike: dict[tuple[Reason, str], list[PaperRecord]] = defaultdict(list)
+def find_groups(papers: list[PaperRecord], apart: set[tuple[str, str]]) -> list[list[PaperRecord]]:
+    """Papers that are copies of each other; `apart` holds pairs known to differ, smaller id first."""
+    alike: dict[tuple[str, str], list[PaperRecord]] = defaultdict(list)
     for p in papers:
         for key in _ids(p):
             alike[key].append(p)
@@ -55,25 +52,18 @@ def find_groups(papers: list[PaperRecord], apart: set[tuple[str, str]]) -> list[
             pid = group[pid]
         return pid
 
-    links: list[tuple[str, Reason]] = []
-    for (reason, shared), found in alike.items():
+    for (kind, shared), found in alike.items():
         for a, b in combinations(found, 2):
             if (min(a.id, b.id), max(a.id, b.id)) in apart:
                 continue
-            if reason == "title" and (not shared or not _same_authors(a, b, len(shared.split()))):
+            if kind == "title" and (not shared or not _same_authors(a, b, len(shared.split()))):
                 continue
             group[top(a.id)] = top(b.id)
-            links.append((a.id, reason))
 
     members: dict[str, list[PaperRecord]] = defaultdict(list)
     for p in papers:
         members[top(p.id)].append(p)
-    order: list[Reason] = ["arxiv", "doi", "title"]
-    return [
-        (found, [r for r in order if any(top(pid) == head and why == r for pid, why in links)])
-        for head, found in members.items()
-        if len(found) > 1
-    ]
+    return [found for found in members.values() if len(found) > 1]
 
 
 def _worth(copy: DuplicateCopy) -> tuple[object, ...]:
@@ -91,5 +81,5 @@ def _worth(copy: DuplicateCopy) -> tuple[object, ...]:
     )
 
 
-def ranked(copies: list[DuplicateCopy], reasons: list[Reason]) -> DuplicateGroup:
-    return DuplicateGroup(copies=sorted(copies, key=_worth, reverse=True), reasons=reasons)
+def ranked(copies: list[DuplicateCopy]) -> DuplicateGroup:
+    return DuplicateGroup(copies=sorted(copies, key=_worth, reverse=True))

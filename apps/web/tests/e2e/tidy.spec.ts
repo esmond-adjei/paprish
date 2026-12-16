@@ -52,10 +52,7 @@ test("duplicates are merged into the copy chosen, or kept apart, and both can be
     DuplicateCopy,
   ];
   const api = await fakeApi(page, papers);
-  api.duplicates = [
-    { copies: [{ ...a, highlights: 3, has_notes: true }, b], reasons: ["arxiv", "title"] },
-    { copies: [c, d], reasons: ["title"] },
-  ];
+  api.duplicates = [{ copies: [{ ...a, highlights: 3, has_notes: true }, b] }, { copies: [c, d] }];
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Folders" })
@@ -65,11 +62,11 @@ test("duplicates are merged into the copy chosen, or kept apart, and both can be
   const groups = view.getByTestId("duplicates");
   await expect(groups).toHaveCount(2);
   const fast = groups.filter({ hasText: "Fast sorts" });
-  await expect(fast).toContainText("Same arXiv id and title");
-  await expect(fast).toContainText("The other copy goes to Trash.");
-  await fast.getByRole("radio").nth(1).check();
-  await expect(fast).toContainText("3 highlights and notes will join this copy");
-  await expect(fast).toContainText("a map can't move");
+  await expect(fast.getByRole("status")).toBeEmpty();
+  await fast.getByRole("radio").nth(1).check({ force: true });
+  await expect(fast.getByRole("status")).toHaveText(
+    "Adds 3 highlights and notes · Leaves the map behind",
+  );
 
   await fast.getByRole("button", { name: "Merge" }).click();
   await expect(groups).toHaveCount(1);

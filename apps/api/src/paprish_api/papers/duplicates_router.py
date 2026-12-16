@@ -12,9 +12,9 @@ router = APIRouter(prefix="/duplicates", tags=["duplicates"])
 @router.get("")
 async def list_duplicates(library: Lib, db: Db) -> list[DuplicateGroup]:
     groups = find_groups(await library.papers(), await db.duplicates.apart())
-    rows = await db.duplicates.made_in([p.id for papers, _ in groups for p in papers])
+    rows = await db.duplicates.made_in([p.id for papers in groups for p in papers])
     made = {r["id"]: {k: v for k, v in r.items() if k != "id"} for r in rows}
-    return [ranked([DuplicateCopy(paper=p, **made.get(p.id, {})) for p in papers], why) for papers, why in groups]
+    return [ranked([DuplicateCopy(paper=p, **made.get(p.id, {})) for p in papers]) for papers in groups]
 
 
 @router.post("/merge")

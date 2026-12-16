@@ -5,8 +5,34 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { OnTop } from "@/components/OnTop";
 import { Button } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
+import { useTooltip } from "@/components/ui/Tooltip";
 import { api, explain } from "@/lib/api";
+
+/** A fresh page with a plus on it; pointing at it peels its corner back. */
+function AddButton({ onClick }: { onClick: () => void }) {
+  const { anchor, node } = useTooltip("Add papers");
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Add papers"
+        aria-haspopup="dialog"
+        {...anchor}
+        onClick={onClick}
+        className={`${anchor.className} add-page group relative ml-1 grid aspect-4/5 h-control shrink-0 place-items-center text-on-accent`}
+      >
+        <span aria-hidden className="add-sheet absolute inset-0 rounded-sm bg-accent" />
+        <span aria-hidden className="add-fold absolute top-0 right-0 rounded-bl-xs" />
+        <Plus
+          className="relative mt-1 size-3.5 transition-transform duration-200 ease-(--ease) group-hover:rotate-90 group-active:scale-90"
+          strokeWidth={2.5}
+          aria-hidden
+        />
+      </button>
+      {node}
+    </>
+  );
+}
 
 /** One button that opens every way to add papers: an arXiv link, PDFs, or Zotero, in a modal like the map's search. */
 export function AddPapers({
@@ -78,12 +104,7 @@ export function AddPapers({
 
   return (
     <>
-      <IconButton
-        icon={Plus}
-        label="Add papers"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      />
+      <AddButton onClick={() => setOpen(true)} />
       {open && (
         <OnTop>
           <div className="fixed inset-0 z-50 flex justify-center bg-ink/10 pt-[12vh]">

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type { HookWindow, PaprishHook } from "@/features/map/testHook";
 
 export interface Probe {
@@ -133,4 +133,14 @@ export async function fakeSpeech(page: Page, ready = true, voice = false) {
     return r.fulfill({ body: silence(), contentType: "audio/wav" });
   });
   return { read, speeds, voices };
+}
+
+/** Opens a window of the paper beside the ones already there. */
+export async function openWindow(page: Page, name: string, edge = "right") {
+  await page.getByRole("button", { name: "Choose windows" }).click();
+  const menu = page.getByTestId("windows-menu");
+  await menu.getByLabel(name, { exact: true }).check();
+  await menu.getByRole("button", { name: `Open ${name} on the ${edge}` }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
 }

@@ -80,7 +80,6 @@ class DuplicateCopy(Strict):
 
 class DuplicateGroup(Strict):
     copies: list[DuplicateCopy] = Field(min_length=2, description="The one best kept comes first")
-    reasons: list[Literal["arxiv", "doi", "title"]] = Field(description="What the copies share")
 
 
 class MergeRequest(Strict):

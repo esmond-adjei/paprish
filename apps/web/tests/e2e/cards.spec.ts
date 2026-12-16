@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fakeApi, paper } from "./fakeApi";
+import { openWindow } from "./helpers";
 
 test("cards from the paper's terms and map come back on a schedule", async ({ page }) => {
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
@@ -8,7 +9,7 @@ test("cards from the paper's terms and map come back on a schedule", async ({ pa
     terms: [{ term: "Attention", forms: ["attention"], meaning: "Weighing every other word." }],
   };
   await page.goto("/p/p1");
-  await page.getByRole("button", { name: "Test yourself with cards" }).click();
+  await openWindow(page, "Cards");
   const cards = page.getByRole("region", { name: "Cards" });
   await expect(cards.getByText("0 of 13")).toBeVisible();
   await expect(cards.getByRole("heading", { name: "Attention" })).toBeVisible();
@@ -35,6 +36,6 @@ test("cards from the paper's terms and map come back on a schedule", async ({ pa
 test("the cards panel says where cards come from when the paper has none yet", async ({ page }) => {
   await fakeApi(page, [paper({ graph_version: null, status: "failed" })]);
   await page.goto("/p/p1");
-  await page.getByRole("button", { name: "Test yourself with cards" }).click();
+  await openWindow(page, "Cards");
   await expect(page.getByText(/Cards come from the paper's key terms and its map/)).toBeVisible();
 });

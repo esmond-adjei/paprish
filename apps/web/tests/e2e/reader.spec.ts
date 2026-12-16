@@ -1,14 +1,14 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import type { Term } from "@/types/library";
 import { type FakeApi, fakeApi, lineBox, paper } from "./fakeApi";
-import { openDetails, probe } from "./helpers";
+import { openDetails, openWindow, probe } from "./helpers";
 
 const drawer = (page: Page) => page.getByTestId("inspector").getByRole("heading", { level: 2 });
 const line = (page: Page, text: string) => page.locator(".textLayer span", { hasText: text });
-const layout = (page: Page, name: "Map" | "Both" | "PDF") =>
-  page.getByRole("group", { name: "Layout" }).getByText(name, { exact: true }).click();
+const layout = (page: Page, name: "Map" | "Split" | "PDF") =>
+  page.getByRole("group", { name: "Windows" }).getByRole("button", { name, exact: true }).click();
 
 async function selectLine(page: Page, text: string) {
   const r = await line(page, text).boundingBox();
@@ -325,7 +325,7 @@ test.describe("reader", () => {
     await expect(drawer(page)).toBeVisible();
 
     await layout(page, "PDF");
-    await layout(page, "Both");
+    await layout(page, "Split");
     await expect(drawer(page)).toBeVisible();
   });
 
@@ -404,7 +404,7 @@ test.describe("reader", () => {
         const n = i?.graph.nodes.find((x) => x.tags?.includes("yours"));
         return n ? { label: n.label, summary: n.summary, under: i?.parent.get(n.id) } : null;
       });
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     const ask = page.getByRole("region", { name: "Ask about the paper" });
     await ask.getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
@@ -493,51 +493,41 @@ test.describe("panels", () => {
     await expect(page.locator(".mark-map").first()).toBeVisible();
   });
 
-  const panes = (page: Page) =>
-    page.getByTestId("panels-menu").getByRole("checkbox", { checked: true });
-  const shown = async (page: Page) => {
-    await page.getByRole("button", { name: "Panels" }).click();
-    const names = await panes(page).evaluateAll((boxes) =>
-      boxes.map((b) => b.closest("label")?.textContent?.trim()),
-    );
-    await page.keyboard.press("Escape");
-    return names;
-  };
+  const names = (buttons: Locator) =>
+    buttons.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+  const shown = (page: Page) => page.locator(".dv-tab:visible").allTextContents();
   const left = async (page: Page, name: "Map" | "PDF") =>
     (await (name === "PDF" ? page.getByTestId("reader") : page.getByTestId("canvas")).boundingBox())
       ?.x ?? -1;
   const checked = (page: Page) =>
-    page.getByRole("group", { name: "Layout" }).getByRole("radio", { checked: true });
+    page.getByRole("group", { name: "Windows" }).getByRole("button", { pressed: true });
 
   test("each window's own controls share its title row, its name stays put, and it closes from its own button", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     const row = (name: string) =>
       page.locator(".dv-tabs-and-actions-container", {
         has: page.locator(".dv-tab", { hasText: name }),
       });
     await expect(row("Map").getByRole("button", { name: "Layers" })).toBeVisible();
     await expect(row("PDF").getByRole("toolbar", { name: "Page and zoom" })).toBeVisible();
-    await expect(row("Ask").getByRole("button", { name: "New conversation" })).toHaveCount(1);
-    const ask = await row("Ask").boundingBox();
+    await expect(row("Chat").getByRole("button", { name: "New conversation" })).toHaveCount(1);
+    const ask = await row("Chat").boundingBox();
     const log = await page.getByRole("log", { name: "Conversation" }).boundingBox();
     expect((log?.y ?? 0) - ((ask?.y ?? 0) + (ask?.height ?? 0))).toBeLessThan(2);
 
-    const name = row("Ask").locator(".dock-title");
-    await row("Ask")
+    const name = row("Chat").locator(".dock-title");
+    await row("Chat")
       .locator("span", { hasText: /^New conversation$/ })
       .first()
       .hover();
-    await expect(name).toHaveText("Ask");
-    await expect(row("Ask").locator(".dv-tab")).toHaveCSS("cursor", "grab");
+    await expect(name).toHaveText("Chat");
+    await expect(row("Chat").locator(".dv-tab")).toHaveCSS("cursor", "grab");
 
-    await row("Ask").getByRole("button", { name: "Close Ask" }).click();
-    await expect(page.locator(".dv-tab", { hasText: "Ask" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Ask about the paper" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    await row("Chat").getByRole("button", { name: "Close Chat" }).click();
+    await expect(page.locator(".dv-tab", { hasText: "Chat" })).toHaveCount(0);
+    await expect(checked(page)).toHaveAccessibleName("Split");
   });
 
   test("a panel moves by dragging its title, and every title shows after a reload", async ({
@@ -573,9 +563,7 @@ test.describe("panels", () => {
   test("topic details open as their own panel and the layout is remembered", async ({ page }) => {
     expect(await shown(page)).toEqual(["Map", "PDF"]);
     await expect(page.locator(".dv-tab:visible")).toHaveText(["Map", "PDF"]);
-    await page.getByRole("button", { name: "Panels" }).click();
-    await page.getByTestId("panels-menu").getByLabel("Topic details").check();
-    await page.keyboard.press("Escape");
+    await openWindow(page, "Topic details");
     await expect(
       page.getByText("Select a topic on the map or a highlight in the PDF."),
     ).toBeVisible();
@@ -583,33 +571,100 @@ test.describe("panels", () => {
     await line(page, "faster sorting").click();
     await expect(page.getByRole("complementary", { name: "Details" })).toHaveCount(1);
     await expect(page.getByTestId("inspector")).toBeVisible();
-    await expect(checked(page)).toHaveCount(0);
+    await expect.poll(() => names(checked(page))).toEqual(["PDF", "Map", "Topic details"]);
 
-    await page.getByRole("button", { name: "Panels" }).click();
+    await page.getByRole("button", { name: "Choose windows" }).click();
     await page.getByRole("button", { name: "Move Map to the right" }).click();
     await expect.poll(() => left(page, "Map")).toBeGreaterThan(await left(page, "PDF"));
 
     await page.reload();
-    expect(await shown(page)).toEqual(["Map", "PDF", "Topic details"]);
+    await expect
+      .poll(async () => (await shown(page)).sort())
+      .toEqual(["Map", "PDF", "Topic details"]);
     await expect.poll(() => left(page, "Map")).toBeGreaterThan(await left(page, "PDF"));
 
-    await page.getByRole("button", { name: "Panels" }).click();
+    await page.getByRole("button", { name: "Choose windows" }).click();
     await page.getByRole("button", { name: "Reset layout" }).click();
-    expect(await shown(page)).toEqual(["Map", "PDF"]);
-    await expect(checked(page)).toHaveAccessibleName("Both");
+    await expect.poll(() => shown(page)).toEqual(["Map", "PDF"]);
+    await expect(checked(page)).toHaveAccessibleName("Split");
   });
 
-  test("presets keep one click, and a panel closes from the panels menu", async ({ page }) => {
-    await layout(page, "PDF");
-    expect(await shown(page)).toEqual(["PDF"]);
-    await layout(page, "Map");
-    expect(await shown(page)).toEqual(["Map"]);
-    await layout(page, "Both");
-    expect(await shown(page)).toEqual(["Map", "PDF"]);
-    await page.getByRole("button", { name: "Panels" }).click();
-    await page.getByTestId("panels-menu").getByLabel("Map", { exact: true }).uncheck();
+  test("a window's button fills the page with it, and the menu chooses the buttons", async ({
+    page,
+  }) => {
+    const bar = page.getByRole("group", { name: "Windows" });
+    await expect
+      .poll(() => names(bar.getByRole("button")))
+      .toEqual(["Split", "PDF", "Map", "Chat", "Notes", "Cards", "Choose windows"]);
+    for (const name of ["PDF", "Map", "Chat", "Notes", "Cards"]) {
+      await bar.getByRole("button", { name, exact: true }).click();
+      await expect.poll(() => shown(page)).toEqual([name]);
+      await expect.poll(() => names(checked(page))).toEqual([name]);
+    }
+    await layout(page, "Split");
+    await expect.poll(() => shown(page)).toEqual(["Map", "PDF"]);
+
+    await page.getByRole("button", { name: "Choose windows" }).click();
+    const menu = page.getByTestId("windows-menu");
+    await menu.getByLabel("Map", { exact: true }).uncheck();
+    await expect.poll(() => shown(page)).toEqual(["PDF"]);
+    await menu.getByLabel("Outline").check();
     await page.keyboard.press("Escape");
-    expect(await shown(page)).toEqual(["PDF"]);
+    await page.reload();
+    await expect
+      .poll(() => names(bar.getByRole("button")))
+      .toEqual(["Split", "PDF", "Chat", "Notes", "Cards", "Outline", "Choose windows"]);
+  });
+
+  test("the header keeps its tabs and buttons apart at any width", async ({ page }) => {
+    const tabs = Array.from({ length: 14 }, (_, i) => ({ id: `x${i}`, title: `Paper ${i}` }));
+    await page.evaluate(
+      (t) => localStorage.setItem("paprish.tabs", JSON.stringify(t)),
+      [...tabs, { id: "p1", title: "A small paper" }],
+    );
+    await page.reload();
+    const bar = page.getByRole("group", { name: "Windows" });
+    const row = page.getByRole("tablist", { name: "Open tabs" });
+    for (const width of [1280, 900, 640, 480]) {
+      await page.setViewportSize({ width, height: 700 });
+      const end = async (l: Locator) => {
+        const b = await l.boundingBox();
+        return b ? [b.x, b.x + b.width] : [-1, -1];
+      };
+      await expect
+        .poll(async () => (await end(row))[1])
+        .toBeLessThanOrEqual((await end(bar))[0] ?? 0);
+      expect((await end(page.getByRole("button", { name: "Settings" })))[1]).toBeLessThanOrEqual(
+        width,
+      );
+      await expect(row.getByRole("tab", { selected: true })).toBeInViewport({ ratio: 0.9 });
+    }
+  });
+
+  test("a window's button is dragged to where the window should open", async ({ page }) => {
+    const bar = page.getByRole("group", { name: "Windows" });
+    const reader = page.getByTestId("reader");
+    const box = await reader.boundingBox();
+    if (!box) throw new Error("no PDF panel");
+    const button = bar.getByRole("button", { name: "Notes", exact: true });
+
+    await button.hover();
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 30, { steps: 6 });
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20, { steps: 3 });
+    await expect(page.locator(".dv-drop-target-selection").first()).toBeVisible();
+    await page.mouse.up();
+    const notes = page.getByRole("textbox", { name: "Notes on the paper" });
+    await expect(notes).toBeVisible();
+    expect((await notes.boundingBox())?.y ?? 0).toBeGreaterThan(box.y + box.height / 2);
+    expect((await notes.boundingBox())?.x ?? 0).toBeGreaterThanOrEqual(box.x);
+
+    // Dragging the button of an open window moves it, here to the left of the map.
+    await button.dragTo(page.getByTestId("canvas"), { targetPosition: { x: 15, y: 300 } });
+    await expect
+      .poll(async () => (await notes.boundingBox())?.x ?? 9999)
+      .toBeLessThan(await left(page, "Map"));
+    expect((await shown(page)).sort()).toEqual(["Map", "Notes", "PDF"]);
   });
 
   test("a panel pops out into a window of its own, keeps working there, and comes back", async ({
@@ -661,7 +716,7 @@ test.describe("asking about the paper", () => {
   test("an answer cites the paper, opens the sentence and can be kept as a note", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await expect(chat(page)).toBeVisible();
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
@@ -705,7 +760,7 @@ test.describe("asking about the paper", () => {
   test("the question box is one line, grows with the text, scrolls past its cap and resizes from the top", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     const box = chat(page).getByRole("textbox", { name: "Your question" });
     const ask = chat(page).getByRole("button", { name: "Ask", exact: true });
     const height = async () => (await box.boundingBox())?.height ?? 0;
@@ -771,7 +826,7 @@ test.describe("asking about the paper", () => {
     api.agents = [
       { id: "opencode", preset: "opencode", label: "OpenCode", command: "opencode acp" },
     ];
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
 
     await chat(page).getByRole("button", { name: "Chat model: small" }).click();
     const menu = page.getByRole("dialog", { name: "Chat model" });
@@ -830,7 +885,7 @@ test.describe("asking about the paper", () => {
   test("the latest answer keeps its actions in view; earlier ones show them when pointed at", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     const box = chat(page).getByRole("textbox", { name: "Your question" });
     await box.fill("How fast is it?");
     await page.keyboard.press("Enter");
@@ -855,7 +910,7 @@ test.describe("asking about the paper", () => {
       { length: 40 },
       (_, i) => `Paragraph ${i + 1} says it sorts quickly.`,
     ).join("\n\n");
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
     await expect(chat(page).getByTestId("answer")).toContainText("Paragraph 40");
@@ -891,7 +946,7 @@ test.describe("asking about the paper", () => {
       "| --- | --- |",
       "| Ours | **fast** |",
     ].join("\n");
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How do I run it?");
     await page.keyboard.press("Enter");
     const answer = chat(page).getByTestId("answer");
@@ -910,7 +965,7 @@ test.describe("asking about the paper", () => {
   });
 
   test("each conversation is kept, and a new one starts empty", async ({ page }) => {
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     const box = chat(page).getByRole("textbox", { name: "Your question" });
     await box.fill("How fast is it?");
     await page.keyboard.press("Enter");
@@ -938,7 +993,7 @@ test.describe("asking about the paper", () => {
   });
 
   test("an answer's cited sentences become highlights in one click, once", async ({ page }) => {
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
     const answer = chat(page).getByTestId("answer");
@@ -964,21 +1019,9 @@ test.describe("asking about the paper", () => {
     expect(api.notes).toHaveLength(1);
   });
 
-  test("the chat button opens the chat and closes it again", async ({ page }) => {
-    const button = page.getByRole("button", { name: "Ask about the paper" });
-    await button.click();
-    await expect(chat(page)).toBeVisible();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
-    await button.click();
-    await expect(chat(page)).toHaveCount(0);
-    await expect(button).toHaveAttribute("aria-pressed", "false");
-    await button.click();
-    await expect(chat(page).getByRole("textbox", { name: "Your question" })).toBeVisible();
-  });
-
   test("answers keep a readable line length in a wide chat panel", async ({ page }) => {
     await page.setViewportSize({ width: 2400, height: 900 });
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
     const answer = chat(page).getByTestId("answer");
@@ -989,10 +1032,23 @@ test.describe("asking about the paper", () => {
     if (log && text && log.width > 800) expect(text.x).toBeGreaterThan(log.x + 20);
   });
 
+  test("notes keep a readable line length when they fill a wide page", async ({ page }) => {
+    await page.setViewportSize({ width: 2400, height: 900 });
+    await page
+      .getByRole("group", { name: "Windows" })
+      .getByRole("button", { name: "Notes", exact: true })
+      .click();
+    const notes = page.getByRole("textbox", { name: "Notes on the paper" });
+    await notes.fill("A thought");
+    const line = await notes.locator("p").first().boundingBox();
+    expect(line?.width).toBeLessThanOrEqual(736);
+    expect(Math.abs((line?.x ?? 0) + (line?.width ?? 0) / 2 - 1200)).toBeLessThan(12);
+  });
+
   test("a conversation is renamed by double-clicking its name, and from the list once there are two", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
     await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
@@ -1045,7 +1101,7 @@ test.describe("asking about the paper", () => {
       route.continue({ url: `http://127.0.0.1:${port}/` }),
     );
     try {
-      await page.getByRole("button", { name: "Ask about the paper" }).click();
+      await openWindow(page, "Chat");
       await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast?");
       await page.keyboard.press("Enter");
       const list = chat(page).getByRole("region", { name: "Likely in the paper" });
@@ -1068,7 +1124,7 @@ test.describe("asking about the paper", () => {
     ];
     api.writing = { chat: "c9", text: "It sorts", rest: " quickly [s0007]." };
     await page.reload();
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     const answer = chat(page).getByTestId("answer");
     await expect(answer).toContainText("It sorts quickly");
     await expect(chat(page).getByRole("button", { name: "Stop the answer" })).toHaveCount(0);
@@ -1078,7 +1134,7 @@ test.describe("asking about the paper", () => {
     page,
   }) => {
     api.reply = "Scores scale by $\\frac{1}{\\sqrt{d_k}}$ [s0007]. It cost $5 and $10.";
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("Why scale?");
     await page.keyboard.press("Enter");
 
@@ -1110,7 +1166,7 @@ test.describe("asking about the paper", () => {
     page,
   }) => {
     api.thinking = "The reader asks about speed. Page 2 says sorting is quick.";
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
     await page.keyboard.press("Enter");
 
@@ -1197,7 +1253,7 @@ test.describe("asking about the paper", () => {
   test("a question can be copied or edited, and the latest answer asked again", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     const box = chat(page).getByRole("textbox", { name: "Your question" });
     await box.fill("How fast is it?");
     await box.press("Enter");
@@ -1229,7 +1285,7 @@ test.describe("asking about the paper", () => {
 
   test("a failed answer says why and gives the question back", async ({ page }) => {
     api.reply = { error: "The model could not answer: offline" };
-    await page.getByRole("button", { name: "Ask about the paper" }).click();
+    await openWindow(page, "Chat");
     await chat(page).getByRole("button", { name: "What does it cost in memory?" }).click();
     await expect(chat(page).getByRole("alert")).toHaveText("The model could not answer: offline");
     await expect(chat(page).getByRole("textbox", { name: "Your question" })).toHaveValue(
@@ -1266,9 +1322,7 @@ test("switching between paper tabs keeps each paper as it was, with its own sele
   const shown = (page: Page) => page.locator(".page-enter.z-1");
   const pageBox = (page: Page) => shown(page).getByLabel("Page", { exact: true });
 
-  await page.getByRole("button", { name: "Panels" }).click();
-  await page.getByTestId("panels-menu").getByLabel("Outline").check();
-  await page.keyboard.press("Escape");
+  await openWindow(page, "Outline", "left");
   await shown(page).getByTestId("outline").getByRole("treeitem").nth(1).click();
   await pageBox(page).fill("2");
   await page.keyboard.press("Enter");

@@ -61,7 +61,7 @@ export function Wordmark({ className = "" }: { className?: string }) {
       <LogoMark className="size-[1.35em]" />
       <span className="font-sans font-semibold tracking-[-0.01em]">
         <span className="sr-only">paprish</span>
-        <span aria-hidden>
+        <span aria-hidden className="max-md:hidden">
           papr
           <span className="relative">
             ı

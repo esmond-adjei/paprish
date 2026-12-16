@@ -311,7 +311,7 @@ export function Folders({
           type="button"
           aria-current={selected === key ? "page" : undefined}
           onClick={() => onSelect(key)}
-          className="flex h-row min-w-0 flex-1 items-center gap-2 rounded-sm pl-1.5 text-left text-ui text-body group-hover:text-ink hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:text-accent"
+          className="flex h-row min-w-0 flex-1 items-center gap-2 rounded-sm pl-1.5 text-left text-ui text-body group-hover:bg-hover group-hover:text-ink aria-[current=page]:bg-selected aria-[current=page]:text-accent"
         >
           <Icon
             className={`size-4 shrink-0 ${toggle ? "group-focus-within:opacity-0 group-hover:opacity-0" : ""}`}
@@ -323,14 +323,16 @@ export function Folders({
           </span>
           <span
             aria-hidden
-            className="pr-2 font-mono text-caption text-muted tabular-nums opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
+            className="pr-9 font-mono text-caption text-muted tabular-nums opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
           >
             {count || ""}
           </span>
         </button>
-        <span className="flex w-7 shrink-0 justify-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
-          {menu}
-        </span>
+        {menu && (
+          <span className="absolute top-1/2 right-0 flex w-7 -translate-y-1/2 justify-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+            {menu}
+          </span>
+        )}
       </div>
     );
   };

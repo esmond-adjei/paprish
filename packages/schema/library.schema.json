@@ -1126,24 +1126,10 @@
           "minItems": 2,
           "title": "Copies",
           "type": "array"
-        },
-        "reasons": {
-          "description": "What the copies share",
-          "items": {
-            "enum": [
-              "arxiv",
-              "doi",
-              "title"
-            ],
-            "type": "string"
-          },
-          "title": "Reasons",
-          "type": "array"
         }
       },
       "required": [
-        "copies",
-        "reasons"
+        "copies"
       ],
       "title": "DuplicateGroup",
       "type": "object"

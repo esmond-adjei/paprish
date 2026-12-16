@@ -4,10 +4,12 @@ import {
   Braces,
   Download,
   FileArchive,
+  FileText,
   Highlighter,
   MessageSquare,
   NotebookPen,
   NotebookText,
+  Printer,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Markdown } from "@/components/Markdown";
@@ -19,7 +21,9 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useStored } from "@/hooks/useStored";
 import { api, explain } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
+import { exportPaperNotes } from "@/lib/exportNotes";
 import { ink } from "@/lib/palette";
+import { printNotes } from "@/lib/printNotes";
 import type { Annotation, BBox, Note, NoteHit, PaperRecord } from "@/types/library";
 import { gather, saveLibraryJson, saveLibraryMarkdown } from "./exportLibrary";
 import { kindOf } from "./kinds";
@@ -177,10 +181,12 @@ function Folded({ children }: { children: ReactNode }) {
 function CardHead({
   paper,
   aside,
+  menu,
   onOpen,
 }: {
   paper: PaperRecord;
   aside?: ReactNode;
+  menu: ReactNode;
   onOpen: () => void;
 }) {
   const kind = kindOf(paper);
@@ -207,7 +213,52 @@ function CardHead({
         {meta && <p className="fade-end text-caption whitespace-nowrap text-muted">{meta}</p>}
       </div>
       {aside && <div className="shrink-0 pt-0.5 text-caption text-muted">{aside}</div>}
+      <div className="-mt-1 -mr-2 shrink-0">{menu}</div>
     </header>
+  );
+}
+
+/** Downloads one paper's notes and highlights; printing copies the notebook as its card draws it. */
+function ExportMenu({
+  paper,
+  highlights,
+  drawnIn,
+  onProblem,
+}: {
+  paper: PaperRecord;
+  highlights: Annotation[];
+  /** The id of the element the notebook is drawn in, when this card shows it. */
+  drawnIn: string | null;
+  onProblem: (text: string | null) => void;
+}) {
+  const run = (work: () => Promise<void>) => () => {
+    onProblem(null);
+    work().catch((e) => onProblem(explain(e)));
+  };
+  const print = run(async () => {
+    const drawn = drawnIn && document.getElementById(drawnIn);
+    if (drawn)
+      await printNotes(paper.title, `${window.location.origin}/p/${paper.id}`, highlights, drawn);
+  });
+  return (
+    <Menu label={`Download the notes on ${paper.title}`} icon={Download} size="sm">
+      {(item) => (
+        <>
+          <button
+            type="button"
+            className={item}
+            onClick={run(() => exportPaperNotes(paper, highlights))}
+          >
+            <FileText className="size-4 text-icon" /> Notes as Markdown
+          </button>
+          {drawnIn && (
+            <button type="button" className={item} onClick={print}>
+              <Printer className="size-4 text-icon" /> Notes as PDF…
+            </button>
+          )}
+        </>
+      )}
+    </Menu>
   );
 }
 
@@ -599,6 +650,14 @@ export function NotesView({
                         <CardHead
                           paper={e.paper}
                           onOpen={() => onOpenNotes(e.paper)}
+                          menu={
+                            <ExportMenu
+                              paper={e.paper}
+                              highlights={marks?.filter((m) => m.paper_id === e.paper.id) ?? []}
+                              drawnIn={e.notebook ? `notebook-${e.paper.id}` : null}
+                              onProblem={setProblem}
+                            />
+                          }
                           aside={
                             view === "notebooks" && e.notebook ? (
                               <span title={new Date(e.notebook.updated_at).toLocaleString()}>
@@ -633,7 +692,9 @@ export function NotesView({
                         {e.notebook && (
                           <div className="border-t border-line">
                             <Folded>
-                              <Markdown text={e.notebook.text} cite={noCite} />
+                              <div id={`notebook-${e.paper.id}`}>
+                                <Markdown text={e.notebook.text} cite={noCite} />
+                              </div>
                             </Folded>
                           </div>
                         )}

@@ -137,7 +137,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         ) : (
           <div className="flex-1" />
         )}
-        <div ref={setSlot} className="ml-auto flex shrink-0 items-center gap-1 pl-4" />
+        <div ref={setSlot} className="ml-auto flex shrink-0 items-center gap-1 pl-4 max-sm:pl-1" />
         <div className="flex shrink-0 items-center gap-1 pr-2 pl-1">
           <IconButton
             icon={LibraryChat}
@@ -145,7 +145,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
             pressed={asking}
             onClick={toggleAsk}
           />
-          <ThemeButton />
+          <span className="contents max-sm:hidden">
+            <ThemeButton />
+          </span>
           <IconButton
             icon={Settings}
             label="Settings"

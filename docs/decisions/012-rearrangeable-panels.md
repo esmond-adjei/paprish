@@ -1,5 +1,7 @@
 # 012: Rearrangeable panels
 
+The presets and the Panels menu are replaced by the window bar of [decision 035](035-window-bar.md).
+
 Date: 12 December 2026. Status: built.
 
 Esmond asked to be able to reposition the windows of the paper page. Settled before the chat assistant, so chat can arrive as one more panel.

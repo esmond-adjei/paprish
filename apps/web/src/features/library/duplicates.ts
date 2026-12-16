@@ -1,18 +1,8 @@
-import { minutes } from "@/lib/reading";
 import type { DuplicateCopy, DuplicateGroup, PaperRecord } from "@/types/library";
 import { authorShort } from "./PaperTable";
 
-const REASONS: Record<DuplicateGroup["reasons"][number], string> = {
-  arxiv: "arXiv id",
-  doi: "DOI",
-  title: "title",
-};
-
 const listed = (parts: string[]) =>
   parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-
-export const reasonOf = (group: DuplicateGroup) =>
-  `Same ${listed(group.reasons.map((r) => REASONS[r]))}`;
 
 export const groupKey = (group: DuplicateGroup) =>
   group.copies
@@ -22,15 +12,6 @@ export const groupKey = (group: DuplicateGroup) =>
 
 const some = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? "" : "s"}` : null);
 
-/** What the reader has made in a copy: "4 highlights", "notes", "read for 12 min". */
-export const madeIn = (c: DuplicateCopy): string[] =>
-  [
-    some(c.highlights ?? 0, "highlight"),
-    some(c.chats ?? 0, "chat"),
-    c.has_notes ? "notes" : null,
-    (c.read_seconds ?? 0) >= 60 ? `read for ${minutes(c.read_seconds ?? 0)}` : null,
-  ].filter((x) => x !== null);
-
 const SOURCES: Record<PaperRecord["source"], string> = {
   upload: "Your PDF",
   arxiv: "From arXiv",
@@ -38,36 +19,39 @@ const SOURCES: Record<PaperRecord["source"], string> = {
   sample: "Sample",
 };
 
-/** A copy's facts, each marked when the copies do not all agree on it. */
-export function factsOf(copies: DuplicateCopy[]): { text: string; differs: boolean }[][] {
+/** What all copies agree on, to say once, and what sets each one apart. */
+export function factsOf(copies: DuplicateCopy[]): { shared: string[]; own: string[][] } {
   const rows = copies.map(({ paper: p }) => [
-    SOURCES[p.source],
-    authorShort(p) || null,
+    p.title,
     p.venue || null,
+    authorShort(p) || null,
     p.year ? String(p.year) : null,
     some(p.page_count ?? 0, "page"),
     p.arxiv_id ? `arXiv ${p.arxiv_id}` : p.doi ? `DOI ${p.doi}` : null,
+    SOURCES[p.source],
+    p.collections?.length ? p.collections.join(", ") : null,
   ]);
-  return rows.map((row) =>
-    row.flatMap((text, i) =>
-      text ? [{ text, differs: rows.some((other) => other[i] !== text) }] : [],
-    ),
-  );
+  const agreed = (i: number) =>
+    rows.every((row) => row[i]?.toLowerCase() === rows[0]?.[i]?.toLowerCase());
+  const pick = (row: (string | null)[], same: boolean) =>
+    row.filter((text, i): text is string => text !== null && agreed(i) === same);
+  // The title heads the group, so it is only worth repeating when it differs.
+  return {
+    shared: pick(rows[0] ?? [], true).filter((text) => text !== copies[0]?.paper.title),
+    own: rows.map((row) => pick(row, false)),
+  };
 }
 
-/** What merging will do, in a sentence. */
-export function outcome(copies: DuplicateCopy[], keep: string): string {
+/** What the kept copy gains, or null when there is nothing to move. */
+export function gains(copies: DuplicateCopy[], keep: string): string | null {
   const others = copies.filter((c) => c.paper.id !== keep);
-  const moved = madeIn({
-    paper: (others[0] as DuplicateCopy).paper,
-    highlights: others.reduce((n, c) => n + (c.highlights ?? 0), 0),
-    chats: others.reduce((n, c) => n + (c.chats ?? 0), 0),
-    has_notes: others.some((c) => c.has_notes),
-  });
-  const rest = others.length === 1 ? "the other copy goes" : `the other ${others.length} go`;
-  return moved.length
-    ? `${listed(moved).replace(/^./, (c) => c.toUpperCase())} will join this copy, and ${rest} to Trash.`
-    : `${rest.replace(/^./, (c) => c.toUpperCase())} to Trash.`;
+  const sum = (key: "highlights" | "chats") => others.reduce((n, c) => n + (c[key] ?? 0), 0);
+  const moved = [
+    some(sum("highlights"), "highlight"),
+    some(sum("chats"), "chat"),
+    others.some((c) => c.has_notes) ? "notes" : null,
+  ].filter((x) => x !== null);
+  return moved.length ? `Adds ${listed(moved)}` : null;
 }
 
 export const losesMap = (copies: DuplicateCopy[], keep: string) =>

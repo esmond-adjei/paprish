@@ -18,8 +18,8 @@ def record(pid: str, title: str, **over: Any) -> PaperRecord:
     )
 
 
-def groups(*papers: PaperRecord, apart: set[tuple[str, str]] | None = None) -> list[tuple[list[str], list[str]]]:
-    return [([p.id for p in found], list(why)) for found, why in find_groups(list(papers), apart or set())]
+def groups(*papers: PaperRecord, apart: set[tuple[str, str]] | None = None) -> list[list[str]]:
+    return [[p.id for p in found] for found in find_groups(list(papers), apart or set())]
 
 
 def test_copies_share_an_arxiv_id_a_doi_or_a_title_and_author() -> None:
@@ -31,7 +31,7 @@ def test_copies_share_an_arxiv_id_a_doi_or_a_title_and_author() -> None:
         record("e", "Naïve Sorting: A Study", authors=ADA),
         record("f", "naive sorting - a study", authors=["Lovelace, A."]),
         record("g", "On its own"),
-    ) == [(["a", "b"], ["arxiv"]), (["c", "d"], ["doi"]), (["e", "f"], ["title"])]
+    ) == [["a", "b"], ["c", "d"], ["e", "f"]]
 
 
 def test_a_shared_title_alone_is_not_enough_when_authors_differ_or_it_says_little() -> None:
@@ -44,7 +44,7 @@ def test_a_shared_title_alone_is_not_enough_when_authors_differ_or_it_says_littl
 def test_pairs_told_apart_stay_apart() -> None:
     a, b, c = (record(i, "Fast sorts", authors=ADA) for i in "abc")
     assert groups(a, b, apart={("a", "b")}) == []
-    assert groups(a, b, c, apart={("a", "b"), ("a", "c")}) == [(["b", "c"], ["title"])]
+    assert groups(a, b, c, apart={("a", "b"), ("a", "c")}) == [["b", "c"]]
 
 
 def two(client: TestClient) -> tuple[str, str]:
@@ -70,7 +70,6 @@ def test_merging_moves_what_was_made_and_restoring_takes_it_back(client: TestCli
         client.post(f"/papers/{pid}/reading", json={"day": "2026-01-01", "pages": {"1": 30}})
 
     [group] = client.get("/duplicates").json()
-    assert group["reasons"] == ["title"]
     # The copy with a map is the better one to keep, but the reader may choose.
     assert [c["paper"]["id"] for c in group["copies"]] == [other, keep]
     assert (group["copies"][0]["highlights"], group["copies"][0]["has_notes"]) == (2, True)

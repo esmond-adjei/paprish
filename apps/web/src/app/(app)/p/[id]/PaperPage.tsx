@@ -1,15 +1,7 @@
 "use client";
 
 import type { DockviewApi } from "dockview-react";
-import {
-  AudioLines,
-  Columns2,
-  Copy,
-  Download,
-  Globe,
-  type LucideIcon,
-  SquareArrowOutUpRight,
-} from "lucide-react";
+import { AudioLines, Copy, Download, Globe, SquareArrowOutUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -19,16 +11,7 @@ import { Menu, SubMenu } from "@/components/Menu";
 import { SpeechControls } from "@/components/SpeechControls";
 import { TabActions, useTabActive } from "@/components/TabActions";
 import { buttonClass } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import {
-  CardsWindow,
-  MapWindow,
-  NotesWindow,
-  PaperChat,
-  PdfWindow,
-} from "@/components/ui/WindowIcons";
 import { PaperMenuItems } from "@/features/library/PaperRow";
 import { usePaperActions } from "@/features/library/usePaperActions";
 import { briefOf } from "@/features/map/brief";
@@ -54,27 +37,10 @@ import { SPEECH_URL, useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { PaperRecord } from "@/types/library";
 import type { PaperGraph, SourceSpan } from "@/types/papergraph";
-import {
-  applyPreset,
-  Dock,
-  type PanelId,
-  PanelsMenu,
-  type Preset,
-  presetOf,
-  reveal as revealPanel,
-  toggle as togglePanel,
-} from "./Dock";
+import { Dock, fill, type PanelId, reveal as revealPanel } from "./Dock";
 import { MapBar } from "./MapBar";
 import { COMPONENTS, PanelsContext } from "./panels";
-
-const FRAME =
-  "mr-2 flex items-center gap-0.5 rounded-sm border border-line bg-page p-0.5 [&_button]:rounded-xs [&_label]:rounded-xs";
-
-const LAYOUTS: { value: Preset; label: string; icon: LucideIcon }[] = [
-  { value: "map", label: "Map", icon: MapWindow },
-  { value: "split", label: "Both", icon: Columns2 },
-  { value: "read", label: "PDF", icon: PdfWindow },
-];
+import { WindowBar } from "./WindowBar";
 
 // What each paper last showed, so coming back to its tab draws it at once instead of loading it again.
 const seen = new Map<
@@ -82,16 +48,6 @@ const seen = new Map<
   { paper: PaperRecord; doc: DocModel | null; shown: { graph: PaperGraph; version: number } | null }
 >();
 const indexes = new WeakMap<PaperGraph, GraphIndex>();
-
-const ALL_PANELS: ReadonlySet<PanelId> = new Set([
-  "map",
-  "pdf",
-  "details",
-  "outline",
-  "chat",
-  "notes",
-  "cards",
-]);
 
 export function PaperPage({ id }: { id: string }) {
   const router = useRouter();
@@ -123,7 +79,7 @@ export function PaperPage({ id }: { id: string }) {
     if (!dock || !active) return;
     const show = new URLSearchParams(window.location.search).get("show");
     if (show === "notes") revealPanel(dock, "notes");
-    else if (show === "pdf" || show === "map") applyPreset(dock, show === "pdf" ? "read" : "map");
+    else if (show === "pdf" || show === "map") fill(dock, show);
     else return;
     router.replace(`/p/${id}`);
   }, [dock, active, id, router]);
@@ -353,48 +309,13 @@ export function PaperPage({ id }: { id: string }) {
     );
   }
 
-  const preset = presetOf(present);
   const notice = actions.error ?? problem ?? (poll.error ? explain(poll.error) : null);
 
   return (
     <MapStoreProvider value={map}>
       <div className="flex h-full flex-col overflow-hidden bg-page">
         <TabActions>
-          {/* Window management, then the paper's study tools, each framed apart. */}
-          <div className={FRAME}>
-            <SegmentedControl
-              label="Layout"
-              size="tab"
-              value={preset}
-              onChange={(key) => dock && applyPreset(dock, key)}
-              options={LAYOUTS}
-            />
-            <span aria-hidden className="mx-0.5 h-4 w-px bg-line" />
-            <PanelsMenu api={dock} present={present} available={ALL_PANELS} size="tab" />
-          </div>
-          <div className={FRAME}>
-            <IconButton
-              size="tab"
-              icon={CardsWindow}
-              label="Test yourself with cards"
-              pressed={present.has("cards")}
-              onClick={() => dock && togglePanel(dock, "cards")}
-            />
-            <IconButton
-              size="tab"
-              icon={NotesWindow}
-              label="Notes on the paper"
-              pressed={present.has("notes")}
-              onClick={() => dock && togglePanel(dock, "notes")}
-            />
-            <IconButton
-              size="tab"
-              icon={PaperChat}
-              label="Ask about the paper"
-              pressed={present.has("chat")}
-              onClick={() => dock && togglePanel(dock, "chat")}
-            />
-          </div>
+          <WindowBar api={dock} present={present} />
           <Menu label="Paper actions">
             {(item) => (
               <>

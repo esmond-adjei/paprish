@@ -317,6 +317,8 @@ export function AskLibrary({
         setThreads(list);
         if (loaded.current) return;
         loaded.current = true;
+        // A question sent before the conversations arrived starts its own; opening one would cancel it.
+        if (stop.current) return setHistory((h) => h ?? []);
         void openThread(list[0]?.id ?? null);
       },
       () => {

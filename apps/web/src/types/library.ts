@@ -155,10 +155,6 @@ export interface DuplicateGroup {
    * @minItems 2
    */
   copies: [DuplicateCopy, DuplicateCopy, ...DuplicateCopy[]];
-  /**
-   * What the copies share
-   */
-  reasons: ("arxiv" | "doi" | "title")[];
 }
 /**
  * One copy of a paper, with what the reader has made in it.

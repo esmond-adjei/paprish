@@ -2,6 +2,7 @@
 
 import {
   type DockviewApi,
+  type DockviewDidDropEvent,
   DockviewReact,
   type DockviewReadyEvent,
   type DockviewTheme,
@@ -11,22 +12,10 @@ import {
   type IWatermarkPanelProps,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  type LucideIcon,
-  PanelsTopLeft,
-  PanelTopOpen,
-  RotateCcw,
-  SquareArrowOutUpRight,
-  X,
-} from "lucide-react";
-import { type FunctionComponent, useCallback, useEffect, useRef, useState } from "react";
+import { type LucideIcon, PanelTopOpen, SquareArrowOutUpRight, X } from "lucide-react";
+import { type DragEvent, type FunctionComponent, useCallback, useEffect, useState } from "react";
 import { createSlots, SlotsContext, useSetHeaderSlot } from "@/components/PanelHeader";
 import { IconButton } from "@/components/ui/IconButton";
-import { usePresence } from "@/components/ui/Presence";
 import {
   CardsWindow,
   DetailsWindow,
@@ -39,18 +28,17 @@ import {
 import { notify } from "@/stores/notices";
 
 export type PanelId = "map" | "pdf" | "details" | "outline" | "chat" | "notes" | "cards";
-export type Preset = "map" | "split" | "read";
 
 export const PANEL_TITLE: Record<PanelId, string> = {
   map: "Map",
   pdf: "PDF",
   details: "Topic details",
   outline: "Outline",
-  chat: "Ask",
+  chat: "Chat",
   notes: "Notes",
   cards: "Cards",
 };
-const PANEL_ICON: Record<PanelId, LucideIcon> = {
+export const PANEL_ICON: Record<PanelId, LucideIcon> = {
   map: MapWindow,
   pdf: PdfWindow,
   details: DetailsWindow,
@@ -59,7 +47,8 @@ const PANEL_ICON: Record<PanelId, LucideIcon> = {
   notes: NotesWindow,
   cards: CardsWindow,
 };
-const ORDER: PanelId[] = ["map", "pdf", "details", "outline", "chat", "notes", "cards"];
+export const ORDER: PanelId[] = ["pdf", "map", "chat", "notes", "cards", "details", "outline"];
+const WINDOW_DRAG = "application/x-paprish-window";
 const WIDTH: Partial<Record<PanelId, number>> = {
   chat: 400,
   notes: 420,
@@ -157,7 +146,7 @@ function Empty({ containerApi, group }: IWatermarkPanelProps) {
           className="h-control rounded-sm border border-line-strong px-3 text-ui text-ink hover:bg-hover"
           onClick={() => {
             if (away.length) for (const p of away) p.window.close();
-            else applyPreset(containerApi, "split");
+            else split(containerApi);
           }}
         >
           {away.length ? "Bring them back" : "Reset layout"}
@@ -195,23 +184,11 @@ export async function popOut(api: DockviewApi, id: PanelId) {
   return opened;
 }
 
-type Edge = "left" | "right" | "top" | "bottom";
-const EDGES: { edge: Edge; label: string; Icon: typeof ArrowLeft }[] = [
-  { edge: "left", label: "left", Icon: ArrowLeft },
-  { edge: "right", label: "right", Icon: ArrowRight },
-  { edge: "top", label: "top", Icon: ArrowUp },
-  { edge: "bottom", label: "bottom", Icon: ArrowDown },
-];
+export type Edge = "left" | "right" | "top" | "bottom";
 const DIRECTION = { left: "left", right: "right", top: "above", bottom: "below" } as const;
 
-export function presetOf(present: ReadonlySet<PanelId>): Preset | null {
-  const map = present.has("map");
-  const pdf = present.has("pdf");
-  if (present.size === 1 && map) return "map";
-  if (present.size === 1 && pdf) return "read";
-  if (present.size === 2 && map && pdf) return "split";
-  return null;
-}
+export const isSplit = (present: ReadonlySet<PanelId>) =>
+  present.size === 2 && present.has("map") && present.has("pdf");
 
 function add(api: DockviewApi, id: PanelId, where?: { edge?: Edge; beside?: PanelId }) {
   if (api.getPanel(id)) return;
@@ -239,30 +216,92 @@ export function reveal(api: DockviewApi, id: PanelId) {
   openAt(api, id, id === "map" || id === "outline" ? "left" : "right");
 }
 
-/** Closes a panel in view, brings forward one hidden behind another tab, opens one that is closed. */
-export function toggle(api: DockviewApi, id: PanelId) {
-  const panel = api.getPanel(id);
-  if (panel?.api.isVisible) api.removePanel(panel);
-  else reveal(api, id);
-}
-
 function openAt(api: DockviewApi, id: PanelId, edge: Edge) {
   add(api, id, { edge });
   const width = WIDTH[id];
   if (width && api.panels.length > 1) api.getPanel(id)?.api.setSize({ width });
 }
 
-/** Keeps panels that are already open, so the map and the PDF are not reloaded. */
-export function applyPreset(api: DockviewApi, preset: Preset) {
-  const want: PanelId[] = preset === "map" ? ["map"] : preset === "read" ? ["pdf"] : ["map", "pdf"];
+/** Closes every panel but these, which stay as they are so the map and the PDF are not reloaded. */
+function only(api: DockviewApi, want: PanelId[]) {
   for (const panel of [...api.panels])
     if (!want.includes(panel.id as PanelId)) api.removePanel(panel);
-  if (want.includes("map")) add(api, "map", { edge: "left", beside: "pdf" });
-  if (want.includes("pdf")) add(api, "pdf", { edge: "right", beside: "map" });
-  if (preset === "split") {
-    const map = api.getPanel("map");
-    map?.api.setSize({ width: Math.round(api.width / 2) });
+}
+
+/** Fills the dock with one panel; one in a window of its own is brought to the front there instead. */
+export function fill(api: DockviewApi, id: PanelId) {
+  const where = api.getPanel(id)?.group.api.location;
+  if (where?.type === "popout") {
+    where.getWindow().focus();
+    return;
   }
+  only(api, [id]);
+  add(api, id);
+}
+
+/** The map and the PDF side by side. */
+export function split(api: DockviewApi) {
+  only(api, ["map", "pdf"]);
+  add(api, "map", { edge: "left", beside: "pdf" });
+  add(api, "pdf", { edge: "right", beside: "map" });
+  api.getPanel("map")?.api.setSize({ width: Math.round(api.width / 2) });
+}
+
+type Group = NonNullable<DockviewDidDropEvent["group"]>;
+type Place = DockviewDidDropEvent["position"];
+
+/** Opens or moves a panel to a side or the middle of a group, or to a side of the whole dock. */
+export function place(api: DockviewApi, id: PanelId, position: Place, group?: Group) {
+  const panel = api.getPanel(id);
+  const edge = position === "center" ? undefined : position;
+  if (panel) {
+    if (panel.group === group && group.panels.length === 1) return;
+    if (group) panel.api.moveTo({ group, position });
+    else if (api.panels.length > 1)
+      panel.api.moveTo({ group: api.addGroup({ direction: DIRECTION[edge ?? "right"] }) });
+    return;
+  }
+  if (!group) {
+    openAt(api, id, edge ?? "right");
+    return;
+  }
+  api.addPanel({
+    id,
+    component: id,
+    title: PANEL_TITLE[id],
+    renderer: "always",
+    position: { referenceGroup: group, direction: edge ? DIRECTION[edge] : "within" },
+  });
+}
+
+// The browser hides what a drag carries until the drop, but a panel shows no place on top of itself.
+let carried: PanelId | null = null;
+
+/** Makes a button carry a panel, which the dock takes like a window dragged by its title. */
+export const carry = (id: PanelId) => ({
+  draggable: true,
+  onDragStart: (e: DragEvent) => {
+    carried = id;
+    e.dataTransfer.setData(WINDOW_DRAG, id);
+    e.dataTransfer.effectAllowed = "move";
+  },
+  onDragEnd: () => {
+    carried = null;
+  },
+});
+
+function takeDrops(api: DockviewApi) {
+  api.onUnhandledDragOver((e) => {
+    if (!carried || !("dataTransfer" in e.nativeEvent)) return;
+    if (!e.nativeEvent.dataTransfer?.types.includes(WINDOW_DRAG)) return;
+    const panel = api.getPanel(carried);
+    if (!panel || panel.group !== e.group || e.group.panels.length > 1) e.accept();
+  });
+  api.onDidDrop((e) => {
+    if (!("dataTransfer" in e.nativeEvent)) return;
+    const id = e.nativeEvent.dataTransfer?.getData(WINDOW_DRAG);
+    if (id && id in PANEL_TITLE) place(api, id as PanelId, e.position, e.group);
+  });
 }
 
 export interface DockProps {
@@ -293,13 +332,15 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
     }
     if (!restored) {
       const old = localStorage.getItem(OLD_PRESET);
-      applyPreset(api, old === "map" || old === "read" ? old : "split");
+      if (old === "map" || old === "read") fill(api, old === "map" ? "map" : "pdf");
+      else split(api);
     }
     const report = () => {
       // Layouts saved while lone panels hid their titles bring that back; every title is a drag handle now.
       for (const group of api.groups) group.header.hidden = false;
       onPanels(new Set(api.panels.map((p) => p.id as PanelId)));
     };
+    takeDrops(api);
     api.onDidAddPopoutGroup(({ window }) => mirrorRoot(window));
     api.onDidLayoutChange(() => {
       localStorage.setItem(SAVED, JSON.stringify(api.toJSON()));
@@ -323,115 +364,5 @@ export function Dock({ components, onReady, onPanels }: DockProps) {
         disableFloatingGroups
       />
     </SlotsContext>
-  );
-}
-
-/** Every move the dock allows by dragging, also from a menu that works with the keyboard. */
-export function PanelsMenu({
-  api,
-  present,
-  available,
-  size = "md",
-}: {
-  api: DockviewApi | null;
-  present: ReadonlySet<PanelId>;
-  available: ReadonlySet<PanelId>;
-  size?: "sm" | "md" | "tab";
-}) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const { mounted, state } = usePresence(open);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, [open]);
-
-  const toggle = (id: PanelId) => {
-    if (!api) return;
-    const panel = api.getPanel(id);
-    if (panel) api.removePanel(panel);
-    else openAt(api, id, id === "outline" ? "left" : "right");
-  };
-  const move = (id: PanelId, edge: Edge) => {
-    const panel = api?.getPanel(id);
-    if (!api || !panel) return;
-    if (api.panels.length === 1) return;
-    api.removePanel(panel);
-    add(api, id, { edge });
-  };
-
-  return (
-    <div ref={root} className="relative">
-      <IconButton
-        icon={PanelsTopLeft}
-        label="Panels"
-        size={size}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      />
-      {mounted && (
-        <div
-          data-presence={state}
-          className="absolute top-full right-0 z-50 mt-1 w-72 rounded-md border border-line-strong bg-surface py-1 text-ui shadow-overlay"
-          data-testid="panels-menu"
-        >
-          {ORDER.filter((id) => available.has(id)).map((id) => {
-            const Icon = PANEL_ICON[id];
-            return (
-              <div key={id} className="flex h-control items-center gap-0.5 pr-1 pl-3">
-                <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-ink">
-                  <input
-                    type="checkbox"
-                    className="size-4"
-                    checked={present.has(id)}
-                    onChange={() => toggle(id)}
-                  />
-                  <Icon className="size-4" strokeWidth={1.75} aria-hidden />
-                  {PANEL_TITLE[id]}
-                </label>
-                {present.has(id) &&
-                  present.size > 1 &&
-                  EDGES.map(({ edge, label, Icon }) => (
-                    <IconButton
-                      key={edge}
-                      icon={Icon}
-                      size="sm"
-                      label={`Move ${PANEL_TITLE[id]} to the ${label}`}
-                      onClick={() => move(id, edge)}
-                    />
-                  ))}
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            className="mt-1 flex h-control w-full items-center gap-2.5 border-t border-line px-3 text-left text-ink hover:bg-hover"
-            onClick={() => {
-              if (api) {
-                api.clear();
-                applyPreset(api, "split");
-              }
-              setOpen(false);
-            }}
-          >
-            <RotateCcw className="size-4 text-icon" strokeWidth={1.75} aria-hidden />
-            Reset layout
-          </button>
-        </div>
-      )}
-    </div>
   );
 }

@@ -7,6 +7,7 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { CopyButton } from "@/components/CopyButton";
+import { API } from "@/lib/api";
 
 /** Links an answer's citations are written as; the rest of the href names the source. */
 export const CITE_HREF = "#cite-";
@@ -55,6 +56,15 @@ export function Markdown({
           {children}
         </a>
       ),
+    // Notes keep a picture's API path, so they can move with the API.
+    img: ({ src, alt }) => (
+      // biome-ignore lint/performance/noImgElement: the API serves it, at a size only it knows
+      <img
+        src={typeof src === "string" && src.startsWith("/papers/") ? `${API}${src}` : src}
+        alt={alt ?? ""}
+        loading="lazy"
+      />
+    ),
     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
     input: ({ type, checked }) =>
       type === "checkbox" ? (

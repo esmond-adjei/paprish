@@ -267,6 +267,8 @@ export function PaperTable({
   menu: (paper: PaperRecord, item: string) => ReactNode;
 }) {
   const [saved, setSaved] = useState<Saved>({ widths: {}, hidden: [], order: [] });
+  // While an edge is dragged; `least` keeps the table from shrinking under a scrolled view.
+  const [held, setHeld] = useState<{ widths: Saved["widths"]; least: number } | null>(null);
   const [columnMenu, setColumnMenu] = useState<{ x: number; y: number } | null>(null);
   const body = useRef<HTMLTableSectionElement>(null);
 
@@ -284,31 +286,43 @@ export function PaperTable({
   const title = COLUMNS.filter((c) => c.key === "title");
   const shown = [...title, ...ordered(saved.order).filter((c) => !saved.hidden.includes(c.key))];
   const rows = papers;
-  const width = (c: Column) => saved.widths[c.key] ?? c.width;
+  const widths = held?.widths ?? saved.widths;
+  const width = (c: Column) => widths[c.key] ?? c.width;
   const sortBy = onSort;
 
+  /** Moves only the dragged edge: every column is first fixed at the width it shows, so none gives way. */
   const resize = (c: Column) => (e: PointerEvent<HTMLSpanElement>) => {
+    const el = e.currentTarget;
+    const sheet = el.closest("table");
+    if (e.button !== 0 || !sheet) return;
     e.preventDefault();
     e.stopPropagation();
+    const cells = [...sheet.querySelectorAll<HTMLElement>("th[data-key]")];
+    const widths = Object.fromEntries(
+      cells.map((th) => [th.dataset.key, Math.round(th.getBoundingClientRect().width)]),
+    ) as Partial<Record<Key, number>>;
     const start = e.clientX;
-    const from = width(c);
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
-    let latest = saved;
+    const from = widths[c.key] ?? width(c);
+    const least = sheet.offsetWidth;
+    const pull = (now: number) => {
+      widths[c.key] = Math.max(MIN, now);
+      setHeld({ widths: { ...widths }, least });
+    };
+    let moved = false;
     const move = (ev: globalThis.PointerEvent) => {
-      latest = {
-        ...saved,
-        widths: { ...saved.widths, [c.key]: Math.max(MIN, from + ev.clientX - start) },
-      };
-      setSaved(latest);
+      if (!moved && Math.abs(ev.clientX - start) < 3) return;
+      moved = true;
+      pull(Math.round(from + ev.clientX - start));
     };
-    const up = () => {
+    const end = () => {
       el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
-      save(latest);
+      el.removeEventListener("lostpointercapture", end);
+      setHeld(null);
+      if (moved) save({ ...saved, widths: { ...saved.widths, ...widths } });
     };
+    el.setPointerCapture(e.pointerId);
     el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
+    el.addEventListener("lostpointercapture", end);
   };
 
   const open = onOpen;
@@ -345,21 +359,22 @@ export function PaperTable({
   const TITLE_MIN = 240;
   const total =
     40 +
-    shown.reduce(
-      (s, c) => s + (c.key === "title" ? (saved.widths.title ?? TITLE_MIN) : width(c)),
-      0,
-    ) +
+    shown.reduce((s, c) => s + (c.key === "title" ? (widths.title ?? TITLE_MIN) : width(c)), 0) +
     40;
   return (
     <div data-testid="paper-table">
-      <table className="w-full table-fixed border-collapse text-ui" style={{ minWidth: total }}>
+      <table
+        className="w-full table-fixed border-collapse text-ui"
+        style={{ minWidth: Math.max(total, held?.least ?? 0) }}
+      >
         <colgroup>
           <col style={{ width: 40 }} />
           {shown.map((c) => (
             // The title takes whatever width is left until it is resized by hand.
-            <col key={c.key} style={{ width: c.key === "title" ? saved.widths.title : width(c) }} />
+            <col key={c.key} style={{ width: c.key === "title" ? widths.title : width(c) }} />
           ))}
-          <col style={{ width: 40 }} />
+          {/* Once the title has a width, the last column takes the slack instead. */}
+          <col style={{ width: widths.title === undefined ? 40 : undefined }} />
         </colgroup>
         <thead className="sticky top-0 z-10 bg-surface text-caption text-muted">
           <tr className="h-control border-b border-line text-left" onContextMenu={openColumnMenu}>
@@ -377,6 +392,7 @@ export function PaperTable({
             {shown.map((c) => (
               <th
                 key={c.key}
+                data-key={c.key}
                 scope="col"
                 aria-sort={
                   sorting.sort === c.key ? (sorting.desc ? "descending" : "ascending") : undefined
@@ -486,7 +502,7 @@ export function PaperTable({
                 })}
                 {/* biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a menu click from selecting the row */}
                 <td
-                  className="sticky right-0 bg-surface group-hover:bg-hover group-data-on:bg-selected"
+                  className="sticky right-0 bg-surface pr-1 text-right group-hover:bg-hover group-data-on:bg-selected"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <Menu

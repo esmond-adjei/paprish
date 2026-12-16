@@ -24,7 +24,7 @@ test("a pasted arXiv link opens the paper while it gets ready", async ({ page })
   const details = page.getByRole("complementary", { name: "Paper details" });
   await details.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/\/p\/new$/);
-  await expect(page.getByRole("radio", { name: "PDF" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "PDF", pressed: true })).toBeVisible();
   await expect(page.locator(".textLayer span").first()).toContainText("faster sorting");
 });
 
@@ -403,6 +403,38 @@ test("folders are dragged into and out of each other, with their papers", async 
   await expect.poll(() => api.folders).toEqual(["Agents", "Robots", "Robots / Sim"]);
 });
 
+test("a column's edge follows the pointer and moves no other column", async ({ page }) => {
+  await fakeApi(page, [paper({ id: "a", title: "Alpha paper" })]);
+  await page.goto("/");
+  const cell = (name: string) =>
+    page.getByTestId("paper-table").getByRole("columnheader", { name, exact: true });
+  const box = async (name: string) => {
+    const b = await cell(name).boundingBox();
+    if (!b) throw new Error(`no ${name} column`);
+    return { left: b.x, right: b.x + b.width, width: b.width };
+  };
+  const drag = async (name: string, by: number) => {
+    const before = await box(name);
+    await page.mouse.move(before.right, 110);
+    await page.mouse.down();
+    for (const part of [0.3, 0.7, 1]) {
+      await page.mouse.move(before.right + by * part, 110);
+      const now = await box(name);
+      expect(Math.abs(now.right - (before.right + by * part))).toBeLessThan(2);
+      expect(Math.abs(now.left - before.left)).toBeLessThan(2);
+    }
+    await page.mouse.up();
+    expect(Math.abs((await box(name)).right - (before.right + by))).toBeLessThan(2);
+  };
+  await drag("Authors", 60);
+  const authors = await box("Authors");
+  await drag("Title", -120);
+  await drag("Title", 80);
+  expect(Math.abs((await box("Authors")).width - authors.width)).toBeLessThan(2);
+  await page.reload();
+  expect(Math.abs((await box("Authors")).width - authors.width)).toBeLessThan(2);
+});
+
 test("the table view sorts by any column, remembers it, and opens a paper on double-click", async ({
   page,
 }) => {
@@ -691,6 +723,27 @@ test("papers the assistant finds outside the library are added from their card",
   await expect(page).toHaveURL(/\/p\/new$/);
 });
 
+test("a question asked before the conversations load is not lost to them", async ({ page }) => {
+  await fakeApi(page, [paper()]);
+  let load = () => {};
+  const held = new Promise<void>((r) => {
+    load = r;
+  });
+  await page.route("**/library/threads", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask the library" }).click();
+  await page.getByRole("textbox", { name: "Your question" }).fill("How fast?");
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("region", { name: "Ask the library" });
+  await expect(panel.getByTestId("library-answer")).toBeVisible();
+  load();
+  await page.waitForTimeout(300);
+  await expect(panel.getByTestId("library-answer")).toBeVisible();
+});
+
 test("a library question the model fails on says why", async ({ page }) => {
   const api = await fakeApi(page, [paper()]);
   api.reply = { error: "No paper in the library mentions those words. Try other words." };
@@ -855,7 +908,10 @@ test("a paper opens where it was left, and the library shows how far it was read
 }) => {
   await fakeApi(page, [paper({ graph_version: 2 })]);
   await page.goto("/p/p1");
-  await page.getByRole("group", { name: "Layout" }).getByText("PDF", { exact: true }).click();
+  await page
+    .getByRole("group", { name: "Windows" })
+    .getByRole("button", { name: "PDF", exact: true })
+    .click();
   const at = page.getByLabel("Page", { exact: true });
   await expect(page.locator(".textLayer").first()).toBeVisible();
   await at.fill("2");
@@ -904,4 +960,16 @@ test("the library chat proposes moving a paper, and moves it only on Apply", asy
   await card.getByRole("button", { name: "Undo" }).click();
   await expect(card).toContainText("Changes undone");
   expect(api.papers[0]?.collections).toEqual(["Sorting"]);
+});
+
+test("every row of the sidebar is as wide as the next", async ({ page }) => {
+  await fakeApi(page, [paper({ folder: "Robots" } as Parameters<typeof paper>[0])]);
+  await page.goto("/");
+  const rows = page.getByRole("navigation", { name: "Folders" });
+  const right = async (name: string) => {
+    const b = await rows.getByRole("button", { name, exact: true }).first().boundingBox();
+    return b ? Math.round(b.x + b.width) : -1;
+  };
+  const edge = await right("Notes");
+  for (const name of ["All papers", "Duplicates", "Trash"]) expect(await right(name)).toBe(edge);
 });

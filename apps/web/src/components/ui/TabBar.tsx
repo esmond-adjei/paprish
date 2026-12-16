@@ -1,7 +1,7 @@
 "use client";
 
 import { type LucideIcon, X } from "lucide-react";
-import { Fragment, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTooltip } from "./Tooltip";
 
 export interface TabItem {
@@ -44,7 +44,9 @@ function Tab({
       data-tab={tab.id}
       data-on={on || undefined}
       className={`group relative flex h-control min-w-0 items-center rounded-sm ${
-        pinned ? "shrink-0" : "max-w-52 min-w-20 flex-1 basis-52"
+        pinned
+          ? "shrink-0"
+          : `@container/tab max-w-52 flex-1 basis-52 ${on ? "min-w-24 max-sm:min-w-16" : "min-w-9"}`
       } ${on ? "text-ink" : "text-body hover:bg-hover hover:text-ink"}`}
     >
       <button
@@ -71,7 +73,9 @@ function Tab({
           strokeWidth={1.75}
           aria-hidden
         />
-        {!pinned && <span className="fade-end min-w-0 flex-1">{tab.label}</span>}
+        {!pinned && (
+          <span className="fade-end min-w-0 flex-1 @max-[5rem]/tab:sr-only">{tab.label}</span>
+        )}
       </button>
       {node}
       {/* Pointer only: a tablist may hold only tabs, and Delete closes the tab from the keyboard. */}
@@ -79,7 +83,7 @@ function Tab({
         <span
           aria-hidden
           data-close
-          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center rounded-xs text-icon hover:bg-pressed hover:text-ink ${
+          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center rounded-xs text-icon hover:bg-pressed hover:text-ink @max-[5rem]/tab:hidden ${
             on ? "" : "opacity-0 group-hover:opacity-100"
           }`}
           onClick={onClose}
@@ -99,7 +103,7 @@ interface Thumb {
   glide: boolean;
 }
 
-/** Open things as tabs, like Zotero's: optional pinned tabs, then shrinking ones; arrows move, Delete or a middle click closes. */
+/** Open things as tabs, like Zotero's: optional pinned tabs, then ones that shrink to their icon; arrows move, Delete or a middle click closes. */
 export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) {
   const root = useRef<HTMLDivElement>(null);
   const keys = (e: KeyboardEvent, index: number) => {
@@ -131,6 +135,19 @@ export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) 
     if (id !== active) setAim(id);
     onSelect(id);
   };
+  // With too many tabs for the room, the row scrolls and the open one stays in view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a tab opened or chosen moves the row
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() =>
+      el
+        .querySelector('[aria-selected="true"]')
+        ?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+    );
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [active, tabs.length]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: measure again whenever the tabs or the open one change
   useLayoutEffect(() => {
     const el = root.current;
@@ -170,7 +187,7 @@ export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) 
       ref={root}
       role="tablist"
       aria-label={label}
-      className="relative flex h-full min-w-0 flex-1 items-center px-1.5"
+      className="no-scrollbar relative flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden px-1.5"
     >
       {thumb && (
         <span

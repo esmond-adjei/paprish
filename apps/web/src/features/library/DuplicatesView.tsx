@@ -1,61 +1,137 @@
 "use client";
 
-import { ArrowUpRight, Layers2, Network } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { ArrowUpRight, Check, Clock, Highlighter, Layers2, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
+import { MapWindow, NotesWindow, PaperChat } from "@/components/ui/WindowIcons";
 import { api, explain } from "@/lib/api";
+import { minutes } from "@/lib/reading";
 import { useFiling } from "@/stores/filing";
 import { notify } from "@/stores/notices";
 import { useTabs } from "@/stores/tabs";
 import { useTrash } from "@/stores/trash";
-import type { DuplicateGroup, PaperRecord } from "@/types/library";
-import { factsOf, groupKey, losesMap, madeIn, outcome, reasonOf } from "./duplicates";
+import type { DuplicateCopy, DuplicateGroup, PaperRecord } from "@/types/library";
+import { factsOf, gains, groupKey, losesMap } from "./duplicates";
 import { Sheet } from "./Sheet";
 
-const SHEETS = 4;
-/** How long the sheets take to slide together before the group leaves. */
-const SLIDE_MS = 260;
+/** How long the other sheets take to slide under the kept one. */
+const SLIDE_MS = 320;
 
-/** The copies as a loose pile with the kept one squared on top; merging slides the rest under it. */
-function Pile({
-  papers,
-  keep,
-  merging,
-}: {
-  papers: PaperRecord[];
-  keep: string;
-  merging: boolean;
-}) {
-  const others = papers.filter((p) => p.id !== keep);
+/** What was made in a copy, as small counts beside the windows' own icons. */
+function Made({ copy }: { copy: DuplicateCopy }) {
+  const marks: [LucideIcon, string, string | null][] = [
+    [Highlighter, "Highlights", copy.highlights ? String(copy.highlights) : null],
+    [PaperChat, "Chats", copy.chats ? String(copy.chats) : null],
+    [NotesWindow, "Has notes", copy.has_notes ? "" : null],
+    [MapWindow, "Has a map", copy.paper.graph_version ? "" : null],
+    [Clock, "Time read", (copy.read_seconds ?? 0) >= 60 ? minutes(copy.read_seconds ?? 0) : null],
+  ];
   return (
-    <div aria-hidden className="relative h-32 w-36 shrink-0 @max-md:hidden">
-      {papers.map((p) => {
-        const at = others.indexOf(p) + 1;
-        if (at >= SHEETS) return null;
-        return (
+    <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-caption text-muted">
+      {marks.map(
+        ([Icon, label, text]) =>
+          text !== null && (
+            <span key={label} title={label} className="flex items-center gap-1.5 tabular-nums">
+              <Icon className="size-3.5" strokeWidth={1.75} aria-hidden />
+              <span className="sr-only">{label}</span>
+              {text}
+            </span>
+          ),
+      )}
+    </span>
+  );
+}
+
+/** One copy: its sheet stands up straight when kept, and leans back when not. */
+function Copy({
+  copy,
+  facts,
+  group,
+  on,
+  merging,
+  onKeep,
+  onOpen,
+}: {
+  copy: DuplicateCopy;
+  facts: string[];
+  group: string;
+  on: boolean;
+  merging: boolean;
+  onKeep: () => void;
+  onOpen: () => void;
+}) {
+  const p = copy.paper;
+  const sheet = useRef<HTMLSpanElement>(null);
+  const [slide, setSlide] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    const kept = el?.closest("section")?.querySelector<HTMLElement>("[data-kept] [data-sheet]");
+    if (!merging || !el || !kept || kept === el) return setSlide(null);
+    const a = el.getBoundingClientRect();
+    const b = kept.getBoundingClientRect();
+    setSlide(`translate(${b.x - a.x}px, ${b.y - a.y}px)`);
+  }, [merging]);
+  const [first, ...rest] = facts;
+  return (
+    <div data-kept={on || undefined} className={`group relative min-w-0 ${on ? "z-1" : ""}`}>
+      <label className="flex min-w-0 cursor-pointer gap-4">
+        <input
+          type="radio"
+          name={group}
+          checked={on}
+          disabled={merging}
+          onChange={onKeep}
+          aria-label={`Keep the copy: ${facts.join(", ") || p.title}`}
+          className="peer sr-only"
+        />
+        <span
+          ref={sheet}
+          data-sheet
+          className={`relative w-28 shrink-0 rounded-xs outline-offset-3 transition-[transform,opacity,outline-color] ease-(--ease) peer-focus-visible:outline-accent ${
+            on
+              ? "outline-2 outline-accent"
+              : "-rotate-3 scale-92 opacity-55 outline-2 outline-transparent group-hover:-rotate-1 group-hover:scale-96 group-hover:opacity-90"
+          }`}
+          style={{
+            transitionDuration: `${SLIDE_MS}ms`,
+            ...(slide ? { transform: slide, opacity: 0, rotate: "0deg" } : {}),
+          }}
+        >
+          <Sheet
+            paper={p}
+            src={api.thumbnailUrl(p.id)}
+            className={on ? "shadow-(--overlay-shadow)" : ""}
+          />
           <span
-            key={p.id}
-            className="absolute top-1 left-1 w-22 transition-[transform,opacity] duration-(--pile) ease-(--ease)"
-            style={{
-              ["--pile" as string]: `${SLIDE_MS}ms`,
-              zIndex: SHEETS - at,
-              opacity: at ? (merging ? 0 : 0.75) : 1,
-              transform:
-                at && !merging
-                  ? `translateX(${at * 1.1}rem) rotate(${at * 4}deg) scale(${1 - at * 0.04})`
-                  : "none",
-            }}
+            aria-hidden
+            className={`absolute -right-2 -bottom-2 grid size-5.5 place-items-center rounded-full bg-accent text-on-accent transition-[scale] duration-200 ease-(--ease) ${on ? "scale-100" : "scale-0"}`}
           >
-            <Sheet
-              paper={p}
-              src={api.thumbnailUrl(p.id)}
-              className={at ? "" : "shadow-(--overlay-shadow)"}
-            />
+            <Check className="size-3.5" strokeWidth={2.5} />
           </span>
-        );
-      })}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1 text-caption text-muted">
+          <span
+            className={`fade-lines-2 text-ui transition-colors ${on ? "text-ink" : "text-body"}`}
+          >
+            {first ?? "Same details"}
+          </span>
+          {rest.map((text) => (
+            <span key={text} className="fade-end" title={text}>
+              {text}
+            </span>
+          ))}
+          <Made copy={copy} />
+        </span>
+      </label>
+      <IconButton
+        icon={ArrowUpRight}
+        size="sm"
+        label="Open this copy"
+        className="absolute top-1 left-20 bg-surface opacity-0 shadow-(--overlay-shadow) group-hover:opacity-100 focus-visible:opacity-100"
+        onClick={onOpen}
+      />
     </div>
   );
 }
@@ -78,85 +154,44 @@ function Group({
   onOpen: (p: PaperRecord) => void;
 }) {
   const name = useId();
-  const facts = factsOf(group.copies);
+  const { shared, own } = factsOf(group.copies);
   const title = group.copies.find((c) => c.paper.id === keep)?.paper.title ?? "";
+  const gain = gains(group.copies, keep);
   return (
     <section
       aria-label={title}
       data-testid="duplicates"
-      className="@container overflow-hidden rounded-md border border-line-strong bg-surface"
+      className="@container rounded-md border border-line-strong bg-surface p-5"
     >
-      <div className="flex items-start gap-4 p-4">
-        <Pile papers={group.copies.map((c) => c.paper)} keep={keep} merging={merging} />
-        <div className="min-w-0 flex-1">
-          <p className="text-caption text-muted">{reasonOf(group)}</p>
-          <h2 className="fade-end font-sans text-reading font-medium text-ink" title={title}>
-            {title}
-          </h2>
-          <div role="radiogroup" aria-label="Copy to keep" className="-mx-2 mt-2 grid gap-0.5">
-            {group.copies.map((c, i) => {
-              const p = c.paper;
-              const on = p.id === keep;
-              const made = madeIn(c);
-              return (
-                <div
-                  key={p.id}
-                  className={`group relative flex items-start gap-1 rounded-sm pr-1 ${on ? "bg-selected" : "hover:bg-hover"}`}
-                >
-                  <label className="flex min-w-0 flex-1 cursor-pointer gap-2.5 px-2 py-1.5">
-                    <input
-                      type="radio"
-                      name={name}
-                      checked={on}
-                      disabled={merging}
-                      onChange={() => onKeep(p.id)}
-                      aria-label={`Keep ${p.title}, ${facts[i]?.map((f) => f.text).join(", ")}`}
-                      className="mt-0.75 size-3.5 shrink-0 accent-accent"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center gap-2 text-ui">
-                        <span className="min-w-0 fade-end">
-                          {facts[i]?.map((f, n) => (
-                            <span key={f.text}>
-                              {n > 0 && <span className="text-muted"> · </span>}
-                              <span className={f.differs ? "text-ink" : "text-muted"}>
-                                {f.text}
-                              </span>
-                            </span>
-                          ))}
-                        </span>
-                        {p.graph_version && (
-                          <span title="Has a map" className="flex shrink-0 text-success">
-                            <Network className="size-3.5" strokeWidth={2} aria-hidden />
-                            <span className="sr-only">Has a map</span>
-                          </span>
-                        )}
-                      </span>
-                      <span className="block fade-end text-caption text-muted">
-                        {made.length ? made.join(" · ") : "No highlights or notes"}
-                        {p.collections?.length ? ` · in ${p.collections.join(", ")}` : ""}
-                      </span>
-                    </span>
-                  </label>
-                  <IconButton
-                    icon={ArrowUpRight}
-                    size="sm"
-                    label="Open this copy"
-                    className="mt-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                    onClick={() => onOpen(p)}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
+      <h2 className="fade-lines-2 font-sans text-reading font-medium text-ink" title={title}>
+        {title}
+      </h2>
+      {shared.length > 0 && (
+        <p className="mt-0.5 fade-end text-caption text-muted">{shared.join(" · ")}</p>
+      )}
+      <div
+        role="radiogroup"
+        aria-label="Copy to keep"
+        className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 @xl:grid-cols-2"
+      >
+        {group.copies.map((c, i) => (
+          <Copy
+            key={c.paper.id}
+            copy={c}
+            facts={own[i] ?? []}
+            group={name}
+            on={c.paper.id === keep}
+            merging={merging}
+            onKeep={() => onKeep(c.paper.id)}
+            onOpen={() => onOpen(c.paper)}
+          />
+        ))}
       </div>
-      <div className="flex min-h-10 items-center gap-2 border-t border-line bg-subtle py-1.5 pr-1.5 pl-4 text-caption text-muted">
-        <p className="min-w-0 flex-1">
-          {outcome(group.copies, keep)}
-          {losesMap(group.copies, keep) && (
-            <span className="text-ink"> This copy has no map, and a map can't move.</span>
-          )}
+      <div className="mt-4 flex items-center justify-end gap-2">
+        <p role="status" className="mr-auto min-w-0 text-caption text-muted">
+          {[gain, losesMap(group.copies, keep) ? "Leaves the map behind" : null]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
         <Button variant="ghost" size="sm" disabled={merging} onClick={onApart}>
           Not duplicates

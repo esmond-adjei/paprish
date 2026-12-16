@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { fakeApi, paper } from "./fakeApi";
+import { openWindow } from "./helpers";
 
 async function scan(page: Page) {
   const { violations } = await new AxeBuilder({ page })
@@ -79,7 +80,7 @@ for (const theme of ["light", "dark"])
       await page.locator(".textLayer span", { hasText: "faster sorting" }).click();
       await expect(page.getByTestId("inspector")).toBeVisible();
       expect(await scan(page)).toEqual([]);
-      await page.getByRole("button", { name: "Ask about the paper" }).click();
+      await openWindow(page, "Chat");
       await expect(page.getByRole("region", { name: "Ask about the paper" })).toBeVisible();
       expect(await scan(page)).toEqual([]);
     });
@@ -94,9 +95,7 @@ for (const theme of ["light", "dark"])
 
       await page.goto("/p/p1");
       await expect(page.locator(".mark-map").first()).toBeVisible();
-      await page.getByRole("button", { name: "Panels" }).click();
-      await page.getByTestId("panels-menu").getByLabel("Outline").check();
-      await page.keyboard.press("Escape");
+      await openWindow(page, "Outline", "left");
       await page.getByRole("button", { name: "Highlights", exact: true }).click();
       await page.getByRole("button", { name: "Key" }).click();
       await expect(page.getByTestId("key")).toBeVisible();

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import { type FakeApi, fakeApi, paper } from "./fakeApi";
+import { openWindow } from "./helpers";
 
 const line = (page: Page, text: string) => page.locator(".textLayer span", { hasText: text });
 const editor = (page: Page) => page.getByRole("textbox", { name: "Notes on the paper" });
@@ -27,7 +28,7 @@ test.describe("notes", () => {
   test("the notebook saves as you type, with Markdown shortcuts, blocks and maths, and comes back", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Notes on the paper" }).click();
+    await openWindow(page, "Notes");
     await editor(page).click();
     await page.keyboard.type("# Ideas\nCost is $c_i$ here.\n- one\n");
     await page.keyboard.press("Enter");
@@ -55,6 +56,21 @@ test.describe("notes", () => {
     expect(api.notebooks.p1?.version).toBe(saved);
   });
 
+  test("empty notes show only the buttons that have something to act on", async ({ page }) => {
+    await openWindow(page, "Notes");
+    const panel = page.getByRole("region", { name: "Notes", exact: true });
+    const copy = panel.getByRole("button", { name: "Copy the notes as Markdown" });
+    const save = panel.getByRole("button", { name: "Download the notes" });
+    await expect(editor(page)).toBeEditable();
+    await expect(copy).toHaveCount(0);
+    await expect(save).toHaveCount(0);
+    await editor(page).fill("A thought");
+    await expect(copy).toBeVisible();
+    await expect(save).toBeVisible();
+    await editor(page).fill("");
+    await expect(copy).toHaveCount(0);
+  });
+
   test("selected text goes into the notes as a quote that opens its passage and outlives its highlight", async ({
     page,
   }) => {
@@ -80,7 +96,7 @@ test.describe("notes", () => {
     await selectLine(page, "Plain words");
     await page.getByRole("button", { name: "Highlight in green" }).click();
     await page.getByRole("button", { name: "Highlights", exact: true }).click();
-    await page.getByRole("button", { name: "Notes on the paper" }).click();
+    await openWindow(page, "Notes");
     await expect(editor(page)).toBeVisible();
     await page
       .getByRole("complementary")
@@ -93,7 +109,7 @@ test.describe("notes", () => {
   test("a save from a window behind another is refused, and the newer notes shown", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Notes on the paper" }).click();
+    await openWindow(page, "Notes");
     await editor(page).click();
     await page.keyboard.type("Mine");
     await expect.poll(() => api.notebooks.p1?.version).toBe(1);
@@ -144,7 +160,7 @@ test.describe("notes", () => {
     await page.getByRole("textbox", { name: "Note" }).fill("Check this");
     await page.getByRole("button", { name: "Close note" }).click();
     await expect.poll(() => api.notes[0]?.comment).toBe("Check this");
-    await page.getByRole("button", { name: "Notes on the paper" }).click();
+    await openWindow(page, "Notes");
     await expect(editor(page)).toBeVisible();
 
     const download = page.waitForEvent("download");
@@ -285,6 +301,68 @@ test("the library gathers every notebook and highlight, with filters, and opens 
   await expect(page.getByRole("textbox", { name: "Notes on the paper" })).toBeVisible();
 });
 
+test("a card in the library's notes shows its pictures and downloads by itself", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [paper(), paper({ id: "p2", title: "Another paper" })]);
+  const path = "/papers/p1/notebook/pictures/0000000000000001.png";
+  api.notebooks.p1 = {
+    id: "n1",
+    paper_id: "p1",
+    title: "",
+    doc: {},
+    version: 1,
+    created_at: "",
+    text: `My own words\n\n![Cut from page 3](${path})`,
+    updated_at: "2026-12-14T10:00:00Z",
+  };
+  api.notes = [
+    {
+      id: "h1",
+      paper_id: "p1",
+      page: 2,
+      bboxes: [{ page: 2, x0: 72, y0: 90, x1: 300, y1: 102 }],
+      quote: "A result worth keeping",
+      color: "green",
+      comment: "",
+      created_at: "",
+      updated_at: "2026-12-14T10:00:00Z",
+    },
+  ];
+  await page.addInitScript(() => {
+    window.print = () => {
+      const root = document.querySelector(".print-root");
+      document.body.dataset.printed = root?.textContent ?? "";
+    };
+  });
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Folders" })
+    .getByRole("button", { name: "Notes" })
+    .click();
+  const card = page.getByRole("region", { name: "A small paper" });
+  const picture = card.getByRole("img", { name: "Cut from page 3" });
+  await expect(picture).toHaveAttribute("src", `http://localhost:8000${path}`);
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+
+  const menu = card.getByRole("button", { name: "Download the notes on A small paper" });
+  await menu.click();
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    card.getByRole("button", { name: "Notes as Markdown" }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe("A small paper.md");
+  const text = await readFile(await file.path(), "utf8");
+  expect(text).toContain("My own words");
+  expect(text).toContain("A result worth keeping");
+
+  await menu.click();
+  await card.getByRole("button", { name: "Notes as PDF…" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-printed", /worth keeping.*My own words/);
+});
+
 test("a notes search ranks the hits and opens the notebook at the block it found", async ({
   page,
 }) => {
@@ -388,7 +466,7 @@ test("every note in the library downloads as a Markdown zip and as JSON", async 
 test("a part of a page cut out, or a picture pasted, goes into the notes", async ({ page }) => {
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   await page.goto("/p/p1");
-  await page.getByRole("button", { name: "Notes on the paper" }).click();
+  await openWindow(page, "Notes");
   const notes = page.getByRole("textbox", { name: "Notes on the paper" });
   await expect(notes).toBeEditable();
 
@@ -456,7 +534,7 @@ test("typing @ links a topic on the map, which shows a badge back to the notes",
   await page.goto("/p/p1");
   await expect(page.locator(".mark-map").first()).toBeVisible();
   await expect(page.getByTestId("note-badge")).toHaveCount(0);
-  await page.getByRole("button", { name: "Notes on the paper" }).click();
+  await openWindow(page, "Notes");
   const notes = page.getByRole("textbox", { name: "Notes on the paper" });
   await notes.click();
   await page.keyboard.type("Opening thoughts.");

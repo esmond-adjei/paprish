@@ -1282,6 +1282,32 @@ dialog.overlay[open]::backdrop {
   background-position: var(--dot-x, 0) var(--dot-y, 0);
 }
 
+/* The "Add papers" page: its corner is cut by --fold, and the flap fills the cut. */
+@property --fold {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 7px;
+}
+
+.add-page {
+  transition: --fold 200ms var(--ease);
+
+  &:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    --fold: 12px;
+  }
+}
+
+.add-sheet {
+  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+}
+
+.add-fold {
+  width: var(--fold);
+  height: var(--fold);
+  background: color-mix(in oklab, var(--accent) 45%, var(--g2));
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
 /* The dock (dockview) drawn with the app's own tokens, so it follows light, sepia and dark. */
 .dockview-theme-paprish {
   --dv-group-view-background-color: var(--g1);
@@ -1524,6 +1550,9 @@ dialog.overlay[open]::backdrop {
     background: none;
     color: inherit;
     font: inherit;
+  }
+  html.printing .print-root .md-code button {
+    display: none;
   }
   html.printing .print-root .note-quote {
     border-left: 3px solid #ccc;

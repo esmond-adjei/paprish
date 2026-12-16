@@ -64,3 +64,7 @@ Then open http://localhost:3000, and [connect a model](docs/SETUP.md#3-connect-a
 
 - **Your papers stay with you.** Only the models and agents you connect see their text. There are no accounts, so keep Paprish on your own machine.
 - **Maps can be wrong.** Each point is checked against its quote and marked when the support is weak, and the quote is one click away.
+
+## License
+
+[MIT](LICENSE)

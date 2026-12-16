@@ -1,6 +1,7 @@
 {
   "name": "paprish",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@10.29.3",
   "engines": {
     "node": ">=24"

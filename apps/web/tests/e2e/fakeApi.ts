@@ -291,6 +291,8 @@ export interface FakeApi {
   asked: unknown[];
   connections: ProviderConnection[];
   agents: AgentConnection[];
+  /** Names an agent lists besides its usual few. */
+  moreModels: string[];
   /** Keys sent to find models or connect, in order. */
   keys: (string | null)[];
   /** Makes every call fail as if the server had stopped. */
@@ -361,6 +363,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     asked: [],
     connections: [],
     agents: [],
+    moreModels: [],
     keys: [],
     down: false,
     calls: [],
@@ -516,6 +519,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
             { value: "opencode/free", name: "OpenCode / Free" },
             { value: "ollama/qwen3vl:latest", name: "Ollama / Qwen3 VL" },
             { value: "big-pickle", name: "Big Pickle" },
+            ...api.moreModels.map((name) => ({ value: name.toLowerCase(), name })),
           ],
         });
       if (id === "check") {

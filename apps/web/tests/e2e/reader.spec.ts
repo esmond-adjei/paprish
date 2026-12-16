@@ -886,6 +886,31 @@ test.describe("asking about the paper", () => {
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   });
 
+  test("an agent's long list of models scrolls in its own box, open at the chosen one", async ({
+    page,
+  }) => {
+    api.status.choices.push({
+      ref: "opencode:agent",
+      name: "OpenCode",
+      provider: "Agent",
+      local: true,
+      agent: true,
+    });
+    api.moreModels = Array.from({ length: 100 }, (_, i) => `Model-${i}`);
+    api.status.chat_model = "opencode:model-60";
+    await openWindow(page, "Chat");
+    await chat(page)
+      .getByRole("button", { name: /^Chat model/ })
+      .click();
+    const menu = page.getByRole("dialog", { name: "Chat model" });
+    const agent = menu.getByRole("region", { name: "OpenCode" });
+    await expect(agent.getByRole("button", { name: "Model-60" })).toBeInViewport({ ratio: 1 });
+    expect((await agent.boundingBox())?.height).toBeLessThan(300);
+
+    await menu.getByRole("searchbox", { name: "Find a model" }).fill("model-9");
+    await expect(agent.getByRole("button", { name: "Model-9", exact: true })).toBeInViewport();
+  });
+
   test("the latest answer keeps its actions in view; earlier ones show them when pointed at", async ({
     page,
   }) => {

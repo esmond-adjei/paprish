@@ -16,6 +16,13 @@ type Listed = AgentModels | { error: string } | "loading";
 const provider = (ref: string) => ref.slice(0, ref.indexOf(":"));
 const modelOf = (ref: string) => ref.slice(ref.indexOf(":") + 1);
 
+const showChosen = (box: HTMLElement | null) => {
+  const row = box?.querySelector<HTMLElement>("[aria-current]");
+  if (!box || !row) return;
+  box.scrollTop = row.offsetTop - (box.clientHeight - row.offsetHeight) / 2;
+  box.scrollIntoView({ block: "nearest" });
+};
+
 /** Every model that can answer: the map model, local and connected ones, and each agent's own. */
 export function ModelPicker() {
   const raw = useId();
@@ -25,6 +32,7 @@ export function ModelPicker() {
   const pop = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   useSearchKey(list, () => search.current?.select());
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [agents, setAgents] = useState<Record<string, Listed>>({});
@@ -37,6 +45,11 @@ export function ModelPicker() {
     api.status().then(setStatus, () => {});
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each search starts from its first result
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [query]);
+
   const listAgent = useCallback((aid: string, fresh = false) => {
     setAgents((a) => ({ ...a, [aid]: "loading" }));
     api.agentModels(aid, fresh).then(
@@ -47,6 +60,8 @@ export function ModelPicker() {
 
   const opened = () => {
     search.current?.focus();
+    for (const box of list.current?.querySelectorAll<HTMLElement>("[data-models]") ?? [])
+      showChosen(box);
     api.status().then(
       (s) => {
         setStatus(s);
@@ -183,7 +198,7 @@ export function ModelPicker() {
               {problem}
             </p>
           )}
-          <div className="overflow-y-auto p-1">
+          <div ref={scroller} className="fade-edges-y overflow-y-auto overscroll-contain p-1">
             {!status ? (
               <Spinner className="m-3" />
             ) : (
@@ -269,7 +284,7 @@ export function ModelPicker() {
               className="w-full justify-start"
               onClick={() => {
                 pop.current?.hidePopover();
-                router.push("/settings");
+                router.push("/settings#models");
               }}
             >
               Model settings
@@ -311,7 +326,11 @@ function Group({
           type="button"
           aria-expanded={!folded}
           className="flex min-h-control-sm min-w-0 flex-1 items-center gap-2 rounded-sm pr-2 pl-1.5 text-left hover:bg-hover"
-          onClick={onFold}
+          onClick={(e) => {
+            const group = e.currentTarget.closest("section");
+            onFold();
+            requestAnimationFrame(() => group?.scrollIntoView({ block: "nearest" }));
+          }}
         >
           {logo && <ProviderLogo id={logo} name={title} />}
           <span className="eyebrow min-w-0 flex-1 fade-end">{title}</span>
@@ -324,7 +343,16 @@ function Group({
         </button>
         {action}
       </div>
-      {!folded && children}
+      {!folded && (
+        <div
+          key={count}
+          ref={showChosen}
+          data-models
+          className="fade-edges-y relative max-h-56 overflow-x-hidden overflow-y-auto"
+        >
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -346,7 +374,7 @@ function Row({
     <button
       type="button"
       aria-current={on || undefined}
-      className="flex min-h-control w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-ui text-ink hover:bg-hover"
+      className="flex min-h-control w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-ui text-ink -outline-offset-2 hover:bg-hover"
       onClick={onPick}
     >
       <ProviderLogo id={logo} name={label} />

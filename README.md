@@ -7,7 +7,7 @@
 **Read research papers as maps.**<br>
 Click a point to see the sentence it came from.
 
-[Set it up](docs/SETUP.md) · [How it works inside](docs/ARCHITECTURE.md)
+[Get started](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md)
 
 <img src="docs/images/map-to-source.gif" width="900" alt="Opening a branch of a paper's map, then clicking a result: the PDF scrolls to the sentence behind it">
 

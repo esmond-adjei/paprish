@@ -137,7 +137,7 @@ export function ChatList({
                 >
                   <span className="min-w-0 flex-1 fade-end">{t.title}</span>
                   {t.writing ? (
-                    <Spinner label="Answering" className="size-3.5" />
+                    <Spinner label="Answering" />
                   ) : (
                     <span className="shrink-0 text-caption text-muted">{when(t.updated_at)}</span>
                   )}

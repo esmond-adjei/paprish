@@ -1,14 +1,8 @@
 "use client";
 
-import {
-  BookOpen,
-  Check,
-  GraduationCap,
-  LoaderCircle,
-  type LucideIcon,
-  Sprout,
-} from "lucide-react";
+import { BookOpen, Check, GraduationCap, type LucideIcon, Sprout } from "lucide-react";
 import { Menu } from "@/components/Menu";
+import { Dots } from "@/components/ui/Loading";
 import { lensKey, useLens, WORDINGS, type Wording } from "@/features/map/lens/store";
 
 const ICONS: Record<Wording, LucideIcon> = {
@@ -17,9 +11,7 @@ const ICONS: Record<Wording, LucideIcon> = {
   expert: GraduationCap,
 };
 
-const Turning = ((props: React.ComponentProps<LucideIcon>) => (
-  <LoaderCircle {...props} className={`${props.className ?? ""} animate-spin`} />
-)) as LucideIcon;
+const Turning = (() => <Dots />) as unknown as LucideIcon;
 
 /** How the map's topics are worded: for a newcomer, as built, or in the field's terms. */
 export function WordingMenu({ paperId, version }: { paperId: string; version: number }) {

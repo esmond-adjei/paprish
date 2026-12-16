@@ -1,6 +1,5 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 
 /** Renders its children only after a pause, so waits under a second show nothing. */
@@ -34,10 +33,13 @@ export function Loading({ label, children }: { label: string; children: ReactNod
   );
 }
 
-export function Spinner({ label, className = "size-4" }: { label?: string; className?: string }) {
+export function Spinner({ label, className = "" }: { label?: string; className?: string }) {
   return (
-    <span role={label ? "status" : undefined} className="inline-flex items-center gap-2 text-muted">
-      <Loader2 className={`animate-spin ${className}`} strokeWidth={1.75} aria-hidden />
+    <span
+      role={label ? "status" : undefined}
+      className="inline-flex shrink-0 items-center gap-2 text-muted"
+    >
+      <Dots className={className} />
       {label && <span className="text-caption">{label}</span>}
     </span>
   );

@@ -240,7 +240,7 @@ export function ModelPicker() {
                     >
                       {listed === "loading" && (
                         <p className="flex items-center gap-2 px-3 py-1.5 text-caption text-muted">
-                          <Spinner className="size-3.5" /> Asking {c.name} for its models
+                          <Spinner /> Asking {c.name} for its models
                         </p>
                       )}
                       {listed && typeof listed === "object" && "error" in listed && (

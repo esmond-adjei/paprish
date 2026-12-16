@@ -1,5 +1,6 @@
-import { Loader2, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, Ref } from "react";
+import { Dots } from "./Loading";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -26,7 +27,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   icon?: LucideIcon;
   ref?: Ref<HTMLButtonElement>;
-  /** Shows a spinner and blocks clicks while an action runs. */
+  /** Shows the moving dots and blocks clicks while an action runs. */
   loading?: boolean;
 }
 
@@ -41,7 +42,6 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const Lead = loading ? Loader2 : Icon;
   return (
     <button
       type={type}
@@ -50,12 +50,12 @@ export function Button({
       className={`${buttonClass(variant, size)} ${className}`}
       {...rest}
     >
-      {Lead && (
-        <Lead
-          className={`${size === "sm" ? "size-3.5" : "size-4"} ${loading ? "animate-spin" : ""}`}
-          strokeWidth={1.75}
-          aria-hidden
-        />
+      {loading ? (
+        <Dots />
+      ) : (
+        Icon && (
+          <Icon className={size === "sm" ? "size-3.5" : "size-4"} strokeWidth={1.75} aria-hidden />
+        )
       )}
       {children}
     </button>

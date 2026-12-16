@@ -74,7 +74,7 @@ function JobLine({
       {job.what === "Rewording the map" ? (
         <Languages className="size-3.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
       ) : (
-        <Spinner className="size-3.5" />
+        <Spinner />
       )}
       <span className="shrink-0 text-ink">{job.what}</span>
       <span className={`min-w-0 fade-end whitespace-nowrap ${wide ? "flex-1" : ""}`}>
@@ -131,7 +131,7 @@ export function Jobs({
           >
             {compact ? (
               <>
-                <Spinner className="size-3.5" />
+                <Spinner />
                 <span className="sr-only">Work in progress:</span> {running.length}
               </>
             ) : (

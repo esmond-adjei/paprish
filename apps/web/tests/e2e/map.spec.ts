@@ -345,6 +345,41 @@ test.describe("mind map", () => {
     await expect(key).toHaveCount(0);
   });
 
+  test("one button opens every branch, then closes them, with the whole map in view", async ({
+    page,
+  }) => {
+    const canvasBox = await canvas(page).boundingBox();
+    if (!canvasBox) throw new Error("no canvas");
+    const expand = page.getByRole("button", { name: "Expand all" });
+    const collapse = page.getByRole("button", { name: "Collapse all" });
+    await expand.click();
+    await expect(collapse).toBeVisible();
+    await expect.poll(async () => (await probe(page)).placed).toBeGreaterThan(20);
+    await settle(page);
+    const ids = await page.evaluate(() => [
+      ...(((window as HookWindow).__paprish as PaprishHook).layout?.placed.keys() ?? []),
+    ]);
+    for (const id of ids) {
+      const c = await centreOf(page, id);
+      expect(c.x).toBeGreaterThan(canvasBox.x);
+      expect(c.x).toBeLessThan(canvasBox.x + canvasBox.width);
+      expect(c.y).toBeGreaterThan(canvasBox.y);
+      expect(c.y).toBeLessThan(canvasBox.y + canvasBox.height);
+    }
+
+    // A selected point inside a branch would open it again, so the selection moves to the branch.
+    const r2 = await centreOf(page, "r2");
+    await page.mouse.click(r2.x, r2.y);
+    await expect.poll(async () => (await probe(page)).selected).toEqual(["r2"]);
+    await collapse.click();
+    await expect.poll(async () => (await probe(page)).placed).toBe(7);
+    expect((await probe(page)).selected).toEqual(["r1"]);
+    await expect(expand).toBeVisible();
+
+    await page.getByTestId("views").getByRole("button", { name: "Argument" }).click();
+    await expect(expand).toHaveCount(0);
+  });
+
   test("zoom controls and theme switch", async ({ page }) => {
     const z0 = (await probe(page)).zoom;
     await page.getByRole("button", { name: "Zoom in" }).click();

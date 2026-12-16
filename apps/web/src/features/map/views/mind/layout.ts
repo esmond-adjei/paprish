@@ -44,6 +44,22 @@ export function defaultCollapsed(index: GraphIndex): Set<string> {
   return closedAtDepth(index, 1);
 }
 
+/** Whether every branch of the mind map is open, or null when there is nothing to open. */
+export function mindAllOpen(
+  index: GraphIndex,
+  opts: { collapsed: ReadonlySet<string>; hideFailed: boolean },
+): boolean | null {
+  let open: boolean | null = null;
+  const walk = (id: string): boolean =>
+    mindChildren(index, id, opts).every((c) => {
+      if (!mindChildren(index, c, opts).length) return true;
+      open = !opts.collapsed.has(c);
+      return open && walk(c);
+    });
+  walk(mindPivot(index));
+  return open;
+}
+
 function countDescendants(index: GraphIndex, id: string, hideFailed: boolean): number {
   let total = 0;
   for (const c of mindChildren(index, id, { hideFailed }))

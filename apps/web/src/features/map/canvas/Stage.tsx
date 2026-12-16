@@ -303,6 +303,13 @@ function Bridge({
 
   // Camera moves that depend on a new layout run here, after the canvas has that layout.
   useEffect(() => {
+    const { refitFrom } = map.getState();
+    if (refitFrom && refitFrom !== layout) {
+      map.setState({ refitFrom: null });
+      flown.current = fly.tick;
+      api.current?.fit();
+      return;
+    }
     if (framing) {
       const kids = layout.links.filter(([a]) => a === framing).map(([, b]) => b);
       if (kids.length) {

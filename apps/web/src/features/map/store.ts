@@ -24,6 +24,8 @@ export interface MapState {
   flyTick: number;
   /** A node just opened by the user; the workspace frames it with its children once laid out. */
   framing: string | null;
+  /** The layout to leave behind: the next one is shown whole. */
+  refitFrom: ViewLayout | null;
   inspectorFocusTick: number;
   zoom: number;
   view: ViewId;
@@ -42,6 +44,8 @@ export interface MapState {
   expand: (ids: Iterable<string>) => void;
   frameBranch: (id: string | null) => void;
   resetCollapsed: (ids: Set<string>) => void;
+  /** The same, then shows the whole map. */
+  refold: (ids: Set<string>) => void;
   focusInspector: () => void;
   setOutline: (open: boolean) => void;
   setDetails: (open: boolean) => void;
@@ -75,6 +79,7 @@ export const createMapStore = (): MapStore =>
     panel: null,
     flyTick: 0,
     framing: null,
+    refitFrom: null,
     inspectorFocusTick: 0,
     zoom: 1,
     load: (graphKey, collapsed, opts = {}) =>
@@ -84,6 +89,7 @@ export const createMapStore = (): MapStore =>
         selected: [],
         hovered: null,
         framing: null,
+        refitFrom: null,
         allEdges: Boolean(opts.allEdges),
         hideFailed: !opts.allEdges,
       }),
@@ -114,6 +120,7 @@ export const createMapStore = (): MapStore =>
       }),
     frameBranch: (framing) => set({ framing }),
     resetCollapsed: (collapsed) => set({ collapsed }),
+    refold: (collapsed) => set((s) => ({ collapsed, framing: null, refitFrom: s.layout })),
     focusInspector: () => {
       localStorage.setItem(DETAILS_KEY, "1");
       set((s) => ({ detailsOpen: true, inspectorFocusTick: s.inspectorFocusTick + 1 }));

@@ -574,7 +574,7 @@ export function MapPane({
           data-testid="free-area"
         >
           <div className="flex justify-end">
-            <ZoomControls />
+            <ZoomControls index={index} />
           </div>
         </div>
 

@@ -7,13 +7,14 @@ requires-python = ">=3.14"
 package = false
 
 [tool.uv.workspace]
-members = ["packages/schema", "packages/llm", "apps/api", "packages/pipeline"]
+members = ["packages/schema", "packages/llm", "apps/api", "packages/pipeline", "packages/speech"]
 
 [tool.uv.sources]
 paprish-schema = { workspace = true }
 paprish-llm = { workspace = true }
 paprish-api = { workspace = true }
 paprish-pipeline = { workspace = true }
+paprish-speech = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -21,6 +22,7 @@ dev = [
   "paprish-llm",
   "paprish-api",
   "paprish-pipeline",
+  "paprish-speech",
   "ruff>=0.17",
   "mypy>=2.4",
   "pytest>=9.2",
@@ -32,7 +34,7 @@ dev = [
 [tool.ruff]
 target-version = "py314"
 line-length = 120
-src = ["packages/schema/src", "packages/llm/src", "apps/api/src", "packages/pipeline/src"]
+src = ["packages/schema/src", "packages/llm/src", "apps/api/src", "packages/pipeline/src", "packages/speech/src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PT", "N"]
@@ -41,15 +43,15 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PT", "N"]
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/schema/src", "packages/llm/src", "apps/api/src", "packages/pipeline/src"]
+mypy_path = ["packages/schema/src", "packages/llm/src", "apps/api/src", "packages/pipeline/src", "packages/speech/src"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["lxml", "lxml.*", "pypdfium2"]
+module = ["kokoro_onnx", "lxml", "lxml.*", "onnx_asr", "pypdfium2", "soxr"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["packages/schema/tests", "packages/llm/tests", "apps/api/tests", "packages/pipeline/tests"]
+testpaths = ["packages/schema/tests", "packages/llm/tests", "apps/api/tests", "packages/pipeline/tests", "packages/speech/tests"]
 addopts = ["--import-mode=importlib", "-ra"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

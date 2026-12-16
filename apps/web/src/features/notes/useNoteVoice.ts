@@ -1,14 +1,15 @@
 import type { Editor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
-import { useDictation, useSpeechReady, useVoiceReady } from "whisper-live-client/react";
+import { useDictation } from "whisper-live-client/react";
 import { playCue } from "@/lib/cue";
 import { notify } from "@/stores/notices";
-import { SPEECH_URL as SPEECH, useVoice } from "@/stores/voice";
+import { SPEECH_URL, useCanHear, useCanSpeak } from "@/stores/speech";
+import { useVoice } from "@/stores/voice";
 
 /** Dictation into the notebook at the cursor, and reading the notes, or the selection, aloud. */
 export function useNoteVoice(editor: Editor | null, paperId: string) {
-  const canHear = useSpeechReady(SPEECH);
-  const canSpeak = useVoiceReady(SPEECH);
+  const canHear = useCanHear();
+  const canSpeak = useCanSpeak();
   const language = useVoice((s) => s.language);
   const key = `notes:${paperId}`;
   const reading = useVoice((s) => s.reading === key);
@@ -21,7 +22,7 @@ export function useNoteVoice(editor: Editor | null, paperId: string) {
     put.current = `${put.current} ${text}`.trim();
   };
   const { status, partial, analyser, error, start, stop } = useDictation({
-    url: SPEECH,
+    url: SPEECH_URL,
     language,
     onSegment: (s) => insert(s.text),
   });

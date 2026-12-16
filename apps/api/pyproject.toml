@@ -6,6 +6,7 @@ dependencies = [
   "paprish-schema",
   "paprish-llm",
   "paprish-pipeline",
+  "paprish-speech",
   "fastapi>=0.167",
   "uvicorn[standard]>=0.56",
   "pydantic-settings>=2.16",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, Play, Search } from "lucide-react";
+import { Check, ChevronDown, Play, Search } from "lucide-react";
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { Stop } from "@/components/ui/Stop";
 
@@ -135,7 +135,7 @@ export function VoicePicker({
         disabled={disabled}
         aria-label={value ? `Voice: ${nameOf(value)}, ${describe(value)}` : "Voice"}
         style={anchor}
-        className="tooltip-anchor group flex h-12 w-72 items-center gap-3 rounded-lg border border-edge bg-page pr-3 pl-2 text-left transition-colors hover:border-line-strong hover:bg-hover focus-visible:border-accent focus-visible:outline-none disabled:opacity-50 aria-expanded:border-accent"
+        className="tooltip-anchor group flex h-12 w-72 items-center gap-3 -ml-2 rounded-lg pr-3 pl-2 text-left transition-colors hover:bg-hover disabled:opacity-50 aria-expanded:bg-hover"
       >
         {value ? (
           <VoiceOrb id={value} size={32} playing={playing === value} />
@@ -148,7 +148,11 @@ export function VoicePicker({
           </span>
           {value && <span className="block text-caption text-muted">{describe(value)}</span>}
         </span>
-        <ChevronsUpDown className="size-4 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
+        <ChevronDown
+          className={`size-4 shrink-0 text-icon transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          strokeWidth={1.75}
+          aria-hidden
+        />
       </button>
       {value && (
         <button

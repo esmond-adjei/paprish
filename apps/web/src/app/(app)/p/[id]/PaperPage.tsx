@@ -5,7 +5,6 @@ import { AudioLines, Copy, Download, Globe, SquareArrowOutUpRight } from "lucide
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useVoiceReady } from "whisper-live-client/react";
 import { useStore } from "zustand";
 import { Menu, SubMenu } from "@/components/Menu";
 import { SpeechControls } from "@/components/SpeechControls";
@@ -33,8 +32,9 @@ import { useJump } from "@/stores/jump";
 import { useNoteInbox } from "@/stores/noteInbox";
 import { notify, useNotices } from "@/stores/notices";
 import { useReading } from "@/stores/reading";
+import { useCanSpeak } from "@/stores/speech";
 import { useTabs } from "@/stores/tabs";
-import { SPEECH_URL, useVoice } from "@/stores/voice";
+import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { PaperRecord } from "@/types/library";
 import type { PaperGraph, SourceSpan } from "@/types/papergraph";
@@ -184,7 +184,7 @@ export function PaperPage({ id }: { id: string }) {
     if (boxes.length) setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
   }, [picked, index, showMap, showPdf]);
 
-  const voice = useVoiceReady(SPEECH_URL);
+  const voice = useCanSpeak();
   const briefKey = `brief:${id}`;
   const brief = useMemo(() => (index ? briefOf(index) : []), [index]);
   const briefing = useVoice((s) => s.reading === briefKey);

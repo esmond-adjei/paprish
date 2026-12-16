@@ -10,7 +10,6 @@ import {
   Plug,
 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
-import { useSpeechReady } from "whisper-live-client/react";
 import { ProviderLogo } from "@/components/ProviderLogo";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -19,8 +18,8 @@ import { useTheme } from "@/hooks/useTheme";
 import { api, explain } from "@/lib/api";
 import { type Density, useDensity } from "@/stores/density";
 import { useReading } from "@/stores/reading";
+import { BUILT_IN, useSpeechHealth } from "@/stores/speech";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
-import { SPEECH_URL } from "@/stores/voice";
 import type { AppStatus, ModelChoice } from "@/types/library";
 import { Agents } from "./Agents";
 import { tokens } from "./format";
@@ -105,7 +104,7 @@ export function SettingsPage() {
   const theme = useThemeChoice((s) => s.theme);
   const density = useDensity((s) => s.density);
   const timing = useReading((s) => s.on);
-  const speechUp = useSpeechReady(SPEECH_URL);
+  const speech = useSpeechHealth();
   const status = usePoll(api.status, () => 5000);
   const [problem, setProblem] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("models");
@@ -179,7 +178,7 @@ export function SettingsPage() {
 
   return (
     <main className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-4xl gap-8 px-5 py-10 md:grid-cols-[11rem_1fr]">
+      <div className="mx-auto grid max-w-4xl grid-cols-1 gap-8 px-5 py-10 md:grid-cols-[11rem_1fr]">
         <div>
           <h1 className="mb-5 px-2 text-display leading-tight">Settings</h1>
           <div
@@ -311,8 +310,12 @@ export function SettingsPage() {
               />
               <Service
                 name="Speech"
-                up={speechUp}
-                down="Not running: no dictation or reading aloud"
+                up={Boolean(speech?.ready || speech?.speech?.ready)}
+                down={
+                  BUILT_IN && speech
+                    ? "Not downloaded: get it under Voice"
+                    : "Not running: no dictation or reading aloud"
+                }
               />
             </ul>
           )}

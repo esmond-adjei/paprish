@@ -1,8 +1,8 @@
 # ROS and similar installs put their site-packages on PYTHONPATH, which leaks pytest plugins into the venv.
 unexport PYTHONPATH
 
-PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src apps/api/src
-PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests apps/api/tests
+PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src packages/speech/src apps/api/src
+PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests packages/speech/tests apps/api/tests
 
 .PHONY: install up down dev serve gen check-gen lint typecheck test check e2e bench eval eval-review models
 

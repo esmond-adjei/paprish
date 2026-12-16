@@ -231,6 +231,47 @@ test("voice settings choose a voice, play a sample of it, and keep the choice", 
   await expect(page.getByRole("radio", { name: "2 s" })).toBeChecked();
 });
 
+test("the voice is downloaded from settings, with progress, and can be stopped and removed", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, []);
+  await page.goto("/settings#voice");
+  const voices = page.getByRole("list", { name: "Voice downloads" });
+  await expect(voices).toContainText("120 MB");
+  await expect(page.getByRole("group", { name: "Reading speed" })).toHaveCount(0);
+
+  await voices.getByRole("button", { name: "Download 28 voices" }).click();
+  const bar = voices.getByRole("progressbar", { name: "Downloading 28 voices" });
+  await expect(bar).toBeVisible();
+  const voice = api.speech[0];
+  if (!voice) throw new Error("no voice part");
+  voice.done = 60e6;
+  await expect(bar).toHaveAttribute("aria-valuenow", "50");
+  await voices.getByRole("button", { name: "Stop downloading 28 voices" }).click();
+  await voices.getByRole("button", { name: "Resume 28 voices" }).click();
+  await expect(bar).toBeVisible();
+
+  Object.assign(voice, { state: "ready", done: voice.size });
+  await expect(page.getByRole("button", { name: /^Voice:/ })).toBeEnabled();
+  await expect(page.getByRole("group", { name: "Reading speed" })).toBeVisible();
+
+  await voices.getByRole("button", { name: "Remove 28 voices" }).click();
+  await voices.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(voices.getByRole("button", { name: "Download 28 voices" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Reading speed" })).toHaveCount(0);
+});
+
+test("a download that fails says why and can be tried again", async ({ page }) => {
+  const api = await fakeApi(page, []);
+  const english = api.speech[1];
+  if (!english) throw new Error("no dictation part");
+  Object.assign(english, { done: 1e8, error: "The download stopped. Check your connection." });
+  await page.goto("/settings#voice");
+  const dictation = page.getByRole("list", { name: "Dictation downloads" });
+  await expect(dictation.getByRole("alert")).toContainText("Check your connection");
+  await expect(dictation.getByRole("button", { name: "Resume English" })).toBeEnabled();
+});
+
 test("the Zotero folder can be changed, is checked, and can go back to the default", async ({
   page,
 }) => {

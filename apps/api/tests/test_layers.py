@@ -10,13 +10,15 @@ PACKAGES = {
     "papergraph": ROOT / "packages/schema/src/papergraph",
     "paprish_llm": ROOT / "packages/llm/src/paprish_llm",
     "paprish_pipeline": ROOT / "packages/pipeline/src/paprish_pipeline",
+    "paprish_speech": ROOT / "packages/speech/src/paprish_speech",
     "paprish_api": ROOT / "apps/api/src/paprish_api",
 }
 ALLOWED = {
     "papergraph": set(),
     "paprish_llm": set(),
     "paprish_pipeline": {"papergraph", "paprish_llm"},
-    "paprish_api": {"papergraph", "paprish_llm", "paprish_pipeline"},
+    "paprish_speech": set(),
+    "paprish_api": {"papergraph", "paprish_llm", "paprish_pipeline", "paprish_speech"},
 }
 
 

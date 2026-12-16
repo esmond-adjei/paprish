@@ -42,6 +42,7 @@ import type {
   ProvidersOut,
   ReadingBeat,
   ReadingDay,
+  SpeechPart,
   ZoteroImport,
   ZoteroImportResult,
   ZoteroStatus,
@@ -238,6 +239,13 @@ export const api = {
     ),
   disconnect: (id: string) =>
     call<void>(`/settings/providers/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  speechParts: () => call<SpeechPart[]>("/speech/parts"),
+  downloadSpeech: (id: SpeechPart["id"]) =>
+    call<SpeechPart[]>(`/speech/parts/${id}`, { method: "POST" }),
+  stopSpeech: (id: SpeechPart["id"]) =>
+    call<SpeechPart[]>(`/speech/parts/${id}/stop`, { method: "POST" }),
+  removeSpeech: (id: SpeechPart["id"]) =>
+    call<SpeechPart[]>(`/speech/parts/${id}`, { method: "DELETE" }),
   chats: (id: string) => call<ChatThread[]>(`${paper(id)}/chats`),
   rewindChat: (id: string, chat: string, message: string) =>
     call<void>(`${paper(id)}/chats/${chat}/messages/${message}`, { method: "DELETE" }),

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { useDictatedInput, useSpeechReady, useVoiceReady } from "whisper-live-client/react";
+import { useDictatedInput } from "whisper-live-client/react";
 import { playCue } from "@/lib/cue";
 import { notify } from "@/stores/notices";
-import { SPEECH_URL as SPEECH, useVoice } from "@/stores/voice";
+import { SPEECH_URL, useCanHear, useCanSpeak } from "@/stores/speech";
+import { useVoice } from "@/stores/voice";
 
 /** Speaking into a text box: dictation, and a hands-free conversation that sends each question by itself. */
 export function useVoiceInput({
@@ -25,13 +26,13 @@ export function useVoiceInput({
   onSend?: () => void;
 }) {
   const me = useId();
-  const ready = useSpeechReady(SPEECH);
-  const voiceReady = useVoiceReady(SPEECH);
+  const ready = useCanHear();
+  const voiceReady = useCanSpeak();
   const language = useVoice((s) => s.language);
   const { status, error, text, partial, analyser, toggle, stop, cancel } = useDictatedInput(
     value,
     onChange,
-    { url: SPEECH, language },
+    { url: SPEECH_URL, language },
   );
   const talking = useVoice((s) => s.talking === me);
   const reading = useVoice((s) => s.reading);

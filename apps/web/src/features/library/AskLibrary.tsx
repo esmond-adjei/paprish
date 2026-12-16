@@ -2,7 +2,6 @@
 
 import { RotateCcw, SquarePen, Trash2, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useVoiceReady } from "whisper-live-client/react";
 import { ChatList } from "@/components/ChatList";
 import { Cite } from "@/components/Cite";
 import { Composer } from "@/components/Composer";
@@ -23,7 +22,8 @@ import { paperMeta } from "@/lib/describe";
 import { useReadTo } from "@/lib/readTo";
 import { useFiling } from "@/stores/filing";
 import { notify } from "@/stores/notices";
-import { SPEECH_URL, useVoice } from "@/stores/voice";
+import { useCanSpeak } from "@/stores/speech";
+import { useVoice } from "@/stores/voice";
 import type {
   AssistantStep,
   LibraryAnswer,
@@ -266,7 +266,7 @@ export function AskLibrary({
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const spoken = useRef(false);
-  const voice = useVoiceReady(SPEECH_URL);
+  const voice = useCanSpeak();
   const voiceNow = useRef(voice);
   useEffect(() => {
     voiceNow.current = voice;

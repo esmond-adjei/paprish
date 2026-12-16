@@ -3634,6 +3634,60 @@
       "title": "SourceSpan",
       "type": "object"
     },
+    "SpeechPart": {
+      "additionalProperties": false,
+      "description": "A voice or dictation model the reader can download and run on this computer.",
+      "properties": {
+        "id": {
+          "enum": [
+            "voice",
+            "dictation",
+            "dictation-europe"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "size": {
+          "description": "Bytes of the whole download",
+          "title": "Size",
+          "type": "integer"
+        },
+        "done": {
+          "description": "Bytes already here, also after a download that stopped",
+          "title": "Done",
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "absent",
+            "downloading",
+            "ready"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "id",
+        "size",
+        "done",
+        "state"
+      ],
+      "title": "SpeechPart",
+      "type": "object"
+    },
     "Sureness": {
       "enum": [
         "guess",
@@ -4084,6 +4138,9 @@
     },
     "library_event": {
       "$ref": "#/$defs/LibraryEvent"
+    },
+    "speech_part": {
+      "$ref": "#/$defs/SpeechPart"
     }
   },
   "required": [
@@ -4147,7 +4204,8 @@
     "chat_suggestions",
     "library_ask",
     "library_thread",
-    "library_event"
+    "library_event",
+    "speech_part"
   ],
   "title": "LibraryContract",
   "type": "object"

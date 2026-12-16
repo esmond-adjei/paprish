@@ -25,9 +25,11 @@ from paprish_api.reading.router import router as reading
 from paprish_api.settings.agents import router as agents
 from paprish_api.settings.providers import router as providers
 from paprish_api.settings.router import router as settings_router
+from paprish_api.speech.router import router as speech
 from paprish_api.stores import Stores
 from paprish_api.zotero.router import router as zotero
 from paprish_pipeline import JobRunner
+from paprish_speech import Speech
 
 log = structlog.get_logger()
 
@@ -41,6 +43,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.jobs = JobRunner()
     app.state.library = None
     app.state.turns = None
+    app.state.speech = Speech(settings.data_dir / "models" / "speech")
+    quiet = asyncio.create_task(app.state.speech.let_go_when_idle())
     pools: list[db.Pool] = []
 
     async def open_library() -> None:
@@ -74,6 +78,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         log.warning("postgres unavailable, retrying in the background", error=str(exc))
         waiting = asyncio.create_task(keep_trying())
     yield
+    quiet.cancel()
+    await app.state.speech.close()
     if waiting:
         waiting.cancel()
         await asyncio.gather(waiting, return_exceptions=True)
@@ -110,6 +116,7 @@ def create_app() -> FastAPI:
         settings_router,
         providers,
         agents,
+        speech,
     ):
         app.include_router(router)
     return app

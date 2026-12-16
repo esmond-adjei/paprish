@@ -19,6 +19,7 @@ import type {
   PaperRecord,
   ProviderConnection,
   ProviderModel,
+  SpeechPart,
   ZoteroImport,
   ZoteroStatus,
 } from "@/types/library";
@@ -241,6 +242,8 @@ export const everyKind = (): Card[] => {
 };
 
 export interface FakeApi {
+  /** The downloads voice needs; none is here unless a test says so. */
+  speech: SpeechPart[];
   papers: PaperRecord[];
   trash: PaperRecord[];
   /** Groups of duplicates, shown while two or more of their copies are in the library. */
@@ -298,7 +301,15 @@ export interface FakeApi {
 /** Answers every API call from memory, so browser tests never touch the real library or a model. */
 export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeApi> {
   const choice = (name: string) => ({ ref: `local:${name}`, name, provider: "local", local: true });
+  const part = (id: SpeechPart["id"], size: number): SpeechPart => ({
+    id,
+    size,
+    done: 0,
+    state: "absent",
+    error: null,
+  });
   const api: FakeApi = {
+    speech: [part("voice", 120e6), part("dictation", 660e6), part("dictation-europe", 670e6)],
     papers,
     trash: [],
     duplicates: [],
@@ -372,6 +383,23 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
 
     if (pathname === "/status") return json(api.status);
     if (pathname === "/reading/days") return json([]);
+    const speech = pathname.match(/^\/speech\/parts(?:\/([^/]+)(\/stop)?)?$/);
+    if (speech) {
+      const asked = api.speech.find((s) => s.id === speech[1]);
+      if (asked && method === "POST") asked.state = speech[2] ? "absent" : "downloading";
+      if (asked && method === "DELETE") Object.assign(asked, { state: "absent", done: 0 });
+      return json(api.speech);
+    }
+    if (pathname === "/speech/health") {
+      const has = (id: string) => api.speech.some((s) => s.id === id && s.state === "ready");
+      const voice = has("voice");
+      return json({
+        status: "ok",
+        ready: has("dictation"),
+        languages: has("dictation") ? ["en"] : [],
+        speech: { ready: voice, voice: "af_heart", voices: voice ? ["af_heart", "bm_george"] : [] },
+      });
+    }
     const deckOf = (id: string) => ({
       cards: api.cards.filter((c) => c.paper.id === id && c.kind !== "versus"),
       written: api.calls.includes(`POST /papers/${id}/cards/write`),
@@ -1141,7 +1169,5 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     return json({ detail: "Not found" }, 404);
   };
   await page.route("http://localhost:8000/**", answer);
-  // A speech server running on this machine must not leak into tests; dictation tests route it themselves.
-  await page.route("**/localhost:8100/**", (route) => route.abort());
   return api;
 }

@@ -109,6 +109,7 @@ export interface LibraryContract {
   library_ask: LibraryAsk;
   library_thread: LibraryThread;
   library_event: LibraryEvent;
+  speech_part: SpeechPart;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema
@@ -1510,4 +1511,23 @@ export interface PaperSuggestion {
    * The library's copy, when it is already there
    */
   paper_id?: string | null;
+}
+/**
+ * A voice or dictation model the reader can download and run on this computer.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "SpeechPart".
+ */
+export interface SpeechPart {
+  id: "voice" | "dictation" | "dictation-europe";
+  /**
+   * Bytes of the whole download
+   */
+  size: number;
+  /**
+   * Bytes already here, also after a download that stopped
+   */
+  done: number;
+  state: "absent" | "downloading" | "ready";
+  error?: string | null;
 }

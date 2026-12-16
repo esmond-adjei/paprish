@@ -2,7 +2,6 @@
 
 import { ArrowDown, ArrowUpRight, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useVoiceReady } from "whisper-live-client/react";
 import { ChatList } from "@/components/ChatList";
 import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
@@ -16,7 +15,8 @@ import { Working } from "@/components/ui/Loading";
 import { CardsWindow } from "@/components/ui/WindowIcons";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
-import { SPEECH_URL, useVoice } from "@/stores/voice";
+import { useCanSpeak } from "@/stores/speech";
+import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatCitation, ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
@@ -94,7 +94,7 @@ export function ChatPanel({
   }, []);
   // Whether the question in the box was dictated; its answer is then read aloud.
   const spoken = useRef(false);
-  const voice = useVoiceReady(SPEECH_URL);
+  const voice = useCanSpeak();
   // An answer read aloud while it is written has no id of its own yet.
   const writingId = `writing:${paperId}`;
   const readingHere = useVoice(

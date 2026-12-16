@@ -3,8 +3,7 @@ import { create } from "zustand";
 import { abbreviations, speakable } from "@/lib/speakable";
 import { rateOf, wavOf } from "@/lib/wav";
 import { notify } from "@/stores/notices";
-
-export const SPEECH_URL = process.env.NEXT_PUBLIC_SPEECH_URL ?? "http://localhost:8100";
+import { SPEECH_URL } from "@/stores/speech";
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 /** How long a pause ends a hands-free question. */

@@ -30,7 +30,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { useVoiceReady } from "whisper-live-client/react";
 import type { Point } from "@/components/Floating";
 import { Menu } from "@/components/Menu";
 import { PanelHeader } from "@/components/PanelHeader";
@@ -55,7 +54,8 @@ import { useCards } from "@/stores/cards";
 import { quoteOf, useNoteInbox } from "@/stores/noteInbox";
 import { notify, useNotices } from "@/stores/notices";
 import { useReading } from "@/stores/reading";
-import { SPEECH_URL, useVoice } from "@/stores/voice";
+import { useCanSpeak } from "@/stores/speech";
+import { useVoice } from "@/stores/voice";
 import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
 import type { BBox, PaperRecord, Term } from "@/types/library";
 import { CitationCard, CutMenu, NoteCard, SelectionBar, TermCard, TopicCard } from "./Cards";
@@ -154,7 +154,7 @@ export function Reader({
   const hoverTimer = useRef(0);
   const findBox = useRef<HTMLInputElement>(null);
   const { id } = paper;
-  const voice = useVoiceReady(SPEECH_URL);
+  const voice = useCanSpeak();
   const aloud = `paper:${id}`;
   const listening = useVoice((s) => s.reading === aloud);
   // The paper's brief plays its controls here too, so they sit over the PDF wherever its window is.

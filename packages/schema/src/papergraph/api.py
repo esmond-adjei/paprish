@@ -616,6 +616,16 @@ class LibraryEvent(Strict):
     index: int = 0
 
 
+class SpeechPart(Strict):
+    """A voice or dictation model the reader can download and run on this computer."""
+
+    id: Literal["voice", "dictation", "dictation-europe"]
+    size: int = Field(description="Bytes of the whole download")
+    done: int = Field(description="Bytes already here, also after a download that stopped")
+    state: Literal["absent", "downloading", "ready"]
+    error: str | None = None
+
+
 class LibraryContract(Strict):
     """Bundles the API records into one JSON Schema for TypeScript generation; never sent on the wire."""
 
@@ -680,3 +690,4 @@ class LibraryContract(Strict):
     library_ask: LibraryAsk
     library_thread: LibraryThread
     library_event: LibraryEvent
+    speech_part: SpeechPart

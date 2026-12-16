@@ -1,6 +1,6 @@
 # 025: Dictating questions
 
-Date: 13 December 2026. Status: built.
+Date: 13 December 2026. Status: built; where the model runs changed in [037](037-voice-in-the-app.md).
 
 Esmond asked to be able to speak questions in the chat.
 

@@ -122,10 +122,10 @@ export async function fakeSpeech(page: Page, ready = true, voice = false) {
   const speeds: (number | undefined)[] = [];
   const voices: (string | undefined)[] = [];
   const speech = { ready: voice, voice: "af_heart", voices: ["af_heart", "bm_george", "jf_alpha"] };
-  await page.route("**/localhost:8100/health", (r) =>
+  await page.route("**/localhost:8000/speech/health", (r) =>
     ready ? r.fulfill({ json: { ready, status: "ok", speech } }) : r.abort(),
   );
-  await page.route("**/localhost:8100/v1/audio/speech", (r) => {
+  await page.route("**/localhost:8000/speech/v1/audio/speech", (r) => {
     const body = r.request().postDataJSON();
     read.push(body.input);
     speeds.push(body.speed);

@@ -32,7 +32,7 @@ async function chat(page: Page, ready = true, voice = false) {
   let recording = new Promise<void>((resolve) => {
     opened = resolve;
   });
-  await page.routeWebSocket(/:8100\/ws\/transcribe/, (ws) => {
+  await page.routeWebSocket(/\/speech\/ws\/transcribe/, (ws) => {
     ws.onMessage((m) => {
       if (typeof m !== "string") return;
       const { type } = JSON.parse(m);
@@ -241,11 +241,11 @@ test("dictation listens in the language chosen from those the speech model hears
   await fakeApi(page, [paper({ graph_version: 2 })]);
   await fakeSpeech(page);
   let languages = ["en"];
-  await page.route("**/localhost:8100/health", (r) =>
+  await page.route("**/localhost:8000/speech/health", (r) =>
     r.fulfill({ json: { ready: true, status: "ok", languages } }),
   );
   const starts: unknown[] = [];
-  await page.routeWebSocket(/:8100\/ws\/transcribe/, (ws) => {
+  await page.routeWebSocket(/\/speech\/ws\/transcribe/, (ws) => {
     ws.onMessage((m) => {
       if (typeof m !== "string") return;
       const message = JSON.parse(m);
@@ -258,7 +258,6 @@ test("dictation listens in the language chosen from those the speech model hears
   await page.goto("/settings#voice");
   const choice = page.getByRole("combobox", { name: "Dictation language" });
   await expect(choice).toBeDisabled();
-  await expect(page.getByText("This speech model hears English only.")).toBeVisible();
 
   languages = ["en", "fr", "de"];
   await page.reload();
@@ -277,7 +276,7 @@ test("words spoken into the notes land at the cursor, and the notes can be read 
   await fakeApi(page, [paper({ graph_version: 2 })]);
   const { read } = await fakeSpeech(page, true, true);
   let socket: WebSocketRoute | null = null;
-  await page.routeWebSocket(/:8100\/ws\/transcribe/, (ws) => {
+  await page.routeWebSocket(/\/speech\/ws\/transcribe/, (ws) => {
     ws.onMessage((m) => {
       if (typeof m !== "string") return;
       const { type } = JSON.parse(m);

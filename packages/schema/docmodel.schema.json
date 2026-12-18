@@ -405,7 +405,8 @@
     "parser": {
       "enum": [
         "grobid",
-        "pdfium"
+        "pdfium",
+        "local"
       ],
       "title": "Parser",
       "type": "string"

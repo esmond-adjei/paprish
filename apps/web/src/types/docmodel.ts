@@ -1,7 +1,7 @@
 /* Generated from packages/schema by scripts/gen-types.ts. Do not edit; run `make gen`. */
 
 export interface DocModel {
-  parser: "grobid" | "pdfium";
+  parser: "grobid" | "pdfium" | "local";
   title?: string | null;
   authors?: string[];
   pages: PageInfo[];

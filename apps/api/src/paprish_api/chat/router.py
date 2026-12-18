@@ -1,9 +1,6 @@
 """Conversations about one paper; answers are written in the background and saved with the paper."""
 
-import asyncio
-import json
 import re
-from collections import defaultdict
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -45,7 +42,6 @@ HISTORY = 3
 CITED = re.compile(r"\s*\[[0-9a-z_-]+:s\d{4}\]")
 
 # One model call per paper at a time, however many panels ask at once.
-_suggesting: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
 def get_turns(request: Request, library: Lib) -> ChatTurns:
@@ -89,27 +85,9 @@ async def list_chats(db: Db, paper: Existing) -> list[ChatThread]:
 
 
 @router.get("/papers/{paper_id}/chat/suggestions")
-async def suggestions(
-    db: Db, turns: Turns, paper: Existing, doc: Annotated[DocModel, Depends(parsed)]
-) -> ChatSuggestions:
-    """First questions about this paper, made once per map and kept beside its PDF."""
-    kept = db.papers.pdf_path(paper.id).with_name("suggestions.json")
-    key = f"map {paper.graph_version or 0}"
-    async with _suggesting[paper.id]:
-        if kept.exists():
-            saved = json.loads(kept.read_text())
-            if saved.get("key") == key:
-                return ChatSuggestions(questions=saved["questions"])
-        graph = await db.maps.get(paper.id) if paper.graph_version else None
-        try:
-            questions = await one_paper.suggest(doc, graph, turns.selector())
-        except Exception:
-            log.warning("could not suggest questions", paper_id=paper.id, exc_info=True)
-            return ChatSuggestions(questions=[])
-        if questions:
-            kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(json.dumps({"key": key, "questions": questions}))
-        return ChatSuggestions(questions=questions)
+async def suggestions(doc: Annotated[DocModel, Depends(parsed)]) -> ChatSuggestions:
+    """First questions that suit any paper, picked by the parts this one has."""
+    return ChatSuggestions(questions=one_paper.suggest(doc))
 
 
 @router.get("/papers/{paper_id}/chats/{chat_id}")

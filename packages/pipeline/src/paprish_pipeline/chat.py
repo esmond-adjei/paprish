@@ -2,7 +2,6 @@
 
 import re
 from collections.abc import AsyncIterator
-from typing import Any
 
 from papergraph import ChatCitation, DocModel
 from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage, Thought
@@ -139,32 +138,28 @@ def ask(
     return str(spec.ref), provider.chat(request, spec)
 
 
-SUGGESTIONS = 3
-LONGEST_SUGGESTION = 90
-BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s*")
+_SURVEY = re.compile(r"\b(?:survey|review|overview|tutorial)\b", re.I)
+_RESULTS = re.compile(r"experiment|result|evaluat|benchmark|empirical|ablation", re.I)
+_LIMITS = re.compile(r"limitation|discussion|future work|threats|open (?:problem|question)", re.I)
+_COMPARED = re.compile(r"related work|background|prior work|baseline", re.I)
 
 
-def outline(doc: DocModel, graph: dict[str, Any] | None) -> str:
-    """A short sketch of the paper: enough to ask good first questions, cheap enough to send on opening it."""
-    lines = [f"Title: {doc.title or 'unknown'}"]
-    abstract = next((s for s in doc.sections if "abstract" in s.title.lower()), None)
-    ids = set(abstract.sentence_ids) if abstract else {s.id for s in doc.sentences[:10]}
-    lines.append("Opening: " + " ".join(s.text for s in doc.sentences if s.id in ids))
-    heads = [s.title for s in doc.sections if s.level == 1 and "abstract" not in s.title.lower()]
-    if heads:
-        lines.append("Sections: " + "; ".join(heads[:20]))
-    nodes = [n for n in (graph or {}).get("nodes", []) if n.get("label")]
-    if nodes:
-        top = sorted(nodes, key=lambda n: -float(n.get("importance") or 0))[:30]
-        lines.append("Map topics:\n" + "\n".join(f"- ({n.get('type')}) {n['label']}" for n in top))
-    return "\n\n".join(lines)
-
-
-async def suggest(doc: DocModel, graph: dict[str, Any] | None, selector: ModelSelector) -> list[str]:
-    """A few first questions a newcomer would ask about this particular paper."""
-    # Asked as a chat, so an agent that only converses can write them too.
-    provider, spec = selector.for_stage(Stage.CHAT)
-    request = ChatRequest(turns=[ChatTurn("user", prompt("suggest"))], document=outline(doc, graph))
-    written = "".join([p async for p in provider.chat(request, spec) if isinstance(p, str)])
-    found = (" ".join(BULLET.sub("", line).split()) for line in written.splitlines())
-    return [q for q in found if q.endswith("?") and 8 <= len(q) <= LONGEST_SUGGESTION][:SUGGESTIONS]
+def suggest(doc: DocModel) -> list[str]:
+    """Three first questions that suit any paper, chosen by the parts this one has; no model needed."""
+    heads = " ".join(s.title for s in doc.sections)
+    if _SURVEY.search(doc.title or "") and not _RESULTS.search(heads):
+        return [
+            "What problem does this survey cover, and why now?",
+            "How does it group the field?",
+            "What does it say is still open?",
+        ]
+    third = (
+        "What are the headline results, in numbers?"
+        if _RESULTS.search(heads)
+        else "What are its limitations?"
+        if _LIMITS.search(heads)
+        else "What does it do better than earlier work?"
+        if _COMPARED.search(heads)
+        else "Which terms do I need to follow it?"
+    )
+    return ["What problem does this paper solve, and why?", "How does the method work, step by step?", third]

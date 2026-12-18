@@ -242,19 +242,13 @@ def test_only_png_or_jpeg_pictures_are_taken(client: TestClient) -> None:
     assert client.post(f"/papers/{pid}/chat", json=body).status_code == 422
 
 
-def test_suggested_questions_are_made_once_per_map_and_drop_what_is_unusable(client: TestClient) -> None:
+def test_suggested_questions_suit_any_paper_and_need_no_model(client: TestClient) -> None:
     pid = add(client)
     answers = _answers(client)
     answers["chat"] = LLMError("down")
-    assert client.get(f"/papers/{pid}/chat/suggestions").json() == {"questions": []}
-
-    answers["chat"] = "1. Why is the faster sort faster?\n-  How much   memory does it use?\nA note, not a question\n?"
-    answers["chat_requests"] = []
-    first = client.get(f"/papers/{pid}/chat/suggestions").json()
-    assert first == {"questions": ["Why is the faster sort faster?", "How much memory does it use?"]}
-    assert client.get(f"/papers/{pid}/chat/suggestions").json() == first
-    assert len(answers["chat_requests"]) == 1
-    assert "Map topics:" in (answers["chat_requests"][0].document or "")
+    questions = client.get(f"/papers/{pid}/chat/suggestions").json()["questions"]
+    assert len(questions) == 3
+    assert all(q.endswith("?") for q in questions)
 
 
 def test_a_question_can_be_taken_back_with_all_that_followed(client: TestClient) -> None:

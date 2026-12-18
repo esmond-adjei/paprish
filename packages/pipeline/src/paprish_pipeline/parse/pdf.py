@@ -1,4 +1,4 @@
-"""Page geometry and a GROBID-free fallback parse, with pypdfium2 (Apache/BSD; PyMuPDF is AGPL)."""
+"""Page geometry and a plain fallback parse, with pypdfium2 (Apache/BSD; PyMuPDF is AGPL)."""
 
 import re
 import struct
@@ -106,7 +106,7 @@ def line_boxes(textpage: pdfium.PdfTextPage, start: int, end: int, page_no: int,
 
 
 def pdfium_docmodel(data: bytes) -> DocModel:
-    """Plain sentences with boxes, one section per page; used when GROBID is unavailable."""
+    """Plain sentences with boxes, one section per page; used when the layout reader cannot read the PDF."""
     pages: list[PageInfo] = []
     sentences: list[Sentence] = []
     sections: list[Section] = []

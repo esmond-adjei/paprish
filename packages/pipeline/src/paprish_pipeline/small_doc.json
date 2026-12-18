@@ -1,0 +1,244 @@
+{
+  "parser": "grobid",
+  "title": "Small Paper",
+  "authors": ["Ada Lovelace"],
+  "pages": [
+    {
+      "n": 1,
+      "width": 612.0,
+      "height": 792.0
+    },
+    {
+      "n": 2,
+      "width": 612.0,
+      "height": 792.0
+    }
+  ],
+  "sections": [
+    {
+      "id": "h001",
+      "title": "Abstract",
+      "n": null,
+      "level": 1,
+      "page": 1,
+      "y": 0.0,
+      "sentence_ids": ["s0001"]
+    },
+    {
+      "id": "h002",
+      "title": "Introduction",
+      "n": "1",
+      "level": 1,
+      "page": 1,
+      "y": 50.0,
+      "sentence_ids": ["s0002", "s0003", "s0004"]
+    },
+    {
+      "id": "h003",
+      "title": "Results",
+      "n": "2.1",
+      "level": 2,
+      "page": 2,
+      "y": 40.0,
+      "sentence_ids": ["s0005", "s0006"]
+    }
+  ],
+  "sentences": [
+    {
+      "id": "s0001",
+      "text": "We present a small sorting method.",
+      "page": 1,
+      "section": "Abstract",
+      "section_id": "h001",
+      "bboxes": [
+        {
+          "page": 1,
+          "x0": 10.0,
+          "y0": 20.0,
+          "x1": 110.0,
+          "y1": 30.0
+        }
+      ],
+      "bib_ids": []
+    },
+    {
+      "id": "s0002",
+      "text": "Sorting is slow in practice [1, 9].",
+      "page": 1,
+      "section": "Introduction",
+      "section_id": "h002",
+      "bboxes": [
+        {
+          "page": 1,
+          "x0": 10.0,
+          "y0": 70.0,
+          "x1": 210.0,
+          "y1": 80.0
+        },
+        {
+          "page": 1,
+          "x0": 10.0,
+          "y0": 82.0,
+          "x1": 100.0,
+          "y1": 92.0
+        }
+      ],
+      "bib_ids": ["b0"]
+    },
+    {
+      "id": "s0003",
+      "text": "How can sorting be made faster?",
+      "page": 1,
+      "section": "Introduction",
+      "section_id": "h002",
+      "bboxes": [
+        {
+          "page": 1,
+          "x0": 10.0,
+          "y0": 94.0,
+          "x1": 210.0,
+          "y1": 104.0
+        }
+      ],
+      "bib_ids": []
+    },
+    {
+      "id": "s0004",
+      "text": "This paragraph continues the introduction.",
+      "page": 2,
+      "section": "Introduction",
+      "section_id": "h002",
+      "bboxes": [
+        {
+          "page": 2,
+          "x0": 10.0,
+          "y0": 20.0,
+          "x1": 210.0,
+          "y1": 30.0
+        }
+      ],
+      "bib_ids": []
+    },
+    {
+      "id": "s0005",
+      "text": "Our method sorts 40K items in 2.5 seconds.",
+      "page": 2,
+      "section": "Results",
+      "section_id": "h003",
+      "bboxes": [
+        {
+          "page": 2,
+          "x0": 10.0,
+          "y0": 60.0,
+          "x1": 210.0,
+          "y1": 70.0
+        }
+      ],
+      "bib_ids": []
+    },
+    {
+      "id": "s0006",
+      "text": "It needs twice the memory of the baseline.",
+      "page": 2,
+      "section": "Results",
+      "section_id": "h003",
+      "bboxes": [
+        {
+          "page": 2,
+          "x0": 10.0,
+          "y0": 72.0,
+          "x1": 210.0,
+          "y1": 82.0
+        }
+      ],
+      "bib_ids": []
+    },
+    {
+      "id": "s0007",
+      "text": "Time against input size.",
+      "page": 2,
+      "section": "Figure 1",
+      "section_id": null,
+      "bboxes": [
+        {
+          "page": 2,
+          "x0": 10.0,
+          "y0": 185.0,
+          "x1": 210.0,
+          "y1": 195.0
+        }
+      ],
+      "bib_ids": []
+    }
+  ],
+  "bibliography": [
+    {
+      "id": "b0",
+      "label": "[1]",
+      "title": "Fast sorts",
+      "authors": ["Grace Hopper"],
+      "year": 1952,
+      "venue": "Journal of Sorting",
+      "doi": null,
+      "arxiv_id": "1234.56789",
+      "raw": null,
+      "bboxes": [
+        {
+          "page": 2,
+          "x0": 10.0,
+          "y0": 220.0,
+          "x1": 210.0,
+          "y1": 230.0
+        }
+      ]
+    }
+  ],
+  "citations": [
+    {
+      "bib_id": "b0",
+      "text": "[1,",
+      "sentence_id": "s0002",
+      "bboxes": [
+        {
+          "page": 1,
+          "x0": 80.0,
+          "y0": 82.0,
+          "x1": 92.0,
+          "y1": 92.0
+        }
+      ]
+    },
+    {
+      "bib_id": null,
+      "text": "9]",
+      "sentence_id": "s0002",
+      "bboxes": [
+        {
+          "page": 1,
+          "x0": 94.0,
+          "y0": 82.0,
+          "x1": 106.0,
+          "y1": 92.0
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "id": "fig_0",
+      "label": "Figure 1",
+      "kind": "figure",
+      "caption": "Time against input size.",
+      "page": 2,
+      "bboxes": [
+        {
+          "page": 2,
+          "x0": 10.0,
+          "y0": 100.0,
+          "x1": 210.0,
+          "y1": 180.0
+        }
+      ]
+    }
+  ]
+}

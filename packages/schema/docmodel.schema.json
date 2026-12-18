@@ -40,7 +40,7 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "description": "GROBID id, e.g. 'b12'",
+          "description": "e.g. 'b12'",
           "title": "Id",
           "type": "string"
         },

@@ -17,7 +17,6 @@ flowchart LR
   web["Web app<br/>Next.js, :3000"] -->|"HTTP, server-sent events"| api["API<br/>FastAPI, :8000"]
   api --> pg[("Postgres<br/>:5434")]
   api --> files[("data/<br/>PDFs, caches, keys")]
-  api --> grobid["GROBID<br/>PDF parser, :8070"]
   api --> speech["Speech<br/>in the API process, optional"]
   api --> models["Models<br/>Ollama, hosted APIs, agents"]
   api --> web2["arXiv, Crossref,<br/>OpenAlex, Zotero"]
@@ -56,7 +55,7 @@ Imports only point down. If you add one that doesn't, a test fails:
 
 ```mermaid
 flowchart LR
-  add["Add<br/>arXiv, PDF, Zotero"] --> parse["Parse<br/>GROBID"]
+  add["Add<br/>arXiv, PDF, Zotero"] --> parse["Parse<br/>layout model"]
   parse --> ready(["Ready to read"])
   ready -->|Build map| section["Read each part<br/>model"]
   section --> synth["Organise<br/>model"]
@@ -66,7 +65,7 @@ flowchart LR
   verify --> map(["Map"])
 ```
 
-- **Parse** gives a `DocModel`: sentences with stable ids (`s0042`), each with its page and boxes. If GROBID is down, a simpler parser built on pdfium takes over.
+- **Parse** gives a `DocModel`: sentences with stable ids (`s0042`), each with its page and boxes. A small layout model (PP-DocLayout, 37 MB, downloaded with the first paper) finds headings, figures and references; pdfium gives the text. If the model can't be had, each page becomes plain text.
 - **Build map** gives a `PaperGraph`: typed nodes and edges, each with the sentences it rests on and whether they support it. Every build is kept as a version.
 - `papers/library.py` runs this as one background job per paper. Maps build one at a time. Finished model stages are cached, so a retry picks up where it stopped, and jobs cut off by a restart start again.
 
@@ -96,7 +95,7 @@ flowchart LR
 
 Paper details are looked up on arXiv, Crossref and OpenAlex. Paper text is sent only to the models and agents you connect; with a local model, it stays on your machine. Recordings stay there too, unless `NEXT_PUBLIC_SPEECH_URL` points at another machine. The voice models are downloaded from GitHub and Hugging Face.
 
-The API has no login. It listens on this machine only, and so do Postgres and GROBID. Keep it that way until accounts exist.
+The API has no login. It listens on this machine only, and so does Postgres. Keep it that way until accounts exist.
 
 ## Reasons worth knowing
 

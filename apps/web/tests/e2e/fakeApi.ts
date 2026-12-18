@@ -332,7 +332,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     answers: [],
     status: {
       database: true,
-      parser: false,
+      reader_ready: true,
       model: "local:small",
       model_ready: true,
       choices: [choice("small"), choice("large")],

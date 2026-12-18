@@ -1,4 +1,3 @@
-import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -10,7 +9,7 @@ from paprish_api import main
 from paprish_api.config import Settings
 from paprish_api.papers import library as papers_library
 from paprish_api.settings import status
-from paprish_api.testing import PDF, finish, upload
+from paprish_api.testing import finish, upload
 from paprish_llm import ModelSelector
 from paprish_pipeline.testing import small_doc
 
@@ -20,7 +19,6 @@ def test_auto_map_builds_onadd(client: TestClient, monkeypatch: pytest.MonkeyPat
         return []
 
     monkeypatch.setattr(status, "_choices", down)
-    monkeypatch.setattr(status, "_answers", lambda *_: asyncio.sleep(0, False))
     assert client.put("/settings/auto-map", json={"auto_map": True}).json()["auto_map"] is True
     pid = upload(client).json()["paper"]["id"]
     assert finish(client, pid)["graph_version"] == 1
@@ -32,17 +30,13 @@ def test_model_choice_survives_a_restart(
     async def choices(*_: Any) -> list[Any]:
         return []
 
-    async def down(*_: Any) -> bool:
-        return False
-
     monkeypatch.setattr(papers_library, "ModelSelector", ModelSelector)
     monkeypatch.setattr(status, "_choices", choices)
-    monkeypatch.setattr(status, "_answers", down)
     assert client.put("/settings/model", json={"model": "nowhere:x"}).status_code == 422
     assert client.put("/settings/model", json={"model": "local:other"}).json()["model"] == "local:other"
     with TestClient(main.create_app()) as restarted:
         body = restarted.get("/status").json()
-    assert (body["model"], body["model_ready"], body["database"], body["parser"]) == ("local:other", False, True, False)
+    assert (body["model"], body["model_ready"], body["database"]) == ("local:other", False, True)
 
 
 def test_a_provider_connects_with_its_key_kept_private_and_its_models_join_the_list(
@@ -63,7 +57,6 @@ def test_a_provider_connects_with_its_key_kept_private_and_its_models_join_the_l
     monkeypatch.setattr(papers_library, "ModelSelector", ModelSelector)
     monkeypatch.setattr(providers, "list_models", listing)
     monkeypatch.setattr(status, "_choices", none)
-    monkeypatch.setattr(status, "_answers", lambda *_: asyncio.sleep(0, False))
 
     presets = client.get("/settings/providers").json()["presets"]
     assert {"anthropic", "openai", "openrouter", "custom"} <= {p["id"] for p in presets}
@@ -149,7 +142,6 @@ def test_an_agent_connects_answers_questions_and_never_builds_maps(
 
     monkeypatch.setattr(papers_library, "ModelSelector", ModelSelector)
     monkeypatch.setattr(status, "_choices", none)
-    monkeypatch.setattr(status, "_answers", lambda *_: asyncio.sleep(0, False))
     fake = Path(__file__).parents[3] / "packages/llm/tests/fake_acp_agent.py"
     command = shlex.join([sys.executable, str(fake), "ok", str(tmp_path / "journal")])
 
@@ -200,28 +192,6 @@ def test_an_agent_connects_answers_questions_and_never_builds_maps(
     assert not after["model"].startswith("fake:")
 
 
-def test_the_chosen_reader_reads_new_papers(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    read_with: list[object] = []
-    model = object()
-
-    async def parse(data: bytes, grobid_url: str, layout: object = None) -> Any:
-        read_with.append(layout)
-        return small_doc()
-
-    async def down(*_: object) -> Any:
-        return []
-
-    monkeypatch.setattr(status, "_choices", down)
-    monkeypatch.setattr(status, "_answers", lambda *_: asyncio.sleep(0, False))
-    monkeypatch.setattr(papers_library, "parse_pdf", parse)
-    monkeypatch.setattr(papers_library, "load_layout", lambda folder: model)
-    assert client.get("/status").json()["reader"] == "local"
-    finish(client, upload(client).json()["paper"]["id"])
-    assert client.put("/settings/reader", json={"reader": "grobid"}).json()["reader"] == "grobid"
-    finish(client, upload(client, PDF + b"\n%another file\n").json()["paper"]["id"])
-    assert read_with == [model, None]
-
-
 def test_the_first_paper_downloads_the_reader_and_is_read_with_it(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -229,7 +199,7 @@ def test_the_first_paper_downloads_the_reader_and_is_read_with_it(
     model = object()
     downloaded: list[Path] = []
 
-    async def parse(data: bytes, grobid_url: str, layout: object = None) -> Any:
+    async def parse(data: bytes, layout: object = None) -> Any:
         read_with.append(layout)
         return small_doc()
 

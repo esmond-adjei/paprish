@@ -53,7 +53,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         library = Library(
             Stores.open(pool, settings.data_dir),
             app.state.jobs,
-            settings.grobid_url,
             models_dir=settings.data_dir / "models",
         )
         await library.restore_settings()

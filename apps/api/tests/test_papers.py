@@ -185,7 +185,7 @@ def test_interrupted_paper_resumes_on_start(client: TestClient, settings: Settin
 def test_sample_is_seeded_with_highlight_boxes(
     settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    async def parse(data: bytes, grobid_url: str, layout: object = None) -> DocModel:
+    async def parse(data: bytes, layout: object = None) -> DocModel:
         return small_doc()
 
     (tmp_path / "samples").mkdir()

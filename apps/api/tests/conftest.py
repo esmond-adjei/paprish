@@ -43,7 +43,7 @@ def settings(tmp_path: Path) -> Iterator[Settings]:
 
 @pytest.fixture
 def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    async def parse(data: bytes, grobid_url: str, layout: object = None) -> DocModel:
+    async def parse(data: bytes, layout: object = None) -> DocModel:
         return small_doc()
 
     def no_download(folder: Path) -> None:
@@ -77,7 +77,7 @@ def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
 def stuck(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> str:
     """A paper whose parse never finishes."""
 
-    async def hang(data: bytes, grobid_url: str, layout: object = None) -> DocModel:
+    async def hang(data: bytes, layout: object = None) -> DocModel:
         await asyncio.sleep(60)
         raise AssertionError
 

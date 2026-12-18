@@ -1,4 +1,4 @@
-# Third-party services the app needs locally. The API and web run natively: `make dev`.
+# The database the app needs locally. The API and web run natively: `make dev`.
 name: paprish
 
 services:
@@ -17,20 +17,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-
-  grobid:
-    image: grobid/grobid:0.9.1-crf
-    ports: ["127.0.0.1:${PAPRISH_GROBID_PORT:-8070}:8070"]
-    # Uncapped, the JVM takes a quarter of the machine's RAM and keeps it.
-    environment:
-      JAVA_OPTS: -Xmx2g -XX:+UseSerialGC
-    mem_limit: 3g
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8070/api/isalive || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 60s
 
 volumes:
   pgdata:

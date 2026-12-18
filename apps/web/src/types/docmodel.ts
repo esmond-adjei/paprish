@@ -77,7 +77,7 @@ export interface BBox {
  */
 export interface BibEntry {
   /**
-   * GROBID id, e.g. 'b12'
+   * e.g. 'b12'
    */
   id: string;
   /**

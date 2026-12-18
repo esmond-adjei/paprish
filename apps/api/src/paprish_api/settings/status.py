@@ -13,13 +13,6 @@ from paprish_llm import ModelSelector, ProviderConfig, Stage
 CLAUDE = "claude-opus-5-5"
 
 
-async def _answers(client: httpx2.AsyncClient, url: str) -> bool:
-    try:
-        return (await client.get(url)).is_success
-    except httpx2.HTTPError:
-        return False
-
-
 async def _choices(client: httpx2.AsyncClient, name: str, config: ProviderConfig) -> list[ModelChoice]:
     """Servers without a key are asked what they host; a paid provider is listed only when its key is set."""
     if config.kind == "anthropic":
@@ -50,16 +43,13 @@ def _connected(conn: Connection) -> list[ModelChoice]:
     ]
 
 
-async def app_status(library: Library | None, grobid_url: str) -> AppStatus:
+async def app_status(library: Library | None) -> AppStatus:
     selector = library.selector if library else ModelSelector()
     connections = library.stores.connections.all() if library else []
     connected = {c.id for c in connections}
     asked = sorted((n, cfg) for n, cfg in selector.settings.providers.items() if n not in connected)
     async with httpx2.AsyncClient(timeout=4) as client:
-        parser, lists = await asyncio.gather(
-            _answers(client, f"{grobid_url.rstrip('/')}/api/isalive"),
-            asyncio.gather(*(_choices(client, name, cfg) for name, cfg in asked)),
-        )
+        lists = await asyncio.gather(*(_choices(client, name, cfg) for name, cfg in asked))
     agents = library.stores.connections.agents() if library else []
     choices = [c for found in lists for c in found] + [c for conn in connections for c in _connected(conn)]
     choices += [
@@ -68,13 +58,11 @@ async def app_status(library: Library | None, grobid_url: str) -> AppStatus:
     model = str(selector.spec(Stage.SECTION).ref)
     return AppStatus(
         database=library is not None,
-        parser=parser,
         model=model,
         # An agent lists only itself here, so any model of a connected agent counts.
         model_ready=any(c.ref == model for c in choices) or model.partition(":")[0] in {a.id for a in agents},
         choices=choices,
         auto_map=library.auto_map if library else False,
-        reader=library.reader if library else "local",
         reader_ready=library.reader_ready if library else False,
         chat_model=await library.chat_model() if library else None,
     )

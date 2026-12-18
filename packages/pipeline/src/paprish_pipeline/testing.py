@@ -6,6 +6,7 @@ import json
 import re
 import sqlite3
 from collections.abc import AsyncIterator
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -29,40 +30,12 @@ from paprish_llm import (
     ToolRequest,
     ToolsUnsupportedError,
 )
-from paprish_pipeline.parse.tei import tei_to_docmodel
-
-TEI = b"""<?xml version="1.0" encoding="UTF-8"?>
-<TEI xmlns="http://www.tei-c.org/ns/1.0">
- <teiHeader><fileDesc><titleStmt><title>Small Paper</title></titleStmt>
-  <sourceDesc><biblStruct><analytic><author><persName><forename>Ada</forename><surname>Lovelace</surname></persName>
-  </author></analytic></biblStruct></sourceDesc></fileDesc>
-  <profileDesc><abstract><div><p><s coords="1,10,20,100,10">We present a small sorting method.</s></p></div>
-  </abstract></profileDesc></teiHeader>
- <text><body>
-  <div><head n="1" coords="1,10,50,60,12">Introduction</head><p>
-   <s coords="1,10,70,200,10;1,10,82,90,10">Sorting is slow in practice
-     <ref type="bibr" target="#b0" coords="1,80,82,12,10">[1,</ref>
-     <ref type="bibr" target="#b9" coords="1,94,82,12,10">9]</ref>.</s>
-   <s coords="1,10,94,200,10">How can sorting be made faster?</s></p></div>
-  <div><p><s coords="2,10,20,200,10">This paragraph continues the introduction.</s></p></div>
-  <div><head n="2.1" coords="2,10,40,60,12">Results</head><p>
-   <s coords="2,10,60,200,10">Our method sorts 40K items in 2.5 seconds.</s>
-   <s coords="2,10,72,200,10">It needs twice the memory of the baseline.</s></p></div>
-  <figure xml:id="fig_0" coords="2,10,100,200,80"><head>SortedFigure 1 :</head>
-   <figDesc><div><p><s coords="2,10,185,200,10">Time against input size.</s></p></div></figDesc></figure>
- </body><back><div><listBibl>
-  <biblStruct xml:id="b0" coords="2,10,220,200,10"><analytic><title>Fast sorts</title>
-   <author><persName><forename>Grace</forename><surname>Hopper</surname></persName></author></analytic>
-   <monogr><title>Journal of Sorting</title><imprint><date when="1952-05"/></imprint></monogr>
-   <idno type="arXiv">arXiv:1234.56789</idno></biblStruct>
- </listBibl></div></back></text>
-</TEI>"""
 
 PAGES = [PageInfo(n=1, width=612, height=792), PageInfo(n=2, width=612, height=792)]
 
 
 def small_doc() -> DocModel:
-    return tei_to_docmodel(TEI, PAGES)
+    return DocModel.model_validate_json(files(__package__).joinpath("small_doc.json").read_text(encoding="utf-8"))
 
 
 def text_doc(sections: list[tuple[str, list[str]]], bibliography: list[dict[str, Any]] | None = None) -> DocModel:

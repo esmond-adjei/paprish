@@ -49,7 +49,7 @@ Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 3
 
 | To                                             | Do this                                                                     |
 | ---------------------------------------------- | --------------------------------------------------------------------------- |
-| Check your maps faster, at less cost           | `make models` (250 MB)                                                      |
+| Check your maps faster, at less cost           | `make models` (280 MB, includes the PDF reader)                             |
 | Search your library by meaning, not just words | `ollama pull qwen3-embedding:8b` (4.7 GB)                                   |
 | Bring in your Zotero papers                    | **Settings > Connections**                                                  |
 | Listen to your papers                          | **Settings > Voice** (121 MB)                                               |
@@ -86,7 +86,7 @@ Check **Settings > Status** first. It lists which parts are running.
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | "Can't reach Paprish on your computer"  | Is `make serve` still running? Is another program using port 8000 or 3000?                              |
 | Library is down                         | `make up`, then wait a few seconds                                                                      |
-| Port 5434 or 8070 is taken              | `cp .env.example .env`, then change the port and its URL together                                       |
+| Port 5434 is taken                      | `cp .env.example .env`, then change the port and its URL together                                       |
 | A map fails: the model didn't answer    | Check the model under **Settings > Models**. "Not answering" means it can't be reached                  |
 | Your maps miss most of the paper        | Your model is cutting the text short; raise `OLLAMA_CONTEXT_LENGTH`                                     |
 | A model "ran out of room", or is slow   | Check `ollama ps` on its computer. `CONTEXT` should be 64000, and `PROCESSOR` should say GPU            |

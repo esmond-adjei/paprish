@@ -36,7 +36,7 @@ class Section(Strict):
 
 
 class BibEntry(Strict):
-    id: str = Field(description="GROBID id, e.g. 'b12'")
+    id: str = Field(description="e.g. 'b12'")
     label: str | None = Field(default=None, description="How the paper cites it, e.g. '[13]'")
     title: str | None = None
     authors: list[str] = Field(default_factory=list)
@@ -65,6 +65,7 @@ class FigureInfo(Strict):
 
 
 class DocModel(Strict):
+    # Papers read before the layout reader keep their GROBID text.
     parser: Literal["grobid", "pdfium", "local"]
     title: str | None = None
     authors: list[str] = Field(default_factory=list)

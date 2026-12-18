@@ -31,6 +31,8 @@ export interface MapState {
   view: ViewId;
   /** Perspective camera you orbit; the depth stack exists only here. */
   threeD: boolean;
+  /** The 3D camera turns slowly around the map, for show. */
+  spin: boolean;
   /** A dot grid behind the map that pans and zooms with it. */
   dots: boolean;
   /** Draws each topic as strongly as the reader remembers it. */
@@ -54,6 +56,7 @@ export interface MapState {
   setZoom: (zoom: number) => void;
   setView: (view: ViewId) => void;
   setThreeD: (on: boolean) => void;
+  setSpin: (on: boolean) => void;
   setDots: (on: boolean) => void;
   setMemory: (on: boolean) => void;
 }
@@ -66,6 +69,7 @@ export const createMapStore = (): MapStore =>
     graphKey: null,
     view: "mind",
     threeD: false,
+    spin: false,
     dots: false,
     memory: false,
     layout: null,
@@ -138,6 +142,7 @@ export const createMapStore = (): MapStore =>
       set((s) => ({ view, hovered: null, threeD: s.threeD || view === "stack" }));
     },
     setMemory: (memory) => set({ memory }),
+    setSpin: (spin) => set({ spin }),
     setDots: (dots) => {
       localStorage.setItem(DOTS_KEY, dots ? "1" : "0");
       set({ dots });
@@ -147,9 +152,9 @@ export const createMapStore = (): MapStore =>
         // Flattened, the depth stack becomes the layers view it is drawn from.
         if (!on && s.view === "stack") {
           localStorage.setItem(VIEW_KEY, "layers");
-          return { threeD: false, view: "layers", hovered: null };
+          return { threeD: false, spin: false, view: "layers", hovered: null };
         }
-        return { threeD: on, hovered: null };
+        return on ? { threeD: true, hovered: null } : { threeD: false, spin: false, hovered: null };
       }),
   }));
 

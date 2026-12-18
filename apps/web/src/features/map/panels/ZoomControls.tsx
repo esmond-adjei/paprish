@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsDownUp, ChevronsUpDown, Minus, Plus, Scan } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Minus, Plus, Rotate3d, Scan } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { useMapApi } from "@/features/map/canvas/api";
@@ -38,6 +38,7 @@ export function ZoomControls({ index }: { index: GraphIndex }) {
         onClick={() => api.current?.fit()}
       />
       <FoldAll index={index} />
+      <Spin />
     </Toolbar>
   );
 }
@@ -66,6 +67,22 @@ function FoldAll({ index }: { index: GraphIndex }) {
       size="sm"
       label={open ? "Collapse all" : "Expand all"}
       onClick={fold}
+    />
+  );
+}
+
+function Spin() {
+  const map = useMapStore();
+  const threeD = useMap((s) => s.threeD);
+  const spin = useMap((s) => s.spin);
+  if (!threeD) return null;
+  return (
+    <IconButton
+      icon={Rotate3d}
+      size="sm"
+      label={spin ? "Stop turning" : "Turn the map"}
+      pressed={spin}
+      onClick={() => map.getState().setSpin(!spin)}
     />
   );
 }

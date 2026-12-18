@@ -141,6 +141,7 @@ export function MapPane({
   const primary = useMap(primarySelection);
   const view = useMap((s) => s.view);
   const threeD = useMap((s) => s.threeD);
+  const spin = useMap((s) => s.spin);
   const dots = useMap((s) => s.dots);
   const [sizes, setSizes] = useState<ReturnType<typeof measureMind> | null>(
     () => measured.get(index) ?? null,
@@ -401,6 +402,7 @@ export function MapPane({
               framing={framing}
               continuous={bench}
               threeD={threeD}
+              spin={spin}
             />
           ) : (
             <p className="absolute inset-0 grid place-items-center text-ui text-muted">

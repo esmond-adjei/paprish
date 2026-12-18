@@ -44,6 +44,8 @@ interface StageProps {
   framing: string | null;
   continuous?: boolean;
   threeD?: boolean;
+  /** Turns the 3D camera slowly around the map. */
+  spin?: boolean;
 }
 
 export function Stage(props: StageProps) {
@@ -118,6 +120,8 @@ interface Depth {
 }
 
 const TILT_MS = 500;
+/** Radians a second: one turn in about 40 seconds. */
+const SPIN_SPEED = 0.16;
 const corner = new Vector3();
 interface Live {
   index: GraphIndex;
@@ -146,6 +150,7 @@ function Bridge({
   fly,
   framing,
   threeD = false,
+  spin = false,
   map,
 }: StageProps & { map: MapStore }) {
   const { scene: root, camera, gl, size, invalidate, set } = useThree();
@@ -162,6 +167,7 @@ function Bridge({
   const flight = useRef<Flight | null>(null);
   const shownLayout = useRef<ViewLayout | null>(null);
   const flown = useRef(0);
+  const spinning = useRef({ on: spin, last: 0 });
   const engine = useMemo(() => new Engine(() => invalidate()), [invalidate]);
   const pick = useMemo(() => new PickIndex(layout.placed.values()), [layout]);
   const live = useRef<Live>({ index, layout, pick, scene, size, insets });
@@ -490,9 +496,20 @@ function Bridge({
     invalidate();
   }, [threeD]);
 
+  useEffect(() => {
+    spinning.current = { on: spin, last: 0 };
+    invalidate();
+  }, [spin, invalidate]);
+
   useFrame(() => {
     const now = performance.now();
     const d = depth.current;
+    const turn = spinning.current;
+    if (turn.on && d.on && !d.flight) {
+      const dt = turn.last ? Math.min(0.1, (now - turn.last) / 1000) : 0;
+      d.orbit = { ...d.orbit, yaw: d.orbit.yaw + dt * SPIN_SPEED };
+      turn.last = now;
+    } else turn.last = 0;
     if (d.flight) {
       const f3 = d.flight;
       const t = f3.ms === 0 ? 1 : Math.min(1, (now - f3.start) / f3.ms);
@@ -519,7 +536,7 @@ function Bridge({
         maxY: all,
       });
       map.getState().setZoom(Math.round(zoom * 100) / 100);
-      if (animating || d.flight) invalidate();
+      if (animating || d.flight || (turn.on && d.on)) invalidate();
       return;
     }
     engine.setSpread(0);

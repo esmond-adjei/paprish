@@ -175,6 +175,7 @@ test("the library recovers by itself when the server comes back", async ({ page 
 
 test("settings choose the model and say what is not running", async ({ page }) => {
   const api = await fakeApi(page, []);
+  api.status.reader_ready = false;
   await page.goto("/settings");
   const tabs = page.getByRole("tab");
   await expect(tabs).toHaveText(["Appearance", "Voice", "Connections", "Models", "Status"]);
@@ -203,7 +204,6 @@ test("settings choose the model and say what is not running", async ({ page }) =
   await expect.poll(() => api.status.auto_map).toBe(true);
   await expect(auto).toBeChecked();
 
-  api.status.reader_ready = false;
   await page.getByRole("tab", { name: "Status" }).click();
   await expect(page).toHaveURL(/#status$/);
   await expect(page.getByText("Downloads once with the next paper")).toBeVisible();

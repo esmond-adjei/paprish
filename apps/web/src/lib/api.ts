@@ -216,6 +216,8 @@ export const api = {
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),
+  setReader: (reader: NonNullable<AppStatus["reader"]>) =>
+    call<AppStatus>("/settings/reader", json("PUT", { reader })),
   setChatModel: (model: string | null) =>
     call<AppStatus>("/settings/chat-model", json("PUT", { model })),
   agents: () => call<AgentsOut>("/settings/agents"),

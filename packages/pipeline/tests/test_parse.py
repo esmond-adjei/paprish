@@ -1,7 +1,14 @@
+from pathlib import Path
+from typing import cast
+
 import httpx2
 import pytest
 
+from papergraph import DocModel
+from paprish_pipeline import parse
+from paprish_pipeline.parse import layout as layout_module
 from paprish_pipeline.parse import parse_pdf
+from paprish_pipeline.parse.layout import Layout
 from paprish_pipeline.parse.pdf import PdfError, page_info, pdf_meta
 from paprish_pipeline.parse.tei import clean_heading, parse_coords
 from paprish_pipeline.testing import TEI, make_pdf, small_doc
@@ -57,7 +64,7 @@ def test_pdf_metadata_and_bad_files() -> None:
 
 async def test_parse_uses_grobid() -> None:
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, content=TEI))) as c:
-        doc = await parse_pdf(make_pdf(["Hello."]), "http://grobid", c)
+        doc = await parse_pdf(make_pdf(["Hello."]), "http://grobid", client=c)
     assert doc.parser == "grobid"
 
 
@@ -65,7 +72,7 @@ async def test_parse_uses_grobid() -> None:
 async def test_parse_falls_back_to_pdfium(status: int) -> None:
     pdf = make_pdf(["First sentence here.", "Second sentence here."])
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: httpx2.Response(status))) as c:
-        doc = await parse_pdf(pdf, "http://grobid", c)
+        doc = await parse_pdf(pdf, "http://grobid", client=c)
     assert doc.parser == "pdfium"
     assert [s.text for s in doc.sentences] == ["First sentence here.", "Second sentence here."]
     first, second = (s.bboxes[0] for s in doc.sentences)
@@ -86,3 +93,24 @@ async def test_parse_falls_back_to_pdfium(status: int) -> None:
 )
 def test_a_folded_in_publication_note_leaves_the_heading(raw: str, clean: str) -> None:
     assert clean_heading(raw) == clean
+
+
+async def test_the_layout_reader_reads_first_and_grobid_takes_over_when_it_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(data: bytes, layout: Layout) -> DocModel:
+        raise ValueError("an odd PDF")
+
+    layout = cast(Layout, object())
+    monkeypatch.setattr(parse, "local_docmodel", lambda data, layout: small_doc())
+    assert (await parse_pdf(b"%PDF", "http://grobid", layout)).sentences == small_doc().sentences
+    monkeypatch.setattr(parse, "local_docmodel", broken)
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, content=TEI))) as c:
+        assert (await parse_pdf(make_pdf(["Hello."]), "http://grobid", layout, c)).parser == "grobid"
+
+
+def test_a_model_downloaded_after_a_first_look_is_loaded(tmp_path: Path) -> None:
+    assert layout_module.load(tmp_path) is None
+    (tmp_path / layout_module.MODEL_FILE).write_bytes(b"not a model")
+    with pytest.raises(Exception, match=r"(?i)protobuf|invalid|load"):
+        layout_module.load(tmp_path)

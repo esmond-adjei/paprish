@@ -493,6 +493,22 @@
           "title": "Parser",
           "type": "boolean"
         },
+        "reader": {
+          "default": "local",
+          "description": "What reads new PDFs: the built-in layout reader or GROBID",
+          "enum": [
+            "local",
+            "grobid"
+          ],
+          "title": "Reader",
+          "type": "string"
+        },
+        "reader_ready": {
+          "default": false,
+          "description": "The built-in reader's model is downloaded",
+          "title": "Reader Ready",
+          "type": "boolean"
+        },
         "model_ready": {
           "description": "The chosen model is offered by a provider that answers",
           "title": "Model Ready",
@@ -3653,6 +3669,24 @@
       "title": "ProvidersOut",
       "type": "object"
     },
+    "ReaderUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "reader": {
+          "enum": [
+            "local",
+            "grobid"
+          ],
+          "title": "Reader",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reader"
+      ],
+      "title": "ReaderUpdate",
+      "type": "object"
+    },
     "ReadingBeat": {
       "additionalProperties": false,
       "description": "Seconds spent on each page since the last beat, added to what is kept.",
@@ -4251,6 +4285,9 @@
     "auto_map_update": {
       "$ref": "#/$defs/AutoMapUpdate"
     },
+    "reader_update": {
+      "$ref": "#/$defs/ReaderUpdate"
+    },
     "zotero_status": {
       "$ref": "#/$defs/ZoteroStatus"
     },
@@ -4348,6 +4385,7 @@
     "provider_models",
     "connection_in",
     "auto_map_update",
+    "reader_update",
     "zotero_status",
     "zotero_folder",
     "zotero_web_key",

@@ -95,6 +95,7 @@ export interface LibraryContract {
   provider_models: ProviderModels;
   connection_in: ConnectionIn;
   auto_map_update: AutoMapUpdate;
+  reader_update: ReaderUpdate;
   zotero_status: ZoteroStatus;
   zotero_folder: ZoteroFolder;
   zotero_web_key: ZoteroWebKey;
@@ -902,6 +903,14 @@ export interface AppStatus {
    */
   parser: boolean;
   /**
+   * What reads new PDFs: the built-in layout reader or GROBID
+   */
+  reader?: "local" | "grobid";
+  /**
+   * The built-in reader's model is downloaded
+   */
+  reader_ready?: boolean;
+  /**
    * The chosen model is offered by a provider that answers
    */
   model_ready: boolean;
@@ -1146,6 +1155,13 @@ export interface ConnectionIn {
  */
 export interface AutoMapUpdate {
   auto_map: boolean;
+}
+/**
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ReaderUpdate".
+ */
+export interface ReaderUpdate {
+  reader: "local" | "grobid";
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

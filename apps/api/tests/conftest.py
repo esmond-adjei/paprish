@@ -43,8 +43,11 @@ def settings(tmp_path: Path) -> Iterator[Settings]:
 
 @pytest.fixture
 def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    async def parse(data: bytes, grobid_url: str) -> DocModel:
+    async def parse(data: bytes, grobid_url: str, layout: object = None) -> DocModel:
         return small_doc()
+
+    def no_download(folder: Path) -> None:
+        raise OSError("tests never download models")
 
     async def meta(arxiv_id: str) -> ArxivMeta:
         return ArxivMeta(arxiv_id, "From arXiv", ["Ada Lovelace"], 2012)
@@ -60,6 +63,7 @@ def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
 
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     monkeypatch.setattr(library, "parse_pdf", parse)
+    monkeypatch.setattr(library, "download_layout", no_download)
     monkeypatch.setattr(library, "fetch_meta", meta)
     monkeypatch.setattr(library, "fetch_pdf", pdf)
     monkeypatch.setattr(library, "lookup", nothing_found)
@@ -73,7 +77,7 @@ def client(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
 def stuck(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> str:
     """A paper whose parse never finishes."""
 
-    async def hang(data: bytes, grobid_url: str) -> DocModel:
+    async def hang(data: bytes, grobid_url: str, layout: object = None) -> DocModel:
         await asyncio.sleep(60)
         raise AssertionError
 

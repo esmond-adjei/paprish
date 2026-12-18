@@ -1,8 +1,8 @@
-"""The app's status, and the choices made in Settings: the models for maps and questions, and building maps on add."""
+"""The app's status, and the choices made in Settings: models, building maps on add, and what reads PDFs."""
 
 from fastapi import APIRouter, HTTPException, Request, status
 
-from papergraph import AppStatus, AutoMapUpdate, ChatModelUpdate, ModelUpdate
+from papergraph import AppStatus, AutoMapUpdate, ChatModelUpdate, ModelUpdate, ReaderUpdate
 from paprish_api.config import get_settings
 from paprish_api.deps import Lib
 from paprish_api.settings.status import app_status
@@ -28,6 +28,13 @@ async def put_model(library: Lib, body: ModelUpdate) -> AppStatus:
 @router.put("/settings/auto-map")
 async def put_auto_map(library: Lib, body: AutoMapUpdate) -> AppStatus:
     await library.set_auto_map(body.auto_map)
+    return await app_status(library, get_settings().grobid_url)
+
+
+@router.put("/settings/reader")
+async def put_reader(library: Lib, body: ReaderUpdate) -> AppStatus:
+    """Applies to papers added from now on; those already read keep their text, which maps and notes point into."""
+    await library.set_reader(body.reader)
     return await app_status(library, get_settings().grobid_url)
 
 

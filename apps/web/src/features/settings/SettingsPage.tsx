@@ -11,6 +11,7 @@ import { type Density, useDensity } from "@/stores/density";
 import { useReading } from "@/stores/reading";
 import { BUILT_IN, useSpeechHealth } from "@/stores/speech";
 import { type ThemeChoice, useThemeChoice } from "@/stores/theme";
+import type { AppStatus } from "@/types/library";
 import { Agents } from "./Agents";
 import { Look } from "./Look";
 import { ModelTable } from "./ModelTable";
@@ -58,6 +59,13 @@ const Service = ({ name, up, down }: { name: string; up: boolean; down: string }
   </li>
 );
 
+type Reader = NonNullable<AppStatus["reader"]>;
+
+const READERS: { value: Reader; label: string }[] = [
+  { value: "local", label: "Built in" },
+  { value: "grobid", label: "GROBID" },
+];
+
 const DENSITIES: { value: Density; label: string }[] = [
   { value: "comfortable", label: "Comfortable" },
   { value: "compact", label: "Compact" },
@@ -103,6 +111,19 @@ export function SettingsPage() {
   const [picked, setPicked] = useState<string | null>(null);
   const [chatPicked, setChatPicked] = useState<string | null | undefined>(undefined);
   const [autoMap, setAutoMap] = useState<boolean | null>(null);
+  const [reader, setReader] = useState<Reader | null>(null);
+
+  const pickReader = async (next: Reader) => {
+    setProblem(null);
+    setReader(next);
+    try {
+      await api.setReader(next);
+    } catch (e) {
+      setProblem(explain(e));
+    }
+    setReader(null);
+    status.refresh();
+  };
 
   const toggleAutoMap = async (on: boolean) => {
     setProblem(null);
@@ -283,28 +304,50 @@ export function SettingsPage() {
           )}
 
           {tab === "status" && status.data && (
-            <ul className="divide-y divide-line border-y border-line">
-              <Service name="Library" up={status.data.database} down="Not running" />
-              <Service
-                name="Paper parser"
-                up={status.data.parser}
-                down="Not running: papers open without sections or references"
-              />
-              <Service
-                name="Model"
-                up={status.data.model_ready}
-                down="Not answering: new maps can't be built"
-              />
-              <Service
-                name="Speech"
-                up={Boolean(speech?.ready || speech?.speech?.ready)}
-                down={
-                  BUILT_IN && speech
-                    ? "Not downloaded: download it under Voice"
-                    : "Not running: dictation and reading aloud are off"
-                }
-              />
-            </ul>
+            <section className="grid gap-4">
+              <Row label="Read new PDFs with">
+                <SegmentedControl
+                  label="Read new PDFs with"
+                  size="sm"
+                  options={READERS}
+                  value={reader ?? status.data.reader ?? "local"}
+                  onChange={pickReader}
+                />
+              </Row>
+              <ul className="divide-y divide-line border-y border-line">
+                <Service name="Library" up={status.data.database} down="Not running" />
+                {status.data.reader === "local" && (
+                  <Service
+                    name="PDF reader"
+                    up={status.data.reader_ready ?? false}
+                    down="Downloads once with the next paper (37 MB)"
+                  />
+                )}
+                <Service
+                  name="GROBID"
+                  up={status.data.parser}
+                  down={
+                    status.data.reader === "local"
+                      ? "Not running: used only when the built-in reader fails"
+                      : "Not running: papers open without sections or references"
+                  }
+                />
+                <Service
+                  name="Model"
+                  up={status.data.model_ready}
+                  down="Not answering: new maps can't be built"
+                />
+                <Service
+                  name="Speech"
+                  up={Boolean(speech?.ready || speech?.speech?.ready)}
+                  down={
+                    BUILT_IN && speech
+                      ? "Not downloaded: download it under Voice"
+                      : "Not running: dictation and reading aloud are off"
+                  }
+                />
+              </ul>
+            </section>
           )}
         </div>
       </div>

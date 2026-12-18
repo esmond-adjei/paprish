@@ -1,4 +1,4 @@
-"""PDF bytes to a DocModel: GROBID for structure and sentence boxes, pypdfium2 when GROBID is unreachable."""
+"""PDF bytes to a DocModel: our layout reader or GROBID, and pypdfium2 when neither finds the text."""
 
 import asyncio
 
@@ -7,6 +7,8 @@ import structlog
 from lxml import etree
 
 from papergraph import DocModel
+from paprish_pipeline.parse.layout import Layout
+from paprish_pipeline.parse.local import local_docmodel
 from paprish_pipeline.parse.pdf import page_info, pdfium_docmodel
 from paprish_pipeline.parse.tei import tei_to_docmodel
 
@@ -37,7 +39,20 @@ async def grobid_tei(pdf: bytes, grobid_url: str, client: httpx2.AsyncClient | N
             await c.aclose()
 
 
-async def parse_pdf(pdf: bytes, grobid_url: str, client: httpx2.AsyncClient | None = None) -> DocModel:
+async def parse_pdf(
+    pdf: bytes, grobid_url: str, layout: Layout | None = None, client: httpx2.AsyncClient | None = None
+) -> DocModel:
+    """Reads with `layout` when given, else GROBID."""
+    if layout is not None:
+        try:
+            read = await asyncio.to_thread(local_docmodel, pdf, layout)
+        # A PDF the reader cannot handle must still open, through GROBID.
+        except Exception:
+            log.warning("the layout reader failed, trying GROBID", exc_info=True)
+        else:
+            if read.sentences:
+                return read
+            log.warning("the layout reader found no text, trying GROBID")
     pages = await asyncio.to_thread(page_info, pdf)
     try:
         tei = await grobid_tei(pdf, grobid_url, client)

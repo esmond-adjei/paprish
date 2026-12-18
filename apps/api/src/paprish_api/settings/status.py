@@ -74,5 +74,7 @@ async def app_status(library: Library | None, grobid_url: str) -> AppStatus:
         model_ready=any(c.ref == model for c in choices) or model.partition(":")[0] in {a.id for a in agents},
         choices=choices,
         auto_map=library.auto_map if library else False,
+        reader=library.reader if library else "local",
+        reader_ready=library.reader_ready if library else False,
         chat_model=await library.chat_model() if library else None,
     )

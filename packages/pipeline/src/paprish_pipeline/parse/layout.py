@@ -3,7 +3,6 @@
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path
 
 import httpx2
@@ -129,7 +128,6 @@ def draw(page: pdfium.PdfPage) -> np.ndarray:
     return image
 
 
-@cache
 def load(folder: Path) -> Layout | None:
     """The model in `folder`, or None when it has not been downloaded."""
     return Layout(folder / MODEL_FILE) if (folder / MODEL_FILE).exists() else None

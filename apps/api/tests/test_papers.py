@@ -185,13 +185,15 @@ def test_interrupted_paper_resumes_on_start(client: TestClient, settings: Settin
 def test_sample_is_seeded_with_highlight_boxes(
     settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    async def parse(data: bytes, grobid_url: str) -> DocModel:
+    async def parse(data: bytes, grobid_url: str, layout: object = None) -> DocModel:
         return small_doc()
 
     (tmp_path / "samples").mkdir()
     (tmp_path / "samples" / "1706.03762v7.pdf").write_bytes(PDF)
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     monkeypatch.setattr(papers_library, "parse_pdf", parse)
+    monkeypatch.setattr(papers_library, "load_layout", lambda folder: None)
+    monkeypatch.setattr(papers_library, "download_layout", lambda folder: None)
     with TestClient(main.create_app()) as c:
         assert finish(c, "sample")["status"] == "ready"
         assert c.get("/papers/sample/graph").json()["provenance"]["hand_built"] is True

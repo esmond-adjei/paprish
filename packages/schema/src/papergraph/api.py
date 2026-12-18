@@ -270,11 +270,16 @@ class ModelChoice(Strict):
     agent: bool = Field(default=False, description="An agent harness, which runs its own models on its own account")
 
 
+Reader = Literal["local", "grobid"]
+
+
 class AppStatus(Strict):
     """What the settings page shows: which services answer, and the model that builds maps."""
 
     database: bool
     parser: bool = Field(description="GROBID; without it parsing is plainer")
+    reader: Reader = Field(default="local", description="What reads new PDFs: the built-in layout reader or GROBID")
+    reader_ready: bool = Field(default=False, description="The built-in reader's model is downloaded")
     model_ready: bool = Field(description="The chosen model is offered by a provider that answers")
     model: str
     choices: list[ModelChoice]
@@ -435,6 +440,10 @@ class ZoteroImportResult(Strict):
 
 class AutoMapUpdate(Strict):
     auto_map: bool
+
+
+class ReaderUpdate(Strict):
+    reader: Reader
 
 
 class BuildRequest(Strict):
@@ -676,6 +685,7 @@ class LibraryContract(Strict):
     provider_models: ProviderModels
     connection_in: ConnectionIn
     auto_map_update: AutoMapUpdate
+    reader_update: ReaderUpdate
     zotero_status: ZoteroStatus
     zotero_folder: ZoteroFolder
     zotero_web_key: ZoteroWebKey

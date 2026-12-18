@@ -10,9 +10,10 @@ install:
 	uv sync
 	pnpm install
 
-# The 250 MB entailment model that checks map points on the CPU; maps fall back to the judge model without it.
+# The 250 MB entailment model that checks map points on the CPU, and the 37 MB layout model that reads PDFs.
 models:
 	uv run python -m paprish_pipeline.rules.nli data/models
+	uv run python -m paprish_pipeline.parse.layout data/models
 
 up:
 	docker compose up -d --wait

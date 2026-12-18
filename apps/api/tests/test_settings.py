@@ -10,8 +10,9 @@ from paprish_api import main
 from paprish_api.config import Settings
 from paprish_api.papers import library as papers_library
 from paprish_api.settings import status
-from paprish_api.testing import finish, upload
+from paprish_api.testing import PDF, finish, upload
 from paprish_llm import ModelSelector
+from paprish_pipeline.testing import small_doc
 
 
 def test_auto_map_builds_onadd(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -197,3 +198,44 @@ def test_an_agent_connects_answers_questions_and_never_builds_maps(
     after = client.get("/status").json()
     assert after["chat_model"] is None
     assert not after["model"].startswith("fake:")
+
+
+def test_the_chosen_reader_reads_new_papers(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    read_with: list[object] = []
+    model = object()
+
+    async def parse(data: bytes, grobid_url: str, layout: object = None) -> Any:
+        read_with.append(layout)
+        return small_doc()
+
+    async def down(*_: object) -> Any:
+        return []
+
+    monkeypatch.setattr(status, "_choices", down)
+    monkeypatch.setattr(status, "_answers", lambda *_: asyncio.sleep(0, False))
+    monkeypatch.setattr(papers_library, "parse_pdf", parse)
+    monkeypatch.setattr(papers_library, "load_layout", lambda folder: model)
+    assert client.get("/status").json()["reader"] == "local"
+    finish(client, upload(client).json()["paper"]["id"])
+    assert client.put("/settings/reader", json={"reader": "grobid"}).json()["reader"] == "grobid"
+    finish(client, upload(client, PDF + b"\n%another file\n").json()["paper"]["id"])
+    assert read_with == [model, None]
+
+
+def test_the_first_paper_downloads_the_reader_and_is_read_with_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read_with: list[object] = []
+    model = object()
+    downloaded: list[Path] = []
+
+    async def parse(data: bytes, grobid_url: str, layout: object = None) -> Any:
+        read_with.append(layout)
+        return small_doc()
+
+    monkeypatch.setattr(papers_library, "parse_pdf", parse)
+    monkeypatch.setattr(papers_library, "load_layout", lambda folder: model if downloaded else None)
+    monkeypatch.setattr(papers_library, "download_layout", downloaded.append)
+    finish(client, upload(client).json()["paper"]["id"])
+    assert len(downloaded) == 1
+    assert read_with == [model]

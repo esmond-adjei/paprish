@@ -17,6 +17,7 @@ from papergraph import (
     PaperMeta,
     PaperRecord,
     PaperStatus,
+    Reader,
 )
 from paprish_api.cards.decks import Decks
 from paprish_api.papers import merge
@@ -32,6 +33,10 @@ from paprish_pipeline.lens import reword
 from paprish_pipeline.library import Paper
 from paprish_pipeline.meaning import Vectors
 from paprish_pipeline.parse import parse_pdf
+from paprish_pipeline.parse.layout import MODEL_FOLDER as LAYOUT_FOLDER
+from paprish_pipeline.parse.layout import Layout
+from paprish_pipeline.parse.layout import download as download_layout
+from paprish_pipeline.parse.layout import load as load_layout
 from paprish_pipeline.parse.pdf import pdf_meta
 from paprish_pipeline.rules.glossary import MODEL as RULES
 from paprish_pipeline.rules.glossary import find_terms as rule_terms
@@ -47,6 +52,7 @@ log = structlog.get_logger()
 MODEL_SETTING = "model"
 CHAT_MODEL_SETTING = "chat_model"
 AUTO_MAP_SETTING = "auto_map"
+READER_SETTING = "reader"
 # Seconds a library question waits for its own vector; a cold embedding model takes longer, and keywords answer then.
 QUESTION_WAIT = 10
 _STAGE_STATUS = {
@@ -82,6 +88,9 @@ class Library:
         # The local model serves one request at a time well; extracting two papers at once only slows both.
         self._extract_gate = asyncio.Semaphore(1)
         self.auto_map = False
+        self.reader: Reader = "local"
+        self._layout: Layout | None = None
+        self._layout_lock = asyncio.Lock()
         self.decks = Decks(stores, lambda: self.selector, self._extract_gate, models_dir)
         # GROBID slows to a crawl with many PDFs at once, which a library import would otherwise send.
         self._parse_gate = asyncio.Semaphore(2)
@@ -155,6 +164,31 @@ class Library:
             self.start(pid, build_map=True)
             out.append(self.decorate(await self.stores.papers.require(pid)))
         return out
+
+    async def set_reader(self, reader: Reader) -> None:
+        await self.stores.settings.put(READER_SETTING, reader)
+        self.reader = reader
+
+    @property
+    def reader_ready(self) -> bool:
+        return self._layout is not None or bool(self.models_dir and (self.models_dir / LAYOUT_FOLDER).exists())
+
+    async def _layout_for_reading(self, report: Report) -> Layout | None:
+        """The layout model when our reader is chosen, downloaded the first time; None means GROBID reads."""
+        if self.reader != "local" or self.models_dir is None:
+            return None
+        folder = self.models_dir / LAYOUT_FOLDER
+        async with self._layout_lock:
+            if self._layout is None:
+                try:
+                    if (layout := await asyncio.to_thread(load_layout, folder)) is None:
+                        await report("parsing", 11, "Downloading the PDF reader, once (37 MB)")
+                        await asyncio.to_thread(download_layout, folder)
+                        layout = await asyncio.to_thread(load_layout, folder)
+                    self._layout = layout
+                except Exception:
+                    log.warning("the PDF reader could not be set up, reading with GROBID", exc_info=True)
+            return self._layout
 
     async def set_auto_map(self, on: bool) -> None:
         await self.stores.settings.put(AUTO_MAP_SETTING, "1" if on else "0")
@@ -339,6 +373,7 @@ class Library:
     async def restore_settings(self) -> None:
         await self.reload_providers()
         self.auto_map = await self.stores.settings.get(AUTO_MAP_SETTING) == "1"
+        self.reader = "grobid" if await self.stores.settings.get(READER_SETTING) == "grobid" else "local"
 
     async def reload_providers(self) -> None:
         """Picks up providers and agents connected or removed in Settings."""
@@ -441,8 +476,9 @@ class Library:
         if doc is None:
             found = paper.source == "upload" and await self._look_up(paper, data, report)
             await report("parsing", 12, "Finding sentences, sections and references")
+            layout = await self._layout_for_reading(report)
             async with self._parse_gate:
-                doc = await parse_pdf(data, self.grobid_url)
+                doc = await parse_pdf(data, self.grobid_url, layout)
             await self.stores.papers.save_document(paper_id, doc)
             self.embed(paper_id)
             fields: dict[str, object] = {"page_count": len(doc.pages)}

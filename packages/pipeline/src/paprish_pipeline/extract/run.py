@@ -1,6 +1,8 @@
 """DocModel to PaperGraph: section pass, synthesis, references and verify, with every quote copied by code."""
 
 import asyncio
+import statistics
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -10,7 +12,7 @@ from pydantic import BaseModel
 
 from papergraph import BibEntry, DocModel, Node, NodeType, PaperGraph, PaperMeta, Provenance
 from paprish_llm import LLMError, ModelSelector, Stage, StructuredRequest
-from paprish_pipeline.extract.build import ROOT, GraphBuilder, number_found
+from paprish_pipeline.extract.build import PLAN_LEAST, ROOT, GraphBuilder, number_found, placed_count
 from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.models import (
     Candidate,
@@ -34,14 +36,47 @@ log = structlog.get_logger()
 
 OnDraft = Callable[[PaperGraph], Awaitable[None]]
 
-PIPELINE_VERSION = "0.4.0"
-PROMPT_VERSION = "2026-12-16.1"
+PIPELINE_VERSION = "0.4.1"
+PROMPT_VERSION = "2026-12-17.1"
 
 SECTION_LIMIT = 8
 MAX_PRIOR_WORK = 14
 VERIFY_CHUNK = 25
+# Works the model judges: enough for it to overrule the rules on which ones the map keeps.
+JUDGED_WORKS = 24
+# A part still unread after this many times the typical part, and at least SLOW_FLOOR seconds, is asked again.
+SLOW_FACTOR = 6
+SLOW_FLOOR = 120.0
+RECHECK = 5.0
 # Sentences added to a point so the numbers its summary borrows from nearby are cited too.
 NUMBER_SOURCES = 2
+
+
+async def race[T](ask: Callable[[], Awaitable[T]], patience: Callable[[], float | None], recheck: float = RECHECK) -> T:
+    """Asks again when an answer takes longer than `patience` allows, and keeps whichever answer comes first."""
+    first = asyncio.ensure_future(ask())
+    tasks = {first}
+    try:
+        start = time.monotonic()
+        while not first.done():
+            limit = patience()
+            if limit is not None and time.monotonic() - start > limit:
+                break
+            await asyncio.wait(tasks, timeout=recheck)
+        if first.done():
+            return first.result()
+        log.info("asking again after a slow answer", waited=round(time.monotonic() - start))
+        tasks.add(asyncio.ensure_future(ask()))
+        pending = set(tasks)
+        while pending:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                if task.exception() is None:
+                    return task.result()
+        return first.result()
+    finally:
+        for task in tasks:
+            task.cancel()
 
 
 @dataclass
@@ -93,6 +128,12 @@ class Extraction:
 
         idf = Idf(s.text for s in self.doc.sentences)
         bounds = section_bounds(self.doc)
+        took: list[float] = []
+
+        def patience() -> float | None:
+            if len(took) * 2 < len(parts) or len(took) < 2:
+                return None
+            return max(SLOW_FACTOR * statistics.median(took), SLOW_FLOOR)
 
         async def one(part: Part) -> list[Candidate]:
             nonlocal done
@@ -106,7 +147,9 @@ class Extraction:
                 instructions = prompt("section_shortlist") + "\n" + instructions
             async with gate:
                 try:
-                    out = await self._ask(Stage.SECTION, instructions, SectionOut, document)
+                    start = time.monotonic()
+                    out = await race(lambda: self._ask(Stage.SECTION, instructions, SectionOut, document), patience)
+                    took.append(time.monotonic() - start)
                 except LLMError as exc:
                     log.warning("section pass failed", part=part.name, error=str(exc))
                     failures.append(exc)
@@ -147,6 +190,7 @@ class Extraction:
         low, high = max(30, min(70, len(cids) // 5)), max(50, min(110, len(cids) // 3))
         instructions = prompt("synthesis").format(candidates=listing, low=low, high=high)
         synthesis = await self._ask(Stage.SYNTHESIS, instructions, SynthesisOut)
+        synthesis = await self._replan_if_broken(synthesis, cids, instructions)
         log.info(
             "synthesis plan",
             placed=len(synthesis.placements),
@@ -155,22 +199,34 @@ class Extraction:
         )
         builder = GraphBuilder(self.paper, self.spans, cids, synthesis)
         builder.arrange()
+        builder = GraphBuilder(self.paper, self.spans, cids, synthesis)
+        builder.arrange()
         await self.split_crowded(builder)
         builder.assemble()
         if self.on_draft:
             # Readable now; checking and cited works take the rest of the time and fill in after.
             await self.on_draft(builder.graph(self._provenance(draft=True)))
 
-        await self.report("extracting", 80, "Placing the works it cites")
-        await self.add_references(builder)
-
-        await self.report("verifying", 88, "Checking every point against its source")
+        await self.report("verifying", 80, "Checking points and placing the works it cites")
         self.cite_numbers(builder)
-        await self.verify(builder)
+        await asyncio.gather(self.verify(builder), self.add_references(builder))
 
         graph = builder.graph(self._provenance())
         await self.report("verifying", 99, "Map ready")
         return graph
+
+    async def _replan_if_broken(
+        self, synthesis: SynthesisOut, cids: dict[str, Candidate], instructions: str
+    ) -> SynthesisOut:
+        if placed_count(synthesis, cids) >= PLAN_LEAST * len(cids):
+            return synthesis
+        log.warning("the plan placed too few points, asking again", placed=placed_count(synthesis, cids))
+        try:
+            again = await self._ask(Stage.SYNTHESIS, instructions + prompt("synthesis_again"), SynthesisOut)
+        except LLMError as exc:
+            log.warning("asking again for the plan failed", error=str(exc))
+            return synthesis
+        return again if placed_count(again, cids) > placed_count(synthesis, cids) else synthesis
 
     async def split_crowded(self, builder: GraphBuilder) -> None:
         """Has the model sort overfull topics into named groups, and those groups again while there are levels left."""
@@ -214,10 +270,6 @@ class Extraction:
         bibs = {b.id: b for b in self.doc.bibliography if b.id in cited}
         if not bibs:
             return
-        lines = []
-        for bid, bib in bibs.items():
-            contexts = " ; ".join(f"[{sid}] {self.spans.by_id[sid].text[:300]}" for sid in cited[bid][:3])
-            lines.append(f"{bid} | {bib.label or ''} | {_bib_line(bib)} | cited in: {contexts}")
         topics = "\n".join(f"{n.id} | {n.label}" for n in builder.nodes.values() if not n.synthetic)
         quoted = {
             n.id: (f"{n.label} {n.summary or ''}", {sid for sp in n.spans for sid in sp.sentence_ids})
@@ -225,11 +277,18 @@ class Extraction:
             if not n.synthetic
         }
         rules = {j.bib_id: j for j in judge_references(self.doc, quoted)}
+        likely = sorted(rules.values(), key=lambda j: (j.role == "background", -j.importance))[:JUDGED_WORKS]
+        bibs = {j.bib_id: bibs[j.bib_id] for j in likely if j.bib_id in bibs}
+        lines = []
+        for bid, bib in bibs.items():
+            contexts = " ; ".join(f"[{sid}] {self.spans.by_id[sid].text[:300]}" for sid in cited[bid][:3])
+            lines.append(f"{bid} | {bib.label or ''} | {_bib_line(bib)} | cited in: {contexts}")
         try:
             out = await self._ask(
                 Stage.REFERENCES,
                 prompt("references").format(references="\n".join(lines), topics=topics),
                 ReferencesOut,
+                self.title,
             )
             judged = [j for j in out.references if j.bib_id in bibs]
         except LLMError as exc:
@@ -304,20 +363,29 @@ class Extraction:
                     support[n.id] = (round(entailed[n.id], 2), "")
             open_ = [n for n in open_ if n.id not in support]
         log.info("verify", settled=len(nodes) - len(open_), judged=len(open_))
-        for i in range(0, len(open_), VERIFY_CHUNK):
-            chunk = open_[i : i + VERIFY_CHUNK]
+        gate = asyncio.Semaphore(self.concurrency)
+
+        async def judge(chunk: list[Node]) -> None:
             items = "\n".join(
                 f"{n.id} | {n.label} | {n.summary or ''} | cited text: {quote[n.id][:900]}" for n in chunk
             )
-            try:
-                out = await self._ask(Stage.VERIFY, prompt("verify").format(items=items), VerifyOut)
-                support.update({s.id: (s.support, s.note) for s in out.items if s.id in quote})
-            except LLMError as exc:
-                log.warning("verify judge failed", error=str(exc))
+            async with gate:
+                try:
+                    out = await self._ask(Stage.VERIFY, prompt("verify").format(items=items), VerifyOut, self.title)
+                    support.update({s.id: (s.support, s.note) for s in out.items if s.id in quote})
+                except LLMError as exc:
+                    log.warning("verify judge failed", error=str(exc))
+
+        await asyncio.gather(*(judge(open_[i : i + VERIFY_CHUNK]) for i in range(0, len(open_), VERIFY_CHUNK)))
         for n in open_:
             if n.id not in support and n.id in entailed:
                 support[n.id] = (min(max(entailed[n.id], 0.45), 0.7), "Not clearly stated in the cited text")
         builder.apply_verification(support)
+
+    @property
+    def title(self) -> str:
+        """Stands in for the paper in requests that already quote every sentence they need."""
+        return f"TITLE: {self.doc.title or 'Untitled'}\n"
 
     def _entailment(self, nodes: list[Node], quote: dict[str, str]) -> dict[str, float]:
         """How surely the quote says the label, or else the summary; a contradiction counts as not at all."""

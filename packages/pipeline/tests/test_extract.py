@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -8,7 +9,7 @@ from paprish_llm import LLMError
 from paprish_pipeline.extract.build import number_found, numbers_in
 from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.render import render_document, split_parts
-from paprish_pipeline.extract.run import extract_graph
+from paprish_pipeline.extract.run import extract_graph, race
 from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
 
 
@@ -287,3 +288,65 @@ async def test_the_shortlist_mode_still_builds_a_map() -> None:
     selector = FakeSelector(small_paper_answers())
     graph = await extract_graph(small_doc(), PaperMeta(id="p", title="Small Paper"), selector, _quiet, shortlist=True)
     assert any(n.type == NodeType.RESULT for n in graph.nodes)
+
+
+async def test_a_slow_answer_is_asked_for_again_and_the_first_answer_wins() -> None:
+    asked: list[int] = []
+
+    async def ask() -> str:
+        asked.append(len(asked))
+        await asyncio.sleep(10 if len(asked) == 1 else 0)
+        return f"answer {len(asked)}"
+
+    assert await race(ask, lambda: 0.01, recheck=0.01) == "answer 2"
+    assert len(asked) == 2
+
+    async def quick() -> str:
+        return "quick"
+
+    assert await race(quick, lambda: None) == "quick"
+
+
+async def test_a_failed_second_ask_still_waits_for_the_first() -> None:
+    calls = 0
+
+    async def ask() -> str:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise LLMError("down")
+        await asyncio.sleep(0.05)
+        return "first"
+
+    assert await race(ask, lambda: 0.01, recheck=0.01) == "first"
+
+
+async def test_a_merge_lumping_many_points_together_is_ignored() -> None:
+    plan = small_paper_answers()["SynthesisOut"] | {
+        "topics": [{"id": "t1", "label": "Everything"}],
+        "placements": [{"id": f"c{n:02d}", "parent": "t1", "importance": 0.6} for n in range(1, 13)],
+        "merges": [{"keep": "c01", "drop": [f"c{n:02d}" for n in range(2, 12)]}, {"keep": "c01", "drop": ["c12"]}],
+        "relations": [],
+    }
+    points = {"candidates": [_point(n) for n in range(1, 13)]}
+    sections = iter([points])
+    graph = await _extract(SectionOut=lambda _: next(sections, {"candidates": []}), SynthesisOut=plan)
+    labels = {n.label for n in graph.nodes}
+    assert {f"Point {n}" for n in range(1, 12)} <= labels
+    assert "Point 12" not in labels
+
+
+async def test_a_plan_that_places_almost_nothing_is_asked_for_again() -> None:
+    answers = small_paper_answers()
+    good = answers["SynthesisOut"]
+    plans = iter([good | {"placements": []}, good])
+    asked: list[str] = []
+
+    def plan(request: Any) -> dict[str, Any]:
+        asked.append(request.instructions)
+        return next(plans)
+
+    graph = await _extract(SynthesisOut=plan)
+    assert len(asked) == 2
+    assert "Place every candidate" in asked[1]
+    assert "Sorts 40,000 items in 2.5 s" in {n.label for n in graph.nodes}

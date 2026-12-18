@@ -27,6 +27,10 @@ MAX_DEPTH = 4
 # Beyond this many points directly under one topic, or main branches around the centre, the map is hard to scan.
 CROWDED = 8
 CROWDED_ROOT = 12
+# A plan placing fewer of the candidates than this share is broken, often by a malformed answer.
+PLAN_LEAST = 0.3
+# Real merges gather up to about six repeats; one dropping more lumps distinct points together.
+MERGE_MOST = 8
 # For a plan without usable topics, so a poor answer does not fail the map.
 TOPIC_OF_TYPE = {
     "question": "Claims",
@@ -118,6 +122,10 @@ def number_found(value: float, numbers: set[float]) -> bool:
     return any(abs(n - v) <= max(1e-9, abs(v) * 1e-3) for n in numbers for v in candidates)
 
 
+def placed_count(plan: SynthesisOut, cids: dict[str, Candidate]) -> int:
+    return len({_cid(p.id) for p in plan.placements} & cids.keys())
+
+
 class GraphBuilder:
     """Turns the synthesis plan into a valid contains tree: `arrange`, `split` what is crowded, then `assemble`."""
 
@@ -171,7 +179,7 @@ class GraphBuilder:
         dropped = self._dropped
         for m in self.plan.merges:
             keep = _cid(m.keep)
-            if keep in self.cids:
+            if keep in self.cids and len(m.drop) <= MERGE_MOST:
                 for d in map(_cid, m.drop):
                     if d in self.cids and d != keep and d not in dropped and keep not in dropped:
                         dropped[d] = keep
@@ -188,7 +196,7 @@ class GraphBuilder:
             pid = _cid(p.id)
             if pid in self.cids and pid not in dropped:
                 self._placements[pid] = p.model_copy(update={"id": pid})
-        trust_plan = len(self._placements) >= 0.3 * len(self.cids)
+        trust_plan = placed_count(self.plan, self.cids) >= PLAN_LEAST * len(self.cids)
         kept = [
             cid
             for cid, cand in self.cids.items()

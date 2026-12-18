@@ -65,7 +65,7 @@ class FigureInfo(Strict):
 
 
 class DocModel(Strict):
-    parser: Literal["grobid", "pdfium"]
+    parser: Literal["grobid", "pdfium", "local"]
     title: str | None = None
     authors: list[str] = Field(default_factory=list)
     pages: list[PageInfo]

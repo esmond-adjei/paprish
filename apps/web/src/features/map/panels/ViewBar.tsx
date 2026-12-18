@@ -1,10 +1,7 @@
 "use client";
 
 import {
-  Box,
   Layers as LayersIcon,
-  List,
-  ListTree,
   type LucideIcon,
   Network,
   PanelLeftOpen,
@@ -15,7 +12,6 @@ import {
 import { IconButton } from "@/components/ui/IconButton";
 import { ToggleButton } from "@/components/ui/ToggleButton";
 import { useMap, useMapStore } from "@/features/map/store";
-import { closedAtDepth } from "@/features/map/views/layers";
 import { VIEWS, type ViewId, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
@@ -36,12 +32,7 @@ const VIEW_ICON: Record<ViewId, LucideIcon> = {
   stack: SquareStack,
 };
 
-const DEPTHS = [
-  { label: "Main points", icon: List, depth: 1 },
-  { label: "Details", icon: ListTree, depth: Number.POSITIVE_INFINITY },
-];
-
-/** Switches between the ways of drawing the paper and into 3D; the layers view adds how deep to open. */
+/** Switches between the ways of drawing the paper. */
 export function ViewBar({
   index,
   layout,
@@ -64,14 +55,8 @@ export function ViewBar({
 }) {
   const map = useMapStore();
   const view = useMap((s) => s.view);
-  const threeD = useMap((s) => s.threeD);
-  const collapsed = useMap((s) => s.collapsed);
   const outlineOpen = useMap((s) => s.outlineOpen);
   const group = inline ? INLINE : FLOATING;
-  const allOpen = collapsed.size === 0;
-  const depth = allOpen ? 1 : sameSet(collapsed, closedAtDepth(index, 1)) ? 0 : -1;
-  // Inline, the options for the open view stand apart from the view tabs; floating groups have their own frames.
-  const divider = inline && <span aria-hidden className="h-4 w-px shrink-0 bg-line" />;
 
   return (
     <div
@@ -114,44 +99,6 @@ export function ViewBar({
           </ToggleButton>
         ))}
       </fieldset>
-      {divider}
-      <div className={group}>
-        <ToggleButton
-          pressed={threeD}
-          icon={Box}
-          shortcut="D"
-          tip={
-            view === "stack"
-              ? "3D. Scroll to dive, drag to turn, right-drag to move, Ctrl and scroll to zoom, R resets."
-              : "3D. Drag to turn, right-drag to move, scroll to zoom, R resets."
-          }
-          onClick={() => map.getState().setThreeD(!threeD)}
-        >
-          3D
-        </ToggleButton>
-      </div>
-      {view === "layers" && divider}
-      {view === "layers" && (
-        <fieldset className={group}>
-          <legend className="sr-only">How deep</legend>
-          {DEPTHS.map((d, i) => (
-            <ToggleButton
-              key={d.label}
-              pressed={depth === i}
-              icon={d.icon}
-              narrow="md"
-              onClick={() => {
-                const store = map.getState();
-                store.resetCollapsed(
-                  Number.isFinite(d.depth) ? closedAtDepth(index, d.depth) : new Set(),
-                );
-              }}
-            >
-              {d.label}
-            </ToggleButton>
-          ))}
-        </fieldset>
-      )}
       <div className={`${group} ml-auto gap-0.5`}>
         <MapSearch />
         <DisplayMenu paperId={index.paperId} version={index.version} details={detailsToggle} />
@@ -180,8 +127,4 @@ export function OffView({ layout }: { layout: ViewLayout | null }) {
       The selected topic isn't shown in this view.
     </p>
   );
-}
-
-function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>) {
-  return a.size === b.size && [...a].every((x) => b.has(x));
 }

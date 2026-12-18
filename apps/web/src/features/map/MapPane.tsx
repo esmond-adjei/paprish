@@ -575,7 +575,7 @@ export function MapPane({
           style={{ left: insets.left, right: insets.right, bottom: insets.bottom }}
           data-testid="free-area"
         >
-          <div className="flex justify-end">
+          <div className="flex justify-end pr-2 pb-2">
             <ZoomControls index={index} />
           </div>
         </div>

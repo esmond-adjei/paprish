@@ -440,16 +440,12 @@ test.describe("other views", () => {
 
   test("layers open level by level", async ({ page }) => {
     await views(page).getByRole("button", { name: "Layers" }).click();
-    await expect(page.getByRole("button", { name: "Main points" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
     const top = (await probe(page)).placed;
-    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await page.getByRole("button", { name: "Show details" }).click();
     await expect.poll(async () => (await probe(page)).placed).toBeGreaterThan(top);
     expect((await probe(page)).notes).toBe(0);
     await expect(page.getByRole("button", { name: "Sources" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Main points" }).click();
+    await page.getByRole("button", { name: "Main points only" }).click();
     await expect.poll(async () => (await probe(page)).collapsed).toContain("p0");
     expect((await probe(page)).placed).toBe(top);
   });

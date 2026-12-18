@@ -46,6 +46,7 @@ import {
   ALL,
   DAILY,
   DUPLICATES,
+  followed,
   inFolder,
   isView,
   movedTo,
@@ -330,8 +331,16 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
             }}
             selected={known ? folder : ALL}
             onSelect={setFolder}
-            onChanged={(next) => {
+            onChanged={(next, moved) => {
               setKept(next);
+              // Folders also come from the papers' own, which would show the old path until they reload.
+              if (moved)
+                papers.edit((list) =>
+                  list.map((p) => ({
+                    ...p,
+                    collections: p.collections?.map((c) => followed(c, moved.from, moved.to)),
+                  })),
+                );
               papers.refresh();
             }}
             onDropPaper={(id, target) => void dropPaper(id, target)}

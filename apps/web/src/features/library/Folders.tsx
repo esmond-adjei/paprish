@@ -73,7 +73,8 @@ export function Folders({
   trashed: number;
   selected: string;
   onSelect: (folder: string) => void;
-  onChanged: (folders: string[]) => void;
+  /** `moved` names a folder that changed path, so its papers can follow before they reload. */
+  onChanged: (folders: string[], moved?: { from: string; to: string }) => void;
   onTrashPaper: (paperId: string) => void;
   onDropPaper: (paperId: string, folder: string | null) => void;
   onDropFiles: (files: File[], folder: string | null) => void;
@@ -124,7 +125,7 @@ export function Folders({
     }
     const go = async (from: string, to: string) => {
       try {
-        onChanged(await api.renameFolder(from, to));
+        onChanged(await api.renameFolder(from, to), { from, to });
         follow(from, to);
         return true;
       } catch (e) {
@@ -145,10 +146,14 @@ export function Folders({
   const kids = (parent: string) =>
     folders.filter((f) => parentOf(f) === parent && (parent !== "" || !f.includes(SEP)));
 
-  const run = async (work: Promise<string[]>, then?: () => void) => {
+  const run = async (
+    work: Promise<string[]>,
+    then?: () => void,
+    moved?: { from: string; to: string },
+  ) => {
     setProblem(null);
     try {
-      onChanged(await work);
+      onChanged(await work, moved);
       setAsk(null);
       then?.();
     } catch (e) {
@@ -172,7 +177,7 @@ export function Folders({
       });
     }
     const to = pathIn(parentOf(ask.path), n);
-    return run(api.renameFolder(ask.path, to), () => follow(ask.path, to));
+    return run(api.renameFolder(ask.path, to), () => follow(ask.path, to), { from: ask.path, to });
   };
   /** Deletes at once; the notice's Undo puts back the folders and each paper's place in them. */
   const remove = async (path: string) => {

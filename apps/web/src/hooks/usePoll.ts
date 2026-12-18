@@ -6,6 +6,8 @@ export interface Poll<T> {
   data: T | null;
   error: unknown;
   refresh: () => void;
+  /** Changes the loaded data at once, ahead of the next load. */
+  edit: (change: (data: T) => T) => void;
 }
 
 /** Loads now and again after `delay(data)` ms; polling rather than a stream, so it survives server restarts. */
@@ -46,5 +48,10 @@ export function usePoll<T>(
     };
   }, [tick]);
 
-  return { ...state, refresh: useCallback(() => setTick((t) => t + 1), []) };
+  const edit = useCallback(
+    (change: (data: T) => T) =>
+      setState((s) => (s.data === null ? s : { ...s, data: change(s.data) })),
+    [],
+  );
+  return { ...state, refresh: useCallback(() => setTick((t) => t + 1), []), edit };
 }

@@ -203,9 +203,10 @@ test("settings choose the model and say what is not running", async ({ page }) =
   await expect.poll(() => api.status.auto_map).toBe(true);
   await expect(auto).toBeChecked();
 
+  api.status.reader_ready = false;
   await page.getByRole("tab", { name: "Status" }).click();
   await expect(page).toHaveURL(/#status$/);
-  await expect(page.getByText("without sections or references")).toBeVisible();
+  await expect(page.getByText("Downloads once with the next paper")).toBeVisible();
 
   await page.getByRole("tab", { name: "Appearance" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-density", "comfortable");

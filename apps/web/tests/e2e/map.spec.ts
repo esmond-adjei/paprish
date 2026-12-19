@@ -234,18 +234,6 @@ test.describe("mind map", () => {
     await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
   });
 
-  test("O and I open and close the outline and the details", async ({ page }) => {
-    await canvas(page).focus();
-    await page.keyboard.press("o");
-    await expect(page.getByTestId("outline")).toBeVisible();
-    await page.keyboard.press("i");
-    await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
-    await page.keyboard.press("o");
-    await page.keyboard.press("i");
-    await expect(page.getByRole("button", { name: "Show outline" })).toBeVisible();
-    await expect(page.getByRole("complementary", { name: "Details" })).toHaveCount(0);
-  });
-
   test("details docked below a narrow map resize by their top edge", async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 700 });
     await openDetails(page);
@@ -265,7 +253,9 @@ test.describe("mind map", () => {
     await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBe(before + 84);
   });
 
-  test("the outline opens from the map, resizes, and closes from its header", async ({ page }) => {
+  test("the outline opens from the map, resizes, and closes from its header; O and I toggle it and the details", async ({
+    page,
+  }) => {
     await page.getByRole("button", { name: "Show outline" }).click();
     await expect(page.getByRole("button", { name: "Show outline" })).toHaveCount(0);
     const tree = page.getByTestId("outline");
@@ -277,23 +267,16 @@ test.describe("mind map", () => {
     await page.getByRole("button", { name: "Hide outline" }).click();
     await expect(page.getByRole("button", { name: "Show outline" })).toBeVisible();
     await expect(page.getByRole("separator", { name: "Resize outline" })).toHaveCount(0);
-  });
 
-  test("the key's button sits on the map, and the key opens right under it", async ({ page }) => {
-    await openDetails(page);
-    const button = page.getByRole("button", { name: "Display" });
-    await display(page, "Key");
-    const b = await button.boundingBox();
-    const k = await page.getByTestId("key").boundingBox();
-    const m = await canvas(page).boundingBox();
-    if (!b || !k || !m) throw new Error("not on screen");
-    expect(b.x).toBeGreaterThan(m.x);
-    expect(b.x + b.width).toBeLessThanOrEqual(m.x + m.width);
-    expect(k.y).toBeGreaterThanOrEqual(b.y + b.height);
-    expect(k.y - (b.y + b.height)).toBeLessThan(24);
-    expect(Math.abs(k.x + k.width - (b.x + b.width))).toBeLessThan(60);
-    const drawer = await page.getByRole("complementary", { name: "Details" }).boundingBox();
-    expect(k.x + k.width).toBeLessThanOrEqual(drawer?.x ?? 0);
+    await canvas(page).focus();
+    await page.keyboard.press("o");
+    await expect(page.getByTestId("outline")).toBeVisible();
+    await page.keyboard.press("i");
+    await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+    await page.keyboard.press("o");
+    await page.keyboard.press("i");
+    await expect(page.getByRole("button", { name: "Show outline" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Details" })).toHaveCount(0);
   });
 
   test("exports the view as a picture and the map as an outline", async ({ page }) => {
@@ -316,7 +299,9 @@ test.describe("mind map", () => {
     expect(text).toContain("- **Results: better translation, less training**");
   });
 
-  test("the key explains the marks and can show failed claims", async ({ page }) => {
+  test("the key explains the marks, can show failed claims, and opens right under its button", async ({
+    page,
+  }) => {
     await display(page, "Key");
     const key = page.getByTestId("key");
     await expect(key).toContainText("Results: better translation");
@@ -343,6 +328,21 @@ test.describe("mind map", () => {
     await expect(key).toBeVisible();
     await page.getByRole("button", { name: "Zoom in" }).click();
     await expect(key).toHaveCount(0);
+
+    await openDetails(page);
+    const button = page.getByRole("button", { name: "Display" });
+    await display(page, "Key");
+    const b = await button.boundingBox();
+    const k = await page.getByTestId("key").boundingBox();
+    const m = await canvas(page).boundingBox();
+    if (!b || !k || !m) throw new Error("not on screen");
+    expect(b.x).toBeGreaterThan(m.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(m.x + m.width);
+    expect(k.y).toBeGreaterThanOrEqual(b.y + b.height);
+    expect(k.y - (b.y + b.height)).toBeLessThan(24);
+    expect(Math.abs(k.x + k.width - (b.x + b.width))).toBeLessThan(60);
+    const drawer = await page.getByRole("complementary", { name: "Details" }).boundingBox();
+    expect(k.x + k.width).toBeLessThanOrEqual(drawer?.x ?? 0);
   });
 
   test("one button opens every branch, then closes them, with the whole map in view", async ({

@@ -57,7 +57,9 @@ async function chat(page: Page, ready = true, voice = false) {
   return Object.assign(hear, { read, opens: () => sockets.length, asked: api.asked });
 }
 
-test("spoken words fill the question box, and sending ends the dictation", async ({ page }) => {
+test("spoken words fill the question box, and sending ends the dictation, with a chime on and off", async ({
+  page,
+}) => {
   const hear = await chat(page);
   const box = page.getByRole("textbox", { name: "Your question" });
   await box.fill("In short,");
@@ -109,15 +111,6 @@ test("dictating shows the microphone's level, and throwing the words away puts t
   await page.getByRole("button", { name: "Throw away what was said" }).click();
   await expect(box).toHaveValue("Before");
   await expect(page.getByRole("button", { name: "Dictate" })).toBeVisible();
-});
-
-test("the microphone button chimes on and off", async ({ page }) => {
-  await chat(page);
-  await page.getByRole("button", { name: "Dictate" }).click();
-  await expect.poll(() => cues(page)).toEqual([660, 880]);
-  await page.getByRole("button", { name: "Stop dictating" }).click();
-  await expect(page.getByRole("button", { name: "Dictate" })).toBeVisible();
-  await expect.poll(() => cues(page)).toEqual([660, 880, 880, 660]);
 });
 
 test("there is no microphone without the speech service", async ({ page }) => {

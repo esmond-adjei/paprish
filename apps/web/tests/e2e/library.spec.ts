@@ -618,7 +618,7 @@ test("the details pane shows the abstract and links the DOI", async ({ page }) =
   await expect(details.getByRole("button", { name: "Abstract" })).toHaveCount(0);
 });
 
-test("the details pane stays shut until a paper is chosen, and its menu is never clipped", async ({
+test("the details pane stays shut until a paper is chosen, closes from its own button, and its menu is never clipped", async ({
   page,
 }) => {
   await fakeApi(page, [paper({ graph_version: 2 })]);
@@ -630,6 +630,11 @@ test("the details pane stays shut until a paper is chosen, and its menu is never
 
   await rows(page).first().click();
   await expect(details.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+  await details.getByRole("button", { name: "Close details" }).click();
+  await expect(details).toBeEmpty();
+  await expect(details.locator("xpath=ancestor::div[@inert]")).toHaveCount(1);
+
+  await rows(page).first().click();
   await details.getByRole("button", { name: "More actions" }).click();
   const item = page.getByRole("button", { name: "Delete", exact: true });
   await expect(item).toBeVisible();
@@ -872,23 +877,6 @@ test("a paper is renamed by clicking its title, and the pane's header stays out 
   await box.press("Enter");
   await expect(details.getByRole("heading", { name: "A better name" })).toBeVisible();
   await expect.poll(() => api.papers[0]?.title).toBe("A better name");
-});
-
-test("the details pane closes from its own button and opens again from the list", async ({
-  page,
-}) => {
-  await fakeApi(page, [paper({ graph_version: 2 })]);
-  await page.goto("/");
-  const details = page.locator('aside[aria-label="Paper details"]');
-  await rows(page).first().click();
-  await expect(details.getByRole("button", { name: "Open", exact: true })).toBeVisible();
-
-  await details.getByRole("button", { name: "Close details" }).click();
-  await expect(details).toBeEmpty();
-  await expect(details.locator("xpath=ancestor::div[@inert]")).toHaveCount(1);
-
-  await rows(page).first().click();
-  await expect(details.getByRole("button", { name: "Open", exact: true })).toBeVisible();
 });
 
 test("a provider connects with a key, offers its models with their context, and joins the model list", async ({

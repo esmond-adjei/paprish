@@ -1481,7 +1481,6 @@ test("a draft map can be read while it is checked, and fills in when the checks 
   ]);
   api.draft = true;
   await page.goto("/p/p1");
-  await expect(page.getByTestId("draft-note")).toBeVisible();
   await expect(page.getByTestId("canvas")).toBeVisible();
   const root = () =>
     page.evaluate(() => {
@@ -1494,7 +1493,6 @@ test("a draft map can be read while it is checked, and fills in when the checks 
   api.draft = false;
   for (const p of api.papers) Object.assign(p, { status: "ready", job_id: null, progress: null });
   await expect.poll(root, { timeout: 15000 }).toBe("Map version 1");
-  await expect(page.getByTestId("draft-note")).toHaveCount(0);
 });
 
 test("the PDF shows two pages side by side, and keeps that choice", async ({ page }) => {

@@ -4,36 +4,23 @@ import { Map as MapIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Progress } from "@/features/library/Progress";
-import { isBusy, needsMap } from "@/lib/api";
+import { needsMap } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
 
-/** Progress of a rebuild, a failed one, and the choice of an earlier map; absent when there is nothing to say. */
+/** A failed rebuild and the choice of an earlier map; the footer shows progress. */
 export function MapBar({
   paper,
   version,
   onVersion,
-  draft = false,
 }: {
   paper: PaperRecord;
   version: number | null;
   onVersion: (version: number | null) => void;
-  /** The map shown is readable but not yet checked against the paper. */
-  draft?: boolean;
 }) {
   const newest = paper.graph_version ?? 0;
-  if (!newest || (newest < 2 && !isBusy(paper) && paper.status !== "failed")) return null;
+  if (!newest || (newest < 2 && paper.status !== "failed")) return null;
   return (
     <div className="flex items-center gap-4 border-b border-line px-4 py-2 text-caption text-muted">
-      {isBusy(paper) && (
-        <div className="w-80 shrink-0">
-          <Progress paper={paper} />
-        </div>
-      )}
-      {isBusy(paper) && draft && (
-        <span data-testid="draft-note" className="min-w-0">
-          The map is ready to read. Checks and cited works are added as they finish.
-        </span>
-      )}
       {paper.status === "failed" && <span>Your new map couldn't be built. {paper.error}</span>}
       {newest > 1 && (
         <label className="ml-auto flex items-center gap-2">

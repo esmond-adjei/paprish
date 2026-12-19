@@ -375,12 +375,7 @@ export function PaperPage({ id }: { id: string }) {
             {notice}
           </p>
         )}
-        <MapBar
-          paper={paper}
-          version={wanted}
-          onVersion={setVersion}
-          draft={shown?.graph.provenance.draft === true}
-        />
+        <MapBar paper={paper} version={wanted} onVersion={setVersion} />
 
         <div className="min-h-0 flex-1">
           <PanelsContext

@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 
+type Update = { version: string; ready: boolean };
+
 const arg = process.argv.find((a) => a.startsWith("--paprish-api="));
 if (arg)
   contextBridge.exposeInMainWorld("paprish", {
@@ -8,7 +10,13 @@ if (arg)
     platform: process.platform,
     titleBar: (color: string, symbolColor: string) =>
       ipcRenderer.send("title-bar", { color, symbolColor }),
-    onUpdateReady: (done: (version: string) => void) =>
-      ipcRenderer.on("update-ready", (_e, version: string) => done(version)),
-    restartToUpdate: () => ipcRenderer.send("update-restart"),
+    /** Calls `done` with a newer version, now if one is already known; returns a function that stops listening. */
+    onUpdate: (done: (update: Update) => void) => {
+      const listener = (_e: unknown, update: Update) => done(update);
+      ipcRenderer.on("update", listener);
+      void ipcRenderer.invoke("update").then((update: Update | null) => update && done(update));
+      return () => ipcRenderer.removeListener("update", listener);
+    },
+    /** Restarts into a downloaded update, or opens its release page. */
+    applyUpdate: () => ipcRenderer.send("update-apply"),
   });

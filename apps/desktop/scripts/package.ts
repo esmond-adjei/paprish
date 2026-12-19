@@ -18,12 +18,28 @@ import { join, resolve } from "node:path";
 import { build, type Configuration } from "electron-builder";
 
 const PYTHON = { release: "20261215", version: "3.14.11" };
-const TRIPLES: Record<string, string> = {
-  "linux-x64": "x86_64-unknown-linux-gnu",
-  "linux-arm64": "aarch64-unknown-linux-gnu",
-  "darwin-x64": "x86_64-apple-darwin",
-  "darwin-arm64": "aarch64-apple-darwin",
-  "win32-x64": "x86_64-pc-windows-msvc",
+// sha256 of each install_only_stripped archive, pinned here so a changed release asset fails the build.
+const TRIPLES: Record<string, [string, string]> = {
+  "linux-x64": [
+    "x86_64-unknown-linux-gnu",
+    "af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19",
+  ],
+  "linux-arm64": [
+    "aarch64-unknown-linux-gnu",
+    "0d5e1d3b73331d78d11d2d8653f20fb6efb1ac2fac62845cd7fdd87dc2da2758",
+  ],
+  "darwin-x64": [
+    "x86_64-apple-darwin",
+    "9e108fdb39f20ebcd1e618c3ece8d34e9b98731429e5f81729c867e94604b191",
+  ],
+  "darwin-arm64": [
+    "aarch64-apple-darwin",
+    "31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c",
+  ],
+  "win32-x64": [
+    "x86_64-pc-windows-msvc",
+    "2f672c11688b2da2978d8cdad544ae6b8260e015a913f0890b57855da0d7a69d",
+  ],
 };
 
 const desktop = resolve(import.meta.dirname, "..");
@@ -77,18 +93,14 @@ function prune(dir: string, names: Set<string>): void {
 }
 
 async function python(): Promise<void> {
-  const triple = TRIPLES[`${process.platform}-${process.arch}`];
-  if (!triple) throw new Error(`no bundled Python for ${process.platform}-${process.arch}`);
+  const target = TRIPLES[`${process.platform}-${process.arch}`];
+  if (!target) throw new Error(`no bundled Python for ${process.platform}-${process.arch}`);
+  const [triple, want] = target;
   const base = `https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON.release}`;
   const name = `cpython-${PYTHON.version}+${PYTHON.release}-${triple}-install_only_stripped.tar.gz`;
   const archive = await download(name, `${base}/${encodeURIComponent(name)}`);
-  const sums = readFileSync(
-    await download(`SHA256SUMS-${PYTHON.release}`, `${base}/SHA256SUMS`),
-    "utf8",
-  );
-  const want = sums.split("\n").find((l) => l.endsWith(` ${name}`) || l.endsWith(`*${name}`));
   const got = createHash("sha256").update(readFileSync(archive)).digest("hex");
-  if (!want?.startsWith(got)) throw new Error(`checksum mismatch for ${name}`);
+  if (got !== want) throw new Error(`checksum mismatch for ${name}`);
 
   const py = join(stage, "python");
   rmSync(py, { recursive: true, force: true });
@@ -107,32 +119,39 @@ async function python(): Promise<void> {
     "--frozen",
     "--no-dev",
     "--no-editable",
-    "--no-hashes",
     "--no-header",
     "--no-annotate",
     "--package",
     "paprish-api",
   ]);
-  writeFileSync(reqs, exported);
-  run(
-    "uv",
-    [
-      "pip",
-      "install",
-      "--python",
-      exe,
-      "--no-deps",
-      "--link-mode",
-      "copy",
-      "--break-system-packages",
-      "-r",
-      reqs,
-    ],
-    root,
-    {
-      PYTHONPATH: "",
-    },
+  // The workspace's own packages are local paths, which have no hashes; the rest must match uv.lock.
+  const local = exported.split(/\r?\n/).filter((l) => l.startsWith("./"));
+  writeFileSync(
+    reqs,
+    exported
+      .split(/\r?\n/)
+      .filter((l) => !l.startsWith("./"))
+      .join("\n"),
   );
+  const install = (args: string[]) =>
+    run(
+      "uv",
+      [
+        "pip",
+        "install",
+        "--python",
+        exe,
+        "--no-deps",
+        "--link-mode",
+        "copy",
+        "--break-system-packages",
+        ...args,
+      ],
+      root,
+      { PYTHONPATH: "" },
+    );
+  install(["--require-hashes", "-r", reqs]);
+  install(local);
 
   const lib = win
     ? join(py, "Lib")
@@ -248,7 +267,10 @@ function webApp(): void {
 function config(): Configuration {
   const signMac = Boolean(env.CSC_LINK);
   const notarize = Boolean(env.APPLE_ID && env.APPLE_APP_SPECIFIC_PASSWORD && env.APPLE_TEAM_ID);
-  const azure = env.AZURE_SIGN_ENDPOINT && env.AZURE_SIGN_ACCOUNT && env.AZURE_SIGN_PROFILE;
+  const azure = Boolean(
+    env.AZURE_SIGN_ENDPOINT && env.AZURE_SIGN_ACCOUNT && env.AZURE_SIGN_PROFILE,
+  );
+  const mac = process.platform === "darwin";
   return {
     appId: "app.paprish.desktop",
     productName: "Paprish",
@@ -257,8 +279,20 @@ function config(): Configuration {
     files: ["dist/**/*", "package.json"],
     // From .stage, not .stage/web: electron-builder always drops a node_modules at the root of `from`.
     extraResources: [{ from: ".stage", to: ".", filter: ["python/**/*", "web/**/*"] }],
-    extraMetadata: env.PAPRISH_VERSION ? { version: env.PAPRISH_VERSION } : {},
+    extraMetadata: {
+      ...(env.PAPRISH_VERSION && { version: env.PAPRISH_VERSION }),
+      // Read by updates.ts: only builds whose updates are signature-checked install them on their own.
+      updates: (mac ? signMac : process.platform === "win32" && azure) ? "auto" : "manual",
+    },
     npmRebuild: false,
+    electronFuses: {
+      runAsNode: false,
+      enableCookieEncryption: true,
+      enableNodeOptionsEnvironmentVariable: false,
+      enableNodeCliInspectArguments: false,
+      enableEmbeddedAsarIntegrityValidation: true,
+      onlyLoadAppFromAsar: true,
+    },
     // biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder's own placeholders
     artifactName: "Paprish-${version}-${os}-${arch}.${ext}",
     publish: [{ provider: "github", owner: "esmond-adjei", repo: "paprish", releaseType: "draft" }],

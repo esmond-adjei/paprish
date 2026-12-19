@@ -63,6 +63,16 @@ def test_a_websocket_without_the_token_is_closed(monkeypatch: pytest.MonkeyPatch
     assert closed.value.code == 1008
 
 
+def test_the_desktop_app_can_ask_the_server_to_stop(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    raised: list[int] = []
+    monkeypatch.setattr(signal, "raise_signal", raised.append)
+    client = make_client(monkeypatch, tmp_path, "s3cret")
+    assert client.post("/shutdown").status_code == 401
+    assert client.post("/shutdown", headers={"X-Paprish-Token": "s3cret"}).status_code == 202
+    assert raised == [signal.SIGTERM]
+    assert make_client(monkeypatch, tmp_path, None).post("/shutdown").status_code == 404
+
+
 async def test_the_server_stops_once_the_desktop_app_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
     parent = await asyncio.create_subprocess_exec(sys.executable, "-c", "import time; time.sleep(30)")
     raised: list[int] = []

@@ -7,6 +7,7 @@ import { memo, type ReactNode, useEffect, useLayoutEffect, useRef, useState } fr
 import { Wordmark } from "@/components/Logo";
 import { TabActionsSlot, TabActive } from "@/components/TabActions";
 import { ThemeButton } from "@/components/ThemeButton";
+import { UpdateButton } from "@/components/UpdateButton";
 import { IconButton } from "@/components/ui/IconButton";
 import { Notices } from "@/components/ui/Notices";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
@@ -151,6 +152,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         )}
         <div ref={setSlot} className="ml-auto flex shrink-0 items-center gap-1 pl-4 max-sm:pl-1" />
         <div className="flex shrink-0 items-center gap-1 pr-2 pl-1">
+          <UpdateButton />
           <IconButton
             icon={LibraryChat}
             label="Library Agent"

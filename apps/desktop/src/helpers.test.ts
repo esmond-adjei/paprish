@@ -1,13 +1,19 @@
 import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { apiEnv, type Launch, webEnv } from "./env.ts";
+import { apiEnv, type Launch, sqliteUrl, webEnv } from "./env.ts";
+import { pdfPaths } from "./files.ts";
 import { exitWithParent } from "./parent.ts";
 import { freePort, freePorts } from "./ports.ts";
-import { restartDelay } from "./restart.ts";
+import { HEALTHY, Restarts } from "./restart.ts";
 import { parsePath } from "./shellPath.ts";
 import { apiCommand, webCommand } from "./start.ts";
 import { BAR, barColors, frame } from "./titleBar.ts";
+import { place } from "./windowState.ts";
 
 const launch: Launch = {
   base: { HOME: "/home/a", PATH: "/usr/bin", PYTHONPATH: "/opt/ros/lib" },
@@ -61,6 +67,10 @@ describe("environment", () => {
     expect(env.PYTHONPATH).toBeUndefined();
   });
 
+  it("escapes the characters SQLAlchemy would misread in the data path", () => {
+    expect(sqliteUrl("/home/a?b/100%")).toBe("sqlite+aiosqlite:////home/a%3Fb/100%25/paprish.db");
+  });
+
   it("lets a database URL override the SQLite file", () => {
     expect(apiEnv({ ...launch, databaseUrl: "postgresql://x/y" }).PAPRISH_DATABASE_URL).toBe(
       "postgresql://x/y",
@@ -81,10 +91,52 @@ describe("environment", () => {
 
 describe("restart policy", () => {
   it("restarts three times with growing waits, then gives up", () => {
-    const delays = [0, 1, 2, 3].map(restartDelay);
+    const r = new Restarts();
+    r.started(0);
+    const delays = [1, 2, 3, 4].map((t) => r.next(t));
     expect(delays.slice(0, 3)).toEqual([...delays.slice(0, 3)].sort((a, b) => (a ?? 0) - (b ?? 0)));
     expect(delays.slice(0, 3).every((d) => d !== null && d > 0)).toBe(true);
     expect(delays[3]).toBeNull();
+  });
+
+  it("forgives earlier crashes after a healthy run", () => {
+    const r = new Restarts();
+    r.started(0);
+    r.next(1);
+    r.next(2);
+    r.started(10);
+    expect(r.next(10 + HEALTHY)).toBe(new Restarts().next(0));
+  });
+});
+
+describe("window placement", () => {
+  const screen = { x: 0, y: 0, width: 1920, height: 1040 };
+
+  it("keeps a window whose top bar is on screen", () => {
+    const b = { x: 100, y: 50, width: 1400, height: 900 };
+    expect(place(b, [screen])).toEqual(b);
+  });
+
+  it("drops the position when the top bar can't be reached, and shrinks to fit", () => {
+    expect(place({ x: 100, y: -500, width: 3000, height: 900 }, [screen])).toEqual({
+      width: 1920,
+      height: 900,
+    });
+    expect(place({ x: 1900, y: 50, width: 800, height: 600 }, [screen])).toEqual({
+      width: 800,
+      height: 600,
+    });
+  });
+});
+
+describe("opening PDFs", () => {
+  it("takes PDFs given as paths or file URLs and skips flags and missing files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "paprish-open-"));
+    const pdf = join(dir, "a b.PDF");
+    writeFileSync(pdf, "%PDF");
+    expect(
+      pdfPaths(["--flag", "a b.PDF", pathToFileURL(pdf).href, "gone.pdf", "notes.txt", "."], dir),
+    ).toEqual([pdf, pdf]);
   });
 });
 
@@ -111,24 +163,25 @@ describe("packaged app", () => {
   it("runs the API on the bundled Python", () => {
     expect(apiCommand("/repo", 4101, "/res", "linux").cmd).toBe("/res/python/bin/python3");
     expect(apiCommand("/repo", 4101, "/res", "win32").cmd).toBe("/res/python/python.exe");
-    expect(apiCommand("/repo", 4101, "/res").args.slice(0, 3)).toEqual([
+    expect(apiCommand("/repo", 4101, "/res").args.slice(0, 7)).toEqual([
+      "-I",
+      "-B",
+      "-X",
+      "utf8",
       "-m",
       "uvicorn",
       "paprish_api.main:app",
     ]);
   });
 
-  it("runs the web server under Electron's Node through the wrapper", () => {
-    const cmd = webCommand("/repo", 4102, {
-      resources: "/res",
-      node: "/app/paprish",
-      wrapper: "/w.cjs",
+  it("runs the web server in a utility process through the wrapper", () => {
+    expect(webCommand("/repo", 4102, "/w.cjs", "/res")).toEqual({
+      cmd: "/w.cjs",
+      args: ["/res/web/apps/web/server.js"],
+      cwd: "/res/web/apps/web",
+      fork: true,
     });
-    expect(cmd).toMatchObject({
-      cmd: "/app/paprish",
-      args: ["/w.cjs", "/res/web/apps/web/server.js"],
-      env: { ELECTRON_RUN_AS_NODE: "1" },
-    });
+    expect(webCommand("/repo", 4102, "/w.cjs").args[0]).toBe("/w.cjs");
   });
 
   it("exits once the process that started it is gone", async () => {

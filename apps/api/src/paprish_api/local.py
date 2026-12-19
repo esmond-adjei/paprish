@@ -62,3 +62,8 @@ async def exit_with_parent(every: float = 1.0) -> None:
         if not alive(pid):
             break
     signal.raise_signal(signal.SIGTERM)
+
+
+async def shutdown() -> None:
+    """Stops the server as SIGTERM would; the desktop app's graceful quit on Windows, which has no SIGTERM."""
+    signal.raise_signal(signal.SIGTERM)

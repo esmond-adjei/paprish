@@ -54,6 +54,29 @@ test("the paper is read aloud from the top, sentence by sentence, without citati
   await expect(tools(page).getByRole("button", { name: "Read aloud from here" })).toBeVisible();
 });
 
+test("the player stays above the PDF's highlights and layers", async ({ page }) => {
+  await open(page);
+  await tools(page).getByRole("button", { name: "Read aloud from here" }).click();
+  const player = page.getByRole("toolbar", { name: "Reading aloud" });
+  await expect(player).toBeVisible();
+  // As PDF.js and the marks do: a layer with its own z-index and blend mode, under the player.
+  await page.locator(".pdfViewer").evaluate((viewer) => {
+    const layer = document.createElement("div");
+    layer.className = "test-layer";
+    layer.style.cssText =
+      "position:fixed;inset:0;z-index:1000;mix-blend-mode:multiply;background:red";
+    viewer.append(layer);
+  });
+  const box = await player.boundingBox();
+  if (!box) throw new Error("no player");
+  const top = await page.evaluate(
+    ([x, y]) =>
+      document.elementFromPoint(x, y)?.closest("[role=toolbar]")?.getAttribute("aria-label"),
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(top).toBe("Reading aloud");
+});
+
 test("the player steps, pauses and changes speed, and the speed is kept", async ({ page }) => {
   const { read, speeds } = await open(page);
   await tools(page).getByRole("button", { name: "Read aloud from here" }).click();

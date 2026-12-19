@@ -1160,6 +1160,8 @@ dialog.overlay[open]::backdrop {
 /* The PDF: marks sit between the page image and its selectable text. */
 .pdf-scroll {
   background: var(--g4);
+  /* The PDF's layers set their own z-index and blend modes; kept inside, they stay under the reader's controls. */
+  isolation: isolate;
 }
 
 .pdf-scroll .pdfViewer .page {

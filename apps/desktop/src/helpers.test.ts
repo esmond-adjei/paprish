@@ -1,9 +1,12 @@
+import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { describe, expect, it } from "vitest";
 import { apiEnv, type Launch, webEnv } from "./env.ts";
+import { exitWithParent } from "./parent.ts";
 import { freePort, freePorts } from "./ports.ts";
 import { restartDelay } from "./restart.ts";
 import { parsePath } from "./shellPath.ts";
+import { apiCommand, webCommand } from "./start.ts";
 import { BAR, barColors, frame } from "./titleBar.ts";
 
 const launch: Launch = {
@@ -13,6 +16,7 @@ const launch: Launch = {
   token: "t0k",
   apiPort: 4101,
   webPort: 4102,
+  parentPid: 77,
 };
 
 describe("ports", () => {
@@ -52,6 +56,7 @@ describe("environment", () => {
       PAPRISH_CORS_ORIGINS: '["http://127.0.0.1:4102"]',
       PATH: "/home/a/.local/bin:/usr/bin",
       HOME: "/home/a",
+      PAPRISH_PARENT_PID: "77",
     });
     expect(env.PYTHONPATH).toBeUndefined();
   });
@@ -68,6 +73,7 @@ describe("environment", () => {
       NEXT_PUBLIC_API_URL: "http://127.0.0.1:4101",
       PORT: "4102",
       HOSTNAME: "127.0.0.1",
+      PAPRISH_PARENT_PID: "77",
     });
     expect(Object.values(env)).not.toContain("t0k");
   });
@@ -98,5 +104,37 @@ describe("title bar", () => {
       titleBarStyle: "hidden",
       titleBarOverlay: { height: BAR },
     });
+  });
+});
+
+describe("packaged app", () => {
+  it("runs the API on the bundled Python", () => {
+    expect(apiCommand("/repo", 4101, "/res", "linux").cmd).toBe("/res/python/bin/python3");
+    expect(apiCommand("/repo", 4101, "/res", "win32").cmd).toBe("/res/python/python.exe");
+    expect(apiCommand("/repo", 4101, "/res").args.slice(0, 3)).toEqual([
+      "-m",
+      "uvicorn",
+      "paprish_api.main:app",
+    ]);
+  });
+
+  it("runs the web server under Electron's Node through the wrapper", () => {
+    const cmd = webCommand("/repo", 4102, {
+      resources: "/res",
+      node: "/app/paprish",
+      wrapper: "/w.cjs",
+    });
+    expect(cmd).toMatchObject({
+      cmd: "/app/paprish",
+      args: ["/w.cjs", "/res/web/apps/web/server.js"],
+      env: { ELECTRON_RUN_AS_NODE: "1" },
+    });
+  });
+
+  it("exits once the process that started it is gone", async () => {
+    const parent = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"]);
+    const gone = new Promise<void>((done) => exitWithParent(parent.pid ?? 0, 10, done));
+    parent.kill("SIGKILL");
+    await gone;
   });
 });

@@ -4,7 +4,7 @@ unexport PYTHONPATH
 PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src packages/speech/src apps/api/src
 PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests packages/speech/tests apps/api/tests
 
-.PHONY: install up down dev serve desktop gen check-gen lint typecheck test check e2e bench eval eval-review models
+.PHONY: install up down dev serve desktop desktop-package gen check-gen lint typecheck test check e2e bench eval eval-review models
 
 install:
 	uv sync
@@ -38,6 +38,10 @@ serve:
 # The desktop app in development, on free ports with its own data folder; PAPRISH_DESKTOP_DATA picks another.
 desktop:
 	pnpm --filter @paprish/desktop dev
+
+# Installers for this OS in apps/desktop/release; downloads are kept in apps/desktop/.cache.
+desktop-package:
+	pnpm --filter @paprish/desktop package
 
 gen:
 	uv run papergraph-export

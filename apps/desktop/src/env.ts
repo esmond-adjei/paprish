@@ -10,6 +10,7 @@ export interface Launch {
   token: string;
   apiPort: number;
   webPort: number;
+  parentPid: number;
 }
 
 export const origin = (port: number) => `http://127.0.0.1:${port}`;
@@ -18,8 +19,8 @@ export function sqliteUrl(dataDir: string): string {
   return `sqlite+aiosqlite:///${join(dataDir, "paprish.db")}`;
 }
 
-function clean(base: Env, path: string): Env {
-  const env: Env = { ...base, PATH: path };
+function clean(l: Launch): Env {
+  const env: Env = { ...l.base, PATH: l.path, PAPRISH_PARENT_PID: String(l.parentPid) };
   // ROS and similar installs leak site-packages into the venv through it.
   delete env.PYTHONPATH;
   return env;
@@ -27,7 +28,7 @@ function clean(base: Env, path: string): Env {
 
 export function apiEnv(l: Launch): Env {
   return {
-    ...clean(l.base, l.path),
+    ...clean(l),
     PAPRISH_MODE: "local",
     PAPRISH_DATA_DIR: l.dataDir,
     PAPRISH_DATABASE_URL: l.databaseUrl ?? sqliteUrl(l.dataDir),
@@ -38,7 +39,7 @@ export function apiEnv(l: Launch): Env {
 
 export function webEnv(l: Launch): Env {
   return {
-    ...clean(l.base, l.path),
+    ...clean(l),
     NEXT_PUBLIC_API_URL: origin(l.apiPort),
     NEXT_TELEMETRY_DISABLED: "1",
     PORT: String(l.webPort),

@@ -1,6 +1,11 @@
 {
   "name": "@paprish/desktop",
   "productName": "Paprish",
+  "version": "0.1.0",
+  "description": "Read research papers as maps",
+  "author": "Paprish",
+  "homepage": "https://github.com/esmond-adjei/paprish",
+  "desktopName": "paprish.desktop",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -10,12 +15,16 @@
     "dev": "node build.ts && node ../web/scripts/pdf-assets.ts && electron .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "node build.ts && playwright test"
+    "e2e": "node build.ts && playwright test",
+    "package": "node scripts/package.ts",
+    "icons": "node scripts/icons.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "@types/node": "^24.19.5",
     "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

@@ -4,11 +4,14 @@ import { join } from "node:path";
 import { _electron as electron, expect, type Page, test } from "@playwright/test";
 
 const SHOT = process.env.PAPRISH_DESKTOP_SHOT ?? ".cache/shots/library.png";
+// A packaged binary to test instead of this folder, and a PDF to add through the library.
+const EXE = process.env.PAPRISH_DESKTOP_EXE;
+const PDF = process.env.PAPRISH_DESKTOP_PDF;
 
 test("opens the library, and the API answers only the app", async () => {
   const data = process.env.PAPRISH_DESKTOP_DATA ?? mkdtempSync(join(tmpdir(), "paprish-desktop-"));
   const app = await electron.launch({
-    args: [join(import.meta.dirname, "..")],
+    ...(EXE ? { executablePath: EXE, args: [] } : { args: [join(import.meta.dirname, "..")] }),
     env: { ...process.env, PAPRISH_DESKTOP_DATA: data } as Record<string, string>,
   });
   try {
@@ -31,6 +34,15 @@ test("opens the library, and the API answers only the app", async () => {
       200,
     );
     expect((await fetch(`${api}/papers`)).status).toBe(401);
+
+    if (PDF) {
+      await main.locator('input[type="file"]').first().setInputFiles(PDF);
+      await expect
+        .poll(() => main.evaluate((url) => fetch(`${url}/papers`).then((r) => r.json()), api), {
+          timeout: 60_000,
+        })
+        .toHaveLength(1);
+    }
 
     await main.screenshot({ path: SHOT });
   } finally {

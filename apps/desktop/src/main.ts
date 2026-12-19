@@ -10,10 +10,12 @@ import { restartDelay } from "./restart.ts";
 import { loginPath } from "./shellPath.ts";
 import { apiCommand, type Command, webCommand } from "./start.ts";
 import { BAR, barColors, frame } from "./titleBar.ts";
+import { checkForUpdates } from "./updates.ts";
 import { readBounds, writeBounds } from "./windowState.ts";
 
 const ROOT = resolve(__dirname, "../../..");
 const READY_TIMEOUT = 180_000;
+const resources = app.isPackaged ? process.resourcesPath : undefined;
 
 if (process.env.PAPRISH_DESKTOP_DATA)
   app.setPath("userData", resolve(process.env.PAPRISH_DESKTOP_DATA));
@@ -176,6 +178,7 @@ async function start(): Promise<void> {
     token: randomBytes(32).toString("hex"),
     apiPort,
     webPort,
+    parentPid: process.pid,
   };
   launch = l;
   guard(session.defaultSession, l);
@@ -184,12 +187,19 @@ async function start(): Promise<void> {
   );
   spawnSupervised(
     api,
-    () => apiCommand(ROOT, apiPort),
+    () => apiCommand(ROOT, apiPort, resources),
     () => apiEnv(l),
   );
   spawnSupervised(
     web,
-    () => webCommand(ROOT, webPort),
+    () =>
+      webCommand(
+        ROOT,
+        webPort,
+        resources
+          ? { resources, node: process.execPath, wrapper: join(__dirname, "web.cjs") }
+          : undefined,
+      ),
     () => webEnv(l),
   );
   const ready = await Promise.all([
@@ -259,5 +269,8 @@ if (!app.requestSingleInstanceLock()) {
     if (win?.isMinimized()) win.restore();
     win?.focus();
   });
-  void app.whenReady().then(start);
+  void app.whenReady().then(() => {
+    void start();
+    checkForUpdates(log, () => main);
+  });
 }

@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 
 await build({
-  entryPoints: ["src/main.ts", "src/preload.ts"],
+  entryPoints: ["src/main.ts", "src/preload.ts", "src/web.ts"],
   outdir: "dist",
   outExtension: { ".js": ".cjs" },
   bundle: true,

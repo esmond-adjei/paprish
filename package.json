@@ -10,6 +10,7 @@
     "dev": "pnpm --filter @paprish/web dev",
     "build": "pnpm --filter @paprish/web build",
     "serve": "pnpm --filter @paprish/web serve",
+    "desktop:package": "pnpm --filter @paprish/desktop package",
     "typecheck": "pnpm --filter @paprish/web --filter @paprish/desktop typecheck",
     "test": "pnpm --filter @paprish/web --filter @paprish/desktop test",
     "gen:types": "pnpm --filter @paprish/web gen:types",

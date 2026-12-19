@@ -8,4 +8,7 @@ if (arg)
     platform: process.platform,
     titleBar: (color: string, symbolColor: string) =>
       ipcRenderer.send("title-bar", { color, symbolColor }),
+    onUpdateReady: (done: (version: string) => void) =>
+      ipcRenderer.on("update-ready", (_e, version: string) => done(version)),
+    restartToUpdate: () => ipcRenderer.send("update-restart"),
   });

@@ -16,7 +16,7 @@ export class Child {
   start(command: Command, env: NodeJS.ProcessEnv, onExit: (code: number | null) => void): void {
     const proc = spawn(command.cmd, command.args, {
       cwd: command.cwd,
-      env,
+      env: { ...env, ...command.env },
       // Its own process group, so stopping it also stops uv's python and next's workers.
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],

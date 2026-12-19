@@ -223,6 +223,8 @@ export const api = {
     call<AgentModels>(
       `/settings/agents/${encodeURIComponent(id)}/models${fresh ? "?fresh=true" : ""}`,
     ),
+  seenAgentModels: (id: string) =>
+    call<void>(`/settings/agents/${encodeURIComponent(id)}/models/seen`, { method: "POST" }),
   checkAgent: (command: string) =>
     call<AgentFound>("/settings/agents/check", json("POST", { command })),
   saveAgent: (id: string | null, body: AgentIn) =>

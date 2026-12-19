@@ -902,6 +902,32 @@ test.describe("asking about the paper", () => {
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   });
 
+  test("a new model from an agent is marked until its list is opened", async ({ page }) => {
+    api.status.choices.push({
+      ref: "opencode:agent",
+      name: "OpenCode",
+      provider: "Agent",
+      local: true,
+      agent: true,
+    });
+    api.moreModels = ["Nova"];
+    api.newModels = ["nova"];
+    await openWindow(page, "Chat");
+    const button = chat(page).getByRole("button", { name: /^Chat model/ });
+    await expect(button).toHaveAccessibleName("Chat model: small, new models");
+    await button.click();
+    const menu = page.getByRole("dialog", { name: "Chat model" });
+    const agent = menu.getByRole("region", { name: "OpenCode" });
+    await expect(agent).toContainText("1 new");
+    await agent.getByRole("button", { expanded: false }).click();
+    await expect(agent.getByRole("button", { name: "Nova" })).toContainText("New");
+    await page.keyboard.press("Escape");
+    await expect(button).toHaveAccessibleName("Chat model: small");
+    expect(api.newModels).toEqual([]);
+    await button.click();
+    await expect(agent.getByRole("button", { name: "Nova" })).not.toContainText("New");
+  });
+
   test("an agent's long list of models scrolls in its own box, open at the chosen one", async ({
     page,
   }) => {

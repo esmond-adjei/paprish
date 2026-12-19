@@ -303,6 +303,7 @@ export interface FakeApi {
   agents: AgentConnection[];
   /** Names an agent lists besides its usual few. */
   moreModels: string[];
+  newModels: string[];
   /** Keys sent to find models or connect, in order. */
   keys: (string | null)[];
   /** Makes every call fail as if the server had stopped. */
@@ -374,6 +375,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
     connections: [],
     agents: [],
     moreModels: [],
+    newModels: [],
     keys: [],
     down: false,
     calls: [],
@@ -520,8 +522,13 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
           api.status.model = "local:small";
       };
       const id = pathname.split("/")[3];
+      if (pathname.endsWith("/models/seen")) {
+        api.newModels = [];
+        return route.fulfill({ status: 204 });
+      }
       if (pathname.endsWith("/models"))
         return json({
+          new: api.newModels,
           agent: id,
           current: "opencode/free",
           options: [

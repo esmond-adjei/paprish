@@ -4,6 +4,7 @@ import { Check, ChevronDown, RotateCw, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ProviderLogo, withoutMaker } from "@/components/ProviderLogo";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
@@ -12,6 +13,9 @@ import { useSearchKey } from "@/lib/searchKey";
 import type { AgentModels, AppStatus, ModelChoice } from "@/types/library";
 
 type Listed = AgentModels | { error: string } | "loading";
+
+// Shared by every picker, so a second chat opens with the lists the first one read.
+const kept: Record<string, Listed> = {};
 
 const provider = (ref: string) => ref.slice(0, ref.indexOf(":"));
 const modelOf = (ref: string) => ref.slice(ref.indexOf(":") + 1);
@@ -35,28 +39,54 @@ export function ModelPicker() {
   const scroller = useRef<HTMLDivElement>(null);
   useSearchKey(list, () => search.current?.select());
   const [status, setStatus] = useState<AppStatus | null>(null);
-  const [agents, setAgents] = useState<Record<string, Listed>>({});
+  const [agents, setAgents] = useState<Record<string, Listed>>(() => ({ ...kept }));
+  const [asking, setAsking] = useState<Record<string, boolean>>({});
+  const [isOpen, setIsOpen] = useState(false);
+  // Agents whose new models the reader has opened; they stay marked until the list closes.
+  const seen = useRef(new Set<string>());
   const [query, setQuery] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   // Groups the reader folded or opened; the rest follow `foldedAtFirst`.
   const [folds, setFolds] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    api.status().then(setStatus, () => {});
+  const listAgent = useCallback((aid: string, fresh = false) => {
+    const had = kept[aid];
+    const shown = had && typeof had === "object" && "options" in had;
+    const put = (l: Listed) => {
+      kept[aid] = l;
+      setAgents((a) => ({ ...a, [aid]: l }));
+    };
+    if (!shown) put("loading");
+    setAsking((a) => ({ ...a, [aid]: true }));
+    api.agentModels(aid, fresh).then(
+      (m) => {
+        put(m);
+        setAsking((a) => ({ ...a, [aid]: false }));
+        if (m.stale) listAgent(aid, true);
+      },
+      (e) => {
+        setAsking((a) => ({ ...a, [aid]: false }));
+        if (!shown) put({ error: explain(e) });
+      },
+    );
   }, []);
+
+  // Read at once, so a new model shows on the button before the list is opened.
+  useEffect(() => {
+    api.status().then(
+      (s) => {
+        setStatus(s);
+        for (const c of s.choices)
+          if (c.agent && !kept[provider(c.ref)]) listAgent(provider(c.ref));
+      },
+      () => {},
+    );
+  }, [listAgent]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: each search starts from its first result
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [query]);
-
-  const listAgent = useCallback((aid: string, fresh = false) => {
-    setAgents((a) => ({ ...a, [aid]: "loading" }));
-    api.agentModels(aid, fresh).then(
-      (m) => setAgents((a) => ({ ...a, [aid]: m })),
-      (e) => setAgents((a) => ({ ...a, [aid]: { error: explain(e) } })),
-    );
-  }, []);
 
   const opened = () => {
     search.current?.focus();
@@ -65,8 +95,7 @@ export function ModelPicker() {
     api.status().then(
       (s) => {
         setStatus(s);
-        for (const c of s.choices)
-          if (c.agent && !agents[provider(c.ref)]) listAgent(provider(c.ref));
+        for (const c of s.choices) if (c.agent) listAgent(provider(c.ref));
       },
       () => {},
     );
@@ -134,6 +163,25 @@ export function ModelPicker() {
     return agentModelName(aid, value) ?? agentLabel(aid);
   };
 
+  const newOf = (aid: string) => {
+    const l = agents[aid];
+    return l && typeof l === "object" && "new" in l ? (l.new ?? []) : [];
+  };
+  const anyNew = (status?.choices ?? []).some((c) => c.agent && newOf(provider(c.ref)).length);
+  const lookAt = (aid: string) => {
+    if (!isOpen || !newOf(aid).length || seen.current.has(aid)) return;
+    seen.current.add(aid);
+    api.seenAgentModels(aid).catch(() => {});
+  };
+  const forget = () => {
+    for (const aid of seen.current) {
+      const l = kept[aid];
+      if (l && typeof l === "object" && "options" in l) kept[aid] = { ...l, new: [] };
+    }
+    seen.current.clear();
+    setAgents({ ...kept });
+  };
+
   const q = query.trim().toLowerCase();
   /** An agent's long list starts folded unless the current choice is in it; a search opens everything. */
   const foldedAtFirst = (key: string, agent: boolean) => agent && provider(answering ?? "") !== key;
@@ -157,12 +205,19 @@ export function ModelPicker() {
         type="button"
         popoverTarget={id}
         aria-haspopup="dialog"
-        aria-label={`Chat model: ${nameOf(answering)}`}
+        aria-label={`Chat model: ${nameOf(answering)}${anyNew ? ", new models" : ""}`}
         className="tooltip-anchor flex h-control-sm max-w-full min-w-0 items-center gap-1 rounded-sm px-1.5 text-caption text-muted hover:bg-hover hover:text-ink"
         style={anchor}
       >
         {status && <ProviderLogo id={logoOf(answering)} name={nameOf(answering)} />}
         <span className="fade-end">{shownOf(answering)}</span>
+        {anyNew && (
+          <span
+            aria-hidden
+            className="size-1.5 shrink-0 rounded-full bg-accent"
+            title="New models"
+          />
+        )}
         <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
       </button>
       <div
@@ -175,8 +230,11 @@ export function ModelPicker() {
         style={anchor}
         className="anchored w-80 overflow-hidden rounded-md border border-line-strong bg-surface shadow-overlay"
         onToggle={(e) => {
-          if ((e.nativeEvent as ToggleEvent).newState === "open") opened();
+          const now = (e.nativeEvent as ToggleEvent).newState === "open";
+          setIsOpen(now);
+          if (now) opened();
           else {
+            forget();
             setQuery("");
             setProblem(null);
           }
@@ -231,19 +289,24 @@ export function ModelPicker() {
                     models?.options.filter((o) => !isDefault(o) && hit(o.name, o.value, c.name)) ??
                     [];
                   if (q && !hit(c.name) && shown.length === 0) return null;
+                  const fresh = newOf(aid);
+                  const folding = fold(aid, true);
+                  if (!folding.folded) lookAt(aid);
                   return (
                     <Group
                       key={c.ref}
                       title={agentLabel(aid)}
                       logo={aid}
                       count={models ? (q ? shown.length : models.options.length) : undefined}
-                      {...fold(aid, true)}
+                      fresh={fresh.length}
+                      {...folding}
                       action={
                         <IconButton
                           icon={RotateCw}
                           size="sm"
                           label={`List ${c.name}'s models again`}
-                          disabled={listed === "loading"}
+                          disabled={asking[aid]}
+                          className={asking[aid] ? "[&_svg]:animate-spin" : ""}
                           onClick={() => listAgent(aid, true)}
                         />
                       }
@@ -263,6 +326,7 @@ export function ModelPicker() {
                             key={ref}
                             logo={o.value}
                             label={withoutMaker(o.name)}
+                            fresh={fresh.includes(o.value)}
                             on={
                               answering === ref ||
                               (answering === c.ref && models?.current === o.value)
@@ -303,6 +367,7 @@ function Group({
   title,
   logo,
   count,
+  fresh = 0,
   folded,
   onFold,
   action,
@@ -311,6 +376,7 @@ function Group({
   title: string;
   logo?: string;
   count?: number;
+  fresh?: number;
   folded: boolean;
   onFold: () => void;
   action?: React.ReactNode;
@@ -334,6 +400,7 @@ function Group({
         >
           {logo && <ProviderLogo id={logo} name={title} />}
           <span className="eyebrow min-w-0 flex-1 fade-end">{title}</span>
+          {fresh > 0 && <Badge tone="accent">{fresh} new</Badge>}
           {count !== undefined && <span className="text-caption text-muted">{count}</span>}
           <ChevronDown
             className={`size-4 shrink-0 text-icon transition-transform ${folded ? "" : "rotate-180"}`}
@@ -361,12 +428,14 @@ function Row({
   logo,
   label,
   note,
+  fresh,
   on,
   onPick,
 }: {
   logo: string;
   label: string;
   note?: string | null;
+  fresh?: boolean;
   on: boolean;
   onPick: () => void;
 }) {
@@ -382,6 +451,7 @@ function Row({
         <span className="fade-end">{label}</span>
         {note && <span className="fade-end text-caption text-muted">{note}</span>}
       </span>
+      {fresh && <Badge tone="accent">New</Badge>}
       {on && <Check className="size-4 shrink-0 text-accent" strokeWidth={2} aria-hidden />}
     </button>
   );

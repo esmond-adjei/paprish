@@ -1088,6 +1088,14 @@ export interface AgentModels {
    */
   current?: string | null;
   options: AgentModelOption[];
+  /**
+   * Values listed since the reader last looked
+   */
+  new?: string[];
+  /**
+   * Kept from an earlier listing; ask again with fresh to update
+   */
+  stale?: boolean;
 }
 /**
  * This interface was referenced by `LibraryContract`'s JSON-Schema

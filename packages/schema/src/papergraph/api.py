@@ -335,6 +335,8 @@ class AgentModels(Strict):
     agent: str
     current: str | None = Field(default=None, description="The agent's own default")
     options: list[AgentModelOption]
+    new: list[str] = Field(default_factory=list, description="Values listed since the reader last looked")
+    stale: bool = Field(default=False, description="Kept from an earlier listing; ask again with fresh to update")
 
 
 class ProviderPreset(Strict):

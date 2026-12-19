@@ -182,6 +182,20 @@
           },
           "title": "Options",
           "type": "array"
+        },
+        "new": {
+          "description": "Values listed since the reader last looked",
+          "items": {
+            "type": "string"
+          },
+          "title": "New",
+          "type": "array"
+        },
+        "stale": {
+          "default": false,
+          "description": "Kept from an earlier listing; ask again with fresh to update",
+          "title": "Stale",
+          "type": "boolean"
         }
       },
       "required": [

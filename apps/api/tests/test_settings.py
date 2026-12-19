@@ -180,6 +180,8 @@ def test_an_agent_connects_answers_questions_and_never_builds_maps(
         "agent": "fake",
         "current": "small",
         "options": [{"value": "small", "name": "Small"}, {"value": "large", "name": "Large"}],
+        "new": [],
+        "stale": False,
     }
     assert client.get("/settings/agents/nobody/models").status_code == 404
     assert client.put("/settings/chat-model", json={"model": "fake:large"}).json()["chat_model"] == "fake:large"
@@ -190,6 +192,38 @@ def test_an_agent_connects_answers_questions_and_never_builds_maps(
     after = client.get("/status").json()
     assert after["chat_model"] is None
     assert not after["model"].startswith("fake:")
+
+
+def test_an_agents_models_are_kept_shown_at_once_and_new_ones_marked_until_seen(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from paprish_api.settings import agents
+    from paprish_llm.providers.acp import AgentModel
+    from paprish_llm.providers.acp import AgentModels as Found
+
+    listed = ["small"]
+    asked: list[int] = []
+
+    async def listing(*_: Any) -> Found:
+        asked.append(1)
+        return Found(current="small", options=[AgentModel(value=v, name=v.title()) for v in listed])
+
+    monkeypatch.setattr(agents, "agent_models", listing)
+    monkeypatch.setattr(papers_library, "ModelSelector", ModelSelector)
+    client.post("/settings/agents", json={"preset": "custom", "label": "Fake", "command": "fake-agent --acp"})
+    url = "/settings/agents/fake/models"
+
+    assert client.get(url).json()["new"] == []
+    assert client.get(url).json()["stale"] is False
+    assert len(asked) == 1
+    listed.append("large")
+    assert client.get(url, params={"fresh": True}).json()["new"] == ["large"]
+    monkeypatch.setattr(agents, "MODELS_SECONDS", -1)
+    kept = client.get(url).json()
+    assert (kept["stale"], kept["new"], len(asked)) == (True, ["large"], 2)
+    assert client.post(f"{url}/seen").status_code == 204
+    assert client.get(url).json()["new"] == []
+    assert client.get(url, params={"fresh": True}).json()["new"] == []
 
 
 def test_the_first_paper_downloads_the_reader_and_is_read_with_it(

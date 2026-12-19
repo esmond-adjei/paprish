@@ -116,6 +116,26 @@ test("the status bar follows work under way and opens its paper", async ({ page 
   await expect(bar).toContainText("Nothing running");
 });
 
+test("a long list of work scrolls in a pop-up of bounded height", async ({ page }) => {
+  const reading = { stage: "parsing" as const, percent: 12, message: "" };
+  await fakeApi(
+    page,
+    Array.from({ length: 40 }, (_, i) =>
+      paper({ id: `p${i}`, title: `Paper ${i}`, status: "parsing", progress: reading }),
+    ),
+  );
+  await page.goto("/settings");
+  await page
+    .getByRole("region", { name: "Status bar" })
+    .getByRole("button", { name: /more/ })
+    .click();
+  const items = page.getByRole("dialog", { name: "Work in progress" }).getByRole("list");
+  await expect(items.getByRole("listitem")).toHaveCount(40);
+  const box = await items.evaluate((el) => ({ shown: el.clientHeight, all: el.scrollHeight }));
+  expect(box.shown).toBeLessThanOrEqual(320);
+  expect(box.all).toBeGreaterThan(box.shown);
+});
+
 test("a map that finishes elsewhere says so and opens from the notice", async ({ page }) => {
   const api = await fakeApi(page, [paper({ id: "m", title: "Slow map", status: "extracting" })]);
   await page.goto("/settings");
@@ -315,6 +335,42 @@ test("the Zotero folder can be changed, is checked, and can go back to the defau
   await zotero.getByRole("button", { name: "Use the default" }).click();
   await expect(zotero).toContainText("/home/me/Zotero");
   await expect(zotero.getByRole("button", { name: "Use the default" })).toHaveCount(0);
+});
+
+test("in the desktop app the Zotero folder is picked in the system's folder dialog", async ({
+  page,
+}) => {
+  await fakeApi(page, []);
+  await page.addInitScript(() => {
+    const asked: string[] = [];
+    Object.assign(window, {
+      asked,
+      paprish: {
+        api: "http://localhost:8000",
+        desktop: true,
+        platform: "linux",
+        version: "9.9.9",
+        titleBar: () => {},
+        onUpdate: () => () => {},
+        applyUpdate: () => {},
+        chooseFolder: async (start?: string) => {
+          asked.push(start ?? "");
+          return "/mnt/work/Zotero";
+        },
+      },
+    });
+  });
+  await page.goto("/settings#zotero");
+  const zotero = page.getByTestId("zotero");
+  await zotero.getByRole("button", { name: "Change" }).click();
+  await expect(zotero).toContainText("/mnt/work/Zotero");
+  await expect(zotero).toContainText("3 papers with a PDF");
+  expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([
+    "/home/me/Zotero",
+  ]);
+  await page.goto("/settings#status");
+  await expect(page.getByText("Version")).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("9.9.9");
 });
 
 test("a Zotero collection imports from settings and can be filtered in the library", async ({

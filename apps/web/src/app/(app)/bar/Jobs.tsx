@@ -158,7 +158,7 @@ export function Jobs({
             style={anchor}
             className="anchored w-96 rounded-md border border-line-strong bg-surface p-1 text-caption text-muted"
           >
-            <ul className="grid">
+            <ul className="fade-edges-y grid max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain">
               {running.map((job) => (
                 <li key={job.key} className="flex h-7 min-w-0">
                   <JobLine

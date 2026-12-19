@@ -4,6 +4,7 @@ import { Activity, AudioLines, Cpu, type LucideIcon, Palette, Plug } from "lucid
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { useDesktop } from "@/hooks/useDesktop";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
 import { api, explain } from "@/lib/api";
@@ -69,6 +70,7 @@ export function SettingsPage() {
   const density = useDensity((s) => s.density);
   const timing = useReading((s) => s.on);
   const speech = useSpeechHealth();
+  const desktop = useDesktop();
   const status = usePoll(api.status, () => 5000);
   const [problem, setProblem] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("appearance");
@@ -303,6 +305,14 @@ export function SettingsPage() {
                     : "Not running: dictation and reading aloud are off"
                 }
               />
+              <li className="flex items-baseline gap-3 py-3 text-ui">
+                <span aria-hidden className="size-2 shrink-0" />
+                <span className="w-36 shrink-0 text-ink">Version</span>
+                <span className="text-muted">
+                  {desktop?.version ?? process.env.NEXT_PUBLIC_APP_VERSION}
+                  {process.env.NEXT_PUBLIC_APP_COMMIT && ` (${process.env.NEXT_PUBLIC_APP_COMMIT})`}
+                </span>
+              </li>
             </ul>
           )}
         </div>

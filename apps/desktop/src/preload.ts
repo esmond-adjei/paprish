@@ -2,10 +2,16 @@ import { contextBridge, ipcRenderer } from "electron";
 
 type Update = { version: string; ready: boolean };
 
-const arg = process.argv.find((a) => a.startsWith("--paprish-api="));
+const given = (name: string) =>
+  process.argv.find((a) => a.startsWith(`--paprish-${name}=`))?.slice(`--paprish-${name}=`.length);
+const arg = given("api");
 if (arg)
   contextBridge.exposeInMainWorld("paprish", {
-    api: arg.slice("--paprish-api=".length),
+    api: arg,
+    version: given("version"),
+    /** The folder the reader picks in the system's dialog, or null if they cancel. */
+    chooseFolder: (start?: string): Promise<string | null> =>
+      ipcRenderer.invoke("choose-folder", start),
     desktop: true,
     platform: process.platform,
     titleBar: (color: string, symbolColor: string) =>

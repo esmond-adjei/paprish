@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { field } from "@/components/Dialog";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { useDesktop } from "@/hooks/useDesktop";
 import { api, explain } from "@/lib/api";
 import type { ZoteroImportResult, ZoteroStatus } from "@/types/library";
 
@@ -301,6 +302,7 @@ function Folder({
   status: ZoteroStatus;
   onChange: (next: ZoteroStatus) => void;
 }) {
+  const desktop = useDesktop();
   const [editing, setEditing] = useState(!status.found);
   const [draft, setDraft] = useState(status.path);
   const [busy, setBusy] = useState(false);
@@ -324,6 +326,13 @@ function Folder({
     e.preventDefault();
     if (draft.trim()) void apply(api.setZoteroFolder(draft));
   };
+  const browse = async () => {
+    const chosen = await desktop?.chooseFolder(draft.trim() || status.path);
+    if (chosen) {
+      setDraft(chosen);
+      void apply(api.setZoteroFolder(chosen));
+    }
+  };
 
   if (!editing)
     return (
@@ -336,7 +345,7 @@ function Folder({
               Use the default
             </Button>
           )}
-          <Button onClick={() => setEditing(true)}>Change</Button>
+          <Button onClick={() => (desktop ? void browse() : setEditing(true))}>Change</Button>
         </span>
         {problem && (
           <p role="alert" className="w-full text-ink">
@@ -368,6 +377,11 @@ function Folder({
           placeholder={status.default_path || "~/Zotero"}
           onChange={(e) => setDraft(e.target.value)}
         />
+        {desktop && (
+          <Button disabled={busy} onClick={() => void browse()}>
+            Choose folder
+          </Button>
+        )}
         <Button variant="primary" type="submit" disabled={busy || !draft.trim()}>
           {busy ? "Checking" : "Use this folder"}
         </Button>

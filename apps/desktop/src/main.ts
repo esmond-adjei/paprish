@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   nativeTheme,
   type Session,
@@ -230,7 +231,10 @@ function openMain(l: Launch, paper?: string): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: [`--paprish-api=${origin(l.apiPort)}`],
+      additionalArguments: [
+        `--paprish-api=${origin(l.apiPort)}`,
+        `--paprish-version=${app.getVersion()}`,
+      ],
     },
   });
   main = win;
@@ -305,6 +309,15 @@ async function retry(): Promise<void> {
   await Promise.all(children.map((c) => c.stop()));
   await start();
 }
+
+ipcMain.handle("choose-folder", async (event, start: unknown) => {
+  if (!main || event.sender !== main.webContents) return null;
+  const chosen = await dialog.showOpenDialog(main, {
+    properties: ["openDirectory"],
+    ...(typeof start === "string" && start && { defaultPath: start }),
+  });
+  return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
+});
 
 ipcMain.on("title-bar", (event, given: unknown) => {
   const colors = barColors(given);

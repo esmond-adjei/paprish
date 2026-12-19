@@ -64,6 +64,8 @@ declare global {
       desktop: true;
       platform: string;
       titleBar: (color: string, symbolColor: string) => void;
+      version?: string;
+      chooseFolder: (start?: string) => Promise<string | null>;
       /** Returns a function that stops listening. */
       onUpdate: (done: (update: DesktopUpdate) => void) => () => void;
       applyUpdate: () => void;

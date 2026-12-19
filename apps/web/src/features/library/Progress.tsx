@@ -9,9 +9,18 @@ export const STAGE: Partial<Record<PaperRecord["status"], string>> = {
   verifying: "Checking the map against the paper",
 };
 
+// The API's message for a paper queued behind others being read.
+const WAITING = "Waiting to read";
+
+export const isWaiting = (p: PaperRecord) =>
+  p.status === "parsing" && p.progress?.message === WAITING;
+
+export const stageOf = (p: PaperRecord) =>
+  isWaiting(p) ? WAITING : (STAGE[p.status] ?? "Working");
+
 export function Progress({ paper }: { paper: PaperRecord }) {
-  const label = STAGE[paper.status] ?? "Working";
-  const detail = paper.progress?.message;
+  const label = stageOf(paper);
+  const detail = isWaiting(paper) ? undefined : paper.progress?.message;
   return (
     <Bar
       label={label}

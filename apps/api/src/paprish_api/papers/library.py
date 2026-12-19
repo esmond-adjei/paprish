@@ -53,6 +53,8 @@ CHAT_MODEL_SETTING = "chat_model"
 AUTO_MAP_SETTING = "auto_map"
 # Seconds a library question waits for its own vector; a cold embedding model takes longer, and keywords answer then.
 QUESTION_WAIT = 10
+# The web app shows this message in place of the stage, so queued papers do not look stuck.
+WAITING_TO_READ = "Waiting to read"
 _STAGE_STATUS = {
     "fetching": PaperStatus.FETCHING,
     "parsing": PaperStatus.PARSING,
@@ -465,9 +467,11 @@ class Library:
         doc = await self.stores.papers.document(paper_id)
         if doc is None:
             found = paper.source == "upload" and await self._look_up(paper, data, report)
-            await report("parsing", 12, "Finding sentences, sections and references")
             layout = await self._layout_for_reading(report)
+            if self._parse_gate.locked():
+                await report("parsing", 12, WAITING_TO_READ)
             async with self._parse_gate:
+                await report("parsing", 12, "Finding sentences, sections and references")
                 doc = await parse_pdf(data, layout)
             await self.stores.papers.save_document(paper_id, doc)
             self.embed(paper_id)

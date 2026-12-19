@@ -116,12 +116,20 @@ test("the status bar follows work under way and opens its paper", async ({ page 
   await expect(bar).toContainText("Nothing running");
 });
 
-test("a long list of work scrolls in a pop-up of bounded height", async ({ page }) => {
+test("a long list of work scrolls, with papers waiting their turn after those being read", async ({
+  page,
+}) => {
   const reading = { stage: "parsing" as const, percent: 12, message: "" };
+  const waiting = { ...reading, message: "Waiting to read" };
   await fakeApi(
     page,
     Array.from({ length: 40 }, (_, i) =>
-      paper({ id: `p${i}`, title: `Paper ${i}`, status: "parsing", progress: reading }),
+      paper({
+        id: `p${i}`,
+        title: `Paper ${i}`,
+        status: "parsing",
+        progress: i < 38 ? waiting : reading,
+      }),
     ),
   );
   await page.goto("/settings");
@@ -131,6 +139,9 @@ test("a long list of work scrolls in a pop-up of bounded height", async ({ page 
     .click();
   const items = page.getByRole("dialog", { name: "Work in progress" }).getByRole("list");
   await expect(items.getByRole("listitem")).toHaveCount(40);
+  await expect(items.getByRole("listitem").first()).toContainText("Reading the pagesPaper 38");
+  await expect(items.getByRole("listitem").nth(2)).toContainText("Waiting to readPaper 0");
+  await expect(items.getByRole("listitem").nth(2)).not.toContainText("%");
   const box = await items.evaluate((el) => ({ shown: el.clientHeight, all: el.scrollHeight }));
   expect(box.shown).toBeLessThanOrEqual(320);
   expect(box.all).toBeGreaterThan(box.shown);

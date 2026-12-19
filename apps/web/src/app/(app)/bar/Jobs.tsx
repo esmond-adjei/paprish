@@ -4,7 +4,7 @@ import { CircleCheck, Languages } from "lucide-react";
 import { type CSSProperties, useId } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Spinner } from "@/components/ui/Loading";
-import { STAGE } from "@/features/library/Progress";
+import { isWaiting, STAGE, stageOf } from "@/features/library/Progress";
 import { workPercent } from "@/features/library/parts";
 import { useLens } from "@/features/map/lens/store";
 import { isBusy } from "@/lib/api";
@@ -22,13 +22,17 @@ interface Job {
 function jobs(papers: PaperRecord[], rewording: string[], writing: string[]): Job[] {
   const title = (id: string) => papers.find((p) => p.id === id)?.title ?? "A paper";
   return [
-    ...papers.filter(isBusy).map((p) => ({
-      key: p.id,
-      what: STAGE[p.status] ?? "Working",
-      title: p.title,
-      percent: workPercent(p),
-      paperId: p.id,
-    })),
+    // Papers being worked on come before those waiting their turn.
+    ...papers
+      .filter(isBusy)
+      .toSorted((a, b) => Number(isWaiting(a)) - Number(isWaiting(b)))
+      .map((p) => ({
+        key: p.id,
+        what: stageOf(p),
+        title: p.title,
+        percent: isWaiting(p) ? undefined : workPercent(p),
+        paperId: p.id,
+      })),
     ...rewording.map((key) => {
       const paperId = key.split("@")[0] ?? "";
       return { key, what: "Rewording the map", title: title(paperId), paperId };

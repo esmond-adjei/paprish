@@ -14,6 +14,7 @@ from paprish_api import db, main
 from paprish_api.config import Settings
 from paprish_api.db import create_engine
 from paprish_api.papers import library as papers_library
+from paprish_api.papers.library import WAITING_TO_READ
 from paprish_api.testing import PDF, add, finish, upload
 from paprish_llm import LLMError
 from paprish_pipeline.sources.arxiv import ArxivError
@@ -274,3 +275,14 @@ def test_a_failed_terms_pass_does_not_fail_the_paper(client: TestClient, monkeyp
 
 def test_terms_need_a_parsed_paper(client: TestClient, stuck: str) -> None:
     assert client.post(f"/papers/{stuck}/terms").status_code == 409
+
+
+def test_papers_queued_behind_two_being_read_say_they_wait(client: TestClient, stuck: str) -> None:
+    second = upload(client, PDF + b"\n%second").json()["paper"]["id"]
+    third = upload(client, PDF + b"\n%third").json()["paper"]["id"]
+    deadline = time.monotonic() + 5
+    while (client.get(f"/papers/{third}").json()["progress"] or {}).get("message") != WAITING_TO_READ:
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    for reading in (stuck, second):
+        assert client.get(f"/papers/{reading}").json()["progress"]["message"] != WAITING_TO_READ

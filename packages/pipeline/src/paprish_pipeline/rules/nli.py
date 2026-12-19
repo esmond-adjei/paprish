@@ -10,6 +10,8 @@ import numpy as np
 import onnxruntime as ort  # type: ignore[import-untyped]
 from tokenizers import Tokenizer
 
+from paprish_pipeline.onnx import options
+
 MAX_TOKENS = 512
 MODEL_FOLDER = "nli-deberta-v3-base"
 # cross-encoder/nli-deberta-v3-base (Apache-2.0), pinned; the int8 build for AVX2 CPUs is 244 MB.
@@ -27,9 +29,7 @@ class Entailment:
         self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
         self.tokenizer.enable_truncation(MAX_TOKENS, strategy="only_first")
         model = next(folder.glob("*.onnx"))
-        options = ort.SessionOptions()
-        options.log_severity_level = 3
-        self.session = ort.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
+        self.session = ort.InferenceSession(str(model), options(0.5), providers=["CPUExecutionProvider"])
         self.inputs = {i.name for i in self.session.get_inputs()}
 
     def __call__(self, pairs: list[tuple[str, str]]) -> list[tuple[float, float]]:

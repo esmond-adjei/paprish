@@ -11,6 +11,8 @@ import onnxruntime as ort  # type: ignore[import-untyped]
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
+from paprish_pipeline.onnx import options
+
 MODEL_FOLDER = "layout-v4"
 MODEL_FILE = "PP-DocLayoutV4-int8.onnx"
 # PP-DocLayoutV4 (Apache-2.0), pinned; the int8 file is 37 MB.
@@ -69,9 +71,8 @@ class Region:
 
 class Layout:
     def __init__(self, model: Path) -> None:
-        options = ort.SessionOptions()
-        options.log_severity_level = 3
-        self.session = ort.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
+        # Two papers are read at once, so together they take half the cores.
+        self.session = ort.InferenceSession(str(model), options(0.25), providers=["CPUExecutionProvider"])
 
     def __call__(self, image: np.ndarray, width: float, height: float) -> list[Region]:
         """The regions of one page, drawn as SIDE x SIDE RGB, in reading order and in PDF points from the top left."""

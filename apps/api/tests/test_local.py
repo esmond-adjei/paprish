@@ -1,3 +1,6 @@
+import asyncio
+import signal
+import sys
 from pathlib import Path
 
 import pytest
@@ -6,6 +9,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from paprish_api import main
 from paprish_api.config import Settings
+from paprish_api.local import exit_with_parent
 
 ORIGIN = "http://127.0.0.1:3100"
 
@@ -57,3 +61,14 @@ def test_a_websocket_without_the_token_is_closed(monkeypatch: pytest.MonkeyPatch
     ):
         pass
     assert closed.value.code == 1008
+
+
+async def test_the_server_stops_once_the_desktop_app_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    parent = await asyncio.create_subprocess_exec(sys.executable, "-c", "import time; time.sleep(30)")
+    raised: list[int] = []
+    monkeypatch.setenv("PAPRISH_PARENT_PID", str(parent.pid))
+    monkeypatch.setattr(signal, "raise_signal", raised.append)
+    parent.kill()
+    await parent.wait()
+    await exit_with_parent(every=0.01)
+    assert raised == [signal.SIGTERM]

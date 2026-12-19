@@ -14,7 +14,7 @@ from paprish_api.chat.router import router as chat
 from paprish_api.chat.turns import ChatTurns
 from paprish_api.config import get_settings
 from paprish_api.folders.router import router as folders
-from paprish_api.local import TokenCheck
+from paprish_api.local import TokenCheck, exit_with_parent
 from paprish_api.maps.router import router as maps
 from paprish_api.notes.router import router as notes
 from paprish_api.papers.duplicates_router import router as duplicates
@@ -46,6 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.turns = None
     app.state.speech = Speech(settings.data_dir / "models" / "speech")
     quiet = asyncio.create_task(app.state.speech.let_go_when_idle())
+    orphan = asyncio.create_task(exit_with_parent())
     opened: list[db.Database] = []
 
     async def open_library() -> None:
@@ -79,6 +80,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         waiting = asyncio.create_task(keep_trying())
     yield
     quiet.cancel()
+    orphan.cancel()
     await app.state.speech.close()
     if waiting:
         waiting.cancel()

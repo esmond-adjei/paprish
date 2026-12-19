@@ -266,7 +266,8 @@ function config(): Configuration {
       target: ["AppImage", "deb"],
       icon: "build/icons",
       // The dock pins by this entry id (paprish.desktop); it must match the window's app_id and WM_CLASS.
-      desktop: { entry: { Categories: "Office;Education;Science;", StartupWMClass: "paprish" } },
+      category: "Office;Education;Science",
+      desktop: { entry: { StartupWMClass: "paprish" } },
       mimeTypes: ["application/pdf"],
       executableName: "paprish",
       syncDesktopName: true,

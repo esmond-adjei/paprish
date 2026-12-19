@@ -1,0 +1,59 @@
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from paprish_api import main
+from paprish_api.config import Settings
+
+ORIGIN = "http://127.0.0.1:3100"
+
+
+def make_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, token: str | None) -> TestClient:
+    settings = Settings(
+        data_dir=tmp_path, database_url="postgresql://x@127.0.0.1:1/x", token=token, cors_origins=[ORIGIN]
+    )
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    return TestClient(main.create_app())
+
+
+@pytest.mark.parametrize("headers", [{}, {"X-Paprish-Token": "wrong"}])
+def test_requests_without_the_right_token_are_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, headers: dict[str, str]
+) -> None:
+    res = make_client(monkeypatch, tmp_path, "s3cret").get("/healthz", headers=headers)
+    assert res.status_code == 401
+
+
+def test_requests_with_the_token_pass(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    res = make_client(monkeypatch, tmp_path, "s3cret").get("/healthz", headers={"X-Paprish-Token": "s3cret"})
+    assert res.json() == {"status": "ok"}
+
+
+def test_cors_preflight_passes_without_the_token(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    res = make_client(monkeypatch, tmp_path, "s3cret").options(
+        "/papers", headers={"Origin": ORIGIN, "Access-Control-Request-Method": "GET"}
+    )
+    assert res.status_code == 200
+    assert res.headers["access-control-allow-origin"] == ORIGIN
+
+
+def test_a_refusal_still_carries_cors_headers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    res = make_client(monkeypatch, tmp_path, "s3cret").get("/healthz", headers={"Origin": ORIGIN})
+    assert res.status_code == 401
+    assert res.headers["access-control-allow-origin"] == ORIGIN
+
+
+def test_without_a_token_setting_nothing_is_checked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    assert make_client(monkeypatch, tmp_path, None).get("/healthz").status_code == 200
+
+
+def test_a_websocket_without_the_token_is_closed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    with (
+        make_client(monkeypatch, tmp_path, "s3cret") as client,
+        pytest.raises(WebSocketDisconnect) as closed,
+        client.websocket_connect("/speech/ws/transcribe"),
+    ):
+        pass
+    assert closed.value.code == 1008

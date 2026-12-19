@@ -1,0 +1,82 @@
+import { createServer } from "node:net";
+import { describe, expect, it } from "vitest";
+import { apiEnv, type Launch, webEnv } from "./env.ts";
+import { freePort, freePorts } from "./ports.ts";
+import { restartDelay } from "./restart.ts";
+import { parsePath } from "./shellPath.ts";
+
+const launch: Launch = {
+  base: { HOME: "/home/a", PATH: "/usr/bin", PYTHONPATH: "/opt/ros/lib" },
+  path: "/home/a/.local/bin:/usr/bin",
+  dataDir: "/data",
+  token: "t0k",
+  apiPort: 4101,
+  webPort: 4102,
+};
+
+describe("ports", () => {
+  it("hands out a port that can be bound", async () => {
+    const port = await freePort();
+    const server = createServer();
+    await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
+    server.close();
+  });
+
+  it("never hands out the same port twice in one call", async () => {
+    const ports = await freePorts(3);
+    expect(new Set(ports).size).toBe(3);
+  });
+});
+
+describe("login-shell PATH", () => {
+  it("takes the PATH between the markers and ignores rc-file noise", () => {
+    const out = "Welcome!\nnvm loaded\n__PAPRISH_PATH__/a/bin:/usr/bin__PAPRISH_PATH__motd";
+    expect(parsePath(out)).toBe("/a/bin:/usr/bin");
+  });
+
+  it("gives nothing when a marker is missing or the PATH is empty", () => {
+    expect(parsePath("__PAPRISH_PATH__/a/bin")).toBeUndefined();
+    expect(parsePath("__PAPRISH_PATH____PAPRISH_PATH__")).toBeUndefined();
+  });
+});
+
+describe("environment", () => {
+  it("gives the API the desktop contract", () => {
+    const env = apiEnv(launch);
+    expect(env).toMatchObject({
+      PAPRISH_MODE: "local",
+      PAPRISH_DATA_DIR: "/data",
+      PAPRISH_DATABASE_URL: "sqlite+aiosqlite:////data/paprish.db",
+      PAPRISH_TOKEN: "t0k",
+      PAPRISH_CORS_ORIGINS: '["http://127.0.0.1:4102"]',
+      PATH: "/home/a/.local/bin:/usr/bin",
+      HOME: "/home/a",
+    });
+    expect(env.PYTHONPATH).toBeUndefined();
+  });
+
+  it("lets a database URL override the SQLite file", () => {
+    expect(apiEnv({ ...launch, databaseUrl: "postgresql://x/y" }).PAPRISH_DATABASE_URL).toBe(
+      "postgresql://x/y",
+    );
+  });
+
+  it("points the web app at the API and keeps the token out of it", () => {
+    const env = webEnv(launch);
+    expect(env).toMatchObject({
+      NEXT_PUBLIC_API_URL: "http://127.0.0.1:4101",
+      PORT: "4102",
+      HOSTNAME: "127.0.0.1",
+    });
+    expect(Object.values(env)).not.toContain("t0k");
+  });
+});
+
+describe("restart policy", () => {
+  it("restarts three times with growing waits, then gives up", () => {
+    const delays = [0, 1, 2, 3].map(restartDelay);
+    expect(delays.slice(0, 3)).toEqual([...delays.slice(0, 3)].sort((a, b) => (a ?? 0) - (b ?? 0)));
+    expect(delays.slice(0, 3).every((d) => d !== null && d > 0)).toBe(true);
+    expect(delays[3]).toBeNull();
+  });
+});

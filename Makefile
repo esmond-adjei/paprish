@@ -4,7 +4,7 @@ unexport PYTHONPATH
 PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src packages/speech/src apps/api/src
 PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests packages/speech/tests apps/api/tests
 
-.PHONY: install up down dev serve gen check-gen lint typecheck test check e2e bench eval eval-review models
+.PHONY: install up down dev serve desktop gen check-gen lint typecheck test check e2e bench eval eval-review models
 
 install:
 	uv sync
@@ -34,6 +34,10 @@ serve:
 	uv run uvicorn paprish_api.main:app --port 8000 --timeout-graceful-shutdown 3 & \
 	pnpm serve & \
 	wait
+
+# The desktop app in development, on free ports with its own data folder; PAPRISH_DESKTOP_DATA picks another.
+desktop:
+	pnpm --filter @paprish/desktop dev
 
 gen:
 	uv run papergraph-export

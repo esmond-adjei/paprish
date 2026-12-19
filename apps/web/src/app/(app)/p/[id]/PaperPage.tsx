@@ -19,6 +19,7 @@ import { applyLens, lensKey, useLens } from "@/features/map/lens/store";
 import { showGraph } from "@/features/map/MapPane";
 import { createMapStore, MapStoreProvider } from "@/features/map/store";
 import type { GoTo } from "@/features/reader/Reader";
+import { warmPaper } from "@/features/reader/warm";
 import { CardDesk } from "@/features/study/CardDesk";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
@@ -72,6 +73,7 @@ export function PaperPage({ id }: { id: string }) {
   const [goTo, setGoTo] = useState<GoTo | null>(null);
   const fromReader = useRef<string | null>(null);
   const [map] = useState(createMapStore);
+  useEffect(() => warmPaper(api.pdfUrl(id)), [id]);
   const picked = useStore(map, (s) => s.selected.at(-1) ?? null);
   const active = useTabActive();
 

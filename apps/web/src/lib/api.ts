@@ -87,7 +87,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(API + path, { cache: "no-store", ...init });
@@ -99,7 +99,30 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const detail = typeof body?.detail === "string" ? body.detail : "That didn't work. Try again.";
     throw new ApiError(res.status, detail);
   }
+  return res;
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await send(path, init);
   return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+const polled = new Map<string, { text?: string; data?: unknown; flight?: Promise<unknown> }>();
+
+/** For what is polled: callers at once share one request, and an unchanged answer keeps its object, so nothing re-renders. Never mutate the result. */
+function fresh<T>(path: string): Promise<T> {
+  const seen = polled.get(path) ?? {};
+  polled.set(path, seen);
+  seen.flight ??= send(path)
+    .then((res) => res.text())
+    .then((text) => {
+      if (text !== seen.text) Object.assign(seen, { text, data: JSON.parse(text) });
+      return seen.data;
+    })
+    .finally(() => {
+      seen.flight = undefined;
+    });
+  return seen.flight as Promise<T>;
 }
 
 /** Feeds each server-sent `data:` record to onEvent; returns leftover text that has no blank line after it yet. */
@@ -149,8 +172,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 const paper = (id: string) => `/papers/${encodeURIComponent(id)}`;
 
 export const api = {
-  papers: () => call<PaperRecord[]>("/papers"),
-  paper: (id: string) => call<PaperRecord>(paper(id)),
+  papers: () => fresh<PaperRecord[]>("/papers"),
+  paper: (id: string) => fresh<PaperRecord>(paper(id)),
   addArxiv: (url: string) => call<PaperCreated>("/papers/arxiv", json("POST", { url })),
   upload: (file: File) => {
     const body = new FormData();

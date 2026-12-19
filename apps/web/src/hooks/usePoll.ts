@@ -35,7 +35,9 @@ export function usePoll<T>(
       let data: T | null = null;
       try {
         data = await latest.current.load();
-        if (alive) setState({ data, error: null });
+        const same = data;
+        if (alive)
+          setState((s) => (s.data === same && s.error === null ? s : { data: same, error: null }));
       } catch (error) {
         if (alive) setState((s) => ({ ...s, error }));
       }

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 
 const MARK = "__PAPRISH_PATH__";
 
@@ -22,4 +23,19 @@ export function loginPath(fallback = process.env.PATH ?? "", timeout = 3000): Pr
       (_err, stdout) => resolve(parsePath(String(stdout ?? "")) ?? fallback),
     );
   });
+}
+
+/** The PATH saved at the last launch, refreshed for the next; the shell is only waited for on the first. */
+export async function savedLoginPath(file: string, read = loginPath): Promise<string> {
+  const refresh = read().then((path) => {
+    try {
+      writeFileSync(file, path);
+    } catch {}
+    return path;
+  });
+  try {
+    return readFileSync(file, "utf8") || (await refresh);
+  } catch {
+    return refresh;
+  }
 }

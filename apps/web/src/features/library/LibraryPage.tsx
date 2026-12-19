@@ -120,7 +120,10 @@ const placeholder = (file: File, i: number, into: string | null): PaperRecord =>
 export function LibraryPage({ daily }: { daily: ReactNode }) {
   const router = useRouter();
   const active = useTabActive();
-  const papers = usePoll(api.papers, (list) => (list === null || list.some(isBusy) ? 1500 : 10000));
+  // Behind a paper tab nobody sees it move, and the status bar watches the work meanwhile.
+  const papers = usePoll(api.papers, (list) =>
+    list === null || (active && list.some(isBusy)) ? 1500 : 10000,
+  );
   const actions = usePaperActions(papers.refresh);
   const { refresh } = papers;
   // Kept alive behind paper tabs, so fetch again on coming back: papers may have arrived meanwhile.

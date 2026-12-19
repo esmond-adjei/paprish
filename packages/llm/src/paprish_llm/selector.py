@@ -2,8 +2,6 @@ from dataclasses import dataclass
 
 from paprish_llm.config import LLMSettings, ProviderConfig
 from paprish_llm.providers.acp import AcpProvider
-from paprish_llm.providers.anthropic import AnthropicProvider
-from paprish_llm.providers.openai_compat import OpenAICompatibleProvider
 from paprish_llm.types import LLMError, ModelRef, Provider, Stage, StageSpec
 
 
@@ -16,10 +14,15 @@ class ProviderInfo:
 
 
 def _build(name: str, config: ProviderConfig) -> Provider:
+    # The SDKs load here, on first use: importing them takes about 1.5 s, which start-up need not pay.
     if config.kind == "anthropic":
+        from paprish_llm.providers.anthropic import AnthropicProvider
+
         return AnthropicProvider(name, config)
     if config.kind == "acp":
         return AcpProvider(name, config)
+    from paprish_llm.providers.openai_compat import OpenAICompatibleProvider
+
     return OpenAICompatibleProvider(name, config)
 
 
@@ -58,6 +61,8 @@ class ModelSelector:
         ref = ModelRef.parse(self.settings.embedding_model)
         if ref.provider not in self.settings.providers:
             raise LLMError(f"Unknown provider for embeddings: {ref.provider}")
+        from paprish_llm.providers.openai_compat import OpenAICompatibleProvider
+
         provider = self.provider(ref.provider)
         if not isinstance(provider, OpenAICompatibleProvider):
             raise LLMError(f"{ref.provider} cannot embed")

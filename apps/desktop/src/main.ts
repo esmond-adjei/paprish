@@ -18,7 +18,7 @@ import { addPaper, pdfPaths } from "./files.ts";
 import { errorPage, type Look, loadingPage, QUIT, RETRY, STATUS_ID } from "./pages.ts";
 import { freePorts } from "./ports.ts";
 import { Restarts } from "./restart.ts";
-import { loginPath } from "./shellPath.ts";
+import { savedLoginPath } from "./shellPath.ts";
 import { apiCommand, type Command, webCommand } from "./start.ts";
 import { BAR, barColors, frame } from "./titleBar.ts";
 import { checkForUpdates } from "./updates.ts";
@@ -106,7 +106,7 @@ async function waitUntil(check: () => Promise<boolean>): Promise<boolean> {
   const end = Date.now() + READY_TIMEOUT;
   while (Date.now() < end && !failed && !quitting) {
     if (await check()) return true;
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 50));
   }
   return false;
 }
@@ -263,7 +263,7 @@ async function start(): Promise<void> {
   const [apiPort, webPort] = (await freePorts(2)) as [number, number];
   const l: Launch = {
     base: process.env,
-    path: await loginPath(),
+    path: await savedLoginPath(join(dataDir, "path.txt")),
     dataDir,
     databaseUrl: process.env.PAPRISH_DESKTOP_DATABASE_URL,
     token: randomBytes(32).toString("hex"),

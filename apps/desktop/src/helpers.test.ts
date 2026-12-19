@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { pdfPaths } from "./files.ts";
 import { exitWithParent } from "./parent.ts";
 import { freePort, freePorts } from "./ports.ts";
 import { HEALTHY, Restarts } from "./restart.ts";
-import { parsePath } from "./shellPath.ts";
+import { parsePath, savedLoginPath } from "./shellPath.ts";
 import { apiCommand, webCommand } from "./start.ts";
 import { BAR, barColors, frame } from "./titleBar.ts";
 import { place } from "./windowState.ts";
@@ -189,5 +189,19 @@ describe("packaged app", () => {
     const gone = new Promise<void>((done) => exitWithParent(parent.pid ?? 0, 10, done));
     parent.kill("SIGKILL");
     await gone;
+  });
+});
+
+describe("the saved login PATH", () => {
+  it("waits for the shell only when nothing is saved, and keeps the newest for next time", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "path-")), "path.txt");
+    expect(await savedLoginPath(file, async () => "/first")).toBe("/first");
+    const later = savedLoginPath(
+      file,
+      () => new Promise((r) => setTimeout(() => r("/second"), 50)),
+    );
+    expect(await later).toBe("/first");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(readFileSync(file, "utf8")).toBe("/second");
   });
 });

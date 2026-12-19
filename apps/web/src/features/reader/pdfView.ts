@@ -5,6 +5,7 @@ import type { BBox, Term } from "@/types/library";
 import { inside, mergeLines, type Rect, toBoxes } from "./geometry";
 import type { Mark } from "./highlights";
 import { firstUses, type TermHit } from "./terms";
+import { takePdf } from "./warm";
 
 interface PageView {
   div: HTMLDivElement;
@@ -183,8 +184,9 @@ export class PdfView {
       "pdfjs-dist/build/pdf.worker.min.mjs",
       import.meta.url,
     ).toString();
+    const data = await takePdf(url);
     const task = pdfjs.getDocument({
-      url,
+      ...(data ? { data } : { url }),
       cMapUrl: "/pdfjs/cmaps/",
       standardFontDataUrl: "/pdfjs/standard_fonts/",
       wasmUrl: "/pdfjs/wasm/",

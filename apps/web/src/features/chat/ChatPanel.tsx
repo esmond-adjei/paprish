@@ -19,7 +19,7 @@ import { type ChatContext, useAsk } from "@/stores/ask";
 import { useCanSpeak } from "@/stores/speech";
 import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
-import type { ChatCitation, ChatEvent, ChatMessage, ChatThread } from "@/types/library";
+import type { ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
 import { quizOn } from "./answer";
 import { Answer, Question } from "./Messages";
@@ -33,7 +33,7 @@ const SUGGESTIONS = [
 ];
 
 /** The answer being written, with the sentences found for it before the model began. */
-type Live = { text: string; thinking: string; sources?: ChatCitation[]; cards?: boolean };
+type Live = { text: string; thinking: string; cards?: boolean };
 
 // Pictures are sent to the model but never saved, so the question shows its own only while the page stays open.
 const pictures = new Map<string, string>();
@@ -156,8 +156,6 @@ export function ChatPanel({
         void refreshThreads();
       } else if (e.kind === "writing" && m) {
         setLive({ text: m.content, thinking: m.thinking ?? "" });
-      } else if (e.kind === "sources") {
-        setLive((l) => ({ text: l?.text ?? "", thinking: l?.thinking ?? "", sources: e.sources }));
       } else if (e.kind === "thinking") {
         setLive((l) => ({ ...l, text: l?.text ?? "", thinking: (l?.thinking ?? "") + e.text }));
       } else if (e.kind === "text") {
@@ -510,9 +508,6 @@ export function ChatPanel({
                 </Fragment>
               ),
             )}
-            {live?.sources?.length ? (
-              <Likely sources={live.sources} onOpenSource={onOpenSource} />
-            ) : null}
             {live &&
               (live.cards ? (
                 <Working label="Setting your questions" className="mb-5" />
@@ -609,40 +604,6 @@ export function ChatPanel({
           </div>
         </form>
       </div>
-    </section>
-  );
-}
-
-/** Sentences that probably answer the question, shown at once while the model reads and writes. */
-function Likely({
-  sources,
-  onOpenSource,
-}: {
-  sources: ChatCitation[];
-  onOpenSource?: (spans: SourceSpan[]) => void;
-}) {
-  return (
-    <section aria-label="Likely in the paper" className="mb-4">
-      <h3 className="mb-1.5 text-caption text-muted uppercase">Likely in the paper</h3>
-      <ul className="grid gap-1">
-        {sources.map((c) => (
-          <li key={c.sentence_id}>
-            <button
-              type="button"
-              disabled={!onOpenSource}
-              onClick={() =>
-                onOpenSource?.([
-                  { quote: c.quote, page: c.page, sentence_ids: [c.sentence_id], bboxes: c.bboxes },
-                ])
-              }
-              className="flex w-full items-baseline gap-2 rounded-sm border-l-2 border-line-strong px-2.5 py-1 text-left text-ui text-body enabled:hover:border-accent enabled:hover:bg-hover enabled:hover:text-ink"
-            >
-              <span className="fade-lines-2 min-w-0 flex-1">{c.quote}</span>
-              <span className="shrink-0 text-caption text-muted">p. {c.page}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

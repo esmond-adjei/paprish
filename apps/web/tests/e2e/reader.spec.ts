@@ -1,8 +1,6 @@
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import type { Term } from "@/types/library";
-import { type FakeApi, fakeApi, lineBox, paper } from "./fakeApi";
+import { type FakeApi, fakeApi, paper } from "./fakeApi";
 import { display, openDetails, openWindow, probe } from "./helpers";
 
 const drawer = (page: Page) => page.getByTestId("inspector").getByRole("heading", { level: 2 });
@@ -1137,49 +1135,6 @@ test.describe("asking about the paper", () => {
     await expect(list.getByRole("button", { name: /^How fast is it\?/ })).toHaveCount(0);
     expect(api.chats.map((c) => c.title)).toEqual(["Is it stable?"]);
     await expect(chat(page).getByTestId("answer")).toBeVisible();
-  });
-
-  test("the likely sentences show at once and open in the PDF while the model writes", async ({
-    page,
-  }) => {
-    // The fake answers in one go; this answer has to stay open, so a real stream serves it.
-    const likely = {
-      sentence_id: "s0007",
-      quote: "Sorting is quick.",
-      page: 2,
-      bboxes: [lineBox(0, 2)],
-    };
-    const question = { id: "q1", paper_id: "p1", chat_id: "c1", role: "user", citations: [] };
-    const server = createServer((req, res) => {
-      const cors = {
-        "access-control-allow-origin": req.headers.origin ?? "*",
-        "access-control-allow-headers": "content-type",
-        "access-control-allow-methods": "POST",
-      };
-      if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
-      res.writeHead(200, { ...cors, "content-type": "text/event-stream" });
-      const send = (e: unknown) => res.write(`data: ${JSON.stringify(e)}\n\n`);
-      send({ kind: "question", message: { ...question, content: "How fast?", created_at: "" } });
-      send({ kind: "sources", sources: [likely] });
-      send({ kind: "text", text: "It sorts" });
-    });
-    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
-    const { port } = server.address() as AddressInfo;
-    await page.route(/\/papers\/p1\/chat$/, (route) =>
-      route.continue({ url: `http://127.0.0.1:${port}/` }),
-    );
-    try {
-      await openWindow(page, "Chat");
-      await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast?");
-      await page.keyboard.press("Enter");
-      const list = chat(page).getByRole("region", { name: "Likely in the paper" });
-      await expect(list).toContainText("Sorting is quick.");
-      await list.getByRole("button", { name: /Sorting is quick/ }).click();
-      await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
-    } finally {
-      server.closeAllConnections();
-      server.close();
-    }
   });
 
   test("an answer still being written when the page reloads arrives after it", async ({ page }) => {

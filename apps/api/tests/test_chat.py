@@ -45,10 +45,6 @@ def test_chat_streams_an_answer_with_checked_citations_and_keeps_the_conversatio
     assert sent[0]["kind"] == "question"
     assert sent[0]["message"]["content"] == "How fast does it sort?"
     cid = sent[0]["message"]["chat_id"]
-    likely = next(e for e in sent if e["kind"] == "sources")
-    assert sent.index(likely) < next(i for i, e in enumerate(sent) if e["kind"] == "text")
-    assert 1 <= len(likely["sources"]) <= 3
-    assert all(s["quote"] and s["page"] >= 1 for s in likely["sources"])
     assert "".join(e["text"] for e in sent if e["kind"] == "text") == answers["chat"]
     answer = sent[-1]["message"]
     assert sent[-1]["kind"] == "answer"
@@ -102,7 +98,6 @@ def test_a_number_the_map_holds_is_answered_without_a_model(client: TestClient) 
     answer = sent[-1]["message"]
     assert answer["model"] == "paprish:map"
     assert answer["content"].startswith("items: 40000")
-    assert not any(e["kind"] == "sources" for e in sent)
     assert len(answers.get("chat_requests", [])) == asked
 
     answers["chat"] = "To fill the heap [s0005]."

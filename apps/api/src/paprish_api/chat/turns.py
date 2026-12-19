@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 import structlog
 
-from papergraph import ChatAsk, ChatCitation, ChatEvent, ChatMessage, DocModel
+from papergraph import ChatAsk, ChatEvent, ChatMessage, DocModel
 from paprish_api.stores import Stores
 from paprish_llm import ChatTurn, ModelSelector, Stage, Thought
 from paprish_pipeline import chat
@@ -93,7 +93,6 @@ class ChatTurns:
         known = (
             None if body.image or body.context else answer_from_map(body.question, await self.stores.maps.get(paper_id))
         )
-        sources: list[ChatCitation] = []
         if offer := self._offer(body.question, earlier):
             model, pieces = str(self.selector().for_stage(Stage.CHAT)[1].ref), _once(offer)
         elif known:
@@ -101,11 +100,8 @@ class ChatTurns:
         else:
             notes = await self._notes(paper_id)
             model, pieces = chat.ask(doc, history, prompt, self.selector(), body.image, notes)
-            sources = chat.likely(doc, body.question)
         answer = await store.add(paper_id, chat_id, "assistant", "", status="writing", model=model)
         turn = Turn(question, answer)
-        if sources:
-            turn.publish(ChatEvent(kind="sources", sources=sources))
         self.running[chat_id] = turn
         turn.task = asyncio.create_task(self._run(turn, doc, model, pieces))
         return turn
@@ -160,7 +156,7 @@ class ChatTurns:
                     kind="writing", message=turn.answer.model_copy(update={"content": content, "thinking": thinking})
                 )
             ]
-            backlog += [e for e in turn.log if e.kind in ("sources", "cards", "answer", "error")]
+            backlog += [e for e in turn.log if e.kind in ("cards", "answer", "error")]
         if not turn.finished:
             turn.listeners.add(queue)
         try:

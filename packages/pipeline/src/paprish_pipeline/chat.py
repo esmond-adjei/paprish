@@ -5,7 +5,6 @@ from collections.abc import AsyncIterator
 
 from papergraph import ChatCitation, ChatFigure, DocModel
 from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage, Thought
-from paprish_pipeline import library
 from paprish_pipeline.extract.render import render_document, render_figures
 from paprish_pipeline.prompts import prompt
 
@@ -85,18 +84,6 @@ def cards_wanted(answer: str) -> tuple[str, int] | None:
 
 def cards_line(about: str, count: int) -> str:
     return f"{CARDS} {count}: {' '.join(about.split())}]]"
-
-
-LIKELY = 3
-
-
-def likely(doc: DocModel, question: str) -> list[ChatCitation]:
-    """The paper's sentences most likely to hold the answer, by keyword match, to show while the model reads."""
-    paper = library.Paper(id="", title=doc.title or "", doc=doc)
-    return [
-        ChatCitation(sentence_id=s.id, quote=s.text, page=s.page, bboxes=list(s.bboxes))
-        for s in (doc.sentences[i] for _, _, i in library.rank([paper], question, LIKELY))
-    ]
 
 
 def clean(answer: str, doc: DocModel) -> str:

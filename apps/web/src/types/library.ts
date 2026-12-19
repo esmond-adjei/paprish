@@ -1346,7 +1346,7 @@ export interface ChatAsk {
   image?: string | null;
 }
 /**
- * A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.
+ * A piece of an answer: the text so far, reasoning and text, then the saved message or an error.
  *
  * Kind cards means the reader asked for questions, which are now being written.
  *
@@ -1354,13 +1354,9 @@ export interface ChatAsk {
  * via the `definition` "ChatEvent".
  */
 export interface ChatEvent {
-  kind: "question" | "writing" | "sources" | "thinking" | "text" | "cards" | "answer" | "error";
+  kind: "question" | "writing" | "thinking" | "text" | "cards" | "answer" | "error";
   text?: string;
   message?: ChatMessage | null;
-  /**
-   * With kind sources: the sentences most likely to answer, found before the model starts
-   */
-  sources?: ChatCitation[];
 }
 /**
  * One conversation about a paper; a paper can have several.

@@ -512,18 +512,14 @@ class ChatAsk(Strict):
 
 
 class ChatEvent(Strict):
-    """A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.
+    """A piece of an answer: the text so far, reasoning and text, then the saved message or an error.
 
     Kind cards means the reader asked for questions, which are now being written.
     """
 
-    kind: Literal["question", "writing", "sources", "thinking", "text", "cards", "answer", "error"]
+    kind: Literal["question", "writing", "thinking", "text", "cards", "answer", "error"]
     text: str = ""
     message: ChatMessage | None = None
-    sources: list[ChatCitation] = Field(
-        default_factory=list,
-        description="With kind sources: the sentences most likely to answer, found before the model starts",
-    )
 
 
 class LibraryAsk(Strict):

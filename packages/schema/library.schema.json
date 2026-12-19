@@ -1356,13 +1356,12 @@
     },
     "ChatEvent": {
       "additionalProperties": false,
-      "description": "A piece of an answer: the text so far, likely sources, reasoning and text, then the saved message or an error.\n\nKind cards means the reader asked for questions, which are now being written.",
+      "description": "A piece of an answer: the text so far, reasoning and text, then the saved message or an error.\n\nKind cards means the reader asked for questions, which are now being written.",
       "properties": {
         "kind": {
           "enum": [
             "question",
             "writing",
-            "sources",
             "thinking",
             "text",
             "cards",
@@ -1387,14 +1386,6 @@
             }
           ],
           "default": null
-        },
-        "sources": {
-          "description": "With kind sources: the sentences most likely to answer, found before the model starts",
-          "items": {
-            "$ref": "#/$defs/ChatCitation"
-          },
-          "title": "Sources",
-          "type": "array"
         }
       },
       "required": [

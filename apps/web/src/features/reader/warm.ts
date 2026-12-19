@@ -1,4 +1,19 @@
+import type { PDFWorker } from "pdfjs-dist";
+
 const early = new Map<string, Promise<ArrayBuffer | null>>();
+let worker: Promise<PDFWorker> | undefined;
+
+/** One PDF worker for every paper, started ahead: it takes a few hundred ms to boot. */
+export function pdfWorker(): Promise<PDFWorker> {
+  worker ??= import("pdfjs-dist").then((pdfjs) => {
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+      "pdfjs-dist/build/pdf.worker.min.mjs",
+      import.meta.url,
+    ).toString();
+    return new pdfjs.PDFWorker();
+  });
+  return worker;
+}
 
 /** Starts what opening a paper waits on (its PDF, the reader and the map), while the page is still drawing. */
 export function warmPaper(pdfUrl: string): void {
@@ -13,7 +28,7 @@ export function warmPaper(pdfUrl: string): void {
     setTimeout(() => early.delete(pdfUrl), 30_000);
   }
   // The viewer module reads the library from a global that the first import sets.
-  void import("pdfjs-dist").then(() => import("pdfjs-dist/web/pdf_viewer.mjs"));
+  void pdfWorker().then(() => import("pdfjs-dist/web/pdf_viewer.mjs"));
   void import("@/features/reader/Reader");
   void import("@/features/map/canvas/Stage");
 }

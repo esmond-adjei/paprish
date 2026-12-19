@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from fastapi import Path as FastPath
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.sse import EventSourceResponse
 
 from papergraph import ArxivRequest, DocModel, Glossary, JobEvent, PaperCreated, PaperPatch, PaperRecord
@@ -100,12 +100,12 @@ async def get_page(db: Db, paper: Existing, page: Annotated[int, FastPath(ge=1)]
     return await drawn(pdf, pdf.parent / "pages" / f"{page}.png", page - 1, PAGE_WIDTH)
 
 
-@router.get("/papers/{paper_id}/document")
-async def get_document(db: Db, paper: Existing) -> DocModel:
-    doc = await db.papers.document(paper.id)
+@router.get("/papers/{paper_id}/document", response_model=DocModel)
+async def get_document(db: Db, paper: Existing) -> Response:
+    doc = await db.papers.document_json(paper.id)
     if doc is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This paper isn't ready yet. Try again in a moment.")
-    return doc
+    return Response(doc, media_type="application/json")
 
 
 @router.get("/papers/{paper_id}/terms")

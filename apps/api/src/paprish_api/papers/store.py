@@ -221,6 +221,11 @@ class PaperStore:
         raw = await self.db.value(select(documents.c.doc).where(documents.c.paper_id == paper_id))
         return DocModel.model_validate(raw) if raw is not None else None
 
+    async def document_json(self, paper_id: str) -> bytes | None:
+        """The document as the API sends it, built from the stored text in one pass."""
+        raw = await self.db.value(select(cast(documents.c.doc, Text)).where(documents.c.paper_id == paper_id))
+        return DocModel.model_validate_json(raw).model_dump_json().encode() if raw is not None else None
+
     async def save_glossary(self, paper_id: str, glossary: Glossary) -> None:
         changed = {"glossary": glossary.model_dump(mode="json"), "created_at": utcnow()}
         stmt = self.db.insert(glossaries).values(paper_id=paper_id, **changed)

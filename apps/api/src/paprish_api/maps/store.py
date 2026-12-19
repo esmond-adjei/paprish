@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import Text, cast, func, insert, select, update
 
 from papergraph import MapVersion, PaperGraph
 from paprish_api.db import Database, utcnow
@@ -41,12 +41,18 @@ class MapStore:
             await conn.execute(update(papers).where(papers.c.id == paper_id).values(updated_at=utcnow()))
 
     async def get(self, paper_id: str, version: int | None = None) -> dict[str, Any] | None:
-        query = select(graphs.c.graph).where(graphs.c.paper_id == paper_id)
+        return await self.db.value(self._graph(graphs.c.graph, paper_id, version))  # type: ignore[no-any-return]
+
+    async def get_json(self, paper_id: str, version: int | None = None) -> str | None:
+        """The map as stored, for sending on without parsing it."""
+        return await self.db.value(self._graph(cast(graphs.c.graph, Text), paper_id, version))  # type: ignore[no-any-return]
+
+    @staticmethod
+    def _graph(column: Any, paper_id: str, version: int | None) -> Any:
+        query = select(column).where(graphs.c.paper_id == paper_id)
         if version is None:
-            query = query.order_by(graphs.c.version.desc()).limit(1)
-        else:
-            query = query.where(graphs.c.version == version)
-        return await self.db.value(query)  # type: ignore[no-any-return]
+            return query.order_by(graphs.c.version.desc()).limit(1)
+        return query.where(graphs.c.version == version)
 
     async def versions(self, paper_id: str) -> list[MapVersion]:
         g = graphs.c

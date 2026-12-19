@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 
 from papergraph import BuildRequest, Lens, LensKind, MapEdit, MapEditIn, MapVersion, PaperCreated, PaperRecord
 from paprish_api.deps import Db, Existing, Lib, paper_or_404
@@ -31,12 +31,12 @@ async def list_versions(db: Db, paper: Existing) -> list[MapVersion]:
     return await db.maps.versions(paper.id)
 
 
-@router.get("/papers/{paper_id}/graph")
-async def get_graph(db: Db, paper: Existing, version: int | None = None) -> dict[str, Any]:
-    graph = await db.maps.get(paper.id, version)
+@router.get("/papers/{paper_id}/graph", response_model=dict[str, Any])
+async def get_graph(db: Db, paper: Existing, version: int | None = None) -> Response:
+    graph = await db.maps.get_json(paper.id, version)
     if graph is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This map hasn't been built yet")
-    return graph
+    return Response(graph, media_type="application/json")
 
 
 @router.get("/papers/{paper_id}/views/{view}")

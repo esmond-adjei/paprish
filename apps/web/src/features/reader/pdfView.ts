@@ -5,7 +5,7 @@ import type { BBox, Term } from "@/types/library";
 import { inside, mergeLines, type Rect, toBoxes } from "./geometry";
 import type { Mark } from "./highlights";
 import { firstUses, type TermHit } from "./terms";
-import { takePdf } from "./warm";
+import { pdfWorker, takePdf } from "./warm";
 
 interface PageView {
   div: HTMLDivElement;
@@ -180,13 +180,10 @@ export class PdfView {
     // The viewer module reads the library from a global that the first import sets.
     const pdfjs = await import("pdfjs-dist");
     const web = await import("pdfjs-dist/web/pdf_viewer.mjs");
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-      "pdfjs-dist/build/pdf.worker.min.mjs",
-      import.meta.url,
-    ).toString();
-    const data = await takePdf(url);
+    const [worker, data] = await Promise.all([pdfWorker(), takePdf(url)]);
     const task = pdfjs.getDocument({
       ...(data ? { data } : { url }),
+      worker,
       cMapUrl: "/pdfjs/cmaps/",
       standardFontDataUrl: "/pdfjs/standard_fonts/",
       wasmUrl: "/pdfjs/wasm/",

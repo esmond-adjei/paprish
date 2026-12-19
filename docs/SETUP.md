@@ -78,6 +78,12 @@ docker compose exec -T postgres psql -U paprish paprish < paprish.sql
 
 `docker compose down -v` deletes the database. Use `make down` to stop without losing data.
 
+**Without Docker**, the library can live in a single SQLite file. Set `PAPRISH_DATABASE_URL=sqlite+aiosqlite:///<absolute path>/paprish.db` in `.env`; the file is made on first start. To move an existing library into one, run this once with the app stopped (it brings the Postgres tables up to date first, as the app does when it starts):
+
+```sh
+uv run python -m paprish_api.copy_db postgresql://paprish:paprish@localhost:5434/paprish sqlite+aiosqlite:///$PWD/data/paprish.db
+```
+
 ## When something is wrong
 
 Check **Settings > Status** first. It lists which parts are running.

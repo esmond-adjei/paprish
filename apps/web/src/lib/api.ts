@@ -50,6 +50,12 @@ import type {
 } from "@/types/library";
 import type { PaperGraph } from "@/types/papergraph";
 
+/** A newer desktop version; `ready` when it has downloaded and a restart installs it. */
+export interface DesktopUpdate {
+  version: string;
+  ready: boolean;
+}
+
 declare global {
   interface Window {
     /** Set by the desktop app's preload script. */
@@ -58,6 +64,9 @@ declare global {
       desktop: true;
       platform: string;
       titleBar: (color: string, symbolColor: string) => void;
+      /** Returns a function that stops listening. */
+      onUpdate: (done: (update: DesktopUpdate) => void) => () => void;
+      applyUpdate: () => void;
     };
   }
 }

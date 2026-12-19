@@ -1,22 +1,22 @@
 """Choices made in the app's Settings, kept as text by key."""
 
-from paprish_api.db import Pool
+from sqlalchemy import delete, select
+
+from paprish_api.db import Database
+from paprish_api.tables import settings
 
 
 class SettingStore:
-    def __init__(self, pool: Pool) -> None:
-        self.pool = pool
+    def __init__(self, db: Database) -> None:
+        self.db = db
 
     async def get(self, key: str) -> str | None:
-        value: str | None = await self.pool.fetchval("select value from settings where key = $1", key)
+        value: str | None = await self.db.value(select(settings.c.value).where(settings.c.key == key))
         return value
 
     async def put(self, key: str, value: str) -> None:
-        await self.pool.execute(
-            "insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value",
-            key,
-            value,
-        )
+        stmt = self.db.insert(settings).values(key=key, value=value)
+        await self.db.run(stmt.on_conflict_do_update(index_elements=["key"], set_={"value": value}))
 
     async def delete(self, key: str) -> None:
-        await self.pool.execute("delete from settings where key = $1", key)
+        await self.db.run(delete(settings).where(settings.c.key == key))

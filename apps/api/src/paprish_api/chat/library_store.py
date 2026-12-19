@@ -1,19 +1,22 @@
-import asyncpg
+from sqlalchemy import RowMapping, delete, insert, select, update
 
 from papergraph import LibraryAnswer, LibraryThread
-from paprish_api.db import Pool, new_id
+from paprish_api.db import Database, new_id, utcnow
+from paprish_api.tables import library_answers, library_threads
 
 TITLE = 200
+_a = library_answers.c
+_t = library_threads.c
 
 
 class LibraryAnswerStore:
     """Conversations with the library assistant, which belong to no one paper."""
 
-    def __init__(self, pool: Pool) -> None:
-        self.pool = pool
+    def __init__(self, db: Database) -> None:
+        self.db = db
 
     @staticmethod
-    def _answer(row: asyncpg.Record) -> LibraryAnswer:
+    def _answer(row: RowMapping) -> LibraryAnswer:
         return LibraryAnswer.model_validate(
             {
                 **row["answer"],
@@ -25,57 +28,51 @@ class LibraryAnswerStore:
         )
 
     async def threads(self) -> list[LibraryThread]:
-        rows = await self.pool.fetch("select * from library_threads order by updated_at desc")
+        rows = await self.db.all(select(library_threads).order_by(_t.updated_at.desc()))
         return [LibraryThread.model_validate(dict(r)) for r in rows]
 
     async def thread(self, thread_id: str) -> LibraryThread | None:
-        row = await self.pool.fetchrow("select * from library_threads where id = $1", thread_id)
+        row = await self.db.one(select(library_threads).where(_t.id == thread_id))
         return LibraryThread.model_validate(dict(row)) if row else None
 
     async def start(self, title: str) -> LibraryThread:
-        row = await self.pool.fetchrow(
-            "insert into library_threads (id, title) values ($1, $2) returning *",
-            new_id(),
-            " ".join(title.split())[:TITLE],
+        row = await self.db.one(
+            insert(library_threads)
+            .values(id=new_id(), title=" ".join(title.split())[:TITLE])
+            .returning(library_threads)
         )
         assert row is not None
         return LibraryThread.model_validate(dict(row))
 
     async def rename(self, thread_id: str, title: str) -> None:
-        await self.pool.execute("update library_threads set title = $2 where id = $1", thread_id, title)
+        await self.db.run(update(library_threads).where(_t.id == thread_id).values(title=title))
 
     async def drop(self, thread_id: str) -> bool:
-        result: str = await self.pool.execute("delete from library_threads where id = $1", thread_id)
-        return result.endswith(" 1")
+        return await self.db.run(delete(library_threads).where(_t.id == thread_id)) == 1
 
     async def answers(self, thread_id: str) -> list[LibraryAnswer]:
-        rows = await self.pool.fetch(
-            "select * from library_answers where thread_id = $1 order by created_at", thread_id
-        )
+        rows = await self.db.all(select(library_answers).where(_a.thread_id == thread_id).order_by(_a.created_at))
         return [self._answer(r) for r in rows]
 
     async def add(self, thread_id: str, question: str, answer: LibraryAnswer) -> LibraryAnswer:
         body = answer.model_dump(mode="json", exclude={"id", "thread_id", "question", "created_at"})
-        async with self.pool.acquire() as conn, conn.transaction():
-            row = await conn.fetchrow(
-                "insert into library_answers (id, thread_id, question, answer) values ($1, $2, $3, $4) returning *",
-                new_id(),
-                thread_id,
-                question,
-                body,
+        async with self.db.begin() as conn:
+            added = await conn.execute(
+                insert(library_answers)
+                .values(id=new_id(), thread_id=thread_id, question=question, answer=body)
+                .returning(library_answers)
             )
-            await conn.execute("update library_threads set updated_at = now() where id = $1", thread_id)
-        assert row is not None
+            row = added.mappings().one()
+            await conn.execute(update(library_threads).where(_t.id == thread_id).values(updated_at=utcnow()))
         return self._answer(row)
 
     async def get(self, answer_id: str) -> LibraryAnswer | None:
-        row = await self.pool.fetchrow("select * from library_answers where id = $1", answer_id)
+        row = await self.db.one(select(library_answers).where(_a.id == answer_id))
         return self._answer(row) if row else None
 
     async def put(self, answer: LibraryAnswer) -> None:
         body = answer.model_dump(mode="json", exclude={"id", "thread_id", "question", "created_at"})
-        await self.pool.execute("update library_answers set answer = $2 where id = $1", answer.id, body)
+        await self.db.run(update(library_answers).where(_a.id == answer.id).values(answer=body))
 
     async def delete(self, answer_id: str) -> bool:
-        result: str = await self.pool.execute("delete from library_answers where id = $1", answer_id)
-        return result.endswith(" 1")
+        return await self.db.run(delete(library_answers).where(_a.id == answer_id)) == 1

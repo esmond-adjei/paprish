@@ -25,7 +25,7 @@ def test_health_is_always_ok_and_readiness_follows_the_database(
     async def fake_pg(_: str) -> bool:
         return pg
 
-    monkeypatch.setattr(ops, "postgres_ok", fake_pg)
+    monkeypatch.setattr(ops, "database_ok", fake_pg)
     client = TestClient(app)
     assert client.get("/healthz").json() == {"status": "ok"}
     res = client.get("/readyz")

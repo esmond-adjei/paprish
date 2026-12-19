@@ -168,8 +168,8 @@ async def main(
     paper_ids: list[str], new_questions: bool, per_category: int, fresh: bool = False, shortlist: bool = False
 ) -> Path:
     settings = get_settings()
-    pool = await db.connect(settings.database_url)
-    stores = Stores.open(pool, settings.data_dir)
+    database = await db.connect(settings.database_url)
+    stores = Stores.open(database, settings.data_dir)
     # The model chosen in the app's settings, so questions and grades come from the same model as the maps.
     ref = await stores.settings.get(MODEL_SETTING)
     selector = ModelSelector(stores.connections.settings(ref))
@@ -222,7 +222,7 @@ async def main(
             print(f"{p.title}: coverage {_ratio(result.coverage)}", flush=True)
             results.append(result)
     finally:
-        await pool.close()
+        await database.close()
 
     stem.with_suffix(".json").write_text(
         json.dumps(
@@ -280,8 +280,8 @@ def review_question(q: Question, quotes: list[str], ask: Callable[[str], str] = 
 
 async def review(paper_ids: list[str]) -> None:
     settings = get_settings()
-    pool = await db.connect(settings.database_url)
-    stores = Stores.open(pool, settings.data_dir)
+    database = await db.connect(settings.database_url)
+    stores = Stores.open(database, settings.data_dir)
     try:
         for path in sorted((ROOT / "questions").glob("*.json")):
             qset = QuestionSet.model_validate_json(path.read_text())
@@ -304,7 +304,7 @@ async def review(paper_ids: list[str]) -> None:
     except EOFError:
         print("\nStopped; answers so far are saved.")
     finally:
-        await pool.close()
+        await database.close()
 
 
 def cli() -> None:

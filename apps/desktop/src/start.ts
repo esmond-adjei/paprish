@@ -5,6 +5,8 @@ export interface Command {
   args: string[];
   cwd: string;
   env?: Record<string, string>;
+  /** Run `cmd` as a script in an Electron utility process instead of spawning it. */
+  fork?: boolean;
 }
 
 const uvicorn = (port: number) => [
@@ -29,36 +31,32 @@ export function apiCommand(
   const python = join(resources, "python");
   return {
     cmd: platform === "win32" ? join(python, "python.exe") : join(python, "bin", "python3"),
-    args: ["-m", ...uvicorn(port)],
+    // -I: no PYTHON* variables, user site-packages or cwd; -B: the install folder is read-only.
+    args: ["-I", "-B", "-X", "utf8", "-m", ...uvicorn(port)],
     cwd: python,
-    // The install folder is read-only, and user site-packages must not shadow the bundled ones.
-    env: { PYTHONDONTWRITEBYTECODE: "1", PYTHONNOUSERSITE: "1", PYTHONUTF8: "1" },
   };
 }
 
 /**
  * Development: `next dev`, or `next start` on an existing build when PAPRISH_DESKTOP_WEB=start.
- * Packaged: the standalone server under Electron's own Node, through `wrapper`, which exits with the app.
+ * Packaged: the standalone server in a utility process. Both go through `wrapper`, which exits with the app.
  */
 export function webCommand(
   root: string,
   port: number,
-  packaged?: { resources: string; node: string; wrapper: string },
+  wrapper: string,
+  resources?: string,
   mode = process.env.PAPRISH_DESKTOP_WEB,
 ): Command {
-  if (packaged) {
-    const web = join(packaged.resources, "web", "apps", "web");
-    return {
-      cmd: packaged.node,
-      args: [packaged.wrapper, join(web, "server.js")],
-      cwd: web,
-      env: { ELECTRON_RUN_AS_NODE: "1" },
-    };
+  if (resources) {
+    const web = join(resources, "web", "apps", "web");
+    return { cmd: wrapper, args: [join(web, "server.js")], cwd: web, fork: true };
   }
   const web = join(root, "apps", "web");
   return {
     cmd: "node",
     args: [
+      wrapper,
       join(web, "node_modules", "next", "dist", "bin", "next"),
       mode === "start" ? "start" : "dev",
       "-H",

@@ -16,7 +16,9 @@ export interface Launch {
 export const origin = (port: number) => `http://127.0.0.1:${port}`;
 
 export function sqliteUrl(dataDir: string): string {
-  return `sqlite+aiosqlite:///${join(dataDir, "paprish.db")}`;
+  // SQLAlchemy percent-decodes the path and reads `?` as the start of the query.
+  const path = join(dataDir, "paprish.db").replaceAll("%", "%25").replaceAll("?", "%3F");
+  return `sqlite+aiosqlite:///${path}`;
 }
 
 function clean(l: Launch): Env {

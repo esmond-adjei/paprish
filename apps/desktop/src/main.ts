@@ -4,19 +4,22 @@ import { join, resolve } from "node:path";
 import { app, BrowserWindow, ipcMain, type Session, screen, session, shell } from "electron";
 import { Child } from "./children.ts";
 import { apiEnv, type Launch, origin, webEnv } from "./env.ts";
+import { addPaper, pdfPaths } from "./files.ts";
 import { errorPage, loadingPage, RETRY } from "./pages.ts";
 import { freePorts } from "./ports.ts";
-import { restartDelay } from "./restart.ts";
+import { Restarts } from "./restart.ts";
 import { loginPath } from "./shellPath.ts";
 import { apiCommand, type Command, webCommand } from "./start.ts";
 import { BAR, barColors, frame } from "./titleBar.ts";
 import { checkForUpdates } from "./updates.ts";
-import { readBounds, writeBounds } from "./windowState.ts";
+import { place, readBounds, writeBounds } from "./windowState.ts";
 
 const ROOT = resolve(__dirname, "../../..");
 const READY_TIMEOUT = 180_000;
 const resources = app.isPackaged ? process.resourcesPath : undefined;
 
+// Must match the installer shortcut's id, or a pinned taskbar icon and the open window show as two.
+if (process.platform === "win32") app.setAppUserModelId("app.paprish.desktop");
 if (process.env.PAPRISH_DESKTOP_DATA)
   app.setPath("userData", resolve(process.env.PAPRISH_DESKTOP_DATA));
 else if (!app.isPackaged) app.setPath("userData", join(app.getPath("appData"), "Paprish Dev"));
@@ -24,25 +27,50 @@ const dataDir = app.getPath("userData");
 
 mkdirSync(join(dataDir, "logs"), { recursive: true });
 const log = createWriteStream(join(dataDir, "logs", "desktop.log"), { flags: "a" });
-const api = new Child("api", log);
-const web = new Child("web", log);
-const children = [api, web];
 
 let launch: Launch | undefined;
 let main: BrowserWindow | undefined;
 let status: BrowserWindow | undefined;
 let quitting = false;
 let failed = false;
-let attempt = 0;
+const timers = new Set<NodeJS.Timeout>();
+const pending = pdfPaths(process.argv.slice(1), process.cwd());
+
+const api = new Child("api", log, async () => {
+  if (!launch) throw new Error("not started");
+  const res = await fetch(`${origin(launch.apiPort)}/shutdown`, {
+    method: "POST",
+    headers: { "X-Paprish-Token": launch.token },
+    signal: AbortSignal.timeout(2000),
+  });
+  if (!res.ok) throw new Error(`shutdown: ${res.status}`);
+});
+const web = new Child("web", log);
+const children = [api, web];
+const budgets = new Map([
+  [api, new Restarts()],
+  [web, new Restarts()],
+]);
 
 function spawnSupervised(child: Child, command: () => Command, env: () => NodeJS.ProcessEnv): void {
+  const budget = budgets.get(child) as Restarts;
+  budget.started();
   child.start(command(), env(), (code) => {
     if (quitting || failed) return;
     log.write(`[desktop] ${child.name} exited with ${code}\n`);
-    const delay = restartDelay(attempt++);
+    const delay = budget.next();
     if (delay === null) return fail(child);
-    setTimeout(() => !quitting && !failed && spawnSupervised(child, command, env), delay);
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      if (!quitting && !failed) spawnSupervised(child, command, env);
+    }, delay);
+    timers.add(timer);
   });
+}
+
+function cancelRestarts(): void {
+  for (const t of timers) clearTimeout(t);
+  timers.clear();
 }
 
 async function answers(url: string, headers: Record<string, string> = {}): Promise<boolean> {
@@ -83,6 +111,7 @@ function showStatus(url: string): void {
 
 function fail(child: Child): void {
   failed = true;
+  cancelRestarts();
   void Promise.all(children.map((c) => c.stop()));
   showStatus(
     errorPage(
@@ -122,21 +151,36 @@ function guard(ses: Session, l: Launch): void {
   ses.setPermissionCheckHandler((_wc, permission, from) => allowed(permission, from));
 }
 
-function openMain(l: Launch): void {
+const paperUrl = (l: Launch, id?: string) =>
+  `${origin(l.webPort)}${id ? `/p/${encodeURIComponent(id)}` : ""}`;
+
+/** Adds the PDFs waiting to be opened and gives the last one's paper id. */
+async function addPending(l: Launch): Promise<string | undefined> {
+  let last: string | undefined;
+  for (const file of pending.splice(0)) {
+    try {
+      last = await addPaper(origin(l.apiPort), l.token, file);
+    } catch (err) {
+      log.write(`[desktop] couldn't add ${file}: ${err}\n`);
+    }
+  }
+  return last;
+}
+
+async function openPending(): Promise<void> {
+  const l = launch;
+  if (!l || !main || !pending.length) return;
+  const id = await addPending(l);
+  if (id && main && launch === l) void main.loadURL(paperUrl(l, id));
+}
+
+function openMain(l: Launch, paper?: string): void {
   const file = join(dataDir, "window.json");
-  const bounds = readBounds(file);
-  const visible = screen
-    .getAllDisplays()
-    .some(({ workArea: a }) =>
-      bounds.x === undefined || bounds.y === undefined
-        ? true
-        : bounds.x < a.x + a.width &&
-          bounds.x + bounds.width > a.x &&
-          bounds.y < a.y + a.height &&
-          bounds.y + bounds.height > a.y,
-    );
+  const saved = readBounds(file);
+  const areas = [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map((d) => d.workArea);
+  const { maximized, ...bounds } = place(saved, areas);
   const win = new BrowserWindow({
-    ...(visible ? bounds : { width: bounds.width, height: bounds.height }),
+    ...bounds,
     ...frame(process.platform),
     show: false,
     title: "Paprish",
@@ -149,7 +193,6 @@ function openMain(l: Launch): void {
     },
   });
   main = win;
-  if (bounds.maximized) win.maximize();
   const save = () => {
     if (win.isDestroyed()) return;
     writeBounds(file, { ...win.getNormalBounds(), maximized: win.isMaximized() });
@@ -159,15 +202,18 @@ function openMain(l: Launch): void {
     if (main === win) main = undefined;
   });
   win.once("ready-to-show", () => {
+    // maximize() shows the window, so it waits until the page is drawn.
+    if (maximized) win.maximize();
     win.show();
     status?.destroy();
   });
-  void win.loadURL(origin(l.webPort));
+  void win.loadURL(paperUrl(l, paper));
 }
 
 async function start(): Promise<void> {
   failed = false;
-  attempt = 0;
+  cancelRestarts();
+  for (const b of budgets.values()) b.reset();
   showStatus(loadingPage());
   const [apiPort, webPort] = (await freePorts(2)) as [number, number];
   const l: Launch = {
@@ -192,14 +238,7 @@ async function start(): Promise<void> {
   );
   spawnSupervised(
     web,
-    () =>
-      webCommand(
-        ROOT,
-        webPort,
-        resources
-          ? { resources, node: process.execPath, wrapper: join(__dirname, "web.cjs") }
-          : undefined,
-      ),
+    () => webCommand(ROOT, webPort, join(__dirname, "web.cjs"), resources),
     () => webEnv(l),
   );
   const ready = await Promise.all([
@@ -208,11 +247,15 @@ async function start(): Promise<void> {
   ]);
   if (failed || quitting || launch !== l) return;
   if (!ready.every(Boolean)) return fail(ready[0] ? web : api);
-  openMain(l);
+  const paper = await addPending(l);
+  if (failed || quitting || launch !== l) return;
+  openMain(l, paper);
+  void openPending();
 }
 
 async function retry(): Promise<void> {
   failed = true;
+  cancelRestarts();
   await Promise.all(children.map((c) => c.stop()));
   await start();
 }
@@ -230,14 +273,10 @@ app.on("web-contents-created", (_e, contents) => {
     return { action: "deny" };
   });
   contents.on("will-navigate", (event, url) => {
-    if (url === RETRY) {
-      event.preventDefault();
-      void retry();
-      return;
-    }
     if (launch && originOf(url) === origin(launch.webPort)) return;
     event.preventDefault();
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    if (url === RETRY && contents === status?.webContents) void retry();
+    else if (/^https?:/.test(url)) void shell.openExternal(url);
   });
 });
 
@@ -256,18 +295,26 @@ process.on("uncaughtException", (err) => {
 app.on("before-quit", (event) => {
   if (quitting) return;
   quitting = true;
+  cancelRestarts();
   event.preventDefault();
   void Promise.all(children.map((c) => c.stop())).finally(() => app.quit());
 });
 app.on("window-all-closed", () => app.quit());
+app.on("open-file", (event, path) => {
+  event.preventDefault();
+  pending.push(...pdfPaths([path], "/"));
+  void openPending();
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_e, argv, cwd) => {
     const win = main ?? status;
     if (win?.isMinimized()) win.restore();
     win?.focus();
+    pending.push(...pdfPaths(argv.slice(1), cwd));
+    void openPending();
   });
   void app.whenReady().then(() => {
     void start();

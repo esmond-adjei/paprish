@@ -1,11 +1,20 @@
 import { randomBytes } from "node:crypto";
-import { createWriteStream, mkdirSync } from "node:fs";
+import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, BrowserWindow, ipcMain, type Session, screen, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  type Session,
+  screen,
+  session,
+  shell,
+} from "electron";
 import { Child } from "./children.ts";
 import { apiEnv, type Launch, origin, webEnv } from "./env.ts";
 import { addPaper, pdfPaths } from "./files.ts";
-import { errorPage, loadingPage, RETRY } from "./pages.ts";
+import { errorPage, type Look, loadingPage, QUIT, RETRY, STATUS_ID } from "./pages.ts";
 import { freePorts } from "./ports.ts";
 import { Restarts } from "./restart.ts";
 import { loginPath } from "./shellPath.ts";
@@ -27,6 +36,15 @@ const dataDir = app.getPath("userData");
 
 mkdirSync(join(dataDir, "logs"), { recursive: true });
 const log = createWriteStream(join(dataDir, "logs", "desktop.log"), { flags: "a" });
+const lookFile = join(dataDir, "look.json");
+
+function readLook(): Look | undefined {
+  try {
+    return barColors(JSON.parse(readFileSync(lookFile, "utf8")));
+  } catch {
+    return undefined;
+  }
+}
 
 let launch: Launch | undefined;
 let main: BrowserWindow | undefined;
@@ -92,21 +110,42 @@ async function waitUntil(check: () => Promise<boolean>): Promise<boolean> {
   return false;
 }
 
-function showStatus(url: string): void {
+const SPLASH = { width: 360, height: 300 };
+const PROBLEM = { width: 520, height: 400 };
+
+function showStatus(url: string, size = SPLASH): void {
   if (!status || status.isDestroyed()) {
+    const look = readLook();
     status = new BrowserWindow({
-      width: 560,
-      height: 420,
+      ...size,
+      frame: false,
       resizable: false,
+      maximizable: false,
+      center: true,
+      show: false,
       title: "Paprish",
+      backgroundColor: look?.color ?? (nativeTheme.shouldUseDarkColors ? "#18181b" : "#f4f4f5"),
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
-    status.on("closed", () => {
+    const shown = status;
+    shown.once("ready-to-show", () => shown.show());
+    shown.on("closed", () => {
       status = undefined;
       if (!main) app.quit();
     });
+  } else {
+    status.setBounds({ ...status.getBounds(), ...size });
+    status.center();
   }
   void status.loadURL(url);
+}
+
+function say(text: string): void {
+  void status?.webContents
+    .executeJavaScript(
+      `document.getElementById(${JSON.stringify(STATUS_ID)}).textContent = ${JSON.stringify(text)}`,
+    )
+    .catch(() => {});
 }
 
 function fail(child: Child): void {
@@ -117,7 +156,9 @@ function fail(child: Child): void {
     errorPage(
       child.name === "api" ? "the API is not running" : "the web app is not running",
       child.tail,
+      readLook(),
     ),
+    PROBLEM,
   );
   main?.destroy();
   main = undefined;
@@ -214,7 +255,7 @@ async function start(): Promise<void> {
   failed = false;
   cancelRestarts();
   for (const b of budgets.values()) b.reset();
-  showStatus(loadingPage());
+  showStatus(loadingPage(readLook()));
   const [apiPort, webPort] = (await freePorts(2)) as [number, number];
   const l: Launch = {
     base: process.env,
@@ -242,7 +283,12 @@ async function start(): Promise<void> {
     () => webEnv(l),
   );
   const ready = await Promise.all([
-    waitUntil(() => answers(`${origin(apiPort)}/healthz`, { "X-Paprish-Token": l.token })),
+    waitUntil(() => answers(`${origin(apiPort)}/healthz`, { "X-Paprish-Token": l.token })).then(
+      (ok) => {
+        if (ok) say("Opening your library");
+        return ok;
+      },
+    ),
     waitUntil(() => answers(origin(webPort))),
   ]);
   if (failed || quitting || launch !== l) return;
@@ -262,9 +308,9 @@ async function retry(): Promise<void> {
 
 ipcMain.on("title-bar", (event, given: unknown) => {
   const colors = barColors(given);
-  if (!colors || !main || event.sender !== main.webContents || process.platform === "darwin")
-    return;
-  main.setTitleBarOverlay({ ...colors, height: BAR });
+  if (!colors || !main || event.sender !== main.webContents) return;
+  writeFileSync(lookFile, JSON.stringify(colors));
+  if (process.platform !== "darwin") main.setTitleBarOverlay({ ...colors, height: BAR });
 });
 
 app.on("web-contents-created", (_e, contents) => {
@@ -276,6 +322,7 @@ app.on("web-contents-created", (_e, contents) => {
     if (launch && originOf(url) === origin(launch.webPort)) return;
     event.preventDefault();
     if (url === RETRY && contents === status?.webContents) void retry();
+    else if (url === QUIT && contents === status?.webContents) app.quit();
     else if (/^https?:/.test(url)) void shell.openExternal(url);
   });
 });

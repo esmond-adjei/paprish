@@ -46,5 +46,6 @@ export function webEnv(l: Launch): Env {
     NEXT_TELEMETRY_DISABLED: "1",
     PORT: String(l.webPort),
     HOSTNAME: "127.0.0.1",
+    PAPRISH_NEXT_DIST: ".next-desktop",
   };
 }

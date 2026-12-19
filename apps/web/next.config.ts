@@ -7,6 +7,8 @@ const config: NextConfig = {
     output: "standalone",
     images: { unoptimized: true },
   }),
+  // The desktop app's dev server builds apart, since Next refuses a second dev server on one folder.
+  ...(process.env.PAPRISH_NEXT_DIST && { distDir: process.env.PAPRISH_NEXT_DIST }),
   reactCompiler: true,
   devIndicators: false,
   typedRoutes: true,

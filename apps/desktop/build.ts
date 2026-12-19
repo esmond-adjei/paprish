@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
 await build({
@@ -9,5 +10,6 @@ await build({
   format: "cjs",
   target: "node22",
   external: ["electron"],
+  define: { __ICON__: JSON.stringify(readFileSync("../web/src/app/icon.svg", "utf8")) },
   logLevel: "warning",
 });

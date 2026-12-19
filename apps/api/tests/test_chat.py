@@ -234,7 +234,7 @@ def test_a_question_across_the_library_answers_from_matching_passages(client: Te
     assert "offline" in sent[-1]["text"]
 
 
-def test_a_picture_is_shown_to_the_model_but_never_saved(client: TestClient) -> None:
+def test_a_png_or_jpeg_picture_is_shown_to_the_model_but_never_saved(client: TestClient) -> None:
     pid = add(client, build=False)
     answers = _answers(client)
     answers["chat"] = "It plots speed [s0005]."
@@ -250,11 +250,8 @@ def test_a_picture_is_shown_to_the_model_but_never_saved(client: TestClient) -> 
     assert saved[0]["context"] == "page 2"
     assert "base64" not in str(saved)
 
-
-def test_only_png_or_jpeg_pictures_are_taken(client: TestClient) -> None:
-    pid = add(client, build=False)
-    body = {"question": "Hi?", "context_kind": "picture", "image": "data:image/svg+xml;base64,PHN2Zz4="}
-    assert client.post(f"/papers/{pid}/chat", json=body).status_code == 422
+    svg = body | {"image": "data:image/svg+xml;base64,PHN2Zz4="}
+    assert client.post(f"/papers/{pid}/chat", json=svg).status_code == 422
 
 
 def test_suggested_questions_suit_any_paper_and_need_no_model(client: TestClient) -> None:

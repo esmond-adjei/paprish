@@ -33,125 +33,78 @@ def graph(nodes: list[dict[str, Any]] | None = None, edges: list[dict[str, Any]]
     }
 
 
-def invalid(data: dict[str, Any], match: str) -> None:
-    with pytest.raises(ValidationError, match=match):
-        PaperGraph.model_validate(data)
-
-
-def test_fixture_validates() -> None:
-    g = PaperGraph.model_validate_json(FIXTURE.read_text(encoding="utf-8"))
+def test_fixture_validates_and_round_trips() -> None:
+    raw = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    g = PaperGraph.model_validate(copy.deepcopy(raw))
     assert (len(g.nodes), len(g.edges)) == (44, 80)
     assert max(compute_depths(g).values()) == 3
+    assert PaperGraph.model_validate(g.model_dump(mode="json")) == g
 
 
-def test_minimal_graph_depths() -> None:
+def test_a_valid_graph_has_depths_from_its_root() -> None:
     g = PaperGraph.model_validate(graph())
     assert compute_depths(g) == {"g0": 0, "c1": 1, "c2": 2}
 
 
-def test_extra_fields_are_rejected() -> None:
+def _with(**node_fields: Any) -> dict[str, Any]:
     data = graph()
-    data["nodes"][1]["colour"] = "red"
-    invalid(data, "Extra inputs are not permitted")
+    data["nodes"][1] = node("c1", **node_fields)
+    return data
 
 
-def test_non_synthetic_node_needs_a_span() -> None:
+def _with_edge(edge: dict[str, Any]) -> dict[str, Any]:
     data = graph()
-    data["nodes"][1]["spans"] = []
-    invalid(data, "non-synthetic nodes need at least one span")
+    data["edges"].append(edge)
+    return data
 
 
-def test_synthetic_node_may_have_no_span() -> None:
-    data = graph()
-    data["nodes"][1] = node("c1", spans=[], synthetic=True)
-    PaperGraph.model_validate(data)
-
-
-def test_synthetic_node_cannot_be_verified() -> None:
-    data = graph()
-    data["nodes"][1] = node("c1", synthetic=True, verification={"status": "verified"})
-    invalid(data, "synthetic nodes cannot be verified")
-
-
-def test_prior_work_needs_reference() -> None:
-    data = graph()
-    data["nodes"][1] = node("c1", "prior_work")
-    invalid(data, "prior_work nodes need a reference")
-    data["nodes"][1]["reference"] = {"title": "Seq2seq", "year": 2014}
-    PaperGraph.model_validate(data)
-
-
-def test_figure_needs_artifact_kind() -> None:
-    data = graph()
-    data["nodes"][1] = node("c1", "figure")
-    invalid(data, "figure nodes need artifact_kind")
+def _supports(src: str, dst: str) -> dict[str, Any]:
+    return {"id": "e9", "source": src, "target": dst, "type": "supports"}
 
 
 @pytest.mark.parametrize(
-    ("field", "value"),
-    [("importance", 1.5), ("importance", -0.1), ("label", ""), ("label", "x" * 141)],
+    ("data", "match"),
+    [
+        (_with(colour="red"), "Extra inputs are not permitted"),
+        (_with(spans=[]), "non-synthetic nodes need at least one span"),
+        (_with(synthetic=True, verification={"status": "verified"}), "synthetic nodes cannot be verified"),
+        (_with(ntype="prior_work"), "prior_work nodes need a reference"),
+        (_with(ntype="figure"), "figure nodes need artifact_kind"),
+        (_with(importance=1.5), "importance"),
+        (_with(importance=-0.1), "importance"),
+        (_with(label=""), "label"),
+        (_with(label="x" * 141), "label"),
+        ({**graph(), "nodes": [*graph()["nodes"], node("c1")]}, "duplicate node ids"),
+        (_with_edge({**_supports("c2", "c1"), "id": "e1"}), "duplicate edge ids"),
+        ({**graph(), "root_id": "missing"}, "root_id is not a node"),
+        (_with_edge(_supports("c1", "ghost")), "points at a missing node"),
+        (_with_edge(_supports("c1", "c1")), "self loop"),
+        (_with_edge(contains("e9", "c2", "g0")), "root cannot have a contains parent"),
+        (_with_edge(contains("e9", "g0", "c2")), "needs exactly one contains parent, has 2"),
+        (graph(edges=[contains("e1", "g0", "c1")]), "needs exactly one contains parent, has 0"),
+        (
+            graph(
+                nodes=[node("g0", "gist"), node("a"), node("b")],
+                edges=[contains("e1", "a", "b"), contains("e2", "b", "a")],
+            ),
+            "not reachable from the root",
+        ),
+    ],
 )
-def test_node_field_bounds(field: str, value: Any) -> None:
-    data = graph()
-    data["nodes"][1][field] = value
-    invalid(data, field)
+def test_a_malformed_graph_is_rejected_with_its_reason(data: dict[str, Any], match: str) -> None:
+    with pytest.raises(ValidationError, match=match):
+        PaperGraph.model_validate(data)
 
 
-def test_duplicate_node_ids() -> None:
-    data = graph()
-    data["nodes"].append(node("c1"))
-    invalid(data, "duplicate node ids")
-
-
-def test_duplicate_edge_ids() -> None:
-    data = graph()
-    data["edges"].append({"id": "e1", "source": "c2", "target": "c1", "type": "supports"})
-    invalid(data, "duplicate edge ids")
-
-
-def test_root_must_exist() -> None:
-    data = graph()
-    data["root_id"] = "missing"
-    invalid(data, "root_id is not a node")
-
-
-def test_edge_to_missing_node() -> None:
-    data = graph()
-    data["edges"].append({"id": "e9", "source": "c1", "target": "ghost", "type": "supports"})
-    invalid(data, "points at a missing node")
-
-
-def test_self_loop() -> None:
-    data = graph()
-    data["edges"].append({"id": "e9", "source": "c1", "target": "c1", "type": "supports"})
-    invalid(data, "self loop")
-
-
-def test_root_cannot_have_parent() -> None:
-    data = graph()
-    data["edges"].append(contains("e9", "c2", "g0"))
-    invalid(data, "root cannot have a contains parent")
-
-
-def test_node_needs_exactly_one_parent() -> None:
-    data = graph()
-    data["edges"].append(contains("e9", "g0", "c2"))
-    invalid(data, "needs exactly one contains parent, has 2")
-    orphan = graph(edges=[contains("e1", "g0", "c1")])
-    invalid(orphan, "needs exactly one contains parent, has 0")
-
-
-def test_contains_cycle_detached_from_root() -> None:
-    data = graph(
-        nodes=[node("g0", "gist"), node("a"), node("b")],
-        edges=[contains("e1", "a", "b"), contains("e2", "b", "a")],
-    )
-    invalid(data, "not reachable from the root")
-
-
-def test_non_contains_edges_do_not_affect_tree() -> None:
-    data = graph()
-    data["edges"].append({"id": "e9", "source": "c2", "target": "g0", "type": "supports"})
+@pytest.mark.parametrize(
+    "data",
+    [
+        _with(spans=[], synthetic=True),
+        _with(ntype="prior_work", reference={"title": "Seq2seq", "year": 2014}),
+        _with_edge(_supports("c2", "g0")),
+    ],
+)
+def test_synthetic_nodes_cited_prior_work_and_back_links_are_allowed(data: dict[str, Any]) -> None:
     PaperGraph.model_validate(data)
 
 
@@ -164,9 +117,3 @@ def test_view_state_rejects_unknown_view() -> None:
 def test_committed_json_schema_is_current(name: str) -> None:
     committed = (ROOT / "packages" / "schema" / name).read_text(encoding="utf-8")
     assert committed == render(SCHEMAS[name]), "run `make gen`"
-
-
-def test_fixture_round_trips() -> None:
-    raw = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    dumped = PaperGraph.model_validate(copy.deepcopy(raw)).model_dump(mode="json")
-    assert PaperGraph.model_validate(dumped) == PaperGraph.model_validate(raw)

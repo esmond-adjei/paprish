@@ -44,12 +44,9 @@ def test_crossref_work() -> None:
     assert found.abstract == "We sort fast."
 
 
-def test_crossref_without_a_title() -> None:
+async def test_a_crossref_failure_or_untitled_work_is_a_lookup_error() -> None:
     with pytest.raises(DetailsLookupError):
         parse_crossref({"message": {}}, "10.1/x")
-
-
-async def test_crossref_failure_is_a_lookup_error() -> None:
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: httpx2.Response(404))) as c:
         with pytest.raises(DetailsLookupError):
             await fetch_crossref("10.1/x", c)

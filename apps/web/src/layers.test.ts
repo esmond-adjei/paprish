@@ -21,12 +21,17 @@ const imports = (file: string) =>
     (m) => m[1] ?? "",
   );
 
-test.each(files(SRC).map((f) => relative(SRC, f)))("%s imports only what its layer may", (file) => {
-  const own = area(file);
-  if (own === "app" || (!own.includes("/") && !SHARED.includes(own))) return;
-  for (const target of imports(join(SRC, file))) {
-    const to = area(target);
-    const allowed = SHARED.includes(to) || (own.startsWith("features/") && to === own);
-    expect(allowed, `${file} imports @/${target}`).toBe(true);
-  }
+test("every file imports only what its layer may", () => {
+  const broken = files(SRC).flatMap((path) => {
+    const file = relative(SRC, path);
+    const own = area(file);
+    if (own === "app" || (!own.includes("/") && !SHARED.includes(own))) return [];
+    return imports(path)
+      .filter((target) => {
+        const to = area(target);
+        return !(SHARED.includes(to) || (own.startsWith("features/") && to === own));
+      })
+      .map((target) => `${file} imports @/${target}`);
+  });
+  expect(broken).toEqual([]);
 });

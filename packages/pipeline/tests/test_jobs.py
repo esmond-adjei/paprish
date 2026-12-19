@@ -66,25 +66,7 @@ async def test_failure_is_recorded() -> None:
     assert job.error == "model unreachable"
 
 
-async def test_shutdown_cancels_running_jobs() -> None:
-    runner = JobRunner()
-
-    async def work(report: Report) -> None:
-        await asyncio.sleep(60)
-
-    job = runner.start(work)
-    await asyncio.sleep(0)
-    await runner.shutdown()
-    assert job.status is JobStatus.FAILED
-    assert job.error == "cancelled"
-
-
-def test_unknown_job() -> None:
-    with pytest.raises(KeyError):
-        JobRunner().get("missing")
-
-
-async def test_cancel_stops_one_job() -> None:
+async def test_cancel_stops_one_job_and_shutdown_the_rest() -> None:
     runner = JobRunner()
 
     async def work(report: Report) -> None:
@@ -97,3 +79,6 @@ async def test_cancel_stops_one_job() -> None:
     assert first.status is JobStatus.FAILED
     assert not second.finished
     await runner.shutdown()
+    assert (second.status, second.error) == (JobStatus.FAILED, "cancelled")
+    with pytest.raises(KeyError):
+        runner.get("missing")

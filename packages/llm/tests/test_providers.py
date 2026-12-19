@@ -91,14 +91,11 @@ async def test_anthropic_skips_fallbacks_for_models_without_them() -> None:
     assert "fallbacks" not in {k for k, v in fake.calls[0].items() if type(v).__name__ != "Omit"}
 
 
-async def test_anthropic_refusal() -> None:
+async def test_anthropic_refusal_and_truncation_are_told_apart() -> None:
     provider, _ = anthropic(anthropic_message("refusal", parsed=None, category="cyber"))
     with pytest.raises(LLMRefusalError) as err:
         await provider.structured(REQUEST, spec("anthropic:claude-opus-5-5"))
     assert err.value.category == "cyber"
-
-
-async def test_anthropic_truncation() -> None:
     provider, _ = anthropic(anthropic_message("max_tokens", parsed=None))
     with pytest.raises(LLMTruncatedError):
         await provider.structured(REQUEST, spec("anthropic:claude-opus-5-5"))

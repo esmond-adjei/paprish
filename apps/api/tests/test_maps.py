@@ -35,6 +35,10 @@ def test_new_map_versions_keep_the_old_ones(client: TestClient) -> None:
     pid = add(client)
     client.post(f"/papers/{pid}/extract")
     assert finish(client, pid)["graph_version"] == 2
+    assert [(v["version"], v["model"]) for v in client.get(f"/papers/{pid}/versions").json()] == [
+        (2, "fake"),
+        (1, "fake"),
+    ]
     assert client.get(f"/papers/{pid}/graph", params={"version": 1}).status_code == 200
     assert client.get(f"/papers/{pid}/graph", params={"version": 9}).status_code == 404
 
@@ -51,15 +55,13 @@ def test_stopping_a_rebuild_keeps_the_map(client: TestClient, monkeypatch: pytes
     assert (paper["status"], paper["graph_version"]) == ("ready", 1)
 
 
-def test_rename_and_versions(client: TestClient) -> None:
+def test_a_title_is_trimmed_and_cannot_be_blank(client: TestClient) -> None:
     pid = add(client)
     assert client.patch(f"/papers/{pid}", json={"title": " Better title "}).json()["title"] == "Better title"
     assert client.patch(f"/papers/{pid}", json={"title": ""}).status_code == 422
-    versions = client.get(f"/papers/{pid}/versions").json()
-    assert [(v["version"], v["model"]) for v in versions] == [(1, "fake")]
 
 
-def test_view_state_and_delete(client: TestClient, settings: Settings) -> None:
+def test_view_state_is_kept_until_the_paper_is_deleted_for_good(client: TestClient, settings: Settings) -> None:
     pid = add(client)
     assert client.get(f"/papers/{pid}/views/mind").json() == {}
     client.put(f"/papers/{pid}/views/mind", json={"zoom": 2})

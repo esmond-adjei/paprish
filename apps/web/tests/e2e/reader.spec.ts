@@ -709,14 +709,17 @@ test.describe("asking about the paper", () => {
   const chat = (page: Page) => page.getByRole("region", { name: "Ask about the paper" });
   const said = (page: Page, text: string) =>
     chat(page).getByRole("log").getByText(text, { exact: true });
+  const ask = async (page: Page, question: string) => {
+    await chat(page).getByRole("textbox", { name: "Your question" }).fill(question);
+    await page.keyboard.press("Enter");
+  };
 
   test("an answer cites the paper, opens the sentence and can be kept as a note", async ({
     page,
   }) => {
     await openWindow(page, "Chat");
     await expect(chat(page)).toBeVisible();
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
-    await page.keyboard.press("Enter");
+    await ask(page, "How fast is it?");
 
     const answer = chat(page).getByTestId("answer");
     await expect(answer).toContainText("It sorts quickly");
@@ -982,8 +985,7 @@ test.describe("asking about the paper", () => {
       (_, i) => `Paragraph ${i + 1} says it sorts quickly.`,
     ).join("\n\n");
     await openWindow(page, "Chat");
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
-    await page.keyboard.press("Enter");
+    await ask(page, "How fast is it?");
     await expect(chat(page).getByTestId("answer")).toContainText("Paragraph 40");
     const latest = chat(page).getByRole("button", { name: "Go to the latest" });
     await expect(latest).toHaveCount(0);
@@ -1018,8 +1020,7 @@ test.describe("asking about the paper", () => {
       "| Ours | **fast** |",
     ].join("\n");
     await openWindow(page, "Chat");
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How do I run it?");
-    await page.keyboard.press("Enter");
+    await ask(page, "How do I run it?");
     const answer = chat(page).getByTestId("answer");
     await expect(answer.getByRole("heading", { name: "Steps" })).toBeVisible();
     await expect(answer.getByRole("checkbox")).toHaveCount(2);
@@ -1065,8 +1066,7 @@ test.describe("asking about the paper", () => {
 
   test("an answer's cited sentences become highlights in one click, once", async ({ page }) => {
     await openWindow(page, "Chat");
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
-    await page.keyboard.press("Enter");
+    await ask(page, "How fast is it?");
     const answer = chat(page).getByTestId("answer");
     await expect(answer).toContainText("It sorts quickly");
     const before = await page.locator(".mark-own").count();
@@ -1078,8 +1078,7 @@ test.describe("asking about the paper", () => {
     await expect(page.locator(".mark-own")).toHaveCount(before + 1);
     await expect(answer.getByRole("button", { name: /Highlight the cited/ })).toHaveCount(0);
 
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("And again?");
-    await page.keyboard.press("Enter");
+    await ask(page, "And again?");
     const second = chat(page).getByTestId("answer").nth(1);
     await expect(second).toContainText("It sorts quickly");
     await second.hover();
@@ -1090,21 +1089,17 @@ test.describe("asking about the paper", () => {
     expect(api.notes).toHaveLength(1);
   });
 
-  test("answers keep a readable line length in a wide chat panel", async ({ page }) => {
+  test("answers and notes keep a readable line length on a wide page", async ({ page }) => {
     await page.setViewportSize({ width: 2400, height: 900 });
     await openWindow(page, "Chat");
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
-    await page.keyboard.press("Enter");
+    await ask(page, "How fast is it?");
     const answer = chat(page).getByTestId("answer");
     await expect(answer).toContainText("It sorts quickly");
     const log = await chat(page).getByRole("log").boundingBox();
     const text = await answer.boundingBox();
     expect(text?.width).toBeLessThanOrEqual(736);
     if (log && text && log.width > 800) expect(text.x).toBeGreaterThan(log.x + 20);
-  });
 
-  test("notes keep a readable line length when they fill a wide page", async ({ page }) => {
-    await page.setViewportSize({ width: 2400, height: 900 });
     await page
       .getByRole("group", { name: "Windows" })
       .getByRole("button", { name: "Notes", exact: true })
@@ -1116,12 +1111,11 @@ test.describe("asking about the paper", () => {
     expect(Math.abs((line?.x ?? 0) + (line?.width ?? 0) / 2 - 1200)).toBeLessThan(12);
   });
 
-  test("a conversation is renamed by double-clicking its name, and from the list once there are two", async ({
+  test("a conversation is renamed by double-clicking its name or from the list, and deleted from the list", async ({
     page,
   }) => {
     await openWindow(page, "Chat");
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
-    await page.keyboard.press("Enter");
+    await ask(page, "How fast is it?");
     await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
     await expect(page.getByRole("button", { name: "How fast is it?", exact: true })).toHaveCount(0);
     await page.getByTitle("Double-click to rename").dblclick();
@@ -1140,25 +1134,16 @@ test.describe("asking about the paper", () => {
     expect(api.chats[0]?.title).toBe("Quick");
     await page.keyboard.press("Escape");
     await expect(list).toBeHidden();
-  });
 
-  test("a conversation is deleted from the list after asking", async ({ page }) => {
-    await openWindow(page, "Chat");
-    for (const q of ["How fast is it?", "Is it stable?"]) {
-      if (q !== "How fast is it?")
-        await page.getByRole("button", { name: "New conversation" }).click();
-      await chat(page).getByRole("textbox", { name: "Your question" }).fill(q);
-      await page.keyboard.press("Enter");
-      await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
-    }
+    await ask(page, "Is it stable?");
+    await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
     await page.locator('[popovertarget^="chat-list"]').click();
-    const list = page.getByRole("dialog", { name: "Conversations" });
-    await list.getByRole("button", { name: "Delete How fast is it?" }).click();
+    await list.getByRole("button", { name: "Delete Quick" }).click();
     await list.getByRole("button", { name: "Keep" }).click();
-    await expect(list.getByRole("button", { name: /^How fast is it\?/ })).toBeVisible();
-    await list.getByRole("button", { name: "Delete How fast is it?" }).click();
+    await expect(list.getByRole("button", { name: /^Quick/ })).toBeVisible();
+    await list.getByRole("button", { name: "Delete Quick" }).click();
     await list.getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(list.getByRole("button", { name: /^How fast is it\?/ })).toHaveCount(0);
+    await expect(list.getByRole("button", { name: /^Quick/ })).toHaveCount(0);
     expect(api.chats.map((c) => c.title)).toEqual(["Is it stable?"]);
     await expect(chat(page).getByTestId("answer")).toBeVisible();
   });
@@ -1184,8 +1169,7 @@ test.describe("asking about the paper", () => {
   }) => {
     api.reply = "Scores scale by $\\frac{1}{\\sqrt{d_k}}$ [s0007]. It cost $5 and $10.";
     await openWindow(page, "Chat");
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("Why scale?");
-    await page.keyboard.press("Enter");
+    await ask(page, "Why scale?");
 
     const answer = chat(page).getByTestId("answer");
     await expect(answer.locator(".katex")).toHaveCount(1);
@@ -1216,8 +1200,7 @@ test.describe("asking about the paper", () => {
   }) => {
     api.thinking = "The reader asks about speed. Page 2 says sorting is quick.";
     await openWindow(page, "Chat");
-    await chat(page).getByRole("textbox", { name: "Your question" }).fill("How fast is it?");
-    await page.keyboard.press("Enter");
+    await ask(page, "How fast is it?");
 
     const answer = chat(page).getByTestId("answer");
     await expect(answer).toContainText("It sorts quickly");
@@ -1252,6 +1235,10 @@ test.describe("asking about the paper", () => {
   });
 
   test("a box dragged around part of a page asks about it as a picture", async ({ page }) => {
+    await page.getByRole("button", { name: "Cut out part of a page" }).click();
+    await expect(page.getByTestId("cutter")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("cutter")).toHaveCount(0);
     await page.getByRole("button", { name: "Cut out part of a page" }).click();
     const r = await line(page, "Plain words").boundingBox();
     if (!r) throw new Error("no such line");
@@ -1292,13 +1279,6 @@ test.describe("asking about the paper", () => {
     expect(height).toBeLessThan(width);
   });
 
-  test("Escape puts the cutting tool away", async ({ page }) => {
-    await page.getByRole("button", { name: "Cut out part of a page" }).click();
-    await expect(page.getByTestId("cutter")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("cutter")).toHaveCount(0);
-  });
-
   test("a question can be copied or edited, and the latest answer asked again", async ({
     page,
   }) => {
@@ -1332,7 +1312,9 @@ test.describe("asking about the paper", () => {
     await expect(said(page, "How quick is it?")).toHaveCount(1);
   });
 
-  test("a failed answer says why and gives the question back", async ({ page }) => {
+  test("a failed answer says why, gives the question back, and asked again starts a new conversation", async ({
+    page,
+  }) => {
     api.reply = { error: "The model couldn't answer: offline" };
     await openWindow(page, "Chat");
     await chat(page).getByRole("button", { name: "What does it cost in memory?" }).click();
@@ -1341,22 +1323,16 @@ test.describe("asking about the paper", () => {
       "What does it cost in memory?",
     );
     await expect(chat(page).getByTestId("answer")).toHaveCount(0);
-  });
-
-  test("a failed first question starts a new conversation when asked again", async ({ page }) => {
-    api.reply = { error: "The model couldn't answer: offline" };
-    await openWindow(page, "Chat");
-    const box = chat(page).getByRole("textbox", { name: "Your question" });
-    await box.fill("How fast is it?");
-    await box.press("Enter");
-    await expect(chat(page).getByRole("alert")).toHaveText("The model couldn't answer: offline");
     expect(api.chats).toEqual([]);
 
     api.reply = "It sorts quickly [s0007].";
-    await box.press("Enter");
+    await chat(page).getByRole("textbox", { name: "Your question" }).press("Enter");
     await expect(chat(page).getByTestId("answer")).toContainText("It sorts quickly");
-    expect(api.asked.at(-1)).toMatchObject({ question: "How fast is it?", chat_id: null });
-    expect(api.chats).toMatchObject([{ title: "How fast is it?" }]);
+    expect(api.asked.at(-1)).toMatchObject({
+      question: "What does it cost in memory?",
+      chat_id: null,
+    });
+    expect(api.chats).toMatchObject([{ title: "What does it cost in memory?" }]);
   });
 });
 

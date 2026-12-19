@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from paprish_pipeline.extract.build import numbers_in
 from paprish_pipeline.rules.nli import MODEL_FOLDER, load
 from paprish_pipeline.rules.text import Idf
 from paprish_pipeline.rules.verify import VERIFIED_SCORE, check
@@ -32,6 +33,12 @@ def test_numbers_missing_from_the_quote_make_a_point_partial(label: str, summary
     assert score is not None
     assert score < VERIFIED_SCORE
     assert note == f"Not in the cited text: {missing}"
+
+
+def test_numbers_glued_to_their_unit_are_read() -> None:
+    assert {25.0, 2.0} <= numbers_in("a 25cm 2 PV tile")
+    assert 1.2 in numbers_in("about 1.2mW of power")
+    assert numbers_in("5 Mbps") == {5.0}
 
 
 def test_theorem_numbers_and_counting_words_are_not_claims() -> None:

@@ -130,13 +130,15 @@ test.describe("notes", () => {
     expect(api.notebooks.p1?.version).toBe(2);
   });
 
-  test("the paper's highlights and notebook save together as Markdown", async ({ page }) => {
+  test("the paper's highlights and notebook save together as Markdown, and print as a page of their own", async ({
+    page,
+  }) => {
     await selectLine(page, "Plain words");
     await page.getByRole("button", { name: "To notes" }).click();
     await expect(page.locator(".note-quote")).toBeVisible();
     // The cursor waits below the new quote.
     await expect(editor(page)).toBeFocused();
-    await page.keyboard.type("Worth a second read.");
+    await page.keyboard.type("Worth a second read. Cost is $c_i$ here.");
     await expect.poll(() => api.notebooks.p1?.text).toContain("Worth a second read.");
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.getByRole("button", { name: "Copy the notes as Markdown" }).click();
@@ -152,35 +154,7 @@ test.describe("notes", () => {
     expect(text).toContain("## Highlights\n\n> Plain words for the reader");
     expect(text).toContain("## Notes\n\n> Plain words for the reader");
     expect(text).toContain("Worth a second read.");
-  });
 
-  test("the paper downloads with its highlights as PDF annotations", async ({ page }) => {
-    await selectLine(page, "Plain words");
-    await page.getByRole("button", { name: "Comment", exact: true }).click();
-    await page.getByRole("textbox", { name: "Comment" }).fill("Check this");
-    await page.getByRole("button", { name: "Close comment" }).click();
-    await expect.poll(() => api.notes[0]?.comment).toBe("Check this");
-    await openWindow(page, "Notes");
-    await expect(editor(page)).toBeVisible();
-
-    const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download the PDF" }).click();
-    await page.getByRole("button", { name: "PDF with my highlights" }).click();
-    const file = await download;
-    expect(file.suggestedFilename()).toBe("A small paper - highlighted.pdf");
-    const pdf = await PDFDocument.load(await readFile((await file.path()) ?? ""));
-    const annots = (pdf.getPage(0).node.Annots()?.asArray() ?? []).map((ref) =>
-      pdf.context.lookup(ref, PDFDict),
-    );
-    expect(annots).toHaveLength(1);
-    expect(annots[0]?.get(PDFName.of("Subtype"))).toBe(PDFName.of("Highlight"));
-  });
-
-  test("the notes print as a page of their own, for saving as PDF", async ({ page }) => {
-    await selectLine(page, "Plain words");
-    await page.getByRole("button", { name: "To notes" }).click();
-    await expect(editor(page)).toBeFocused();
-    await page.keyboard.type("Cost is $c_i$ here.");
     await page.evaluate(() => {
       window.print = () => {
         const root = document.querySelector(".print-root");
@@ -208,6 +182,28 @@ test.describe("notes", () => {
     expect(printed.title).toBe("A small paper - notes");
     // On screen the copy stays hidden; only print shows it.
     expect(printed.shown).toBe("none");
+  });
+
+  test("the paper downloads with its highlights as PDF annotations", async ({ page }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    await page.getByRole("textbox", { name: "Comment" }).fill("Check this");
+    await page.getByRole("button", { name: "Close comment" }).click();
+    await expect.poll(() => api.notes[0]?.comment).toBe("Check this");
+    await openWindow(page, "Notes");
+    await expect(editor(page)).toBeVisible();
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download the PDF" }).click();
+    await page.getByRole("button", { name: "PDF with my highlights" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("A small paper - highlighted.pdf");
+    const pdf = await PDFDocument.load(await readFile((await file.path()) ?? ""));
+    const annots = (pdf.getPage(0).node.Annots()?.asArray() ?? []).map((ref) =>
+      pdf.context.lookup(ref, PDFDict),
+    );
+    expect(annots).toHaveLength(1);
+    expect(annots[0]?.get(PDFName.of("Subtype"))).toBe(PDFName.of("Highlight"));
   });
 });
 

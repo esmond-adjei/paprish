@@ -9,10 +9,6 @@ from paprish_api.main import app
 from paprish_pipeline import JobRunner
 
 
-def test_healthz() -> None:
-    assert TestClient(app).get("/healthz").json() == {"status": "ok"}
-
-
 def test_lifespan_owns_job_runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     settings = Settings(data_dir=tmp_path / "data", database_url="postgresql://x@127.0.0.1:1/x")
     monkeypatch.setattr(main, "get_settings", lambda: settings)
@@ -23,19 +19,18 @@ def test_lifespan_owns_job_runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
 
 
 @pytest.mark.parametrize(("pg", "code"), [(True, 200), (False, 503)])
-def test_readyz(monkeypatch: pytest.MonkeyPatch, pg: bool, code: int) -> None:
+def test_health_is_always_ok_and_readiness_follows_the_database(
+    monkeypatch: pytest.MonkeyPatch, pg: bool, code: int
+) -> None:
     async def fake_pg(_: str) -> bool:
         return pg
 
     monkeypatch.setattr(ops, "postgres_ok", fake_pg)
-    res = TestClient(app).get("/readyz")
+    client = TestClient(app)
+    assert client.get("/healthz").json() == {"status": "ok"}
+    res = client.get("/readyz")
     assert res.status_code == code
     assert res.json()["status"] == ("ok" if code == 200 else "down")
-
-
-def test_openapi_lists_ops_routes() -> None:
-    paths = TestClient(app).get("/openapi.json").json()["paths"]
-    assert {"/healthz", "/readyz"} <= paths.keys()
 
 
 def test_llm_models_lists_stages_and_hides_keys(monkeypatch: pytest.MonkeyPatch) -> None:

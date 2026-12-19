@@ -199,12 +199,9 @@ def test_sample_is_seeded_with_highlight_boxes(
         assert c.get("/papers/sample/graph").json()["provenance"]["hand_built"] is True
 
 
-def test_stop_a_running_paper(client: TestClient, stuck: str) -> None:
+def test_a_running_paper_can_be_stopped_and_deleted(client: TestClient, stuck: str) -> None:
     paper = client.post(f"/papers/{stuck}/cancel").json()
     assert (paper["status"], paper["error"], paper["job_id"]) == ("failed", "Stopped", None)
-
-
-def test_delete_a_running_paper(client: TestClient, stuck: str) -> None:
     assert client.delete(f"/papers/{stuck}").status_code == 204
     assert client.get("/papers").json() == []
 

@@ -82,6 +82,15 @@ async def test_a_lost_connection_is_explained(tmp_path: Path) -> None:
     assert "connection" in (f.status("voice").error or "")
 
 
+async def test_a_moved_file_does_not_blame_the_connection(tmp_path: Path) -> None:
+    f = files(tmp_path, lambda _: httpx2.Response(404))
+    f.start("voice")
+    await settled(f)
+    error = f.status("voice").error or ""
+    assert "Update Paprish" in error
+    assert "connection" not in error
+
+
 async def test_stopping_ends_the_download(tmp_path: Path) -> None:
     async def answer(_: httpx2.Request) -> httpx2.Response:
         await asyncio.sleep(60)

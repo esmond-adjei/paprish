@@ -37,15 +37,15 @@ class Part:
 KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
 # Commits of istupakov's int8 ONNX exports, so a new upload never changes what people get.
 PARAKEET = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-{version}-onnx/resolve/{commit}"
-V2 = PARAKEET.format(version="v2", commit="109a6cdeeff6c99d6d0e487ae24cffdef58c3d84")
-V3 = PARAKEET.format(version="v3", commit="36f28a2de19134f6ff12d6fe9da639041b92ae7f")
+V2 = PARAKEET.format(version="v2", commit="41d4fb3bd557d47b9d48e0af8160f2fe7d3c05b9")
+V3 = PARAKEET.format(version="v3", commit="12905fe4f1766394867ef901b8ef4673a1f4fe2b")
 DETECTOR = File(
     "silero_vad_v6.onnx",
     "https://raw.githubusercontent.com/SYSTRAN/faster-whisper/v1.2.1/faster_whisper/assets/silero_vad_v6.onnx",
     1_245_151,
     "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2",
 )
-CONFIG = "7bca5613d27a6afbd685bc7fed04a216e75370c5e62db1d14dbd97bbdc8b29cd"
+CONFIG = "eaab520009b972fb278a2ecdadb80661031aac7d14cda8b23b6a89eefe1ddd1c"
 
 PARTS: dict[PartId, Part] = {
     p.id: p
@@ -71,7 +71,7 @@ PARTS: dict[PartId, Part] = {
             "dictation",
             (
                 DETECTOR,
-                File("config.json", f"{V2}/config.json", 131, CONFIG),
+                File("config.json", f"{V2}/config.json", 221, CONFIG),
                 File(
                     "vocab.txt",
                     f"{V2}/vocab.txt",
@@ -81,14 +81,14 @@ PARTS: dict[PartId, Part] = {
                 File(
                     "decoder_joint-model.int8.onnx",
                     f"{V2}/decoder_joint-model.int8.onnx",
-                    8_998_286,
-                    "a449f49acd68979d418651dd2dcb737cc0f1bf0225e009e29ee326354edbf7d3",
+                    16_218_774,
+                    "17de74bc12c87e81556d22d811a836cdab8ff271ea4aedb66c8122422e692804",
                 ),
                 File(
                     "encoder-model.int8.onnx",
                     f"{V2}/encoder-model.int8.onnx",
-                    652_184_014,
-                    "3e0581fda6ab843888b51e56d7ee78b6d5bc3237ec113af1f732d1d5286aa155",
+                    636_386_400,
+                    "cae99be49f7c3534ca5325aa268a824cea7892041683d52e2827d6797b1da93f",
                 ),
             ),
         ),
@@ -96,7 +96,7 @@ PARTS: dict[PartId, Part] = {
             "dictation-europe",
             (
                 DETECTOR,
-                File("config.json", f"{V3}/config.json", 131, CONFIG),
+                File("config.json", f"{V3}/config.json", 221, CONFIG),
                 File(
                     "vocab.txt",
                     f"{V3}/vocab.txt",
@@ -106,14 +106,14 @@ PARTS: dict[PartId, Part] = {
                 File(
                     "decoder_joint-model.int8.onnx",
                     f"{V3}/decoder_joint-model.int8.onnx",
-                    18_202_004,
-                    "eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70",
+                    30_045_854,
+                    "f47653b884df8e3ff8fb8153140398c2e3cbc76ef90d1265e2051041e6822c2c",
                 ),
                 File(
                     "encoder-model.int8.onnx",
                     f"{V3}/encoder-model.int8.onnx",
-                    652_183_999,
-                    "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09",
+                    636_386_400,
+                    "e8d4ad9e39f32d3fa75d7b688bd125fb9e4e471f84ef633254d8407982c80642",
                 ),
             ),
         ),
@@ -217,6 +217,9 @@ class Files:
                     await self._fetch(client, part, file)
         except DownloadError as exc:
             self._errors[part] = str(exc)
+        except httpx2.HTTPStatusError as exc:
+            log.warning("speech download failed", part=part, error=repr(exc))
+            self._errors[part] = "The download source isn't answering as expected. Update Paprish, or try again later."
         except httpx2.HTTPError as exc:
             log.warning("speech download failed", part=part, error=repr(exc))
             self._errors[part] = "The download stopped. Check your connection and try again."

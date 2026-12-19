@@ -4,6 +4,7 @@ import { apiEnv, type Launch, webEnv } from "./env.ts";
 import { freePort, freePorts } from "./ports.ts";
 import { restartDelay } from "./restart.ts";
 import { parsePath } from "./shellPath.ts";
+import { BAR, barColors, frame } from "./titleBar.ts";
 
 const launch: Launch = {
   base: { HOME: "/home/a", PATH: "/usr/bin", PYTHONPATH: "/opt/ros/lib" },
@@ -78,5 +79,24 @@ describe("restart policy", () => {
     expect(delays.slice(0, 3)).toEqual([...delays.slice(0, 3)].sort((a, b) => (a ?? 0) - (b ?? 0)));
     expect(delays.slice(0, 3).every((d) => d !== null && d > 0)).toBe(true);
     expect(delays[3]).toBeNull();
+  });
+});
+
+describe("title bar", () => {
+  it("takes only hex colours from the page", () => {
+    expect(barColors({ color: "#ffffff", symbolColor: "#000000" })).toEqual({
+      color: "#ffffff",
+      symbolColor: "#000000",
+    });
+    expect(barColors({ color: "red; x", symbolColor: "#000000" })).toBeUndefined();
+    expect(barColors("nope")).toBeUndefined();
+  });
+
+  it("keeps the macOS traffic lights and puts the other systems' buttons over the bar", () => {
+    expect(frame("darwin").titleBarStyle).toBe("hiddenInset");
+    expect(frame("linux")).toMatchObject({
+      titleBarStyle: "hidden",
+      titleBarOverlay: { height: BAR },
+    });
   });
 });

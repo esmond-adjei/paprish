@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createWriteStream, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, BrowserWindow, type Session, screen, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, type Session, screen, session, shell } from "electron";
 import { Child } from "./children.ts";
 import { apiEnv, type Launch, origin, webEnv } from "./env.ts";
 import { errorPage, loadingPage, RETRY } from "./pages.ts";
@@ -9,6 +9,7 @@ import { freePorts } from "./ports.ts";
 import { restartDelay } from "./restart.ts";
 import { loginPath } from "./shellPath.ts";
 import { apiCommand, type Command, webCommand } from "./start.ts";
+import { BAR, barColors, frame } from "./titleBar.ts";
 import { readBounds, writeBounds } from "./windowState.ts";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -134,6 +135,7 @@ function openMain(l: Launch): void {
     );
   const win = new BrowserWindow({
     ...(visible ? bounds : { width: bounds.width, height: bounds.height }),
+    ...frame(process.platform),
     show: false,
     title: "Paprish",
     webPreferences: {
@@ -204,6 +206,13 @@ async function retry(): Promise<void> {
   await Promise.all(children.map((c) => c.stop()));
   await start();
 }
+
+ipcMain.on("title-bar", (event, given: unknown) => {
+  const colors = barColors(given);
+  if (!colors || !main || event.sender !== main.webContents || process.platform === "darwin")
+    return;
+  main.setTitleBarOverlay({ ...colors, height: BAR });
+});
 
 app.on("web-contents-created", (_e, contents) => {
   contents.setWindowOpenHandler(({ url }) => {

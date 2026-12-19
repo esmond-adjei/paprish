@@ -53,7 +53,12 @@ import type { PaperGraph } from "@/types/papergraph";
 declare global {
   interface Window {
     /** Set by the desktop app's preload script. */
-    paprish?: { api: string; desktop: true };
+    paprish?: {
+      api: string;
+      desktop: true;
+      platform: string;
+      titleBar: (color: string, symbolColor: string) => void;
+    };
   }
 }
 

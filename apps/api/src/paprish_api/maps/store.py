@@ -2,70 +2,64 @@
 
 from typing import Any
 
+from sqlalchemy import func, insert, select, update
+
 from papergraph import MapVersion, PaperGraph
-from paprish_api.db import Pool
+from paprish_api.db import Database, utcnow
+from paprish_api.tables import graphs, papers, view_states
 
 
 class MapStore:
-    def __init__(self, pool: Pool) -> None:
-        self.pool = pool
+    def __init__(self, db: Database) -> None:
+        self.db = db
 
     async def save(self, paper_id: str, graph: PaperGraph, model: str | None) -> int:
-        async with self.pool.acquire() as conn, conn.transaction():
+        async with self.db.begin() as conn:
             # Locking the paper row serialises version numbers; Postgres rejects `for update` on an aggregate.
-            await conn.execute("select 1 from papers where id = $1 for update", paper_id)
-            version: int = await conn.fetchval(
-                "select coalesce(max(version), 0) + 1 from graphs where paper_id = $1", paper_id
-            )
+            await conn.execute(select(papers.c.id).where(papers.c.id == paper_id).with_for_update())
+            latest = select(func.coalesce(func.max(graphs.c.version), 0)).where(graphs.c.paper_id == paper_id)
+            version: int = (await conn.execute(latest)).scalar_one() + 1
             await conn.execute(
-                "insert into graphs (paper_id, version, graph, model) values ($1, $2, $3, $4)",
-                paper_id,
-                version,
-                graph.model_dump(mode="json", exclude_none=True),
-                model,
+                insert(graphs).values(
+                    paper_id=paper_id,
+                    version=version,
+                    graph=graph.model_dump(mode="json", exclude_none=True),
+                    model=model,
+                )
             )
-            await conn.execute("update papers set updated_at = now() where id = $1", paper_id)
+            await conn.execute(update(papers).where(papers.c.id == paper_id).values(updated_at=utcnow()))
         return version
 
     async def replace(self, paper_id: str, version: int, graph: PaperGraph, model: str | None) -> None:
         """Fills in a draft in place, so edits and wordings made on it stay with the map."""
-        await self.pool.execute(
-            "update graphs set graph = $3, model = $4 where paper_id = $1 and version = $2",
-            paper_id,
-            version,
-            graph.model_dump(mode="json", exclude_none=True),
-            model,
-        )
-        await self.pool.execute("update papers set updated_at = now() where id = $1", paper_id)
+        async with self.db.begin() as conn:
+            await conn.execute(
+                update(graphs)
+                .where(graphs.c.paper_id == paper_id, graphs.c.version == version)
+                .values(graph=graph.model_dump(mode="json", exclude_none=True), model=model)
+            )
+            await conn.execute(update(papers).where(papers.c.id == paper_id).values(updated_at=utcnow()))
 
     async def get(self, paper_id: str, version: int | None = None) -> dict[str, Any] | None:
+        query = select(graphs.c.graph).where(graphs.c.paper_id == paper_id)
         if version is None:
-            raw = await self.pool.fetchval(
-                "select graph from graphs where paper_id = $1 order by version desc limit 1", paper_id
-            )
+            query = query.order_by(graphs.c.version.desc()).limit(1)
         else:
-            raw = await self.pool.fetchval(
-                "select graph from graphs where paper_id = $1 and version = $2", paper_id, version
-            )
-        return raw  # type: ignore[no-any-return]
+            query = query.where(graphs.c.version == version)
+        return await self.db.value(query)  # type: ignore[no-any-return]
 
     async def versions(self, paper_id: str) -> list[MapVersion]:
-        rows = await self.pool.fetch(
-            "select version, model, created_at from graphs where paper_id = $1 order by version desc", paper_id
+        g = graphs.c
+        rows = await self.db.all(
+            select(g.version, g.model, g.created_at).where(g.paper_id == paper_id).order_by(g.version.desc())
         )
         return [MapVersion.model_validate(dict(r)) for r in rows]
 
     async def view_state(self, paper_id: str, view: str) -> dict[str, Any] | None:
-        raw = await self.pool.fetchval(
-            "select state from view_states where paper_id = $1 and view = $2", paper_id, view
-        )
-        return raw  # type: ignore[no-any-return]
+        v = view_states.c
+        return await self.db.value(select(v.state).where(v.paper_id == paper_id, v.view == view))  # type: ignore[no-any-return]
 
     async def put_view_state(self, paper_id: str, view: str, state: dict[str, Any]) -> None:
-        await self.pool.execute(
-            """insert into view_states (paper_id, view, state) values ($1, $2, $3)
-               on conflict (paper_id, view) do update set state = excluded.state, updated_at = now()""",
-            paper_id,
-            view,
-            state,
-        )
+        changed = {"state": state, "updated_at": utcnow()}
+        stmt = self.db.insert(view_states).values(paper_id=paper_id, view=view, **changed)
+        await self.db.run(stmt.on_conflict_do_update(index_elements=["paper_id", "view"], set_=changed))

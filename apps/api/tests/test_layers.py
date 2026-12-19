@@ -57,4 +57,6 @@ def test_stores_only_touch_the_database() -> None:
     for name, found in modules("paprish_api"):
         if name.endswith("store.py"):
             ours = {m for m in found if m.startswith("paprish_")}
-            assert all(m.startswith(("paprish_api.db", "paprish_api.folders.paths")) for m in ours), (name, ours)
+            assert all(
+                m.startswith(("paprish_api.db", "paprish_api.tables", "paprish_api.folders.paths")) for m in ours
+            ), (name, ours)

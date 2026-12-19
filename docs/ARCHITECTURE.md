@@ -15,7 +15,7 @@ Readers can check every point on a map against the paper, and can start reading 
 ```mermaid
 flowchart LR
   web["Web app<br/>Next.js, :3000"] -->|"HTTP, server-sent events"| api["API<br/>FastAPI, :8000"]
-  api --> pg[("Postgres<br/>:5434")]
+  api --> pg[("Database<br/>Postgres :5434 or SQLite file")]
   api --> files[("data/<br/>PDFs, caches, keys")]
   api --> speech["Speech<br/>in the API process, optional"]
   api --> models["Models<br/>Ollama, hosted APIs, agents"]
@@ -87,7 +87,10 @@ flowchart LR
 
 ## Data
 
-- **Postgres** holds everything but files. `apps/api/src/paprish_api/schema.sql` runs at every start, so each change to it must be safe to run again: `create table if not exists`, `add column if not exists`.
+- **The database** holds everything but files: Postgres on a server, a SQLite file on the desktop. `PAPRISH_DATABASE_URL` picks it (`postgresql://...` or `sqlite+aiosqlite:///path/paprish.db`). Stores use SQLAlchemy Core, never SQL only one of them understands.
+- **Tables** are defined once in `apps/api/src/paprish_api/tables.py`. A change to them needs an Alembic migration in `apps/api/src/paprish_api/migrations/versions/` that runs on both databases; the API applies migrations at start. A library made before migrations is marked as the baseline, `0001`, and upgraded from there.
+- **Ids** are random 32-character text (`db.new_id()`), so two devices never make the same one. No table numbers its rows.
+- `uv run python -m paprish_api.copy_db <from-url> <to-url>` copies a whole library into an empty database, such as from Postgres into the desktop's SQLite file.
 - **`data/`** holds PDFs, page pictures, downloaded voice models, sentence vectors, cached model answers and `providers.json` with your API keys.
 - **The browser** keeps only preferences and layouts.
 
@@ -95,7 +98,7 @@ flowchart LR
 
 Paper details are looked up on arXiv, Crossref and OpenAlex. Paper text is sent only to the models and agents you connect; with a local model, it stays on your machine. Recordings stay there too, unless `NEXT_PUBLIC_SPEECH_URL` points at another machine. The voice models are downloaded from GitHub and Hugging Face.
 
-The API has no login. It listens on this machine only, and so does Postgres. Keep it that way until accounts exist.
+The API has no login. It listens on this machine only, and so does the database. Keep it that way until accounts exist.
 
 ## Reasons worth knowing
 

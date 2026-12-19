@@ -1,38 +1,54 @@
-from paprish_api.db import Pool
+from sqlalchemy import Delete, delete, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from paprish_api.db import Database
 from paprish_api.folders.paths import ancestors, moved_path, within
+from paprish_api.tables import folders, papers
+
+
+async def _keep(db: Database, conn: AsyncConnection, paths: list[str]) -> None:
+    if paths:
+        stmt = db.insert(folders).on_conflict_do_nothing()
+        await conn.execute(stmt, [{"path": p} for p in dict.fromkeys(paths)])
 
 
 class FolderStore:
-    def __init__(self, pool: Pool) -> None:
-        self.pool = pool
+    def __init__(self, db: Database) -> None:
+        self.db = db
 
     async def paths(self) -> list[str]:
         """Every folder: kept ones, ones papers sit in, and all their parents."""
-        kept = [r["path"] for r in await self.pool.fetch("select path from folders")]
-        used = await self.pool.fetch(
-            "select distinct jsonb_array_elements_text(collections) as path from papers where deleted_at is null"
-        )
-        return sorted({a for p in [*kept, *(r["path"] for r in used)] for a in ancestors(p)})
+        kept = [r["path"] for r in await self.db.all(select(folders.c.path))]
+        used = await self.db.all(select(papers.c.collections).where(papers.c.deleted_at.is_(None)))
+        return sorted({a for p in [*kept, *(c for r in used for c in r["collections"])] for a in ancestors(p)})
 
     async def add(self, path: str) -> None:
-        await self.pool.executemany(
-            "insert into folders (path) values ($1) on conflict do nothing", [(a,) for a in ancestors(path)]
-        )
+        async with self.db.begin() as conn:
+            await _keep(self.db, conn, ancestors(path))
+
+    async def _move(self, conn: AsyncConnection, path: str, to: str | None) -> None:
+        """Moves papers out of the folder and its subfolders: into `to`, or out of any with None."""
+        for row in (await conn.execute(select(papers.c.id, papers.c.collections))).mappings():
+            was = row["collections"]
+            if to is None:
+                now = [c for c in was if not within(c, path)]
+            elif (moved := [moved_path(c, path, to) for c in was]) != was:
+                now = list(dict.fromkeys(moved))
+            else:
+                continue
+            if now != was:
+                await conn.execute(update(papers).where(papers.c.id == row["id"]).values(collections=now))
 
     async def rename(self, path: str, to: str) -> None:
-        async with self.pool.acquire() as conn, conn.transaction():
-            for row in await conn.fetch("select id, collections from papers"):
-                moved = [moved_path(c, path, to) for c in row["collections"]]
-                if moved != row["collections"]:
-                    await conn.execute(
-                        "update papers set collections = $2 where id = $1", row["id"], list(dict.fromkeys(moved))
-                    )
-            kept = [r["path"] for r in await conn.fetch("select path from folders")]
-            await conn.execute("delete from folders where path = $1 or path like $2", path, f"{path} / %")
-            await conn.executemany(
-                "insert into folders (path) values ($1) on conflict do nothing",
+        async with self.db.begin() as conn:
+            await self._move(conn, path, to)
+            kept = [r["path"] for r in (await conn.execute(select(folders.c.path))).mappings()]
+            await conn.execute(_subtree(path))
+            await _keep(
+                self.db,
+                conn,
                 [
-                    (a,)
+                    a
                     # A parent known only from its papers' paths would vanish with its last subfolder.
                     for p in [*ancestors(path)[:-1], *(moved_path(k, path, to) for k in kept if within(k, path))]
                     for a in ancestors(p)
@@ -41,9 +57,10 @@ class FolderStore:
 
     async def delete(self, path: str) -> None:
         """Papers stay in the library; they only leave the folder and its subfolders."""
-        async with self.pool.acquire() as conn, conn.transaction():
-            for row in await conn.fetch("select id, collections from papers"):
-                left = [c for c in row["collections"] if not within(c, path)]
-                if left != row["collections"]:
-                    await conn.execute("update papers set collections = $2 where id = $1", row["id"], left)
-            await conn.execute("delete from folders where path = $1 or path like $2", path, f"{path} / %")
+        async with self.db.begin() as conn:
+            await self._move(conn, path, None)
+            await conn.execute(_subtree(path))
+
+
+def _subtree(path: str) -> Delete:
+    return delete(folders).where(or_(folders.c.path == path, folders.c.path.like(f"{path} / %")))

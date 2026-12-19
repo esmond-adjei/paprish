@@ -4,13 +4,14 @@ from collections.abc import Iterator
 from pathlib import Path
 from uuid import uuid4
 
-import asyncpg
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from papergraph import DocModel
 from paprish_api import main
 from paprish_api.config import Settings
+from paprish_api.db import create_engine
 from paprish_api.papers import library
 from paprish_api.testing import PDF, upload
 from paprish_pipeline.sources import discover
@@ -22,23 +23,35 @@ SERVER = os.environ.get("PAPRISH_TEST_PG", "postgresql://paprish:paprish@localho
 
 
 async def _admin(sql: str) -> None:
-    conn = await asyncpg.connect(f"{SERVER}/postgres", timeout=3)
+    engine = create_engine(f"{SERVER}/postgres").execution_options(isolation_level="AUTOCOMMIT")
     try:
-        await conn.execute(sql)
+        async with asyncio.timeout(3), engine.connect() as conn:
+            await conn.execute(text(sql))
     finally:
-        await conn.close()
+        await engine.dispose()
 
 
 @pytest.fixture
-def settings(tmp_path: Path) -> Iterator[Settings]:
-    """A throwaway database, so tests never touch the real library."""
+def postgres() -> Iterator[str]:
+    """A throwaway Postgres database on the test server."""
     name = f"paprish_test_{uuid4().hex[:8]}"
     try:
         asyncio.run(_admin(f"create database {name}"))
-    except OSError:
+    except OSError, TimeoutError:
         pytest.skip("Postgres is not running (make up)")
-    yield Settings(data_dir=tmp_path, database_url=f"{SERVER}/{name}")
+    yield f"{SERVER}/{name}"
     asyncio.run(_admin(f"drop database {name} with (force)"))
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def settings(request: pytest.FixtureRequest, tmp_path: Path) -> Settings:
+    """A throwaway database of each kind, so tests never touch the real library."""
+    url = (
+        f"sqlite+aiosqlite:///{tmp_path}/paprish.db"
+        if request.param == "sqlite"
+        else request.getfixturevalue("postgres")
+    )
+    return Settings(data_dir=tmp_path, database_url=url)
 
 
 @pytest.fixture

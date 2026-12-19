@@ -5,13 +5,14 @@ import time
 from pathlib import Path
 from typing import Any
 
-import asyncpg
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from papergraph import DocModel, Glossary, PaperGraph, Term
 from paprish_api import db, main
 from paprish_api.config import Settings
+from paprish_api.db import create_engine
 from paprish_api.papers import library as papers_library
 from paprish_api.testing import PDF, add, finish, upload
 from paprish_llm import LLMError
@@ -171,10 +172,11 @@ def test_interrupted_paper_resumes_on_start(client: TestClient, settings: Settin
     pid = add(client)
 
     async def interrupt() -> None:
-        conn = await asyncpg.connect(settings.database_url)
-        await conn.execute("delete from graphs")
-        await conn.execute("update papers set status = 'extracting'")
-        await conn.close()
+        engine = create_engine(settings.database_url)
+        async with engine.begin() as conn:
+            await conn.execute(text("delete from graphs"))
+            await conn.execute(text("update papers set status = 'extracting'"))
+        await engine.dispose()
 
     asyncio.run(interrupt())
     with TestClient(main.create_app()) as restarted:

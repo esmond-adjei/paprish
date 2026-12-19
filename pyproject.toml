@@ -28,7 +28,6 @@ dev = [
   "pytest>=9.2",
   "httpx2>=2.18",
   "pytest-asyncio>=1.2",
-  "asyncpg-stubs>=0.30",
 ]
 
 [tool.ruff]

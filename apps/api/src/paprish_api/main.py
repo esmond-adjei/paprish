@@ -2,10 +2,10 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
-import asyncpg
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 from paprish_api import db, ops
 from paprish_api.annotations.router import router as annotations
@@ -46,13 +46,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.turns = None
     app.state.speech = Speech(settings.data_dir / "models" / "speech")
     quiet = asyncio.create_task(app.state.speech.let_go_when_idle())
-    pools: list[db.Pool] = []
+    opened: list[db.Database] = []
 
     async def open_library() -> None:
-        pool = await db.connect(settings.database_url)
-        pools.append(pool)
+        database = await db.connect(settings.database_url)
+        opened.append(database)
         library = Library(
-            Stores.open(pool, settings.data_dir),
+            Stores.open(database, settings.data_dir),
             app.state.jobs,
             models_dir=settings.data_dir / "models",
         )
@@ -68,14 +68,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async def keep_trying() -> None:
         while app.state.library is None:
             await asyncio.sleep(RETRY_SECONDS)
-            with suppress(OSError, asyncpg.PostgresError):
+            with suppress(OSError, SQLAlchemyError):
                 await open_library()
 
     waiting: asyncio.Task[None] | None = None
     try:
         await open_library()
-    except (OSError, asyncpg.PostgresError) as exc:
-        log.warning("postgres unavailable, retrying in the background", error=str(exc))
+    except (OSError, SQLAlchemyError) as exc:
+        log.warning("database unavailable, retrying in the background", error=str(exc))
         waiting = asyncio.create_task(keep_trying())
     yield
     quiet.cancel()
@@ -88,8 +88,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if app.state.library:
         await app.state.library.shutdown()
     await app.state.jobs.shutdown()
-    for pool in pools:
-        await pool.close()
+    for database in opened:
+        await database.close()
 
 
 def create_app() -> FastAPI:

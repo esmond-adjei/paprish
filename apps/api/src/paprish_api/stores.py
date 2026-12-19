@@ -5,7 +5,7 @@ from paprish_api.annotations.store import AnnotationStore
 from paprish_api.cards.store import CardStore
 from paprish_api.chat.library_store import LibraryAnswerStore
 from paprish_api.chat.store import ChatStore
-from paprish_api.db import Pool
+from paprish_api.db import Database
 from paprish_api.folders.store import FolderStore
 from paprish_api.maps.edits import EditStore
 from paprish_api.maps.lens import LensStore
@@ -20,7 +20,7 @@ from paprish_api.settings.store import SettingStore
 
 @dataclass(frozen=True)
 class Stores:
-    """Every table's access, over one pool."""
+    """Every table's access, over one database."""
 
     papers: PaperStore
     duplicates: DuplicateStore
@@ -38,20 +38,20 @@ class Stores:
     connections: ConnectionStore
 
     @classmethod
-    def open(cls, pool: Pool, data_dir: Path) -> Stores:
+    def open(cls, db: Database, data_dir: Path) -> Stores:
         return cls(
-            PaperStore(pool, data_dir),
-            DuplicateStore(pool),
-            MapStore(pool),
-            EditStore(pool),
-            LensStore(pool),
-            FolderStore(pool),
-            AnnotationStore(pool),
-            NoteStore(pool),
-            ReadingStore(pool),
-            CardStore(pool),
-            ChatStore(pool),
-            LibraryAnswerStore(pool),
-            SettingStore(pool),
+            PaperStore(db, data_dir),
+            DuplicateStore(db),
+            MapStore(db),
+            EditStore(db),
+            LensStore(db),
+            FolderStore(db),
+            AnnotationStore(db),
+            NoteStore(db),
+            ReadingStore(db),
+            CardStore(db),
+            ChatStore(db),
+            LibraryAnswerStore(db),
+            SettingStore(db),
             ConnectionStore(data_dir / "providers.json"),
         )

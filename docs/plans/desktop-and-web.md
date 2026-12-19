@@ -4,13 +4,13 @@ Approved 2026-12-19. The desktop app comes first; hosted web and sync follow, an
 
 ## Shape
 
-| | Desktop (`local` mode) | Hosted web (`hosted` mode) |
-|---|---|---|
-| Window | Electron, its own Chromium | Browser |
-| Database | SQLite file in the user's app-data folder | Postgres, many users |
-| Files | App-data folder | Object storage (S3 or R2) |
-| Models | Local, Ollama, agent harnesses, own keys | Hosted API models only |
-| Users | One, no sign-in; sign-in turns on sync | Accounts |
+|          | Desktop (`local` mode)                    | Hosted web (`hosted` mode) |
+| -------- | ----------------------------------------- | -------------------------- |
+| Window   | Electron, its own Chromium                | Browser                    |
+| Database | SQLite file in the user's app-data folder | Postgres, many users       |
+| Files    | App-data folder                           | Object storage (S3 or R2)  |
+| Models   | Local, Ollama, agent harnesses, own keys  | Hosted API models only     |
+| Users    | One, no sign-in; sign-in turns on sync    | Accounts                   |
 
 One repo, one codebase:
 
@@ -36,14 +36,14 @@ infra/         deploy (web), release (desktop builds and signing)
 
 Electron starts the API with these environment variables:
 
-| Variable | Meaning |
-|---|---|
-| `PAPRISH_MODE=local` | Single user, local files |
-| `PAPRISH_DATA_DIR` | App-data folder (Electron's `app.getPath("userData")`) |
-| `PAPRISH_DATABASE_URL` | `sqlite+aiosqlite:///<data dir>/paprish.db` |
-| `PAPRISH_TOKEN` | Random per launch; the API refuses requests without header `X-Paprish-Token` |
-| `PAPRISH_CORS_ORIGINS` | `["http://127.0.0.1:<web port>"]` |
-| `PATH` | Read from the user's login shell, so agent CLIs and Ollama are found |
+| Variable               | Meaning                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `PAPRISH_MODE=local`   | Single user, local files                                                     |
+| `PAPRISH_DATA_DIR`     | App-data folder (Electron's `app.getPath("userData")`)                       |
+| `PAPRISH_DATABASE_URL` | `sqlite+aiosqlite:///<data dir>/paprish.db`                                  |
+| `PAPRISH_TOKEN`        | Random per launch; the API refuses requests without header `X-Paprish-Token` |
+| `PAPRISH_CORS_ORIGINS` | `["http://127.0.0.1:<web port>"]`                                            |
+| `PATH`                 | Read from the user's login shell, so agent CLIs and Ollama are found         |
 
 - Electron adds `X-Paprish-Token` to every request to the API port through `session.webRequest.onBeforeSendHeaders`, so fetch, images, EventSource and workers all carry it and the web code needs no auth changes.
 - The web app reads the API address at run time from `window.paprish.api` (set by the preload script) before `NEXT_PUBLIC_API_URL`.

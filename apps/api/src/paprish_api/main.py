@@ -1,4 +1,5 @@
 import asyncio
+import importlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
@@ -37,6 +38,14 @@ log = structlog.get_logger()
 RETRY_SECONDS = 3.0
 
 
+async def _load_model_sdks() -> None:
+    """Imports the model SDKs once start-up is done, so the first chat or map does not wait for them."""
+    await asyncio.sleep(3)
+    with suppress(Exception):
+        await asyncio.to_thread(importlib.import_module, "paprish_llm.providers.anthropic")
+        await asyncio.to_thread(importlib.import_module, "paprish_llm.providers.openai_compat")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
@@ -46,6 +55,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.turns = None
     app.state.speech = Speech(settings.data_dir / "models" / "speech")
     quiet = asyncio.create_task(app.state.speech.let_go_when_idle())
+    warm = asyncio.create_task(_load_model_sdks())
     orphan = asyncio.create_task(exit_with_parent())
     opened: list[db.Database] = []
 
@@ -80,6 +90,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         waiting = asyncio.create_task(keep_trying())
     yield
     quiet.cancel()
+    warm.cancel()
     orphan.cancel()
     await app.state.speech.close()
     if waiting:

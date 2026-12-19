@@ -83,6 +83,10 @@ def _dumps(value: object) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _lower(value: str | None) -> str | None:
+    return None if value is None else value.lower()
+
+
 def create_engine(url: str) -> AsyncEngine:
     url = engine_url(url)
     if not url.startswith("sqlite"):
@@ -97,6 +101,8 @@ def create_engine(url: str) -> AsyncEngine:
         for pragma in ("foreign_keys = on", "journal_mode = wal", "synchronous = normal", f"busy_timeout = {BUSY_MS}"):
             cursor.execute(f"pragma {pragma}")
         cursor.close()
+        # SQLite's own lower() and LIKE fold only ASCII; Postgres ILIKE folds every letter.
+        conn.create_function("lower", 1, _lower, deterministic=True)
 
     @event.listens_for(engine.sync_engine, "begin")
     def _begin(conn: Any) -> None:

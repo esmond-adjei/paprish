@@ -162,10 +162,14 @@ def test_arxiv_details_are_optional_but_the_pdf_is_not(client: TestClient, monke
     assert (paper["status"], paper["error"]) == ("ready", None)
 
 
-def test_search(client: TestClient) -> None:
-    add(client)
+def test_search_ignores_case_in_any_alphabet(client: TestClient) -> None:
+    pid = add(client)
     assert len(client.get("/papers", params={"q": "small"}).json()) == 1
     assert client.get("/papers", params={"q": "penguin"}).json() == []
+
+    client.patch(f"/papers/{pid}", json={"title": "Émile on Über-Graphen"})
+    for q in ("über", "ÜBER", "émile"):
+        assert len(client.get("/papers", params={"q": q}).json()) == 1, q
 
 
 def test_interrupted_paper_resumes_on_start(client: TestClient, settings: Settings) -> None:

@@ -1,4 +1,4 @@
-from sqlalchemy import Delete, delete, or_, select, update
+from sqlalchemy import Delete, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from paprish_api.db import Database
@@ -63,4 +63,6 @@ class FolderStore:
 
 
 def _subtree(path: str) -> Delete:
-    return delete(folders).where(or_(folders.c.path == path, folders.c.path.like(f"{path} / %")))
+    # Not LIKE: that ignores case on SQLite and reads `_` and `%` as wildcards.
+    prefix = f"{path} / "
+    return delete(folders).where(or_(folders.c.path == path, func.substr(folders.c.path, 1, len(prefix)) == prefix))

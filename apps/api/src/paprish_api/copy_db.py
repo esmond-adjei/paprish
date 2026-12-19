@@ -1,6 +1,6 @@
 """Copies a library from one database to another: `python -m paprish_api.copy_db <from-url> <to-url>`.
 
-The source is brought up to date first, as the app would on start; the target must have no papers yet.
+The source is brought up to date first, as the app would on start; the target must be empty.
 """
 
 import argparse
@@ -19,8 +19,9 @@ async def copy(source_url: str, target_url: str) -> dict[str, int]:
     source, target = await db.connect(source_url), await db.connect(target_url)
     counts: dict[str, int] = {}
     try:
-        if await target.value(select(func.count()).select_from(papers)):
-            raise SystemExit("The target already has papers; copy into an empty database")
+        for table in metadata.sorted_tables:
+            if await target.value(select(func.count()).select_from(table)):
+                raise SystemExit(f"The target already has rows in {table.name}; copy into an empty database")
         async with source.engine.connect() as read, target.begin() as write:
             for table in metadata.sorted_tables:
                 counts[table.name] = 0

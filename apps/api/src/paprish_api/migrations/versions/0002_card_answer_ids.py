@@ -31,8 +31,11 @@ def upgrade() -> None:
         op.create_index("card_answers_day", "card_answers", ["day"], sqlite_where=daily)
     else:
         op.add_column("card_answers", sa.Column("created_at", Stamp))
-        # Answers on one day keep the order their numbers gave them.
-        op.execute("update card_answers set created_at = day + id * interval '1 microsecond'")
+        # Old answers keep their order and sit before any given later; `day` can be ahead of the server clock.
+        op.execute(
+            "update card_answers set created_at = now()"
+            " - ((select max(id) from card_answers) - id + 1) * interval '1 microsecond'"
+        )
         op.execute("alter table card_answers alter column created_at set not null")
         op.execute("alter table card_answers alter column created_at set default clock_timestamp()")
         op.execute("alter table card_answers alter column id drop identity")

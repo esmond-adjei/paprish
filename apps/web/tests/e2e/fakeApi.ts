@@ -89,6 +89,16 @@ const doc: DocModel = {
     },
   ],
   citations: [{ bib_id: "b0", text: "[1]", bboxes: [{ ...lineBox(1), x0: 200, x1: 240 }] }],
+  figures: [
+    {
+      id: "fig_0",
+      label: "Figure 1",
+      kind: "figure",
+      caption: "Time against input size.",
+      page: 2,
+      bboxes: [{ page: 2, x0: 72, y0: 200, x1: 330, y1: 320 }],
+    },
+  ],
 };
 
 const glossary: Glossary = {
@@ -1020,6 +1030,8 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
       case "chat": {
         if (sub === "suggestions") return json({ questions: api.suggestions });
         const body = req.postDataJSON();
+        if (body.chat_id && !api.chats.some((t) => t.id === body.chat_id))
+          return json({ detail: "No such conversation" }, 404);
         api.asked.push(body);
         const at = "2026-01-01T00:00:00Z";
         let chatId: string = body.chat_id;
@@ -1065,6 +1077,18 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
                 },
               ]
             : [];
+          const figures = text.includes("[fig_0]")
+            ? [
+                {
+                  id: "fig_0",
+                  label: "Figure 1",
+                  kind: "figure" as const,
+                  caption: "Time against input size.",
+                  page: 2,
+                  bboxes: [lineBox(0, 2)],
+                },
+              ]
+            : [];
           const reply: ChatMessage = {
             id: `m${api.chat.length + 1}`,
             paper_id: p.id,
@@ -1072,6 +1096,7 @@ export async function fakeApi(page: Page, papers: PaperRecord[]): Promise<FakeAp
             role: "assistant",
             content: text,
             citations: cited,
+            figures,
             cards: made.map((c) => c.id),
             study: made.length ? null : api.study,
             model: "local:small",

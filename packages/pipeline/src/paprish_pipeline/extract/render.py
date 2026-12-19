@@ -26,6 +26,17 @@ def render_document(doc: DocModel) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+def render_figures(doc: DocModel) -> str:
+    """The figures and tables the model can point at, as `[id] Label, page N: caption` lines."""
+    if not doc.figures:
+        return ""
+    lines = ["", "## Figures and tables"]
+    for f in doc.figures:
+        caption = f": {f.caption.strip()}" if f.caption and f.caption.strip() else ""
+        lines.append(f"[{f.id}] {f.label}, page {f.page}{caption}")
+    return "\n".join(lines) + "\n"
+
+
 @dataclass
 class Part:
     name: str

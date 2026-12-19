@@ -137,6 +137,7 @@ create index if not exists chat_messages_paper on chat_messages (paper_id, creat
 alter table chat_messages add column if not exists thinking text;
 alter table chat_messages add column if not exists study text;
 alter table chat_messages add column if not exists cards jsonb not null default '[]';
+alter table chat_messages add column if not exists figures jsonb not null default '[]';
 
 create table if not exists chats (
   id text primary key,

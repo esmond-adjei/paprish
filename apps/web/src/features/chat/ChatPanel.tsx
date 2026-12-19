@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, MessageCircleQuestion, SquarePen, Trash2, X } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ChatList } from "@/components/ChatList";
 import { Composer } from "@/components/Composer";
 import { ModelPicker } from "@/components/ModelPicker";
@@ -26,7 +26,6 @@ import { Answer, Question } from "./Messages";
 import { useAnswersOnMap } from "./useAnswersOnMap";
 
 /** Offered when the paper's own questions could not be made. */
-const QUIZ = "Quiz me on this paper";
 const SUGGESTIONS = [
   "What is the main finding?",
   "Explain the method in plain words.",
@@ -66,6 +65,10 @@ export function ChatPanel({
   useEffect(() => {
     draftNow.current = draft;
   }, [draft]);
+  const messageCount = useRef(0);
+  useEffect(() => {
+    messageCount.current = messages?.length ?? 0;
+  }, [messages]);
   const [context, setContext] = useState<ChatContext | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -249,6 +252,7 @@ export function ChatPanel({
     async (question: string, about: ChatContext | null, said = false) => {
       const text = question.trim();
       if (!text || reading.current) return;
+      const first = messageCount.current === 0;
       spoken.current = false;
       const controller = new AbortController();
       reading.current = controller;
@@ -258,6 +262,7 @@ export function ChatPanel({
       setDraft("");
       setContext(null);
       let asked: string | null = null;
+      let chat: string | null = null;
       let failed = false;
       let streaming = false;
       try {
@@ -274,6 +279,7 @@ export function ChatPanel({
           (e) => {
             if (e.kind === "question" && e.message) {
               asked = e.message.id;
+              chat = e.message.chat_id;
               if (about?.image) pictures.set(e.message.id, about.image);
             }
             if (e.kind === "error") failed = true;
@@ -306,6 +312,15 @@ export function ChatPanel({
         if (streaming) useVoice.getState().stop();
         useVoice.getState().setTalking(null);
         setMessages((list) => (list ?? []).filter((m) => m.id !== asked));
+        // A first question that failed takes its conversation with it, so a retry starts a new one.
+        if (first) {
+          openId.current = null;
+          setChatId(null);
+          if (chat) {
+            setThreads((list) => list?.filter((t) => t.id !== chat) ?? null);
+            void refreshThreads();
+          }
+        }
         setDraft(text);
         setContext(about);
         spoken.current = said;
@@ -315,7 +330,7 @@ export function ChatPanel({
         setLive(null);
       }
     },
-    [paperId, apply, writingId],
+    [paperId, apply, writingId, refreshThreads],
   );
 
   const answers = useAnswersOnMap(paperId);
@@ -358,6 +373,17 @@ export function ChatPanel({
 
   if (!doc) return <PanelEmpty>Chat is available once the paper has been processed.</PanelEmpty>;
 
+  const remove = async (id: string) => {
+    try {
+      await api.deleteChat(paperId, id);
+      const left = (threads ?? []).filter((t) => t.id !== id);
+      setThreads(left);
+      if (id === chatId) void open(left[0]?.id ?? null);
+    } catch (e) {
+      setProblem(explain(e));
+    }
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void send(draft, context, spoken.current);
@@ -381,22 +407,16 @@ export function ChatPanel({
               }
               void refreshThreads();
             }}
+            onDelete={(id) => void remove(id)}
           />
         </div>
         {deleting && chatId ? (
           <>
             <Button
               variant="danger"
-              onClick={async () => {
+              onClick={() => {
                 setDeleting(false);
-                try {
-                  await api.deleteChat(paperId, chatId);
-                  const left = (threads ?? []).filter((t) => t.id !== chatId);
-                  setThreads(left);
-                  void open(left[0]?.id ?? null);
-                } catch (e) {
-                  setProblem(explain(e));
-                }
+                void remove(chatId);
               }}
             >
               Delete
@@ -449,40 +469,45 @@ export function ChatPanel({
                   onEdit={busy ? undefined : (text) => void retake(m, text)}
                 />
               ) : (
-                <Answer
-                  key={m.id}
-                  id={m.id}
-                  latest={!busy && i === messages.length - 1}
-                  onMap={answers.isOnMap(m)}
-                  onToggleMap={
-                    m.citations?.length || m.content.trim()
-                      ? () => answers.toggle(m, messages[i - 1])
-                      : undefined
-                  }
-                  listen={voice}
-                  paperId={paperId}
-                  text={m.content}
-                  cards={m.cards}
-                  study={m.study}
-                  onStudy={
-                    m.study && !busy && messages[i + 1]?.content !== quizOn(m.study)
-                      ? () => void send(quizOn(m.study ?? ""), null)
-                      : undefined
-                  }
-                  saved={m.citations ?? []}
-                  model={m.model ?? null}
-                  thinking={m.thinking ?? null}
-                  doc={doc}
-                  onOpenSource={onOpenSource}
-                  onRetry={
-                    !busy && i === messages.length - 1 && messages[i - 1]?.role === "user"
-                      ? () => {
-                          const q = messages[i - 1];
-                          if (q) void retake(q, q.content);
-                        }
-                      : undefined
-                  }
-                />
+                <Fragment key={m.id}>
+                  <Answer
+                    id={m.id}
+                    latest={!busy && i === messages.length - 1}
+                    onMap={answers.isOnMap(m)}
+                    onToggleMap={
+                      m.citations?.length || m.content.trim()
+                        ? () => answers.toggle(m, messages[i - 1])
+                        : undefined
+                    }
+                    listen={voice}
+                    paperId={paperId}
+                    text={m.content}
+                    cards={m.cards}
+                    saved={m.citations ?? []}
+                    savedFigures={m.figures ?? []}
+                    model={m.model ?? null}
+                    thinking={m.thinking ?? null}
+                    doc={doc}
+                    onOpenSource={onOpenSource}
+                    onRetry={
+                      !busy && i === messages.length - 1 && messages[i - 1]?.role === "user"
+                        ? () => {
+                            const q = messages[i - 1];
+                            if (q) void retake(q, q.content);
+                          }
+                        : undefined
+                    }
+                  />
+                  {m.study && !busy && i === messages.length - 1 && (
+                    <div className="mb-5">
+                      <StarterCard
+                        icon={CardsWindow}
+                        text={quizOn(m.study)}
+                        onAsk={() => void send(quizOn(m.study ?? ""), null)}
+                      />
+                    </div>
+                  )}
+                </Fragment>
               ),
             )}
             {live?.sources?.length ? (
@@ -494,8 +519,8 @@ export function ChatPanel({
               ) : live.text || live.thinking ? (
                 <Answer
                   paperId={paperId}
-                  // A citation mark still being written would show as stray text.
-                  text={live.text.replace(/\s*\[(?:s\d{0,4})?$/, "")}
+                  // A citation or figure mark still being written would show as stray text.
+                  text={live.text.replace(/\s*\[(?:s\d{0,4}|fig[0-9a-z_-]{0,8})?$/i, "")}
                   thinking={live.thinking}
                   live
                   doc={doc}
@@ -638,13 +663,9 @@ function Starters({
         className="flex w-full max-w-sm flex-col gap-2"
       >
         {questions
-          ? [...questions, QUIZ].map((q) => (
+          ? questions.map((q) => (
               <li key={q}>
-                <StarterCard
-                  icon={q === QUIZ ? CardsWindow : MessageCircleQuestion}
-                  text={q}
-                  onAsk={onAsk}
-                />
+                <StarterCard icon={MessageCircleQuestion} text={q} onAsk={onAsk} />
               </li>
             ))
           : [0, 1, 2].map((n) => (

@@ -1403,6 +1403,61 @@
       "title": "ChatEvent",
       "type": "object"
     },
+    "ChatFigure": {
+      "additionalProperties": false,
+      "description": "A figure or table an answer points to, copied from the paper by code.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "description": "e.g. 'Figure 1', 'Table 2'",
+          "title": "Label",
+          "type": "string"
+        },
+        "kind": {
+          "default": "figure",
+          "enum": [
+            "figure",
+            "table"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Caption"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "bboxes": {
+          "items": {
+            "$ref": "#/$defs/BBox"
+          },
+          "title": "Bboxes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "page"
+      ],
+      "title": "ChatFigure",
+      "type": "object"
+    },
     "ChatMessage": {
       "additionalProperties": false,
       "properties": {
@@ -1448,6 +1503,14 @@
             "$ref": "#/$defs/ChatCitation"
           },
           "title": "Citations",
+          "type": "array"
+        },
+        "figures": {
+          "description": "Figures the answer points to, copied by code",
+          "items": {
+            "$ref": "#/$defs/ChatFigure"
+          },
+          "title": "Figures",
           "type": "array"
         },
         "study": {

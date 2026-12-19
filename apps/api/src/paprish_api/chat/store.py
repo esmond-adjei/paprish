@@ -1,4 +1,4 @@
-from papergraph import ChatCitation, ChatMessage, ChatThread
+from papergraph import ChatCitation, ChatFigure, ChatMessage, ChatThread
 from paprish_api.db import Pool, new_id
 
 TITLE_CHARS = 80
@@ -89,6 +89,7 @@ class ChatStore:
         content: str,
         *,
         citations: list[ChatCitation],
+        figures: list[ChatFigure],
         model: str,
         thinking: str | None,
         cards: list[str] | None = None,
@@ -96,12 +97,13 @@ class ChatStore:
     ) -> ChatMessage | None:
         """None when the paper or conversation was deleted while the answer was written."""
         row = await self.pool.fetchrow(
-            """update chat_messages set content = $2, citations = $3, model = $4, thinking = $5, cards = $6, study = $7,
-                 status = 'done'
+            """update chat_messages set content = $2, citations = $3, figures = $4, model = $5, thinking = $6,
+                 cards = $7, study = $8, status = 'done'
                where id = $1 returning *""",
             message_id,
             content,
             [c.model_dump() for c in citations],
+            [f.model_dump() for f in figures],
             model,
             thinking,
             cards or [],

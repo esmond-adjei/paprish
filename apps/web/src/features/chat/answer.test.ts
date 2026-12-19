@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noteText, prepare, sourcesOf } from "@/features/chat/answer";
+import { figuresOf, noteText, prepare, sourcesOf } from "@/features/chat/answer";
 import { parseEvents } from "@/lib/api";
 import type { DocModel } from "@/types/docmodel";
 
@@ -7,6 +7,16 @@ const doc = {
   sentences: [
     { id: "s0001", text: "Heaps sort fast.", page: 2, bboxes: [] },
     { id: "s0002", text: "It needs memory.", page: 3, bboxes: [] },
+  ],
+  figures: [
+    {
+      id: "fig_0",
+      label: "Figure 1",
+      kind: "figure",
+      caption: "Time against input size.",
+      page: 2,
+      bboxes: [],
+    },
   ],
 } as unknown as DocModel;
 
@@ -35,6 +45,17 @@ describe("answers", () => {
   it("writes a note with page numbers in place of markers", () => {
     const text = "It is **fast** [s0001].";
     expect(noteText(text, sourcesOf(text, undefined, doc))).toBe("It is fast (p. 2).");
+  });
+
+  it("shows the figures an answer points to and drops ids the paper does not have", () => {
+    const text = "It rises [fig_0], unlike [fig9].\n\nBeyond the paper: old [fig_0].";
+    const figures = figuresOf(text, undefined, doc);
+    const out = prepare(text, sourcesOf(text, undefined, doc), figures);
+    expect(out.main).toBe("It rises [Figure 1](#figure-fig_0), unlike.\n\n");
+    expect(out.beyond).toBe("old.");
+    expect(noteText("Figure 1 shows it [fig_0].", new Map(), figures)).toBe(
+      "Figure 1 shows it (Figure 1, p. 2).",
+    );
   });
 });
 

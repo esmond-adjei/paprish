@@ -290,6 +290,7 @@ export function speakable(text: string, own?: ReadonlySet<string>): string {
     .join("");
   let s = prose
     .replace(/\s*\[s\d{4}\]/g, "")
+    .replace(/\s*\[fig[0-9a-z_-]+\]/gi, "")
     .replace(/\s*\[\d+(?:\s*[-–,]\s*\d+)*\]/g, "")
     .replace(/\[([^\]]+)\]\((?:https?:)?[^)]+\)/g, "$1")
     .replace(/<?https?:\/\/[^\s)>]*[^\s)>.,;:!?]>?/g, "a link")

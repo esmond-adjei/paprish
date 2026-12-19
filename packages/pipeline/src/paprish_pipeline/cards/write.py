@@ -263,6 +263,7 @@ async def write_cards(
     known: list[CardBody],
     entail: Entail | None = None,
     asked: tuple[str, int] | None = None,
+    stage: Stage = Stage.TERMS,
 ) -> list[CardBody]:
     """New questions, none of them among `known`; with `asked`, only about that and at most so many."""
     figures = [f"- {f.id}: {f.label}. {f.caption}" for f in _askable_figures(doc)]
@@ -275,7 +276,7 @@ async def write_cards(
     if asked:
         about, count = asked
         instructions += "\n\n" + prompt("cards_asked").format(about=about, count=count + SPARE)
-    provider, spec = selector.for_stage(Stage.TERMS)
+    provider, spec = selector.for_stage(stage)
     result = await provider.structured(
         StructuredRequest(
             instructions=instructions, output=CardsOut, document=render_document(doc), system=prompt("cards_system")

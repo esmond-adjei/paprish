@@ -1,6 +1,6 @@
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
-/** A first question, sent as it reads when pressed. */
+/** A suggested question, sent as it reads when pressed. */
 export function StarterCard({
   icon: Icon,
   text,

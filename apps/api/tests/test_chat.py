@@ -6,7 +6,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from paprish_api.testing import add
-from paprish_llm import LLMError
+from paprish_llm import LLMError, Stage
 
 
 def _events(text: str) -> list[dict[str, Any]]:
@@ -72,6 +72,26 @@ def test_chat_streams_an_answer_with_checked_citations_and_keeps_the_conversatio
     assert saved[2]["context"] == "Uses twice the memory."
     assert client.delete(f"/papers/{pid}/chats/{cid}").status_code == 204
     assert client.get(f"/papers/{pid}/chats").json() == []
+
+
+def test_chat_shows_the_figures_an_answer_points_to_and_saves_them(client: TestClient) -> None:
+    pid = add(client, build=False)
+    answers = _answers(client)
+    answers["chat"] = "The curve rises [fig_0] and falls [fig9].\n\nBeyond the paper: old [fig_0]."
+
+    sent = _events(client.post(f"/papers/{pid}/chat", json={"question": "What does Figure 1 show?"}).text)
+    answer = sent[-1]["message"]
+    assert answer["content"] == "The curve rises [fig_0] and falls.\n\nBeyond the paper: old."
+    assert [(f["id"], f["label"], f["caption"], f["page"]) for f in answer["figures"]] == [
+        ("fig_0", "Figure 1", "Time against input size.", 2)
+    ]
+    assert answer["figures"][0]["bboxes"]
+    asked = answers["chat_requests"][-1]
+    assert "[fig_0] Figure 1, page 2: Time against input size." in asked.document
+
+    cid = sent[0]["message"]["chat_id"]
+    saved = client.get(f"/papers/{pid}/chats/{cid}").json()
+    assert saved[-1]["figures"][0]["id"] == "fig_0"
 
 
 def test_a_number_the_map_holds_is_answered_without_a_model(client: TestClient) -> None:
@@ -537,8 +557,11 @@ def test_an_answer_worth_remembering_offers_a_question(client: TestClient) -> No
 
     answers["CardsOut"] = write
     talked = len(answers["chat_requests"])
+    selector = client.app.state.library.selector  # type: ignore[attr-defined]
+    selector.stages.clear()
     taken = {"question": "Quiz me on the sorting speed", "chat_id": message["chat_id"]}
     made = _events(client.post(f"/papers/{pid}/chat", json=taken).text)[-1]["message"]
     assert len(made["cards"]) == 1
     assert len(answers["chat_requests"]) == talked
     assert "the sorting speed [s0005]" in requests[0].instructions
+    assert selector.stages == [Stage.CHAT, Stage.CHAT]

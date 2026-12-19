@@ -182,7 +182,7 @@ test.describe("reading answers aloud", () => {
   test("a spoken question to the library is answered aloud too", async ({ page }) => {
     const hear = await chat(page, true, true);
     await page.getByRole("button", { name: "Close Chat" }).click();
-    await page.getByRole("button", { name: "Ask the library" }).click();
+    await page.getByRole("button", { name: "Library Agent" }).click();
     await page.getByRole("button", { name: "Dictate" }).click();
     await expect(page.getByRole("button", { name: "Stop dictating" })).toBeEnabled();
     const text = "Which sorts fastest?";

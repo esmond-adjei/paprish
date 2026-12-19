@@ -9,7 +9,7 @@ from pathlib import Path
 from papergraph import Card, CardBody, CardPaper, DailyCards, Deck, DocModel, PaperGraph
 from paprish_api.cards import schedule
 from paprish_api.stores import Stores
-from paprish_llm import ModelSelector
+from paprish_llm import ModelSelector, Stage
 from paprish_pipeline.cards import link_cards, pictures, term_cards, write_cards
 from paprish_pipeline.rules.nli import MODEL_FOLDER
 from paprish_pipeline.rules.nli import load as load_entailment
@@ -99,7 +99,7 @@ class Decks:
         """Writes what the reader asked for in the chat; the ids of the cards that held up, maybe none."""
         known = await self.stores.cards.by_model(paper_id)
         async with self.gate:
-            cards = await write_cards(doc, self.selector(), known, await self._entailment(), (about, count))
+            cards = await write_cards(doc, self.selector(), known, await self._entailment(), (about, count), Stage.CHAT)
         return await self.stores.cards.add_asked(paper_id, cards)
 
     async def daily(self, day: date) -> DailyCards:

@@ -365,12 +365,15 @@ test("the chat makes questions when asked, and offers one after an answer worth 
   await page.goto("/p/p1");
   await openWindow(page, "Chat");
   const chat = page.getByRole("region", { name: "Ask about the paper" });
-  await expect(chat.getByRole("button", { name: "Quiz me on this paper" })).toBeVisible();
+  await expect(chat.getByRole("button", { name: /^Quiz me on/ })).toHaveCount(0);
   const box = chat.getByRole("textbox");
   await box.fill("How fast is it?");
   await box.press("Enter");
   const offer = chat.getByRole("button", { name: "Quiz me on the sorting speed" });
   await expect(offer).toBeVisible();
+  await expect(chat.getByTestId("answer").getByRole("button", { name: /^Quiz me on/ })).toHaveCount(
+    0,
+  );
   await expect(chat.getByRole("button", { name: "Make a card" })).toHaveCount(0);
 
   api.toMake = only("ink", "result");

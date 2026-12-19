@@ -437,15 +437,14 @@ export function AskLibrary({
     void ask(a.question);
   };
 
-  const remove = async () => {
-    const id = openId.current;
+  const remove = async (id = openId.current) => {
     setDeleting(false);
     if (!id) return;
     try {
       await api.deleteLibraryThread(id);
       const left = (threads ?? []).filter((t) => t.id !== id);
       setThreads(left);
-      void openThread(left[0]?.id ?? null);
+      if (id === openId.current) void openThread(left[0]?.id ?? null);
     } catch (err) {
       notify({ text: `Couldn't delete the conversation: ${explain(err)}` });
     }
@@ -455,12 +454,12 @@ export function AskLibrary({
   const paperNamed = (title: string) => [...papers.values()].find((p) => p.title === title);
 
   return (
-    <section aria-label="Ask the library" className="flex h-full min-h-0 flex-col bg-page">
+    <section aria-label="Library Agent" className="flex h-full min-h-0 flex-col bg-page">
       {/* Drawn as a dock window's title row, so it reads as one of them. */}
       <div className="flex h-[calc(var(--control)+8px)] shrink-0 items-center gap-1 border-b border-line pr-2 pl-2.5">
-        <h2 className="shrink-0" title="Ask the library">
+        <h2 className="shrink-0" title="Library Agent">
           <LibraryChat className="size-4" strokeWidth={1.75} aria-hidden />
-          <span className="sr-only">Ask the library</span>
+          <span className="sr-only">Library Agent</span>
         </h2>
         <div className="flex min-w-0 flex-1">
           <ChatList
@@ -477,6 +476,7 @@ export function AskLibrary({
               }
               void refreshThreads();
             }}
+            onDelete={(id) => void remove(id)}
           />
         </div>
         {deleting && threadId ? (

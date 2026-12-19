@@ -104,8 +104,10 @@ class FakeSelector(ModelSelector):
         super().__init__()
         self.answers = answers
         self.name = "fake"
+        self.stages: list[Stage] = []
 
     def for_stage(self, stage: Stage, override: str | None = None) -> tuple[Provider, StageSpec]:
+        self.stages.append(stage)
         return self, self.spec(stage, override)
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:

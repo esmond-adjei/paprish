@@ -1272,6 +1272,10 @@ export interface ChatMessage {
   context?: string | null;
   citations?: ChatCitation[];
   /**
+   * Figures the answer points to, copied by code
+   */
+  figures?: ChatFigure[];
+  /**
    * What the answer taught that is worth a question, as a phrase
    */
   study?: string | null;
@@ -1300,6 +1304,23 @@ export interface ChatCitation {
    * Copied from the document by code, never written by the model
    */
   quote: string;
+  page: number;
+  bboxes?: BBox[];
+}
+/**
+ * A figure or table an answer points to, copied from the paper by code.
+ *
+ * This interface was referenced by `LibraryContract`'s JSON-Schema
+ * via the `definition` "ChatFigure".
+ */
+export interface ChatFigure {
+  id: string;
+  /**
+   * e.g. 'Figure 1', 'Table 2'
+   */
+  label: string;
+  kind?: "figure" | "table";
+  caption?: string | null;
   page: number;
   bboxes?: BBox[];
 }

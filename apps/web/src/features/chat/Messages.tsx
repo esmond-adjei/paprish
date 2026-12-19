@@ -15,19 +15,17 @@ import { CopyButton } from "@/components/CopyButton";
 import { Markdown } from "@/components/Markdown";
 import { answerLogo, ProviderLogo, shortModel } from "@/components/ProviderLogo";
 import { Thinking } from "@/components/Thinking";
-import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Stop } from "@/components/ui/Stop";
-import { CardsWindow } from "@/components/ui/WindowIcons";
 import { api, explain } from "@/lib/api";
 import { cleanSection } from "@/lib/describe";
 import { useAsk } from "@/stores/ask";
 import { useNoteInbox } from "@/stores/noteInbox";
 import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
-import type { ChatCitation, ChatMessage } from "@/types/library";
+import type { ChatCitation, ChatFigure, ChatMessage } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { BEYOND, keptMarkdown, noteText, prepare, quizOn, sourcesOf } from "./answer";
+import { BEYOND, figuresOf, keptMarkdown, noteText, prepare, sourcesOf } from "./answer";
 import { Made } from "./Made";
 
 const MAP_MODEL = "paprish:map";
@@ -108,11 +106,49 @@ export function Question({
 /** How many copies of each saved answer are on screen, so reading stops when none is. */
 const shown = new Map<string, number>();
 
+/** A figure an answer points to, shown inline; clicking it opens the page. */
+function FigureShot({
+  src,
+  figure,
+  onOpen,
+}: {
+  src: string;
+  figure: ChatFigure;
+  onOpen?: () => void;
+}) {
+  const picture = (
+    // biome-ignore lint/performance/noImgElement: drawn by the API, which next/image cannot reach
+    <img
+      src={src}
+      alt={`${figure.label} from the paper`}
+      loading="lazy"
+      className="max-h-80 w-full rounded-sm border border-line bg-white object-contain p-2 group-hover:border-line-strong"
+    />
+  );
+  return (
+    <span className="my-2 block">
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Open ${figure.label} in the PDF`}
+          className="group block cursor-pointer overflow-hidden rounded-sm text-left"
+        >
+          {picture}
+        </button>
+      ) : (
+        picture
+      )}
+    </span>
+  );
+}
+
 export function Answer({
   id,
   paperId,
   text,
   saved,
+  savedFigures,
   model,
   thinking,
   live = false,
@@ -124,14 +160,13 @@ export function Answer({
   onMap = false,
   onRetry,
   cards = [],
-  study,
-  onStudy,
 }: {
   /** The saved message's id; a live answer has none. */
   id?: string;
   paperId: string;
   text: string;
   saved?: ChatCitation[];
+  savedFigures?: ChatFigure[];
   model?: string | null;
   thinking?: string | null;
   live?: boolean;
@@ -148,9 +183,6 @@ export function Answer({
   onRetry?: () => void;
   /** Questions written because the reader asked for some. */
   cards?: string[];
-  /** What the answer taught that is worth being asked about later. */
-  study?: string | null;
-  onStudy?: () => void;
 }) {
   const [kept, setKept] = useState<string | null>(null);
   const reading = useVoice((s) => id !== undefined && s.reading === id);
@@ -167,12 +199,39 @@ export function Answer({
     };
   }, [id]);
   const sources = sourcesOf(text, saved, doc);
-  const md = prepare(text, sources);
+  const figures = figuresOf(text, savedFigures, doc);
+  const md = prepare(text, sources, figures);
 
   const open = (c: ChatCitation) =>
     onOpenSource?.([
       { quote: c.quote, page: c.page, sentence_ids: [c.sentence_id], bboxes: c.bboxes },
     ]);
+
+  const figure = (id: string) => {
+    const f = figures.get(id.toLowerCase());
+    if (!f) return null;
+    const at = f.bboxes ?? [];
+    return (
+      <FigureShot
+        src={api.figureUrl(paperId, f.id)}
+        figure={f}
+        onOpen={
+          onOpenSource
+            ? () =>
+                onOpenSource([
+                  {
+                    quote: f.caption ?? f.label,
+                    page: f.page,
+                    sentence_ids: [],
+                    bboxes: at,
+                    figure_ref: f.label,
+                  },
+                ])
+            : undefined
+        }
+      />
+    );
+  };
 
   const sectionOf = (id: string) => {
     const section = doc?.sentences.find((s) => s.id === id)?.section;
@@ -196,7 +255,7 @@ export function Answer({
   const keep = () => {
     useNoteInbox.getState().send(
       paperId,
-      { markdown: keptMarkdown(text, sources) },
+      { markdown: keptMarkdown(text, sources, figures) },
       ...cited.map((c) => ({
         quote: {
           annotationId: null,
@@ -243,25 +302,14 @@ export function Answer({
   return (
     <div className="group/answer mb-5 text-reading leading-relaxed text-ink" data-testid="answer">
       {thinking && <Thinking text={thinking} live={live && !text} />}
-      {md.main.trim() && <Markdown text={md.main} cite={cite} />}
+      {md.main.trim() && <Markdown text={md.main} cite={cite} figure={figure} />}
       {md.beyond !== null && (
         <div className="mb-3 border-l-2 border-dashed border-line-strong pl-3 text-ui text-muted">
           <Markdown text={`**${BEYOND}** ${md.beyond}`} cite={cite} />
         </div>
       )}
-      {md.after.trim() && <Markdown text={md.after} cite={cite} />}
+      {md.after.trim() && <Markdown text={md.after} cite={cite} figure={figure} />}
       {cards.length > 0 && <Made paperId={paperId} ids={cards} />}
-      {study && onStudy && (
-        <Button
-          size="sm"
-          className="mb-2 rounded-full"
-          title="Sets a question and keeps it in this paper's cards"
-          onClick={onStudy}
-        >
-          <CardsWindow className="size-4 shrink-0" aria-hidden />
-          {quizOn(study)}
-        </Button>
-      )}
       {saved !== undefined && (
         <div className="flex min-h-control-sm items-center gap-2 text-caption text-muted">
           {kept && <span role="status">{kept}</span>}
@@ -285,7 +333,7 @@ export function Answer({
               <CopyButton
                 label="Copy answer"
                 className={listen && id ? "" : "-ml-1"}
-                text={() => noteText(text, sources)}
+                text={() => noteText(text, sources, figures)}
               />
             )}
             {onRetry && (

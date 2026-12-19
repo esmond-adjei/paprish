@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronDown, Pencil } from "lucide-react";
+import { ChevronDown, Pencil, Trash2 } from "lucide-react";
 import { type CSSProperties, useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Loading";
 
@@ -17,12 +18,14 @@ export function ChatList({
   onPick,
   onOpen,
   onRename,
+  onDelete,
 }: {
   threads: Thread[] | null;
   current: string | null;
   onPick: (id: string) => void;
   onOpen: () => void;
   onRename: (id: string, title: string) => void;
+  onDelete: (id: string) => void;
 }) {
   const pop = useRef<HTMLDivElement>(null);
   // Unique, as the paper's chat and the library's can both be open.
@@ -30,6 +33,7 @@ export function ChatList({
   const anchor = { "--anchor": `--${list}` } as CSSProperties;
   const [editing, setEditing] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
   const open = threads?.find((t) => t.id === current);
   const title = open?.title ?? "New conversation";
   // The list only opens when there is another conversation to switch to.
@@ -97,6 +101,7 @@ export function ChatList({
         className="anchored max-h-96 w-72 overflow-y-auto rounded-md border border-line-strong bg-surface py-1"
         onToggle={(e) => {
           if ((e.nativeEvent as ToggleEvent).newState === "open") onOpen();
+          else setAsking(null);
         }}
       >
         <ul>
@@ -124,6 +129,23 @@ export function ChatList({
                   onBlur={() => setEditing(null)}
                 />
               </li>
+            ) : asking === t.id ? (
+              <li key={t.id} className="flex min-h-control items-center gap-1 py-1 pr-1 pl-3">
+                <span className="min-w-0 flex-1 text-ui text-ink fade-end">Delete {t.title}?</span>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    setAsking(null);
+                    onDelete(t.id);
+                  }}
+                >
+                  Delete
+                </Button>
+                <Button variant="ghost" size="sm" autoFocus onClick={() => setAsking(null)}>
+                  Keep
+                </Button>
+              </li>
             ) : (
               <li key={t.id} className="group/row flex items-center hover:bg-hover">
                 <button
@@ -146,8 +168,16 @@ export function ChatList({
                   icon={Pencil}
                   size="sm"
                   label={`Rename ${t.title}`}
-                  className="mx-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+                  className="ml-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
                   onClick={() => setEditing(t.id)}
+                />
+                <IconButton
+                  icon={Trash2}
+                  size="sm"
+                  danger
+                  label={`Delete ${t.title}`}
+                  className="mr-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+                  onClick={() => setAsking(t.id)}
                 />
               </li>
             ),

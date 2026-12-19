@@ -11,6 +11,8 @@ import { API } from "@/lib/api";
 
 /** Links an answer's citations are written as; the rest of the href names the source. */
 export const CITE_HREF = "#cite-";
+/** Links an answer's figures are written as; the rest of the href is the figure id. */
+export const FIGURE_HREF = "#figure-";
 
 const textOf = (node: ReactNode): string => {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -39,17 +41,25 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   );
 }
 
-/** An answer's markdown, its `#cite-` links drawn by `cite`. */
+/** An answer's markdown, its `#cite-` links drawn by `cite` and `#figure-` links by `figure`. */
 export function Markdown({
   text,
   cite,
+  figure,
 }: {
   text: string;
   cite: (id: string, n: number) => ReactNode;
+  figure?: (id: string) => ReactNode;
 }) {
   const components: Components = {
     a: ({ href, children }) =>
-      href?.startsWith(CITE_HREF) ? (
+      href?.startsWith(FIGURE_HREF) ? (
+        figure ? (
+          figure(href.slice(FIGURE_HREF.length))
+        ) : (
+          children
+        )
+      ) : href?.startsWith(CITE_HREF) ? (
         cite(href.slice(CITE_HREF.length), Number(textOf(children)))
       ) : (
         <a href={href} target="_blank" rel="noreferrer">

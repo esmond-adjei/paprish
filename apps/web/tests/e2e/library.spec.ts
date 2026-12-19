@@ -650,8 +650,8 @@ test("a question across the library cites papers, and a citation opens its paper
 }) => {
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
-  const panel = page.getByRole("region", { name: "Ask the library" });
+  await page.getByRole("button", { name: "Library Agent" }).click();
+  const panel = page.getByRole("region", { name: "Library Agent" });
   await expect(panel.getByRole("textbox", { name: "Your question" })).toBeFocused();
   await page.keyboard.type("Which paper sorts fastest?");
   await page.keyboard.press("Enter");
@@ -689,8 +689,8 @@ test("a new library conversation offers questions, centred, that are sent when p
 }) => {
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
-  const panel = page.getByRole("region", { name: "Ask the library" });
+  await page.getByRole("button", { name: "Library Agent" }).click();
+  const panel = page.getByRole("region", { name: "Library Agent" });
   const starters = panel.getByRole("list", { name: "Questions to start with" });
   await expect(starters.getByRole("button")).toHaveCount(3);
   const [outer, inner] = [await panel.boundingBox(), await starters.boundingBox()];
@@ -705,8 +705,8 @@ test("a new library conversation offers questions, centred, that are sent when p
 test("with no papers, a new library conversation says to add one", async ({ page }) => {
   await fakeApi(page, []);
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
-  const panel = page.getByRole("region", { name: "Ask the library" });
+  await page.getByRole("button", { name: "Library Agent" }).click();
+  const panel = page.getByRole("region", { name: "Library Agent" });
   await expect(panel.getByText("Add a paper to the library first.")).toBeVisible();
   await expect(panel.getByRole("list", { name: "Questions to start with" })).toHaveCount(0);
 });
@@ -715,8 +715,8 @@ test("a library answer can be listened to, and closing the pane stops it", async
   await fakeApi(page, [paper({ graph_version: 2 })]);
   const { read } = await fakeSpeech(page, true, true);
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
-  const panel = page.getByRole("region", { name: "Ask the library" });
+  await page.getByRole("button", { name: "Library Agent" }).click();
+  const panel = page.getByRole("region", { name: "Library Agent" });
   const box = panel.getByRole("textbox", { name: "Your question" });
   await box.fill("Which sorts fastest?");
   await page.keyboard.press("Enter");
@@ -742,8 +742,8 @@ test("library conversations are kept, followed up, switched, renamed and deleted
 }) => {
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
-  const panel = page.getByRole("region", { name: "Ask the library" });
+  await page.getByRole("button", { name: "Library Agent" }).click();
+  const panel = page.getByRole("region", { name: "Library Agent" });
   const box = panel.getByRole("textbox", { name: "Your question" });
   for (const q of ["Which sorts fastest?", "Which uses least memory?"]) {
     await box.fill(q);
@@ -763,7 +763,7 @@ test("library conversations are kept, followed up, switched, renamed and deleted
   ]);
 
   await page.reload();
-  await page.getByRole("button", { name: "Ask the library" }).click();
+  await page.getByRole("button", { name: "Library Agent" }).click();
   await expect(panel.getByRole("article")).toHaveCount(1);
   await panel.getByRole("button", { name: "Which is newest?" }).click();
   const list = panel.getByRole("dialog", { name: "Conversations" });
@@ -793,7 +793,7 @@ test("papers the assistant finds outside the library are added from their card",
 }) => {
   const api = await fakeApi(page, [paper({ graph_version: 2 })]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
+  await page.getByRole("button", { name: "Library Agent" }).click();
   const box = page.getByRole("textbox", { name: "Your question" });
   await box.fill("Find newer work on sorting");
   await box.press("Enter");
@@ -826,10 +826,10 @@ test("a question asked before the conversations load is not lost to them", async
     await route.fallback();
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
+  await page.getByRole("button", { name: "Library Agent" }).click();
   await page.getByRole("textbox", { name: "Your question" }).fill("How fast?");
   await page.keyboard.press("Enter");
-  const panel = page.getByRole("region", { name: "Ask the library" });
+  const panel = page.getByRole("region", { name: "Library Agent" });
   await expect(panel.getByTestId("library-answer")).toBeVisible();
   load();
   await page.waitForTimeout(300);
@@ -840,12 +840,12 @@ test("a library question the model fails on says why", async ({ page }) => {
   const api = await fakeApi(page, [paper()]);
   api.reply = { error: "No paper in the library mentions those words. Try other words." };
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
+  await page.getByRole("button", { name: "Library Agent" }).click();
   await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
   await page.keyboard.type("zebras");
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("region", { name: "Ask the library" }).getByRole("alert"),
+    page.getByRole("region", { name: "Library Agent" }).getByRole("alert"),
   ).toContainText("No paper in the library mentions those words");
 });
 
@@ -1048,8 +1048,8 @@ test("each paper's icon says what kind of work it is", async ({ page }) => {
 test("the library chat proposes moving a paper, and moves it only on Apply", async ({ page }) => {
   const api = await fakeApi(page, [paper({ graph_version: 2, collections: ["Sorting"] })]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Ask the library" }).click();
-  const panel = page.getByRole("region", { name: "Ask the library" });
+  await page.getByRole("button", { name: "Library Agent" }).click();
+  const panel = page.getByRole("region", { name: "Library Agent" });
   await page.keyboard.type("Move the sorting paper to Robotics");
   await page.keyboard.press("Enter");
   const card = panel.getByRole("region", { name: "Proposed changes" });

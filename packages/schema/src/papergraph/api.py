@@ -448,6 +448,17 @@ class ChatCitation(Strict):
     bboxes: list[BBox] = Field(default_factory=list)
 
 
+class ChatFigure(Strict):
+    """A figure or table an answer points to, copied from the paper by code."""
+
+    id: str
+    label: str = Field(description="e.g. 'Figure 1', 'Table 2'")
+    kind: Literal["figure", "table"] = "figure"
+    caption: str | None = None
+    page: int = Field(ge=1)
+    bboxes: list[BBox] = Field(default_factory=list)
+
+
 class ChatThread(Strict):
     """One conversation about a paper; a paper can have several."""
 
@@ -475,6 +486,7 @@ class ChatMessage(Strict):
     content: str
     context: str | None = Field(default=None, description="The selected passage or topic a question was about")
     citations: list[ChatCitation] = Field(default_factory=list)
+    figures: list[ChatFigure] = Field(default_factory=list, description="Figures the answer points to, copied by code")
     study: str | None = Field(default=None, description="What the answer taught that is worth a question, as a phrase")
     cards: list[str] = Field(default_factory=list, description="Ids of cards written because the reader asked")
     model: str | None = None

@@ -146,7 +146,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <div className="flex shrink-0 items-center gap-1 pr-2 pl-1">
           <IconButton
             icon={LibraryChat}
-            label="Ask the library"
+            label="Library Agent"
             pressed={asking}
             onClick={toggleAsk}
           />

@@ -95,7 +95,7 @@ class ChatTurns:
         )
         sources: list[ChatCitation] = []
         if offer := self._offer(body.question, earlier):
-            model, pieces = str(self.selector().for_stage(Stage.TERMS)[1].ref), _once(offer)
+            model, pieces = str(self.selector().for_stage(Stage.CHAT)[1].ref), _once(offer)
         elif known:
             model, pieces = MAP_MODEL, _once(known)
         else:
@@ -194,6 +194,7 @@ class ChatTurns:
                     answer.id,
                     text,
                     citations=chat.citations(text, doc) if doc else [],
+                    figures=chat.figures(text, doc) if doc else [],
                     model=answer.model or "",
                     thinking=answer.thinking,
                 )
@@ -235,6 +236,7 @@ class ChatTurns:
         except asyncio.CancelledError:
             stopped = True
         except Exception as exc:
+            log.warning("answer failed", chat_id=turn.answer.chat_id, error=str(exc))
             failure = f"The model couldn't answer: {exc}"
         try:
             content, thinking = turn.so_far()
@@ -244,6 +246,7 @@ class ChatTurns:
                     turn.answer.id,
                     text,
                     citations=chat.citations(text, doc),
+                    figures=chat.figures(text, doc),
                     model=model,
                     thinking=thinking,
                     cards=cards,

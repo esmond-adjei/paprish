@@ -14,6 +14,7 @@ from paprish_api.chat.router import router as chat
 from paprish_api.chat.turns import ChatTurns
 from paprish_api.config import get_settings
 from paprish_api.folders.router import router as folders
+from paprish_api.local import TokenCheck
 from paprish_api.maps.router import router as maps
 from paprish_api.notes.router import router as notes
 from paprish_api.papers.duplicates_router import router as duplicates
@@ -93,6 +94,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Paprish API", version="0.1.0", lifespan=lifespan)
+    if token := get_settings().token:
+        app.add_middleware(TokenCheck, token=token)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=get_settings().cors_origins,

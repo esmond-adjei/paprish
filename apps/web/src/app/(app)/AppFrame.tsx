@@ -16,6 +16,7 @@ import { AskLibrary } from "@/features/library/AskLibrary";
 import { kindOf } from "@/features/library/kinds";
 import { LibraryPage } from "@/features/library/LibraryPage";
 import { useLens } from "@/features/map/lens/store";
+import { NO_DRAG, useDesktopBar } from "@/hooks/useDesktopBar";
 import { useJobNotices } from "@/hooks/useJobNotices";
 import { useTheme } from "@/hooks/useTheme";
 import { savedDensity, useDensity } from "@/stores/density";
@@ -42,7 +43,9 @@ const SETTINGS = "/settings";
 
 /** The window: a bar with the wordmark that opens the library, open papers and the open tab's actions, above the page. */
 export function AppFrame({ children }: { children: ReactNode }) {
-  useTheme();
+  const palette = useTheme();
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const barStyle = useDesktopBar(bar, palette);
   const watched = useJobNotices();
   const path = usePathname();
   const router = useRouter();
@@ -126,7 +129,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-page">
-      <header className="relative z-(--layer-bar) flex h-10 shrink-0 items-stretch border-b border-line bg-subtle">
+      <header
+        ref={setBar}
+        style={barStyle}
+        className={`relative z-(--layer-bar) flex h-10 shrink-0 items-stretch border-b border-line bg-subtle ${barStyle ? NO_DRAG : ""}`}
+      >
         <div className="flex shrink-0 items-center pl-1.5">
           <Link
             href="/"

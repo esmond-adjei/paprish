@@ -78,6 +78,20 @@ docker compose exec -T postgres psql -U paprish paprish < paprish.sql
 
 `docker compose down -v` deletes the database. Use `make down` to stop without losing data.
 
+## Desktop app (in development)
+
+```sh
+make desktop
+```
+
+It opens Paprish in its own window and starts the API and web app on free ports, so it runs beside `make dev`. Its files and log (`logs/desktop.log`) go in `~/.config/Paprish Dev` on Linux.
+
+| Variable                       | Use                                                              |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `PAPRISH_DESKTOP_DATA`         | Another data folder                                              |
+| `PAPRISH_DESKTOP_DATABASE_URL` | Another database; the default is `paprish.db` in the data folder |
+| `PAPRISH_DESKTOP_WEB=start`    | Serve the last `pnpm build` instead of the dev server            |
+
 ## When something is wrong
 
 Check **Settings > Status** first. It lists which parts are running.

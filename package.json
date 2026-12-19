@@ -10,8 +10,8 @@
     "dev": "pnpm --filter @paprish/web dev",
     "build": "pnpm --filter @paprish/web build",
     "serve": "pnpm --filter @paprish/web serve",
-    "typecheck": "pnpm --filter @paprish/web typecheck",
-    "test": "pnpm --filter @paprish/web test",
+    "typecheck": "pnpm --filter @paprish/web --filter @paprish/desktop typecheck",
+    "test": "pnpm --filter @paprish/web --filter @paprish/desktop test",
     "gen:types": "pnpm --filter @paprish/web gen:types",
     "lint": "biome check .",
     "format": "biome check --write ."

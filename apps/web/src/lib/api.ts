@@ -50,7 +50,22 @@ import type {
 } from "@/types/library";
 import type { PaperGraph } from "@/types/papergraph";
 
-export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+declare global {
+  interface Window {
+    /** Set by the desktop app's preload script. */
+    paprish?: {
+      api: string;
+      desktop: true;
+      platform: string;
+      titleBar: (color: string, symbolColor: string) => void;
+    };
+  }
+}
+
+export const API =
+  (typeof window === "undefined" ? undefined : window.paprish?.api) ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://localhost:8000";
 
 export class ApiError extends Error {
   /** 0 when the server could not be reached at all. */

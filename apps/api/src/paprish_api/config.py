@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,6 +12,8 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     zotero_dir: Path = Path.home() / "Zotero"
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    mode: Literal["local", "hosted"] = "local"
+    token: str | None = None
 
 
 @lru_cache

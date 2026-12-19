@@ -70,9 +70,9 @@ test("the player stays above the PDF's highlights and layers", async ({ page }) 
   const box = await player.boundingBox();
   if (!box) throw new Error("no player");
   const top = await page.evaluate(
-    ([x, y]) =>
+    ({ x, y }) =>
       document.elementFromPoint(x, y)?.closest("[role=toolbar]")?.getAttribute("aria-label"),
-    [box.x + box.width / 2, box.y + box.height / 2],
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
   );
   expect(top).toBe("Reading aloud");
 });

@@ -15,7 +15,7 @@ export function pdfWorker(): Promise<PDFWorker> {
   return worker;
 }
 
-/** Starts what opening a paper waits on (its PDF, the reader and the map), while the page is still drawing. */
+/** Starts what the reader waits on (the PDF, its worker and code), while the page is still drawing. */
 export function warmPaper(pdfUrl: string): void {
   if (!early.has(pdfUrl)) {
     early.set(
@@ -30,7 +30,6 @@ export function warmPaper(pdfUrl: string): void {
   // The viewer module reads the library from a global that the first import sets.
   void pdfWorker().then(() => import("pdfjs-dist/web/pdf_viewer.mjs"));
   void import("@/features/reader/Reader");
-  void import("@/features/map/canvas/Stage");
 }
 
 /** The PDF fetched ahead, once; null when there is none, and the reader then loads it itself. */

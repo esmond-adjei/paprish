@@ -11,7 +11,7 @@ import {
   Underline,
 } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { MathText } from "@/components/MathText";
 import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/Field";
@@ -128,6 +128,13 @@ function Highlights({
   quoteFor,
 }: SidebarProps) {
   const fromMap = groups.some((g) => g.key !== OWN);
+  // Rows re-render only when their own mark changes; a paper's map can give hundreds.
+  const latest = useRef({ onMark, quoteFor });
+  latest.current = { onMark, quoteFor };
+  const [act] = useState<RowActions>(() => ({
+    open: (m) => latest.current.onMark(m),
+    quote: (m) => latest.current.quoteFor(m),
+  }));
   return (
     <>
       <div className="grid gap-2.5 border-b border-line px-3 pt-1 pb-3">
@@ -186,34 +193,53 @@ function Highlights({
       )}
       <ul>
         {marks.map((m) => (
-          <li key={m.key} className="border-b border-line">
-            <button
-              type="button"
-              draggable={m.kind === "own"}
-              onDragStart={(e) => {
-                const quote = quoteFor(m);
-                if (!quote) return;
-                e.dataTransfer.setData(QUOTE_MIME, JSON.stringify(quote));
-                e.dataTransfer.setData("text/plain", m.quote);
-                e.dataTransfer.effectAllowed = "copy";
-              }}
-              aria-current={m.id === active ? "true" : undefined}
-              className="flex w-full gap-2.5 px-3 py-2.5 text-left hover:bg-hover aria-[current]:bg-accent-pale"
-              onClick={() => onMark(m)}
-            >
-              <span className="w-1 shrink-0" style={{ background: m.colour }} />
-              <span className="min-w-0">
-                {m.label && <span className="block text-ui text-ink">{m.label}</span>}
-                <span className="quote fade-lines-2 text-caption">{m.quote}</span>
-                <span className="text-caption text-muted">Page {m.page}</span>
-              </span>
-            </button>
-          </li>
+          <MarkRow key={m.key} mark={m} current={m.id === active} act={act} />
         ))}
       </ul>
     </>
   );
 }
+
+interface RowActions {
+  open: (m: Mark) => void;
+  quote: SidebarProps["quoteFor"];
+}
+
+const MarkRow = memo(function MarkRow({
+  mark: m,
+  current,
+  act,
+}: {
+  mark: Mark;
+  current: boolean;
+  act: RowActions;
+}) {
+  return (
+    <li className="border-b border-line">
+      <button
+        type="button"
+        draggable={m.kind === "own"}
+        onDragStart={(e) => {
+          const quote = act.quote(m);
+          if (!quote) return;
+          e.dataTransfer.setData(QUOTE_MIME, JSON.stringify(quote));
+          e.dataTransfer.setData("text/plain", m.quote);
+          e.dataTransfer.effectAllowed = "copy";
+        }}
+        aria-current={current ? "true" : undefined}
+        className="flex w-full gap-2.5 px-3 py-2.5 text-left hover:bg-hover aria-[current]:bg-accent-pale"
+        onClick={() => act.open(m)}
+      >
+        <span className="w-1 shrink-0" style={{ background: m.colour }} />
+        <span className="min-w-0">
+          {m.label && <span className="block text-ui text-ink">{m.label}</span>}
+          <span className="quote fade-lines-2 text-caption">{m.quote}</span>
+          <span className="text-caption text-muted">Page {m.page}</span>
+        </span>
+      </button>
+    </li>
+  );
+});
 
 function Terms({ doc, terms, findingTerms, onFindTerms, onTerm }: SidebarProps) {
   if (!terms?.length)

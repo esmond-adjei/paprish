@@ -73,7 +73,10 @@ export function PaperPage({ id }: { id: string }) {
   const [goTo, setGoTo] = useState<GoTo | null>(null);
   const fromReader = useRef<string | null>(null);
   const [map] = useState(createMapStore);
-  useEffect(() => warmPaper(api.pdfUrl(id)), [id]);
+  useEffect(() => {
+    warmPaper(api.pdfUrl(id));
+    void import("@/features/map/canvas/Stage");
+  }, [id]);
   const picked = useStore(map, (s) => s.selected.at(-1) ?? null);
   const active = useTabActive();
 

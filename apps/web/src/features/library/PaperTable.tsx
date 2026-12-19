@@ -4,10 +4,12 @@ import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import {
   type KeyboardEvent,
   type MouseEvent,
+  memo,
   type PointerEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -283,8 +285,13 @@ export function PaperTable({
     localStorage.setItem(STORE, JSON.stringify(next));
   };
 
-  const title = COLUMNS.filter((c) => c.key === "title");
-  const shown = [...title, ...ordered(saved.order).filter((c) => !saved.hidden.includes(c.key))];
+  const shown = useMemo(
+    () => [
+      ...COLUMNS.filter((c) => c.key === "title"),
+      ...ordered(saved.order).filter((c) => !saved.hidden.includes(c.key)),
+    ],
+    [saved.order, saved.hidden],
+  );
   const rows = papers;
   const widths = held?.widths ?? saved.widths;
   const width = (c: Column) => widths[c.key] ?? c.width;
@@ -337,6 +344,15 @@ export function PaperTable({
     onSelect(rows[next].id);
     (body.current?.children[next] as HTMLElement | undefined)?.focus();
   };
+  const latest = useRef({ onSelect, onOpen, onChoose, menu, onKey });
+  latest.current = { onSelect, onOpen, onChoose, menu, onKey };
+  const [act] = useState<RowActions>(() => ({
+    select: (id) => latest.current.onSelect(id),
+    open: (paper) => latest.current.onOpen(paper),
+    key: (e, i) => latest.current.onKey(e, i),
+    choose: (id) => latest.current.onChoose(id),
+    menu: (paper, item) => latest.current.menu(paper, item),
+  }));
 
   const toggleColumn = (key: Key) =>
     save({
@@ -429,93 +445,18 @@ export function PaperTable({
           </tr>
         </thead>
         <tbody ref={body}>
-          {rows.map((p, i) => {
-            const active = selected === p.id;
-            const reading = isReading(p);
-            return (
-              <tr
-                key={p.id}
-                tabIndex={0}
-                aria-selected={active}
-                data-on={active || undefined}
-                data-presence="open"
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData(PAPER_DRAG, p.id);
-                  e.dataTransfer.effectAllowed = "move";
-                }}
-                onClick={(e) => {
-                  if (!(e.target as Element).closest("label")) onSelect(p.id);
-                }}
-                onDoubleClick={() => open(p)}
-                onKeyDown={(e) => onKey(e, i)}
-                className="group h-row cursor-default border-b border-line outline-none select-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-on:bg-selected"
-              >
-                <td className="pl-2">
-                  <Pick
-                    paper={p}
-                    selecting={selecting}
-                    checked={chosen.has(p.id)}
-                    onChange={() => onChoose(p.id)}
-                  />
-                </td>
-                {shown.map((c) => {
-                  const v = c.value(p);
-                  const text = c.key === "added" && v ? added.format(new Date(v)) : String(v);
-                  if (c.key === "map")
-                    return (
-                      <td key={c.key} className="fade-end px-2">
-                        <MapBadge paper={p} />
-                      </td>
-                    );
-                  if (c.key === "read")
-                    return (
-                      <td key={c.key} className="overflow-hidden px-2 text-caption text-muted">
-                        <ReadCell paper={p} />
-                      </td>
-                    );
-                  if (c.key === "authors" && reading && !text)
-                    return (
-                      <td key={c.key} className="px-2">
-                        <Skeleton className="h-3 w-20" />
-                      </td>
-                    );
-                  return (
-                    <td
-                      key={c.key}
-                      className={`fade-end px-2 ${
-                        c.align === "right"
-                          ? "text-right text-caption text-muted tabular-nums"
-                          : c.key === "title"
-                            ? reading
-                              ? "text-muted"
-                              : "text-ink"
-                            : c.key === "added" || c.key === "type"
-                              ? "text-caption text-muted"
-                              : "text-body"
-                      }`}
-                      title={c.key === "title" ? text : undefined}
-                    >
-                      {text}
-                    </td>
-                  );
-                })}
-                {/* biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a menu click from selecting the row */}
-                <td
-                  className="sticky right-0 bg-surface pr-1 text-right group-hover:bg-hover group-data-on:bg-selected"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Menu
-                    label={`Actions for ${p.title}`}
-                    size="sm"
-                    className="opacity-0 group-hover:opacity-100 group-data-on:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
-                  >
-                    {(item) => menu(p, item)}
-                  </Menu>
-                </td>
-              </tr>
-            );
-          })}
+          {rows.map((p, i) => (
+            <Row
+              key={p.id}
+              paper={p}
+              index={i}
+              active={selected === p.id}
+              checked={chosen.has(p.id)}
+              selecting={selecting}
+              columns={shown}
+              act={act}
+            />
+          ))}
         </tbody>
       </table>
       {columnMenu && (
@@ -531,6 +472,113 @@ export function PaperTable({
     </div>
   );
 }
+
+interface RowActions {
+  select: (id: string) => void;
+  open: (paper: PaperRecord) => void;
+  key: (e: KeyboardEvent<HTMLTableRowElement>, i: number) => void;
+  choose: (id: string) => void;
+  menu: (paper: PaperRecord, item: string) => ReactNode;
+}
+
+/** Re-renders only when its own paper, place or state changes; a tab switch re-renders the table. */
+const Row = memo(function Row({
+  paper: p,
+  index: i,
+  active,
+  checked,
+  selecting,
+  columns,
+  act,
+}: {
+  paper: PaperRecord;
+  index: number;
+  active: boolean;
+  checked: boolean;
+  selecting: boolean;
+  columns: Column[];
+  act: RowActions;
+}) {
+  const reading = isReading(p);
+  return (
+    <tr
+      key={p.id}
+      tabIndex={0}
+      aria-selected={active}
+      data-on={active || undefined}
+      data-presence="open"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData(PAPER_DRAG, p.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onClick={(e) => {
+        if (!(e.target as Element).closest("label")) act.select(p.id);
+      }}
+      onDoubleClick={() => act.open(p)}
+      onKeyDown={(e) => act.key(e, i)}
+      className="group h-row cursor-default border-b border-line outline-none select-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-on:bg-selected"
+    >
+      <td className="pl-2">
+        <Pick paper={p} selecting={selecting} checked={checked} onChange={() => act.choose(p.id)} />
+      </td>
+      {columns.map((c) => {
+        const v = c.value(p);
+        const text = c.key === "added" && v ? added.format(new Date(v)) : String(v);
+        if (c.key === "map")
+          return (
+            <td key={c.key} className="fade-end px-2">
+              <MapBadge paper={p} />
+            </td>
+          );
+        if (c.key === "read")
+          return (
+            <td key={c.key} className="overflow-hidden px-2 text-caption text-muted">
+              <ReadCell paper={p} />
+            </td>
+          );
+        if (c.key === "authors" && reading && !text)
+          return (
+            <td key={c.key} className="px-2">
+              <Skeleton className="h-3 w-20" />
+            </td>
+          );
+        return (
+          <td
+            key={c.key}
+            className={`fade-end px-2 ${
+              c.align === "right"
+                ? "text-right text-caption text-muted tabular-nums"
+                : c.key === "title"
+                  ? reading
+                    ? "text-muted"
+                    : "text-ink"
+                  : c.key === "added" || c.key === "type"
+                    ? "text-caption text-muted"
+                    : "text-body"
+            }`}
+            title={c.key === "title" ? text : undefined}
+          >
+            {text}
+          </td>
+        );
+      })}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a menu click from selecting the row */}
+      <td
+        className="sticky right-0 bg-surface pr-1 text-right group-hover:bg-hover group-data-on:bg-selected"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Menu
+          label={`Actions for ${p.title}`}
+          size="sm"
+          className="opacity-0 group-hover:opacity-100 group-data-on:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+        >
+          {(item) => act.menu(p, item)}
+        </Menu>
+      </td>
+    </tr>
+  );
+});
 
 function ReadCell({ paper }: { paper: PaperRecord }) {
   const read = useReadTo(paper.id, paper.page_count);

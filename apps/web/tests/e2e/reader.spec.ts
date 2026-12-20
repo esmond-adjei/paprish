@@ -1561,6 +1561,12 @@ test("paper tabs work like a browser's: close, reorder and their own menu, never
   await page.mouse.move(a.x + 20, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width * 0.75, b.y + b.height / 2, { steps: 8 });
+  // Held, Alpha follows the pointer and Beta makes room; the order changes only on release.
+  expect((await alpha.boundingBox())?.x).toBeGreaterThan(b.x - 1);
+  await expect
+    .poll(async () => (await row.locator('[data-tab="/p/b2"]').boundingBox())?.x)
+    .toBeLessThan(b.x - 10);
+  expect(await names()).toEqual(["Alpha", "Beta", "A small paper"]);
   await page.mouse.up();
   await expect.poll(names).toEqual(["Beta", "Alpha", "A small paper"]);
   await expect(row.getByRole("tab", { selected: true })).toHaveText("A small paper");

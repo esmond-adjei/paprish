@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useTooltip } from "./Tooltip";
 
 export interface TabItem {
@@ -75,7 +76,7 @@ function Tab({
         pinned
           ? "shrink-0"
           : `@container/tab max-w-52 flex-1 basis-52 ${on ? "min-w-24 max-sm:min-w-16" : "min-w-9"}`
-      } ${on ? "text-ink" : "text-body hover:bg-hover hover:text-ink"}`}
+      } ${on ? "text-ink" : "text-body hover:bg-hover hover:text-ink"} transition-[translate] duration-200 ease-(--ease) motion-reduce:transition-none data-grabbed:z-10 data-grabbed:bg-active data-grabbed:text-ink data-grabbed:shadow-overlay data-grabbed:transition-none`}
     >
       <button
         type="button"
@@ -225,36 +226,76 @@ export function TabBar({ label, tabs, active, onSelect, onClose, onMove }: TabBa
     return () => watch.disconnect();
   }, [target, tabs]);
 
+  // The grabbed tab follows the pointer and the others make room; the order changes on release.
   const grab = (id: string) => (e: PointerEvent<HTMLDivElement>) => {
     const tab = tabs.find((t) => t.id === id);
-    if (e.button !== 0 || !onMove || !tab?.closable) return;
+    const bar = root.current;
+    if (e.button !== 0 || !onMove || !tab?.closable || !bar) return;
     const el = e.currentTarget;
     const start = e.clientX;
+    const row = [...bar.querySelectorAll<HTMLElement>("[data-tab]")];
+    const boxes = row.map((t) => t.getBoundingClientRect());
+    const from = row.indexOf(el);
+    const lo = tabs.findIndex((t) => t.closable);
+    const hi = tabs.findLastIndex((t) => t.closable);
+    const own = boxes[from];
+    const first = boxes[lo];
+    const last = boxes[hi];
+    if (!own || !first || !last) return;
+    const gap = boxes.length > 1 ? (boxes[1]?.left ?? 0) - (boxes[0]?.right ?? 0) : 0;
+    const room = own.width + gap;
+    const middle = (i: number) => {
+      const b = boxes[i];
+      return b ? b.left + b.width / 2 : 0;
+    };
+    let to = from;
     dragged.current = false;
     const move = (m: globalThis.PointerEvent) => {
       if (!dragged.current && Math.abs(m.clientX - start) < 5) return;
       if (!dragged.current) {
         dragged.current = true;
         el.setPointerCapture(m.pointerId);
+        el.dataset.grabbed = "";
+        bar.dataset.dragging = "";
       }
-      const row = [...(root.current?.querySelectorAll<HTMLElement>("[data-tab]") ?? [])];
-      const from = row.findIndex((t) => t.dataset.tab === id);
-      // The tab takes the place of the first one whose middle is past the pointer.
-      let to = row.findIndex((t) => {
-        const b = t.getBoundingClientRect();
-        return m.clientX < b.left + b.width / 2;
+      const dx = Math.min(
+        Math.max(m.clientX - start, first.left - own.left),
+        last.right - own.right,
+      );
+      el.style.translate = `${dx}px 0`;
+      const mid = middle(from) + dx;
+      to = from;
+      while (to < hi && mid > middle(to + 1)) to++;
+      while (to > lo && mid < middle(to - 1)) to--;
+      row.forEach((t, i) => {
+        if (t === el) return;
+        const shift = i > from && i <= to ? -room : i < from && i >= to ? room : 0;
+        t.style.translate = shift ? `${shift}px 0` : "";
       });
-      if (to < 0) to = row.length - 1;
-      else if (to > from) to -= 1;
-      if (to !== from && tabs[to]?.closable) onMove(id, to);
     };
     const end = () => {
-      setTimeout(() => {
-        dragged.current = false;
-      });
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", end);
       el.removeEventListener("pointercancel", end);
+      setTimeout(() => {
+        dragged.current = false;
+      });
+      if (!dragged.current) return;
+      const left = el.getBoundingClientRect().left;
+      for (const t of row) {
+        t.style.transition = "none";
+        t.style.translate = "";
+      }
+      delete el.dataset.grabbed;
+      delete bar.dataset.dragging;
+      shown.current = false;
+      if (to !== from) flushSync(() => onMove(id, to));
+      // The dropped tab glides from where it was let go into its place.
+      el.style.translate = `${left - el.getBoundingClientRect().left}px 0`;
+      requestAnimationFrame(() => {
+        for (const t of row) t.style.transition = "";
+        el.style.translate = "";
+      });
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", end);
@@ -267,12 +308,12 @@ export function TabBar({ label, tabs, active, onSelect, onClose, onMove }: TabBa
         ref={root}
         role="tablist"
         aria-label={label}
-        className="no-scrollbar relative flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden px-1.5"
+        className="group/tabs no-scrollbar relative flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden px-1.5"
       >
         {thumb && (
           <span
             aria-hidden
-            className={`pointer-events-none absolute top-0 left-0 rounded-sm bg-active ease-(--ease) starting:opacity-0 motion-reduce:transition-none ${
+            className={`pointer-events-none absolute top-0 left-0 rounded-sm bg-active ease-(--ease) group-data-dragging/tabs:opacity-0 starting:opacity-0 motion-reduce:transition-none ${
               thumb.glide
                 ? "transition-[opacity,translate,width] duration-200"
                 : "transition-opacity duration-150"
@@ -286,7 +327,7 @@ export function TabBar({ label, tabs, active, onSelect, onClose, onMove }: TabBa
               // Dividers sit between tabs at rest; the open tab needs none beside it.
               <span
                 aria-hidden
-                className={`${NO_WINDOW} mx-0.5 h-4 w-px shrink-0 ${i === at || i - 1 === at ? "bg-transparent" : "bg-line"}`}
+                className={`${NO_WINDOW} mx-0.5 h-4 w-px shrink-0 group-data-dragging/tabs:invisible ${i === at || i - 1 === at ? "bg-transparent" : "bg-line"}`}
               />
             )}
             <Tab

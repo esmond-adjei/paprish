@@ -279,9 +279,120 @@ function spellOut(s: string, own?: ReadonlySet<string>): string {
   return out;
 }
 
+const FENCE = /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)/;
+const TABLE_ROW = /^\s*\|/;
+const CODE_NAMES: Record<string, string> = {
+  js: "JavaScript",
+  javascript: "JavaScript",
+  ts: "TypeScript",
+  typescript: "TypeScript",
+  py: "Python",
+  python: "Python",
+  sh: "shell",
+  bash: "shell",
+  shell: "shell",
+  sql: "SQL",
+  json: "JSON",
+  html: "HTML",
+  css: "CSS",
+  cpp: "C++",
+  "c++": "C++",
+  c: "C",
+  java: "Java",
+  go: "Go",
+  rust: "Rust",
+  r: "R",
+  matlab: "MATLAB",
+  latex: "LaTeX",
+  tex: "LaTeX",
+  yaml: "YAML",
+};
+
+function listed(names: string[]): string {
+  const shown =
+    names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more columns`] : names;
+  return shown.length < 2
+    ? (shown[0] ?? "")
+    : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+}
+
+function codeSaid(lang: string): string {
+  const l = lang.toLowerCase();
+  if (/^(mermaid|dot|graphviz|plantuml)$/.test(l)) return "See the diagram.";
+  const name = CODE_NAMES[l];
+  return name ? `See the ${name} code.` : "See the code.";
+}
+
+function tableSaid(rows: string[]): string {
+  const cells = (rows[0] ?? "")
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map((c) => c.replace(/[*_`]/g, "").trim())
+    .filter(Boolean);
+  const header = cells.length && !/^:?-{2,}:?$/.test(cells[0] ?? "") ? listed(cells) : "";
+  return header ? `See the table of ${header}.` : "See the table.";
+}
+
+/** Code, tables and images, which a voice can't read well, become a line pointing to them. */
+export function narrateBlocks(text: string): string {
+  const out: string[] = [];
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] as string;
+    const fence = FENCE.exec(line);
+    if (fence) {
+      const mark = fence[1] as string;
+      let j = i + 1;
+      while (j < lines.length && !(lines[j] as string).trim().startsWith(mark)) j++;
+      out.push(codeSaid(fence[2] ?? ""));
+      i = j;
+    } else if (TABLE_ROW.test(line)) {
+      let j = i;
+      while (j < lines.length && TABLE_ROW.test(lines[j] as string)) j++;
+      out.push(tableSaid(lines.slice(i, j)));
+      i = j - 1;
+    } else out.push(line);
+  }
+  return out
+    .join("\n")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) =>
+      alt.trim() ? `\nSee the image: ${alt.trim()}.\n` : "\nSee the image.\n",
+    )
+    .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, "")
+    .replace(/^\s*>\s?/gm, "");
+}
+
+/** Splits streamed text where a block is still open, so a voice only gets whole ones. */
+export function settled(text: string): [ready: string, open: string] {
+  const lines = text.split("\n");
+  let inFence: string | null = null;
+  let fenceAt = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] as string;
+    if (inFence) {
+      if (line.trim().startsWith(inFence)) inFence = null;
+    } else {
+      const fence = FENCE.exec(line);
+      if (fence) {
+        inFence = fence[1] as string;
+        fenceAt = i;
+      }
+    }
+  }
+  let cut = inFence ? fenceAt : lines.length;
+  // A table may still grow, and a line still being written may turn out to start a block.
+  if (!inFence) {
+    const last = lines.length - 1;
+    if (lines[last] === "" || /^\s*(\||`{1,2}$|~{1,2}$|!)/.test(lines[last] ?? "")) cut = last;
+    while (cut > 0 && TABLE_ROW.test(lines[cut - 1] as string)) cut--;
+  }
+  return [lines.slice(0, cut).join("\n"), lines.slice(cut).join("\n")];
+}
+
 /** An answer as a voice should read it: no citation marks, markup or links, math in words. */
 export function speakable(text: string, own?: ReadonlySet<string>): string {
-  const prose = splitMath(text)
+  const prose = splitMath(narrateBlocks(text))
     .map((p) => {
       if (!p.math) return p.text;
       const said = words(p.tex);
@@ -294,7 +405,8 @@ export function speakable(text: string, own?: ReadonlySet<string>): string {
     .replace(/\s*\[\d+(?:\s*[-–,]\s*\d+)*\]/g, "")
     .replace(/\[([^\]]+)\]\((?:https?:)?[^)]+\)/g, "$1")
     .replace(/<?https?:\/\/[^\s)>]*[^\s)>.,;:!?]>?/g, "a link")
-    .replace(/`([^`]*)`/g, "$1")
+    .replace(/<\/?[a-z][^>]*>/gi, " ")
+    .replace(/`([^`]*)`/g, (_, code: string) => (code.length > 40 ? "this code" : code))
     .replace(/(\*\*|__|\*)(\S(?:.*?\S)?)\1/g, "$2")
     .replace(/^\s*#{1,6}\s+/gm, "")
     .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, "");

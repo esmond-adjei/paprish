@@ -1,7 +1,7 @@
 import { Speech, type SpeechStatus, sentences } from "whisper-live-client";
 import { create } from "zustand";
 import { mediaKeys } from "@/lib/mediaKeys";
-import { abbreviations, speakable } from "@/lib/speakable";
+import { abbreviations, narrateBlocks, settled, speakable } from "@/lib/speakable";
 import { rateOf, wavOf } from "@/lib/wav";
 import { notify } from "@/stores/notices";
 import { SPEECH_URL } from "@/stores/speech";
@@ -164,15 +164,23 @@ export const useVoice = create<VoiceState>()((set, get) => {
     write: (text) => {
       if (!streamed) return;
       streamed.tail += text;
+      const [ready, open] = settled(streamed.tail);
+      const cut = sentences(narrateBlocks(ready));
+      if (open) {
+        // Text before an open block is whole; the block waits until it closes.
+        streamed.tail = open;
+        speech.add(cut.map(streamed.say).filter(Boolean));
+        return;
+      }
       // The last piece may still be growing, so only those before it are read.
-      const cut = sentences(streamed.tail);
       if (cut.length < 2) return;
-      streamed.tail = cut.at(-1) ?? "";
+      // The line break is kept, since a block can only start on a new line.
+      streamed.tail = (cut.at(-1) ?? "") + (streamed.tail.endsWith("\n") ? "\n" : "");
       speech.add(cut.slice(0, -1).map(streamed.say));
     },
     close: () => {
       if (!streamed) return;
-      speech.add(sentences(streamed.tail).map(streamed.say));
+      speech.add(sentences(narrateBlocks(streamed.tail)).map(streamed.say));
       streamed = null;
       speech.close();
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abbreviations, speakable, words } from "@/lib/speakable";
+import { abbreviations, settled, speakable, words } from "@/lib/speakable";
 
 describe("words", () => {
   it.each([
@@ -77,5 +77,53 @@ describe("speakable", () => {
     expect(speakable("MEC stays a word without the glossary.")).toBe(
       "MEC stays a word without the glossary.",
     );
+  });
+});
+
+describe("blocks a voice can't read", () => {
+  it("points to code, tables, images and diagrams instead of reading them", () => {
+    const answer = [
+      "Here is the loop:",
+      "",
+      "```python",
+      "for x in xs:",
+      "    print(x)",
+      "```",
+      "",
+      "| Model | Accuracy | Cost |",
+      "| --- | --- | --- |",
+      "| A | 0.9 | $2 |",
+      "",
+      "![Figure 3: training loss](https://x.org/a.png)",
+      "",
+      "```mermaid",
+      "graph TD; A-->B",
+      "```",
+      "---",
+      "> Quoted <b>line</b>.",
+    ].join("\n");
+    expect(speakable(answer)).toBe(
+      "Here is the loop: See the Python code. See the table of Model, Accuracy and Cost. See the image: Figure 3: training loss. See the diagram. Quoted line.",
+    );
+  });
+
+  it("names at most three columns, and says long inline code as this code", () => {
+    expect(speakable("| a | b | c | d | e |\n|-|-|-|-|-|\n| 1 | 2 | 3 | 4 | 5 |")).toBe(
+      "See the table of a, b, c and 2 more columns.",
+    );
+    expect(
+      speakable("Call `model.generate(input_ids, max_new_tokens=50, do_sample=True)` once."),
+    ).toBe("Call this code once.");
+  });
+
+  it("holds back a block that is still streaming", () => {
+    expect(settled("Intro.\n```py\nx = 1\n")).toEqual(["Intro.", "```py\nx = 1\n"]);
+    expect(settled("Intro.\n```py\nx = 1\n```\nAfter")).toEqual([
+      "Intro.\n```py\nx = 1\n```\nAfter",
+      "",
+    ]);
+    expect(settled("Intro.\n| a | b |\n| 1 | 2 |\n")).toEqual(["Intro.", "| a | b |\n| 1 | 2 |\n"]);
+    expect(settled("Intro.\n| a | b |\nAfter")).toEqual(["Intro.\n| a | b |\nAfter", ""]);
+    expect(settled("Intro.\n``")).toEqual(["Intro.", "``"]);
   });
 });

@@ -9,7 +9,9 @@ const BAR: CSSProperties = {
   WebkitAppRegion: "drag",
 } as CSSProperties;
 
-export const NO_DRAG = "[&_:is(a,button,input,[role=tab])]:[-webkit-app-region:no-drag]";
+// Whole groups opt out: a press in the gap between two buttons would otherwise move the window.
+export const NO_DRAG =
+  "[&_:is(a,button,input,[role=tab],[role=group],[draggable=true])]:[-webkit-app-region:no-drag]";
 
 function hex(color: string): string {
   const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });

@@ -1492,3 +1492,26 @@ test("the PDF shows two pages side by side, and keeps that choice", async ({ pag
   await two.click();
   await expect.poll(async () => new Set(await tops()).size).toBe(2);
 });
+
+test("in the desktop app the window buttons' group never moves the window", async ({ page }) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      paprish: {
+        api: "http://localhost:8000",
+        desktop: true,
+        platform: "linux",
+        titleBar: () => {},
+        onUpdate: () => () => {},
+        applyUpdate: () => {},
+      },
+    });
+  });
+  await page.goto("/p/p1");
+  const group = page.getByRole("group", { name: "Windows" });
+  const region = (l: Locator) =>
+    l.evaluate((el) => getComputedStyle(el).getPropertyValue("-webkit-app-region"));
+  await expect.poll(() => region(page.getByRole("banner"))).toBe("drag");
+  expect(await region(group)).toBe("no-drag");
+  expect(await region(group.getByRole("button", { name: "Map", exact: true }))).toBe("no-drag");
+});

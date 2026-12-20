@@ -1515,3 +1515,63 @@ test("in the desktop app the window buttons' group never moves the window", asyn
   expect(await region(group)).toBe("no-drag");
   expect(await region(group.getByRole("button", { name: "Map", exact: true }))).toBe("no-drag");
 });
+
+test("paper tabs work like a browser's: close, reorder and their own menu, never the window's", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      paprish: {
+        api: "http://localhost:8000",
+        desktop: true,
+        platform: "linux",
+        titleBar: () => {},
+        onUpdate: () => () => {},
+        applyUpdate: () => {},
+      },
+    });
+    localStorage.setItem(
+      "paprish.tabs",
+      JSON.stringify([
+        { id: "a1", title: "Alpha" },
+        { id: "b2", title: "Beta" },
+        { id: "p1", title: "A small paper" },
+      ]),
+    );
+  });
+  await page.goto("/p/p1");
+  const row = page.getByRole("tablist", { name: "Open tabs" });
+  const names = () => row.getByRole("tab").allInnerTexts();
+  await expect.poll(names).toEqual(["Alpha", "Beta", "A small paper"]);
+
+  const region = (l: Locator) =>
+    l.evaluate((el) => getComputedStyle(el).getPropertyValue("-webkit-app-region"));
+  expect(await region(row)).toBe("drag");
+  const alpha = row.locator('[data-tab="/p/a1"]');
+  expect(await region(alpha)).toBe("no-drag");
+  const close = alpha.locator("[data-close]");
+  expect(await region(close)).toBe("no-drag");
+  await expect(close).toBeVisible();
+
+  // Dragged past Beta's middle, Alpha takes its place.
+  const a = await alpha.boundingBox();
+  const b = await row.locator('[data-tab="/p/b2"]').boundingBox();
+  if (!a || !b) throw new Error("no tabs");
+  await page.mouse.move(a.x + 20, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.75, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(names).toEqual(["Beta", "Alpha", "A small paper"]);
+  await expect(row.getByRole("tab", { selected: true })).toHaveText("A small paper");
+  await row.getByRole("tab", { selected: true }).focus();
+  await page.keyboard.press("Control+Shift+ArrowLeft");
+  await expect.poll(names).toEqual(["Beta", "A small paper", "Alpha"]);
+
+  await row.locator('[data-tab="/p/b2"]').click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Close other tabs" }).click();
+  await expect.poll(names).toEqual(["Beta"]);
+  await expect(row.getByRole("tab", { selected: true })).toHaveText("Beta");
+  await row.locator('[data-tab="/p/b2"] [data-close]').click();
+  await expect(row).toHaveCount(0);
+});

@@ -1,7 +1,15 @@
 "use client";
 
 import { type LucideIcon, Volume2, X } from "lucide-react";
-import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTooltip } from "./Tooltip";
 
 export interface TabItem {
@@ -22,7 +30,14 @@ export interface TabBarProps {
   active: string;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
+  /** Moves a tab to a new place in the row; without it tabs stay where they are. */
+  onMove?: (id: string, to: number) => void;
 }
+
+// Tabs belong to the page, never to a desktop window's title bar.
+const NO_WINDOW = "[-webkit-app-region:no-drag]";
+const menuItem =
+  "flex min-h-control w-full items-center rounded-sm px-2.5 text-left text-ui text-ink hover:bg-hover focus-visible:bg-hover";
 
 function Tab({
   tab,
@@ -30,22 +45,33 @@ function Tab({
   onSelect,
   onClose,
   onKeyDown,
+  onGrab,
+  onMenu,
 }: {
   tab: TabItem;
   on: boolean;
   onSelect: () => void;
   onClose: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
+  onGrab: (e: PointerEvent<HTMLDivElement>) => void;
+  onMenu: (x: number, y: number) => void;
 }) {
   const { anchor, node } = useTooltip(tab.label);
   const Icon = tab.icon;
   const pinned = !tab.closable;
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the tab inside takes the keys; this only reorders under the pointer
     <div
       data-presence="open"
       data-tab={tab.id}
       data-on={on || undefined}
-      className={`group relative flex h-control min-w-0 items-center rounded-sm ${
+      onPointerDown={onGrab}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const box = e.currentTarget.getBoundingClientRect();
+        onMenu(e.clientX || box.left, e.clientY || box.bottom);
+      }}
+      className={`${NO_WINDOW} group relative flex h-control min-w-0 items-center rounded-sm ${
         pinned
           ? "shrink-0"
           : `@container/tab max-w-52 flex-1 basis-52 ${on ? "min-w-24 max-sm:min-w-16" : "min-w-9"}`
@@ -91,9 +117,10 @@ function Tab({
         <span
           aria-hidden
           data-close
-          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center rounded-xs text-icon hover:bg-pressed hover:text-ink @max-[5rem]/tab:hidden ${
-            on ? "" : "opacity-0 group-hover:opacity-100"
+          className={`mr-1 inline-flex size-control-sm shrink-0 cursor-default items-center justify-center rounded-xs text-icon hover:bg-pressed hover:text-ink ${
+            on ? "" : "@max-[5rem]/tab:hidden"
           }`}
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={onClose}
         >
           <X className="size-3.5" strokeWidth={1.75} />
@@ -112,8 +139,11 @@ interface Thumb {
 }
 
 /** Open things as tabs, like Zotero's: optional pinned tabs, then ones that shrink to their icon; arrows move, Delete or a middle click closes. */
-export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) {
+export function TabBar({ label, tabs, active, onSelect, onClose, onMove }: TabBarProps) {
   const root = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  // A drag that moved a tab ends without the click that would open it.
+  const dragged = useRef(false);
   const keys = (e: KeyboardEvent, index: number) => {
     const tab = tabs[index];
     if (e.key === "Delete" && tab?.closable) {
@@ -124,6 +154,11 @@ export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) 
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
+    if (e.ctrlKey && e.shiftKey && tab?.closable && onMove) {
+      const to = index + step;
+      if (tabs[to]?.closable) onMove(tab.id, to);
+      return;
+    }
     const next = tabs[(index + step + tabs.length) % tabs.length];
     if (!next) return;
     select(next.id);
@@ -190,41 +225,184 @@ export function TabBar({ label, tabs, active, onSelect, onClose }: TabBarProps) 
     return () => watch.disconnect();
   }, [target, tabs]);
 
+  const grab = (id: string) => (e: PointerEvent<HTMLDivElement>) => {
+    const tab = tabs.find((t) => t.id === id);
+    if (e.button !== 0 || !onMove || !tab?.closable) return;
+    const el = e.currentTarget;
+    const start = e.clientX;
+    dragged.current = false;
+    const move = (m: globalThis.PointerEvent) => {
+      if (!dragged.current && Math.abs(m.clientX - start) < 5) return;
+      if (!dragged.current) {
+        dragged.current = true;
+        el.setPointerCapture(m.pointerId);
+      }
+      const row = [...(root.current?.querySelectorAll<HTMLElement>("[data-tab]") ?? [])];
+      const from = row.findIndex((t) => t.dataset.tab === id);
+      // The tab takes the place of the first one whose middle is past the pointer.
+      let to = row.findIndex((t) => {
+        const b = t.getBoundingClientRect();
+        return m.clientX < b.left + b.width / 2;
+      });
+      if (to < 0) to = row.length - 1;
+      else if (to > from) to -= 1;
+      if (to !== from && tabs[to]?.closable) onMove(id, to);
+    };
+    const end = () => {
+      setTimeout(() => {
+        dragged.current = false;
+      });
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  };
+
+  return (
+    <>
+      <div
+        ref={root}
+        role="tablist"
+        aria-label={label}
+        className="no-scrollbar relative flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden px-1.5"
+      >
+        {thumb && (
+          <span
+            aria-hidden
+            className={`pointer-events-none absolute top-0 left-0 rounded-sm bg-active ease-(--ease) starting:opacity-0 motion-reduce:transition-none ${
+              thumb.glide
+                ? "transition-[opacity,translate,width] duration-200"
+                : "transition-opacity duration-150"
+            }`}
+            style={{ translate: `${thumb.x}px ${thumb.y}px`, width: thumb.w, height: thumb.h }}
+          />
+        )}
+        {tabs.map((t, i) => (
+          <Fragment key={t.id}>
+            {i > 0 && (
+              // Dividers sit between tabs at rest; the open tab needs none beside it.
+              <span
+                aria-hidden
+                className={`${NO_WINDOW} mx-0.5 h-4 w-px shrink-0 ${i === at || i - 1 === at ? "bg-transparent" : "bg-line"}`}
+              />
+            )}
+            <Tab
+              tab={t}
+              on={t.id === active}
+              onSelect={() => {
+                if (dragged.current) dragged.current = false;
+                else select(t.id);
+              }}
+              onClose={() => onClose(t.id)}
+              onKeyDown={(e) => keys(e, i)}
+              onGrab={grab(t.id)}
+              onMenu={(x, y) => setMenu({ id: t.id, x, y })}
+            />
+          </Fragment>
+        ))}
+      </div>
+      {menu && (
+        <TabMenu
+          at={menu}
+          onClose={() => setMenu(null)}
+          actions={tabMenu(tabs, menu.id, active, onClose, select)}
+        />
+      )}
+    </>
+  );
+}
+
+type Action = { label: string; run: () => void };
+
+function tabMenu(
+  tabs: TabItem[],
+  id: string,
+  active: string,
+  close: (id: string) => void,
+  select: (id: string) => void,
+): Action[] {
+  const at = tabs.findIndex((t) => t.id === id);
+  const tab = tabs[at];
+  if (!tab) return [];
+  const closeAll = (gone: TabItem[]) => {
+    for (const t of gone) close(t.id);
+    // Last, so it wins over where closing the open tab would go.
+    if (gone.some((t) => t.id === active)) select(id);
+  };
+  const others = tabs.filter((t) => t.closable && t.id !== id);
+  const right = tabs.slice(at + 1).filter((t) => t.closable);
+  return [
+    ...(tab.closable ? [{ label: "Close tab", run: () => close(id) }] : []),
+    ...(others.length ? [{ label: "Close other tabs", run: () => closeAll(others) }] : []),
+    ...(right.length ? [{ label: "Close tabs to the right", run: () => closeAll(right) }] : []),
+  ];
+}
+
+/** The tab's own menu on a right click, in place of the window's. */
+function TabMenu({
+  at,
+  actions,
+  onClose,
+}: {
+  at: { x: number; y: number };
+  actions: Action[];
+  onClose: () => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState(at);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.showPopover();
+    const box = el.getBoundingClientRect();
+    setPlace({
+      x: Math.max(4, Math.min(at.x, innerWidth - box.width - 4)),
+      y: Math.max(4, Math.min(at.y, innerHeight - box.height - 4)),
+    });
+    el.querySelector("button")?.focus();
+  }, [at]);
+  useEffect(() => {
+    const onDown = (e: globalThis.PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [onClose]);
+  if (!actions.length) return null;
   return (
     <div
       ref={root}
-      role="tablist"
-      aria-label={label}
-      className="no-scrollbar relative flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden px-1.5"
+      popover="manual"
+      role="menu"
+      aria-label="Tab"
+      className={`${NO_WINDOW} fixed m-0 w-56 rounded-md border border-line-strong bg-surface p-1 shadow-overlay`}
+      style={{ left: place.x, top: place.y }}
     >
-      {thumb && (
-        <span
-          aria-hidden
-          className={`pointer-events-none absolute top-0 left-0 rounded-sm bg-active ease-(--ease) starting:opacity-0 motion-reduce:transition-none ${
-            thumb.glide
-              ? "transition-[opacity,translate,width] duration-200"
-              : "transition-opacity duration-150"
-          }`}
-          style={{ translate: `${thumb.x}px ${thumb.y}px`, width: thumb.w, height: thumb.h }}
-        />
-      )}
-      {tabs.map((t, i) => (
-        <Fragment key={t.id}>
-          {i > 0 && (
-            // Dividers sit between tabs at rest; the open tab needs none beside it.
-            <span
-              aria-hidden
-              className={`mx-0.5 h-4 w-px shrink-0 ${i === at || i - 1 === at ? "bg-transparent" : "bg-line"}`}
-            />
-          )}
-          <Tab
-            tab={t}
-            on={t.id === active}
-            onSelect={() => select(t.id)}
-            onClose={() => onClose(t.id)}
-            onKeyDown={(e) => keys(e, i)}
-          />
-        </Fragment>
+      {actions.map((a) => (
+        <button
+          key={a.label}
+          type="button"
+          role="menuitem"
+          className={menuItem}
+          onClick={() => {
+            onClose();
+            a.run();
+          }}
+        >
+          {a.label}
+        </button>
       ))}
     </div>
   );

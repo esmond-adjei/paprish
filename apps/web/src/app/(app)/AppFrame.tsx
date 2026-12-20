@@ -146,7 +146,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
           </Link>
         </div>
         {tabs.length > 0 ? (
-          <TabBar label="Open tabs" tabs={tabs} active={active} onSelect={go} onClose={close} />
+          <TabBar
+            label="Open tabs"
+            tabs={tabs}
+            active={active}
+            onSelect={go}
+            onClose={close}
+            onMove={(id, to) => useTabs.getState().move(id.slice(3), to)}
+          />
         ) : (
           <div className="flex-1" />
         )}

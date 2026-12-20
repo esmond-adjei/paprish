@@ -17,6 +17,8 @@ interface TabsState {
   /** Adds the paper's tab, or renames it if it is already open. */
   open: (tab: PaperTab) => void;
   close: (id: string) => void;
+  /** Moves the paper's tab to `to` among the paper tabs. */
+  move: (id: string, to: number) => void;
   /** Starts the paper's window afresh, after its notes or highlights changed elsewhere. */
   reload: (id: string) => void;
   load: () => void;
@@ -40,6 +42,15 @@ export const useTabs = create<TabsState>()((set, get) => ({
   close: (id) => {
     get().load();
     const papers = get().papers.filter((p) => p.id !== id);
+    set({ papers });
+    save(papers);
+  },
+  move: (id, to) => {
+    get().load();
+    const tab = get().papers.find((p) => p.id === id);
+    if (!tab) return;
+    const papers = get().papers.filter((p) => p.id !== id);
+    papers.splice(Math.max(0, Math.min(to, papers.length)), 0, tab);
     set({ papers });
     save(papers);
   },

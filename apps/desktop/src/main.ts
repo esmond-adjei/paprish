@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import {
   app,
   BrowserWindow,
+  crashReporter,
   dialog,
   ipcMain,
   nativeTheme,
@@ -38,6 +39,10 @@ const dataDir = app.getPath("userData");
 mkdirSync(join(dataDir, "logs"), { recursive: true });
 const log = createWriteStream(join(dataDir, "logs", "desktop.log"), { flags: "a" });
 const lookFile = join(dataDir, "look.json");
+
+function windowColor(): string {
+  return readLook()?.color ?? (nativeTheme.shouldUseDarkColors ? "#18181b" : "#f4f4f5");
+}
 
 function readLook(): Look | undefined {
   try {
@@ -116,7 +121,6 @@ const PROBLEM = { width: 520, height: 400 };
 
 function showStatus(url: string, size = SPLASH): void {
   if (!status || status.isDestroyed()) {
-    const look = readLook();
     status = new BrowserWindow({
       ...size,
       frame: false,
@@ -125,7 +129,7 @@ function showStatus(url: string, size = SPLASH): void {
       center: true,
       show: false,
       title: "Paprish",
-      backgroundColor: look?.color ?? (nativeTheme.shouldUseDarkColors ? "#18181b" : "#f4f4f5"),
+      backgroundColor: windowColor(),
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     const shown = status;
@@ -224,6 +228,8 @@ function openMain(l: Launch, paper?: string): void {
   const win = new BrowserWindow({
     ...bounds,
     ...frame(process.platform),
+    // Without a colour the window shows through to the desktop whenever the page isn't drawn.
+    backgroundColor: windowColor(),
     show: false,
     title: "Paprish",
     webPreferences: {
@@ -246,6 +252,25 @@ function openMain(l: Launch, paper?: string): void {
   win.on("closed", () => {
     if (main === win) main = undefined;
   });
+  const reloads = new Restarts();
+  reloads.started();
+  win.webContents.on("render-process-gone", (_e, gone) => {
+    log.write(`[desktop] page ${gone.reason} (exit ${gone.exitCode})\n`);
+    if (gone.reason === "clean-exit" || win.isDestroyed()) return;
+    const wait = reloads.next();
+    if (wait === null) {
+      showStatus(errorPage("the window kept crashing", [gone.reason], readLook()), PROBLEM);
+      win.destroy();
+      return;
+    }
+    setTimeout(() => {
+      if (win.isDestroyed()) return;
+      reloads.started();
+      win.webContents.reload();
+    }, wait);
+  });
+  win.on("unresponsive", () => log.write("[desktop] page stopped responding\n"));
+  win.on("responsive", () => log.write("[desktop] page responding again\n"));
   win.once("ready-to-show", () => {
     // maximize() shows the window, so it waits until the page is drawn.
     if (maximized) win.maximize();
@@ -323,7 +348,13 @@ ipcMain.on("title-bar", (event, given: unknown) => {
   const colors = barColors(given);
   if (!colors || !main || event.sender !== main.webContents) return;
   writeFileSync(lookFile, JSON.stringify(colors));
+  main.setBackgroundColor(colors.color);
   if (process.platform !== "darwin") main.setTitleBarOverlay({ ...colors, height: BAR });
+});
+
+app.on("child-process-gone", (_e, gone) => {
+  if (gone.reason !== "clean-exit")
+    log.write(`[desktop] ${gone.type} process ${gone.reason} (exit ${gone.exitCode})\n`);
 });
 
 app.on("web-contents-created", (_e, contents) => {
@@ -376,6 +407,8 @@ if (!app.requestSingleInstanceLock()) {
     pending.push(...pdfPaths(argv.slice(1), cwd));
     void openPending();
   });
+  // Dumps stay on this machine, in Crashpad/, for reading after a crash.
+  crashReporter.start({ uploadToServer: false });
   void app.whenReady().then(() => {
     void start();
     checkForUpdates(log, () => main);

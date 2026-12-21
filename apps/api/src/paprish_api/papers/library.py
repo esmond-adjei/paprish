@@ -147,6 +147,12 @@ class Library:
         self.active[paper_id] = job.id
         return job.id
 
+    async def build_map(self, paper: PaperRecord) -> str:
+        """Starts a map build, shown as under way at once rather than after the job's first step."""
+        if paper.has_document and paper.id not in self.active:
+            await self.stores.papers.update(paper.id, status=PaperStatus.EXTRACTING, error=None)
+        return self.start(paper.id, build_map=True)
+
     def retry(self, paper: PaperRecord) -> str:
         # A paper that failed after parsing failed while building its map.
         return self.start(paper.id, build_map=paper.has_document and paper.source != "sample")
@@ -158,7 +164,7 @@ class Library:
             paper = await self.stores.papers.get(pid)
             if paper is None or paper.source == "sample":
                 continue
-            self.start(pid, build_map=True)
+            await self.build_map(paper)
             out.append(self.decorate(await self.stores.papers.require(pid)))
         return out
 

@@ -22,7 +22,7 @@ async def build_map(library: Lib, paper: Existing) -> PaperCreated:
     """Builds the paper's map with the model; an existing map is kept as an earlier version."""
     if paper.source == "sample":
         raise HTTPException(status.HTTP_409_CONFLICT, "The sample paper keeps its hand-built map")
-    job_id = library.start(paper.id, build_map=True)
+    job_id = await library.build_map(paper)
     return PaperCreated(paper=await paper_or_404(library, paper.id), job_id=job_id)
 
 

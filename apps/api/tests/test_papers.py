@@ -39,7 +39,9 @@ def test_upload_is_read_now_and_mapped_on_request(client: TestClient) -> None:
     assert client.get(f"/papers/{pid}/graph").status_code == 404
     assert client.get(f"/papers/{pid}/terms").json() is None
 
-    assert client.post(f"/papers/{pid}/extract").status_code == 200
+    built = client.post(f"/papers/{pid}/extract")
+    # The reply already shows the build under way, before the job's first step.
+    assert built.json()["paper"]["status"] == "extracting"
     assert '"stage":"extracting"' in client.get(f"/papers/{pid}/events").text
     assert client.get(f"/papers/{pid}").json()["graph_version"] == 1
     # The draft is filled in where it stands rather than becoming a version of its own.

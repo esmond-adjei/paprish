@@ -263,10 +263,10 @@ export function TabBar({ label, tabs, active, onSelect, onClose, onMove }: TabBa
         last.right - own.right,
       );
       el.style.translate = `${dx}px 0`;
-      const mid = middle(from) + dx;
+      // A neighbour gives way once the grabbed tab covers half of it.
       to = from;
-      while (to < hi && mid > middle(to + 1)) to++;
-      while (to > lo && mid < middle(to - 1)) to--;
+      while (to < hi && own.right + dx > middle(to + 1)) to++;
+      while (to > lo && own.left + dx < middle(to - 1)) to--;
       row.forEach((t, i) => {
         if (t === el) return;
         const shift = i > from && i <= to ? -room : i < from && i >= to ? room : 0;

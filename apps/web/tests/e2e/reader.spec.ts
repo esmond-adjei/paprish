@@ -1554,13 +1554,13 @@ test("paper tabs work like a browser's: close, reorder and their own menu, never
   expect(await region(close)).toBe("no-drag");
   await expect(close).toBeVisible();
 
-  // Dragged past Beta's middle, Alpha takes its place.
+  // Dragged past the end, Alpha goes last: the end tab gives way though Alpha can only cover it.
   const a = await alpha.boundingBox();
   const b = await row.locator('[data-tab="/p/b2"]').boundingBox();
   if (!a || !b) throw new Error("no tabs");
   await page.mouse.move(a.x + 20, a.y + a.height / 2);
   await page.mouse.down();
-  await page.mouse.move(b.x + b.width * 0.75, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.move(b.x + b.width * 3, b.y + b.height / 2, { steps: 12 });
   // Held, Alpha follows the pointer and Beta makes room; the order changes only on release.
   expect((await alpha.boundingBox())?.x).toBeGreaterThan(b.x - 1);
   await expect
@@ -1568,11 +1568,11 @@ test("paper tabs work like a browser's: close, reorder and their own menu, never
     .toBeLessThan(b.x - 10);
   expect(await names()).toEqual(["Alpha", "Beta", "A small paper"]);
   await page.mouse.up();
-  await expect.poll(names).toEqual(["Beta", "Alpha", "A small paper"]);
+  await expect.poll(names).toEqual(["Beta", "A small paper", "Alpha"]);
   await expect(row.getByRole("tab", { selected: true })).toHaveText("A small paper");
   await row.getByRole("tab", { selected: true }).focus();
   await page.keyboard.press("Control+Shift+ArrowLeft");
-  await expect.poll(names).toEqual(["Beta", "A small paper", "Alpha"]);
+  await expect.poll(names).toEqual(["A small paper", "Beta", "Alpha"]);
 
   await row.locator('[data-tab="/p/b2"]').click({ button: "right" });
   await page.getByRole("menuitem", { name: "Close other tabs" }).click();

@@ -1715,7 +1715,11 @@ test("in the desktop app the window buttons' group never moves the window", asyn
 test("paper tabs work like a browser's: close, reorder and their own menu, never the window's", async ({
   page,
 }) => {
-  await fakeApi(page, [paper({ graph_version: 2 })]);
+  await fakeApi(page, [
+    paper({ graph_version: 2 }),
+    paper({ id: "a1", title: "Alpha" }),
+    paper({ id: "b2", title: "Beta" }),
+  ]);
   await page.addInitScript(() => {
     Object.assign(window, {
       paprish: {

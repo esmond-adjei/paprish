@@ -12,6 +12,32 @@ def sentence_id(raw: str) -> str:
     return f"s{int(m.group(1)):04d}" if m else raw.strip()
 
 
+_ONE = r"(?:\d+:)?s\d{4}"
+_GROUP = re.compile(rf"\[\s*{_ONE}(?:\s*[,;\u2013\u2014-]\s*{_ONE})*\s*\]", re.IGNORECASE)
+RANGE_MOST = 10
+
+
+def single_markers(text: str) -> str:
+    """Writes "[s0042, s0044-s0046]" as a marker for each sentence, and "[3:s0042, s0043]" with its paper on each."""
+
+    def split(m: re.Match[str]) -> str:
+        paper = ""
+        out: list[str] = []
+        for item in re.split(r"[,;]", m[0].strip("[]").lower()):
+            ends: list[tuple[str, int]] = []
+            for end in re.split(r"[\u2013\u2014-]", item):
+                number, colon, sid = end.strip().rpartition(":")
+                paper = number + colon or paper
+                ends.append((paper, int(sid[1:])))
+            (first, start), (last, stop) = ends[0], ends[-1]
+            if first == last and start < stop < start + RANGE_MOST:
+                ends = [(first, n) for n in range(start, stop + 1)]
+            out += [f"[{p}s{n:04d}]" for p, n in ends]
+        return "".join(out)
+
+    return _GROUP.sub(split, text)
+
+
 @dataclass
 class Spans:
     """Builds SourceSpans from sentence ids, merging neighbours, so quotes always come from the document."""

@@ -33,10 +33,13 @@ def test_search_finds_matching_sentences_with_neighbours_per_paper() -> None:
 def test_markers_point_at_papers_and_are_checked_by_code() -> None:
     papers = _papers()
     passages = search(papers, "How many items does it sort?")
-    answer = clean("Paper one sorts fast [1:s0005], paper three does not [3:s0005], nor [1:s0999].", passages)
-    assert answer == "Paper one sorts fast [aaa:s0005], paper three does not, nor."
+    answer = clean("Paper one sorts fast [1:s0005, s0006], paper three does not [3:s0005], nor [1:s0999].", passages)
+    assert answer == "Paper one sorts fast [aaa:s0005] [aaa:s0006], paper three does not, nor."
     cited = citations(answer, papers)
-    assert [(c.paper_id, c.sentence_id, c.title) for c in cited] == [("aaa", "s0005", "A faster sort")]
+    assert [(c.paper_id, c.sentence_id, c.title) for c in cited] == [
+        ("aaa", "s0005", "A faster sort"),
+        ("aaa", "s0006", "A faster sort"),
+    ]
     assert cited[0].quote == "Our method sorts 40K items in 2.5 seconds."
 
 

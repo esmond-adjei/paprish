@@ -53,6 +53,13 @@ def test_only_main_includes_routers() -> None:
             assert not routers, f"paprish_api/{name} imports {sorted(routers)}"
 
 
+def test_only_stores_and_the_merge_reach_the_tables() -> None:
+    beside = {"papers/merge.py", "copy_db.py", "migrations/env.py"}
+    for name, found in modules("paprish_api"):
+        if "paprish_api.tables" in found and name not in beside:
+            assert name.endswith("store.py"), f"paprish_api/{name} imports the tables"
+
+
 def test_stores_only_touch_the_database() -> None:
     for name, found in modules("paprish_api"):
         if name.endswith("store.py"):

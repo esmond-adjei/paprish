@@ -37,7 +37,8 @@ packages/pipeline/  paprish_pipeline: the work on papers, with no database or HT
   cards/              questions for the reader
   prompts/            every prompt, as Markdown
 packages/speech/    paprish_speech: dictation and reading aloud, and downloading their models
-apps/api/           paprish_api: one folder per domain, with router.py (routes) and store.py (SQL)
+apps/api/           paprish_api: one folder per domain, with router.py (routes) and store.py (SQL),
+                    or *_store.py for a second one; papers/merge.py has its own SQL, as it spans many tables
 apps/web/src/
   app/                routes, and the pages that combine features
   features/           library, reader, map, chat, notes, study, settings

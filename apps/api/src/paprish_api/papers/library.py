@@ -22,7 +22,7 @@ from paprish_api.cards.decks import Decks
 from paprish_api.papers import merge
 from paprish_api.papers.sample import seed_graph
 from paprish_api.stores import Stores
-from paprish_llm import LLMError, ModelSelector, Stage
+from paprish_llm import LLMError, LLMSettings, ModelSelector, Stage
 from paprish_pipeline import JobRunner, meaning
 from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.run import extract_graph
@@ -386,7 +386,8 @@ class Library:
         """Picks up providers and agents connected or removed in Settings."""
         store = self.stores.connections
         saved = await self.stores.settings.get(MODEL_SETTING) or await self.stores.settings.get(CHAT_MODEL_SETTING)
-        if not (saved or store.all() or store.agents()):
+        removed = self.selector.settings.providers != LLMSettings().providers
+        if not (saved or removed or store.all() or store.agents()):
             return
         selector = await self._selector()
         for setting in (MODEL_SETTING, CHAT_MODEL_SETTING):

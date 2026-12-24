@@ -159,6 +159,18 @@ def test_a_server_of_ones_own_needs_an_address_and_gets_a_name_of_its_own(
     assert local["local"] is True
 
 
+def test_a_server_removed_before_any_model_was_chosen_is_forgotten_at_once(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(papers_library, "ModelSelector", ModelSelector)
+    box = {"preset": "custom", "label": "Box", "base_url": "http://box/v1", "models": [{"id": "m", "name": "M"}]}
+    client.post("/settings/providers", json=box)
+    library = client.app.state.library  # type: ignore[attr-defined]
+    assert "box" in library.selector.settings.providers
+    client.delete("/settings/providers/box")
+    assert "box" not in library.selector.settings.providers
+
+
 def test_asking_a_paid_provider_without_a_key_says_what_is_missing(client: TestClient) -> None:
     r = client.post("/settings/providers/models", json={"preset": "openai"})
     assert (r.status_code, r.json()["detail"]) == (502, "Add an API key first")

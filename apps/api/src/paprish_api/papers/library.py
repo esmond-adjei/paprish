@@ -22,16 +22,15 @@ from papergraph import (
 from paprish_api.cards.decks import Decks
 from paprish_api.papers import merge
 from paprish_api.papers.sample import seed_graph
+from paprish_api.papers.vectors import SentenceVectors
 from paprish_api.stores import Stores
 from paprish_llm import LLMError, LLMSettings, ModelSelector, Stage
-from paprish_pipeline import JobRunner, meaning
+from paprish_pipeline import JobRunner
 from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.run import extract_graph
 from paprish_pipeline.extract.terms import extract_terms
 from paprish_pipeline.jobs import Report
 from paprish_pipeline.lens import reword
-from paprish_pipeline.library import Paper
-from paprish_pipeline.meaning import Vectors
 from paprish_pipeline.parse import parse_pdf
 from paprish_pipeline.parse.layout import MODEL_FOLDER as LAYOUT_FOLDER
 from paprish_pipeline.parse.layout import Layout
@@ -52,8 +51,6 @@ log = structlog.get_logger()
 MODEL_SETTING = "model"
 CHAT_MODEL_SETTING = "chat_model"
 AUTO_MAP_SETTING = "auto_map"
-# Seconds a library question waits for its own vector; a cold embedding model takes longer, and keywords answer then.
-QUESTION_WAIT = 10
 # The web app shows this message in place of the stage, so queued papers do not look stuck.
 WAITING_TO_READ = "Waiting to read"
 _STAGE_STATUS = {
@@ -73,19 +70,18 @@ class Library:
         self,
         stores: Stores,
         jobs: JobRunner,
+        data_dir: Path,
         selector: ModelSelector | None = None,
-        models_dir: Path | None = None,
     ) -> None:
         self.stores = stores
-        self.models_dir = models_dir
+        self.models_dir = data_dir / "models"
+        self.stage_cache = StageCache(data_dir / "cache" / "stages")
         self.jobs = jobs
         self.selector = selector or ModelSelector()
         # Tests swap it for a fake so nothing reaches arXiv or OpenAlex.
         self.discover: Callable[[str], Awaitable[list[Found]]] = discover.find
         self._finding_terms: dict[str, asyncio.Task[Glossary]] = {}
         self._making_lenses: dict[tuple[str, int, str], asyncio.Task[Lens]] = {}
-        self._embedding: dict[str, asyncio.Task[bool]] = {}
-        self._backfill: asyncio.Task[None] | None = None
         self.active: dict[str, str] = {}
         self.progress: dict[str, JobEvent] = {}
         # The local model serves one request at a time well; extracting two papers at once only slows both.
@@ -93,7 +89,8 @@ class Library:
         self.auto_map = False
         self._layout: Layout | None = None
         self._layout_lock = asyncio.Lock()
-        self.decks = Decks(stores, lambda: self.selector, self._extract_gate, models_dir)
+        self.decks = Decks(stores, lambda: self.selector, self._extract_gate, self.models_dir)
+        self.vectors = SentenceVectors(stores, lambda: self.selector, data_dir / "embeddings")
         # Reading takes the CPU, so a library import reads two PDFs at a time and the app stays responsive.
         self._parse_gate = asyncio.Semaphore(2)
 
@@ -192,12 +189,10 @@ class Library:
 
     @property
     def reader_ready(self) -> bool:
-        return self._layout is not None or bool(self.models_dir and (self.models_dir / LAYOUT_FOLDER).exists())
+        return self._layout is not None or (self.models_dir / LAYOUT_FOLDER).exists()
 
     async def _layout_for_reading(self, report: Report) -> Layout | None:
         """The layout model, downloaded the first time; None when it cannot be had, and plain text is read."""
-        if self.models_dir is None:
-            return None
         folder = self.models_dir / LAYOUT_FOLDER
         async with self._layout_lock:
             if self._layout is None:
@@ -250,62 +245,6 @@ class Library:
         await self.stores.papers.save_glossary(paper_id, glossary)
         return glossary
 
-    def _vectors_path(self, paper_id: str) -> Path | None:
-        return self.models_dir.parent / "embeddings" / f"{paper_id}.npz" if self.models_dir else None
-
-    def embed(self, paper_id: str) -> asyncio.Task[bool]:
-        """Embeds a paper's sentences in the background, once; False when the model fails, and keywords do."""
-        task = self._embedding.get(paper_id)
-        if task is None:
-            task = asyncio.create_task(self._embed(paper_id))
-            self._embedding[paper_id] = task
-            task.add_done_callback(lambda _: self._embedding.pop(paper_id, None))
-        return task
-
-    async def _embed(self, paper_id: str) -> bool:
-        path = self._vectors_path(paper_id)
-        if path is None:
-            return True
-        if await asyncio.to_thread(meaning.load, path, self.selector.embedding_model) is not None:
-            return True
-        doc = await self.stores.papers.document(paper_id)
-        if doc is None or not doc.sentences:
-            return True
-        try:
-            made = await meaning.embed_document(doc, self.selector)
-        except LLMError as exc:
-            log.info("no sentence vectors", paper_id=paper_id, reason=str(exc))
-            return False
-        await asyncio.to_thread(meaning.save, path, made)
-        return True
-
-    def embed_missing(self) -> None:
-        """Gives every read paper its sentence vectors in the background, one paper at a time."""
-        self._backfill = asyncio.create_task(self._embed_missing())
-
-    async def _embed_missing(self) -> None:
-        for p in await self.stores.papers.search():
-            if p.has_document and not await self.embed(p.id):
-                # The embedding server is down or refuses; trying the rest now would only fail too.
-                return
-
-    async def nearest(self, papers: list[Paper], question: str) -> list[tuple[str, str]] | None:
-        """Sentences nearest the question in meaning, or None when vectors or the server are missing."""
-        found: dict[str, Vectors] = {}
-        for p in papers:
-            path = self._vectors_path(p.id)
-            v = await asyncio.to_thread(meaning.load, path, self.selector.embedding_model) if path else None
-            if v is not None:
-                found[p.id] = v
-        if not found:
-            return None
-        try:
-            q = await asyncio.wait_for(meaning.embed_question(question, self.selector), QUESTION_WAIT)
-        except (LLMError, TimeoutError) as exc:
-            log.info("question not embedded", reason=str(exc))
-            return None
-        return meaning.nearest(q, found)
-
     async def make_lens(self, paper_id: str, version: int, kind: LensKind) -> Lens:
         """Rewords one map version for a kind of reader; asking twice waits for the same run."""
         key = (paper_id, version, kind)
@@ -325,14 +264,9 @@ class Library:
         return lens
 
     async def shutdown(self) -> None:
-        backfill = [self._backfill] if self._backfill else []
-        for task in [
-            *self._finding_terms.values(),
-            *self._making_lenses.values(),
-            *self._embedding.values(),
-            *backfill,
-        ]:
+        for task in [*self._finding_terms.values(), *self._making_lenses.values()]:
             task.cancel()
+        self.vectors.shutdown()
         await self.decks.shutdown()
 
     async def _halt(self, paper_id: str) -> None:
@@ -355,8 +289,7 @@ class Library:
 
     async def purge(self, paper_id: str) -> None:
         await self.stores.papers.purge(paper_id)
-        if vectors := self._vectors_path(paper_id):
-            vectors.unlink(missing_ok=True)
+        self.vectors.path(paper_id).unlink(missing_ok=True)
 
     async def merge(self, keep: str, others: list[str]) -> PaperRecord:
         """Gives one copy what was made in the others, which go to the trash."""
@@ -505,7 +438,7 @@ class Library:
                 await report("parsing", 12, "Finding sentences, sections and references")
                 doc = await parse_pdf(await asyncio.to_thread(path.read_bytes), layout)
             await self.stores.papers.save_document(paper_id, doc)
-            self.embed(paper_id)
+            self.vectors.embed(paper_id)
             fields: dict[str, object] = {"page_count": len(doc.pages)}
             if paper.source == "upload" and doc.title and not found:
                 await self.stores.papers.retitle(paper_id, paper.title, doc.title)
@@ -543,15 +476,14 @@ class Library:
                 arxiv_id=paper.arxiv_id,
                 page_count=len(doc.pages),
             )
-            entail = await asyncio.to_thread(load_entailment, self.models_dir / NLI_FOLDER) if self.models_dir else None
-            cache = StageCache(self.models_dir.parent / "cache" / "stages") if self.models_dir else None
+            entail = await asyncio.to_thread(load_entailment, self.models_dir / NLI_FOLDER)
             drafted: int | None = None
 
             async def show_draft(draft: PaperGraph) -> None:
                 nonlocal drafted
                 drafted = await self.stores.maps.save(paper_id, draft, draft.provenance.model)
 
-            graph = await extract_graph(doc, paper_meta, self.selector, report, entail, cache, show_draft)
+            graph = await extract_graph(doc, paper_meta, self.selector, report, entail, self.stage_cache, show_draft)
         if drafted is None:
             await self.stores.maps.save(paper_id, graph, graph.provenance.model)
         else:

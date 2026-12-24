@@ -51,7 +51,7 @@ async def ask_library(db: Db, library: Lib, body: LibraryAsk) -> AsyncIterator[L
         return PaperGraph.model_validate(raw) if raw else None
 
     source = assistant.Source(
-        records, db.papers.document, graph, library.nearest, await db.folders.paths(), library.discover
+        records, db.papers.document, graph, library.vectors.nearest, await db.folders.paths(), library.discover
     )
     shelf = assistant.Shelf(source)
     history = [
@@ -120,7 +120,7 @@ async def _answer_once(db: Db, library: Lib, body: LibraryAsk, question: str) ->
     for p in await db.papers.search():
         if p.has_document and (doc := await db.papers.document(p.id)):
             papers.append(across.Paper(p.id, p.title, doc))
-    passages = across.search(papers, question, meaning=await library.nearest(papers, question))
+    passages = across.search(papers, question, meaning=await library.vectors.nearest(papers, question))
     if not passages.papers:
         yield LibraryEvent(kind="error", text="No paper in the library mentions those words. Try other words.")
         return

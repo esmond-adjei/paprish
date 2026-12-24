@@ -356,7 +356,7 @@ def test_a_library_question_finds_a_passage_by_meaning_when_no_word_matches(clie
 
     answers["embed"] = embed
     pid = add(client, build=False)
-    vectors = client.app.state.library.models_dir.parent / "embeddings" / f"{pid}.npz"  # type: ignore[attr-defined]
+    vectors = client.app.state.library.vectors.path(pid)  # type: ignore[attr-defined]
     for _ in range(50):
         if vectors.exists():
             break

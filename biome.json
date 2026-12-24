@@ -5,7 +5,6 @@
     "includes": [
       "**",
       "!**/src/types/papergraph.ts",
-      "!**/src/types/viewstate.ts",
       "!**/src/types/library.ts",
       "!**/*.schema.json",
       "!fixtures",

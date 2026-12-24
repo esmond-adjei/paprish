@@ -1,4 +1,4 @@
-from sqlalchemy import RowMapping, delete, select, update
+from sqlalchemy import RowMapping, select, update
 
 from papergraph import Note, NoteSave
 from paprish_api.db import Database, new_id, utcnow
@@ -46,6 +46,3 @@ class NoteStore:
         if row is None:
             raise ConflictError
         return self._note(row)
-
-    async def delete_for_paper(self, paper_id: str) -> bool:
-        return await self.db.run(delete(notes).where(notes.c.paper_id == paper_id)) == 1

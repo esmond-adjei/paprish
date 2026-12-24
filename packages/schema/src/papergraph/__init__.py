@@ -113,7 +113,6 @@ from papergraph.graph import (
     SourceSpan,
     Verification,
     VerificationStatus,
-    ViewState,
     compute_depths,
 )
 
@@ -228,7 +227,6 @@ __all__ = [
     "Term",
     "Verification",
     "VerificationStatus",
-    "ViewState",
     "ZoteroCollection",
     "ZoteroFolder",
     "ZoteroImport",

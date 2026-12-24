@@ -1,4 +1,4 @@
-"""Building a paper's map, its earlier versions, and the state each view keeps."""
+"""Building a paper's map and its earlier versions, with the reader's edits and lenses."""
 
 from typing import Any
 
@@ -37,16 +37,6 @@ async def get_graph(db: Db, paper: Existing, version: int | None = None) -> Resp
     if graph is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This map hasn't been built yet")
     return Response(graph, media_type="application/json")
-
-
-@router.get("/papers/{paper_id}/views/{view}")
-async def get_view_state(db: Db, paper: Existing, view: str) -> dict[str, Any]:
-    return await db.maps.view_state(paper.id, view) or {}
-
-
-@router.put("/papers/{paper_id}/views/{view}", status_code=status.HTTP_204_NO_CONTENT)
-async def put_view_state(db: Db, paper: Existing, view: str, body: dict[str, Any]) -> None:
-    await db.maps.put_view_state(paper.id, view, body)
 
 
 @router.get("/papers/{paper_id}/edits")

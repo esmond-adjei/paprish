@@ -22,10 +22,6 @@ def test_a_paper_has_one_notebook_saved_by_version(client: TestClient) -> None:
     assert "another window" in stale.json()["detail"]
     assert client.get(url).json()["text"] == "Faster"
 
-    assert client.delete(url).status_code == 204
-    assert client.get(url).json() is None
-    assert client.delete(url).status_code == 404
-
 
 def test_every_notebook_and_highlight_can_be_listed(client: TestClient) -> None:
     first = add(client, build=False)

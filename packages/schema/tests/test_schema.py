@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from papergraph import PaperGraph, ViewState, compute_depths
+from papergraph import PaperGraph, compute_depths
 from papergraph.export import SCHEMAS, render
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -106,11 +106,6 @@ def test_a_malformed_graph_is_rejected_with_its_reason(data: dict[str, Any], mat
 )
 def test_synthetic_nodes_cited_prior_work_and_back_links_are_allowed(data: dict[str, Any]) -> None:
     PaperGraph.model_validate(data)
-
-
-def test_view_state_rejects_unknown_view() -> None:
-    with pytest.raises(ValidationError):
-        ViewState.model_validate({"paper_id": "p1", "graph_version": 1, "view": "timeline"})
 
 
 @pytest.mark.parametrize("name", sorted(SCHEMAS))

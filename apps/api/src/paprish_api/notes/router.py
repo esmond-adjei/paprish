@@ -84,9 +84,3 @@ async def save_notebook(db: Db, paper: Existing, body: NoteSave) -> Note:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "You changed these notes in another window. Here is that version."
         ) from None
-
-
-@router.delete("/papers/{paper_id}/notebook", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_notebook(db: Db, paper: Existing) -> None:
-    if not await db.notes.delete_for_paper(paper.id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This paper has no notes")

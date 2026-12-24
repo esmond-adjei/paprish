@@ -211,28 +211,3 @@ def compute_depths(graph: PaperGraph) -> dict[str, int]:
             depths[c] = depths[cur] + 1
             stack.append(c)
     return depths
-
-
-class ViewState(Strict):
-    """Per user, per paper, per view. Kept out of PaperGraph so regenerating a graph never loses a layout."""
-
-    paper_id: str
-    graph_version: int
-    view: Literal["mind", "layers", "argument", "citations", "stack3d", "reader"]
-    pivot_id: str | None = None
-    positions: dict[str, tuple[float, float, float]] = Field(default_factory=dict)
-    pinned: list[str] = Field(default_factory=list)
-    collapsed: list[str] = Field(default_factory=list)
-    camera: dict[str, float] = Field(default_factory=dict)  # x, y, z, zoom, yaw, pitch
-
-
-if __name__ == "__main__":
-    import json
-    import sys
-
-    if len(sys.argv) > 1:
-        with open(sys.argv[1], encoding="utf-8") as f:
-            g = PaperGraph.model_validate_json(f.read())
-        print(f"valid: {len(g.nodes)} nodes, {len(g.edges)} edges, max depth {max(compute_depths(g).values())}")
-    else:
-        print(json.dumps(PaperGraph.model_json_schema(), indent=2))

@@ -9,13 +9,12 @@ from pydantic import BaseModel
 
 from papergraph.api import LibraryContract
 from papergraph.document import DocModel
-from papergraph.graph import PaperGraph, ViewState
+from papergraph.graph import PaperGraph
 
 DEFAULT_OUT = Path(__file__).resolve().parents[2]
 
 SCHEMAS: dict[str, type[BaseModel]] = {
     "papergraph.schema.json": PaperGraph,
-    "viewstate.schema.json": ViewState,
     "docmodel.schema.json": DocModel,
     "library.schema.json": LibraryContract,
 }

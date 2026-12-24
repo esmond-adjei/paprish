@@ -1,4 +1,4 @@
-"""Map versions, newest last, and the per-view state the canvas saves."""
+"""Map versions, newest last."""
 
 from typing import Any
 
@@ -6,7 +6,7 @@ from sqlalchemy import Text, cast, func, insert, select, update
 
 from papergraph import MapVersion, PaperGraph
 from paprish_api.db import Database, utcnow
-from paprish_api.tables import graphs, papers, view_states
+from paprish_api.tables import graphs, papers
 
 
 class MapStore:
@@ -60,12 +60,3 @@ class MapStore:
             select(g.version, g.model, g.created_at).where(g.paper_id == paper_id).order_by(g.version.desc())
         )
         return [MapVersion.model_validate(dict(r)) for r in rows]
-
-    async def view_state(self, paper_id: str, view: str) -> dict[str, Any] | None:
-        v = view_states.c
-        return await self.db.value(select(v.state).where(v.paper_id == paper_id, v.view == view))  # type: ignore[no-any-return]
-
-    async def put_view_state(self, paper_id: str, view: str, state: dict[str, Any]) -> None:
-        changed = {"state": state, "updated_at": utcnow()}
-        stmt = self.db.insert(view_states).values(paper_id=paper_id, view=view, **changed)
-        await self.db.run(stmt.on_conflict_do_update(index_elements=["paper_id", "view"], set_=changed))

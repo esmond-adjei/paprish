@@ -1234,6 +1234,33 @@ test.describe("asking about the paper", () => {
     await expect(chat(page).getByText("Plain words for the reader")).toBeVisible();
   });
 
+  test("Explain with the chat closed waits for the last conversation, then asks in it", async ({
+    page,
+  }) => {
+    await openWindow(page, "Chat");
+    await ask(page, "How fast is it?");
+    await expect(chat(page).getByTestId("answer")).toHaveCount(1);
+    await page.reload();
+    await expect(chat(page).getByTestId("answer")).toHaveCount(1);
+    await page.getByRole("button", { name: "Close Chat" }).click();
+    let ready = () => {};
+    const held = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    await page.route("**/papers/p1/chats/*", async (r) => {
+      await held;
+      await r.fallback();
+    });
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Explain" }).click();
+    await expect(chat(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(api.asked).toHaveLength(1);
+    ready();
+    await expect(chat(page).getByTestId("answer")).toHaveCount(2);
+    expect(api.asked[1]).toMatchObject({ chat_id: "c1", context_kind: "selection" });
+  });
+
   test("a box dragged around part of a page asks about it as a picture", async ({ page }) => {
     await page.getByRole("button", { name: "Cut out part of a page" }).click();
     await expect(page.getByTestId("cutter")).toBeVisible();

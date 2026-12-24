@@ -124,6 +124,8 @@ export function ChatPanel({
   }, [voice]);
   const pendingTick = useAsk((s) => s.pending?.tick);
   const busy = live !== null;
+  // Until then, the conversation about to open would replace an answer already on its way.
+  const loaded = messages !== null || problem !== null;
 
   const refreshThreads = useCallback(
     () => api.chats(paperId).then(setThreads, () => {}),
@@ -357,7 +359,7 @@ export function ChatPanel({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new request from the PDF or the map
   useEffect(() => {
-    if (pendingTick === undefined || !doc || !active) return;
+    if (pendingTick === undefined || !doc || !active || !loaded) return;
     const p = useAsk.getState().take();
     if (!p) return;
     if (p.ask && !reading.current) {
@@ -367,7 +369,7 @@ export function ChatPanel({
       // After the dock has brought the panel forward, which moves focus itself.
       requestAnimationFrame(() => input.current?.focus());
     }
-  }, [pendingTick, doc, active]);
+  }, [pendingTick, doc, active, loaded]);
 
   if (!doc) return <PanelEmpty>Chat is available once the paper has been processed.</PanelEmpty>;
 

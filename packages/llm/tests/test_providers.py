@@ -21,6 +21,7 @@ from paprish_llm import (
     ProviderConfig,
     Stage,
     StageSpec,
+    Step,
     StructuredRequest,
 )
 from paprish_llm.config import LLMSettings
@@ -309,7 +310,7 @@ class StreamingAnthropic(FakeAnthropic):
 
 
 async def test_anthropic_step_offers_tools_and_returns_calls_with_their_replay() -> None:
-    from paprish_llm import Step, ToolResult
+    from paprish_llm import ToolResult
 
     thinking = SimpleNamespace(type="thinking", thinking="hm", signature="sig")
     use = SimpleNamespace(type="tool_use", id="toolu_1", name="find", input={"q": "edge"})
@@ -363,17 +364,17 @@ class StreamingOpenAI:
         return gen()
 
 
-def chunk(content: str | None = None, calls: list[Any] | None = None, finish: str | None = None) -> Any:
-    delta = SimpleNamespace(content=content, refusal=None, tool_calls=calls, model_extra={})
+def chunk(content: str | None = None, calls: list[Any] | None = None, finish: str | None = None, **extra: Any) -> Any:
+    delta = SimpleNamespace(content=content, refusal=None, tool_calls=calls, model_extra=extra)
     return SimpleNamespace(model="qwen4", choices=[SimpleNamespace(delta=delta, finish_reason=finish)])
 
 
-def fragment(index: int, id: str | None = None, name: str | None = None, args: str | None = None) -> Any:
-    return SimpleNamespace(index=index, id=id, function=SimpleNamespace(name=name, arguments=args))
+def fragment(index: int, id: str | None = None, name: str | None = None, args: str | None = None, **extra: Any) -> Any:
+    return SimpleNamespace(index=index, id=id, function=SimpleNamespace(name=name, arguments=args), model_extra=extra)
 
 
 async def test_openai_step_gathers_tool_calls_streamed_in_pieces() -> None:
-    from paprish_llm import Step, ToolResult
+    from paprish_llm import ToolResult
 
     fake = StreamingOpenAI(
         [
@@ -394,6 +395,7 @@ async def test_openai_step_gathers_tool_calls_streamed_in_pieces() -> None:
     later = _tool_request([(step, [ToolResult("c1", "two papers"), ToolResult("call_1", "bad input", True)])])
     [x async for x in provider.step(later, spec("local:qwen4"))]
     messages = fake.calls[1]["messages"]
+    assert "reasoning_content" not in messages[-3]
     assert messages[-3]["tool_calls"][0] == {
         "id": "c1",
         "type": "function",
@@ -403,6 +405,29 @@ async def test_openai_step_gathers_tool_calls_streamed_in_pieces() -> None:
         {"role": "tool", "tool_call_id": "c1", "content": "two papers"},
         {"role": "tool", "tool_call_id": "call_1", "content": "bad input"},
     ]
+
+
+async def test_openai_step_replays_what_the_provider_sent_with_its_calls() -> None:
+    signed = {"google": {"thought_signature": "SIG"}}
+    chunks = [
+        chunk(reasoning_content="Look "),
+        chunk(reasoning_content="twice."),
+        # Whole calls that share an index are still two calls.
+        chunk(calls=[fragment(0, "a", "find", '{"q": "x"}', extra_content=signed)]),
+        chunk(calls=[fragment(0, "b", "find", '{"q": "y"}')], finish="tool_calls"),
+    ]
+    provider = OpenAICompatibleProvider(
+        "deepseek",
+        ProviderConfig(kind="openai_compatible"),
+        client=StreamingOpenAI(chunks),  # type: ignore[arg-type]
+    )
+    step = [x async for x in provider.step(_tool_request(), spec("deepseek:m"))][-1]
+    assert isinstance(step, Step)
+    assert [(c.id, c.arguments) for c in step.calls] == [("a", {"q": "x"}), ("b", {"q": "y"})]
+    assert step.replay["reasoning_content"] == "Look twice."
+    first, second = step.replay["tool_calls"]
+    assert first["extra_content"] == signed
+    assert "extra_content" not in second
 
 
 async def test_openai_step_says_when_the_server_will_not_take_tools() -> None:

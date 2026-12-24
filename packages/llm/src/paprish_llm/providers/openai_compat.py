@@ -70,7 +70,7 @@ def build_steps(request: ToolRequest) -> list[dict[str, Any]]:
     return messages
 
 
-def _call(index: int, part: dict[str, str]) -> ToolCall:
+def _call(index: int, part: dict[str, Any]) -> ToolCall:
     raw = part["arguments"] or "{}"
     try:
         args = json.loads(raw)
@@ -189,7 +189,9 @@ class OpenAICompatibleProvider:
         finish = None
         model = spec.ref.model
         text: list[str] = []
-        parts: dict[int, dict[str, str]] = {}
+        parts: list[dict[str, Any]] = []
+        latest: dict[int, dict[str, Any]] = {}
+        reasoned: list[str] = []
         try:
             stream = cast(
                 AsyncStream[ChatCompletionChunk],
@@ -212,12 +214,20 @@ class OpenAICompatibleProvider:
                 reasoning = more.get("reasoning") or more.get("reasoning_content")
                 if isinstance(reasoning, str) and reasoning:
                     yield Thought(reasoning)
+                if isinstance(more.get("reasoning_content"), str):
+                    reasoned.append(more["reasoning_content"])
                 if choice.delta.content:
                     text.append(choice.delta.content)
                     yield choice.delta.content
                 for tc in choice.delta.tool_calls or []:
-                    part = parts.setdefault(tc.index, {"id": "", "name": "", "arguments": ""})
-                    part["id"] = tc.id or part["id"]
+                    part = latest.get(tc.index)
+                    # Some servers send whole calls that all have index 0; only a new id and name tell them apart.
+                    another = part and part["id"] and tc.id not in (None, "", part["id"])
+                    if part is None or (another and tc.function and tc.function.name):
+                        part = latest[tc.index] = {"id": "", "name": "", "arguments": "", "extra": None}
+                        parts.append(part)
+                    part["id"] = part["id"] or tc.id or ""
+                    part["extra"] = (tc.model_extra or {}).get("extra_content") or part["extra"]
                     if tc.function:
                         part["name"] += tc.function.name or ""
                         part["arguments"] += tc.function.arguments or ""
@@ -230,10 +240,15 @@ class OpenAICompatibleProvider:
             raise LLMError(f"{self.name}: {e}") from e
         if finish == "length":
             raise truncated(model, spec.max_tokens)
-        calls = tuple(_call(i, parts[i]) for i in sorted(parts))
+        calls = tuple(_call(i, part) for i, part in enumerate(parts))
         replay: dict[str, Any] = {"role": "assistant", "content": "".join(text) or None}
+        # DeepSeek and Gemini refuse the next step without what they sent here; strict servers refuse it unasked.
+        if reasoned:
+            replay["reasoning_content"] = "".join(reasoned)
         if calls:
             replay["tool_calls"] = [
-                {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.raw}} for c in calls
+                {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.raw}}
+                | ({"extra_content": part["extra"]} if part["extra"] else {})
+                for c, part in zip(calls, parts, strict=True)
             ]
         yield Step("".join(text), calls, replay=replay)

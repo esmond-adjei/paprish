@@ -21,7 +21,7 @@ export function pdfPaths(args: string[], cwd: string): string[] {
   });
 }
 
-/** Adds the PDF to the library through the API and gives the paper's id. */
+/** Adds the PDF to the library through the API and gives the paper's id, or throws the reason it was refused. */
 export async function addPaper(api: string, token: string, file: string): Promise<string> {
   const body = new FormData();
   const pdf = new Blob([await readFile(file)], { type: "application/pdf" });
@@ -30,7 +30,12 @@ export async function addPaper(api: string, token: string, file: string): Promis
     method: "POST",
     body,
     headers: { "X-Paprish-Token": token },
+  }).catch(() => {
+    throw new Error("Can't reach Paprish on your computer.");
   });
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    const { detail } = (await res.json().catch(() => ({}))) as { detail?: unknown };
+    throw new Error(typeof detail === "string" ? detail : `Something went wrong (${res.status}).`);
+  }
   return ((await res.json()) as { paper: { id: string } }).paper.id;
 }

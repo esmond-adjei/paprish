@@ -1,0 +1,43 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  make:
+    strategy:
+      fail-fast: false
+      matrix:
+        goals: ["lint typecheck", "test", "check-gen"]
+    name: ${{ matrix.goals }}
+    runs-on: ubuntu-latest
+    services:
+      # Without it, the Postgres half of the API tests is skipped and still passes.
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: paprish
+          POSTGRES_PASSWORD: paprish
+        ports: ["5434:5432"]
+        options: --health-cmd "pg_isready -U paprish" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: make install
+      - run: make ${{ matrix.goals }}

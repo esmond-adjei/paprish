@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,6 +54,19 @@ async function launch(env: Record<string, string>, args: string[]) {
   };
 }
 
+async function mainPage(app: Awaited<ReturnType<typeof launch>>): Promise<Page> {
+  let page: Page | undefined;
+  await expect
+    .poll(() => (page = app.windows().find((w) => w.url().startsWith("http://127.0.0.1"))), {
+      timeout: 240_000,
+    })
+    .toBeTruthy();
+  return page as Page;
+}
+
+const apiOf = (page: Page) =>
+  page.evaluate(() => (globalThis as { paprish?: { api: string } }).paprish?.api ?? "");
+
 test("opens the library, and the API answers only the app", async () => {
   const data = process.env.PAPRISH_DESKTOP_DATA ?? mkdtempSync(join(tmpdir(), "paprish-desktop-"));
   const app = await launch(
@@ -61,16 +74,8 @@ test("opens the library, and the API answers only the app", async () => {
     PDF ? [PDF] : [],
   );
   try {
-    let page: Page | undefined;
-    await expect
-      .poll(() => (page = app.windows().find((w) => w.url().startsWith("http://127.0.0.1"))), {
-        timeout: 240_000,
-      })
-      .toBeTruthy();
-    const main = page as Page;
-    const api = await main.evaluate(
-      () => (globalThis as { paprish?: { api: string } }).paprish?.api ?? "",
-    );
+    const main = await mainPage(app);
+    const api = await apiOf(main);
     expect(api).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(await main.evaluate((url) => fetch(`${url}/papers`).then((r) => r.status), api)).toBe(
       200,
@@ -94,4 +99,20 @@ test("opens the library, and the API answers only the app", async () => {
   } finally {
     await app.close();
   }
+});
+
+test("quitting lets the page send its last save before the API stops", async () => {
+  const data = mkdtempSync(join(tmpdir(), "paprish-desktop-"));
+  const app = await launch(
+    { ...process.env, PAPRISH_DESKTOP_DATA: data } as Record<string, string>,
+    [],
+  );
+  try {
+    const main = await mainPage(app);
+    const save = `fetch("${await apiOf(main)}/last-save", { method: "PUT", keepalive: true })`;
+    await main.evaluate(`addEventListener("pagehide", () => void ${save})`);
+  } finally {
+    await app.close();
+  }
+  expect(readFileSync(join(data, "logs", "desktop.log"), "utf8")).toContain("PUT /last-save");
 });

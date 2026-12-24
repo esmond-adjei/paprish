@@ -12,7 +12,7 @@ Run Paprish on your own computer and open it in your browser. It is made for one
 | [pnpm](https://pnpm.io/installation)                          | 10                  |
 | Git and Make                                                  | any                 |
 
-uv installs Python. Allow 8 GB of memory and about 5 GB of disk. On Windows, do everything inside [WSL 2](https://learn.microsoft.com/windows/wsl/install).
+uv installs Python. Allow 8 GB of memory and about 6 GB of disk. On Windows, do everything inside [WSL 2](https://learn.microsoft.com/windows/wsl/install).
 
 ## 2. Start it
 
@@ -20,7 +20,7 @@ uv installs Python. Allow 8 GB of memory and about 5 GB of disk. On Windows, do 
 git clone https://github.com/esmond-adjei/paprish.git
 cd paprish
 make install    # Python and JavaScript packages
-make up         # database and PDF parser; the first run fetches about 2.4 GB
+make up         # the database; the first run downloads it
 make serve      # builds the app, then runs it
 ```
 
@@ -59,7 +59,7 @@ Then choose it under **Settings > Models**. The default, `qwen4:35b-a3b`, is a 3
 
 ```sh
 make up && make serve    # start
-make down                # stop the database and parser; your data stays
+make down                # stop the database; your data stays
 git pull && make install # update, then start again
 ```
 
@@ -105,12 +105,16 @@ Check **Settings > Status** first. It lists which parts are running.
 | What you see                            | What to do                                                                                              |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | "Can't reach Paprish on your computer"  | Is `make serve` still running? Is another program using port 8000 or 3000?                              |
-| Library is down                         | `make up`, then wait a few seconds                                                                      |
+| Library is not running                  | `make up`, then wait a few seconds                                                                      |
 | Port 5434 is taken                      | `cp .env.example .env`, then change the port and its URL together                                       |
 | A map fails: the model didn't answer    | Check the model under **Settings > Models**. "Not answering" means it can't be reached                  |
 | Your maps miss most of the paper        | Your model is cutting the text short; raise `OLLAMA_CONTEXT_LENGTH`                                     |
 | A model "ran out of room", or is slow   | Check `ollama ps` on its computer. `CONTEXT` should be 64000, and `PROCESSOR` should say GPU            |
-| Your papers have no sections or figures | The parser was down when you added them. Run `make up`, then delete the paper for good and add it again |
+| Your papers have no sections or figures | See the note under this table                                                                           |
 | Your Ollama runs on another computer    | Set `PAPRISH_LLM_PROVIDERS__LOCAL__BASE_URL` in `.env`                                                  |
+
+**Papers with no sections or figures** were added while the PDF reader was not ready. Paprish downloads it (37 MB) with your first paper, so check your connection and that **Settings > Status** shows **PDF reader** as ready. Then delete the paper for good and add it again. This also deletes its map, notes and highlights, so save any you want to keep first.
+
+**Another computer that calls the API** is refused until you list the name or address it uses in `.env`: `PAPRISH_ALLOWED_HOSTS=["my-server"]`. This computer always works.
 
 To change the code, read [ARCHITECTURE.md](ARCHITECTURE.md).

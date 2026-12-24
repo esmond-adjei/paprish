@@ -24,7 +24,11 @@ function spawned(command: Command, env: NodeJS.ProcessEnv): Proc {
   return {
     streams: [proc.stdout, proc.stderr],
     signal: (sig) => proc.pid && signal(proc.pid, sig),
-    onExit: (done) => proc.on("exit", done),
+    onExit: (done) => {
+      proc.on("exit", done);
+      // A command that can't start emits only an error.
+      proc.on("error", () => proc.pid === undefined && done(null));
+    },
     onError: (done) => proc.on("error", (err) => done(String(err))),
   };
 }

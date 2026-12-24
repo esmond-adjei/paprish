@@ -1,13 +1,18 @@
+import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import anthropic as anthropic_sdk
 import httpx2
 import openai as openai_sdk
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from paprish_llm import (
+    ChatRequest,
+    ChatTurn,
     LLMError,
     LLMRefusalError,
     LLMTruncatedError,
@@ -51,12 +56,14 @@ class FakeAnthropic:
         yield SimpleNamespace(get_final_message=get_final_message)
 
 
-def anthropic_message(stop_reason: str = "end_turn", parsed: Any = CLAIM, category: str | None = None) -> Any:
+def anthropic_message(
+    stop_reason: str = "end_turn", text: str = CLAIM.model_dump_json(), category: str | None = None
+) -> Any:
     return SimpleNamespace(
         model="claude-opus-5-5",
         stop_reason=stop_reason,
         stop_details=SimpleNamespace(category=category) if category else None,
-        parsed_output=parsed,
+        content=[SimpleNamespace(type="text", text='{"label": "cut'), SimpleNamespace(type="text", text=text)],
         usage=SimpleNamespace(
             input_tokens=10, output_tokens=5, cache_read_input_tokens=900, cache_creation_input_tokens=None
         ),
@@ -72,9 +79,9 @@ async def test_anthropic_request_shape() -> None:
     provider, fake = anthropic(anthropic_message())
     result = await provider.structured(REQUEST, spec("anthropic:claude-opus-5-5"))
     call = fake.calls[0]
-    assert call["output_format"] is Claim
     assert call["thinking"] == {"type": "adaptive"}
-    assert call["output_config"] == {"effort": "high"}
+    assert call["output_config"]["effort"] == "high"
+    assert set(call["output_config"]["format"]["schema"]["properties"]) == {"label", "sentence_ids"}
     assert call["betas"] == [FALLBACK_BETA]
     assert call["fallbacks"] == "default"
     doc, instructions = call["messages"][0]["content"]
@@ -92,13 +99,49 @@ async def test_anthropic_skips_fallbacks_for_models_without_them() -> None:
 
 
 async def test_anthropic_refusal_and_truncation_are_told_apart() -> None:
-    provider, _ = anthropic(anthropic_message("refusal", parsed=None, category="cyber"))
+    provider, _ = anthropic(anthropic_message("refusal", text="", category="cyber"))
     with pytest.raises(LLMRefusalError) as err:
         await provider.structured(REQUEST, spec("anthropic:claude-opus-5-5"))
     assert err.value.category == "cyber"
-    provider, _ = anthropic(anthropic_message("max_tokens", parsed=None))
+    provider, _ = anthropic(anthropic_message("max_tokens", text='{"label": "cu'))
     with pytest.raises(LLMTruncatedError):
         await provider.structured(REQUEST, spec("anthropic:claude-opus-5-5"))
+
+
+def replying(reply: httpx2.Response) -> httpx2.AsyncClient:
+    return httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: reply))
+
+
+async def test_anthropic_failures_become_llm_errors() -> None:
+    busy = httpx2.Response(529, json={"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}})
+    client = anthropic_sdk.AsyncAnthropic(api_key="k", max_retries=0, http_client=replying(busy))
+    provider = AnthropicProvider("anthropic", ProviderConfig(kind="anthropic"), client=client)
+    ask = spec("anthropic:claude-opus-5-5")
+    with pytest.raises(LLMError, match="Overloaded"):
+        await provider.structured(REQUEST, ask)
+    with pytest.raises(LLMError, match="Overloaded"):
+        [x async for x in provider.chat(ChatRequest(turns=[ChatTurn("user", "hi")]), ask)]
+    with pytest.raises(LLMError, match="Overloaded"):
+        [x async for x in provider.step(_tool_request(), ask)]
+
+    malformed, _ = anthropic(anthropic_message(text='{"label": 1}'))
+    with pytest.raises(LLMError, match="didn't answer in the form"):
+        await malformed.structured(REQUEST, ask)
+
+
+async def test_anthropic_without_a_key_says_so(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for name in [n for n in os.environ if n.startswith("ANTHROPIC_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    provider = AnthropicProvider("anthropic", ProviderConfig(kind="anthropic"))
+    with pytest.raises(LLMError, match="no API key"):
+        await provider.structured(REQUEST, spec("anthropic:claude-opus-5-5"))
+
+
+def test_anthropic_waits_as_long_as_configured() -> None:
+    config = ProviderConfig(kind="anthropic", api_key=SecretStr("k"), timeout=1800)
+    assert AnthropicProvider("anthropic", config)._client.timeout == 1800
 
 
 class FakeOpenAI:
@@ -169,6 +212,25 @@ async def test_openai_client_errors_become_llm_errors() -> None:
         await provider.structured(REQUEST, spec("local:qwen4:35b-a3b"))
 
 
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"json": {"choices": [{"index": 0, "finish_reason": "stop", "message": {"content": '{"label": 1'}}]}},
+        {"json": {"error": {"message": "Provider returned error", "code": 502}}},
+        {"json": {"choices": []}},
+        {"html": "<h1>Not here</h1>"},
+    ],
+)
+async def test_openai_replies_that_cannot_be_read_become_llm_errors(reply: dict[str, Any]) -> None:
+    client = openai_sdk.AsyncOpenAI(api_key="k", http_client=replying(httpx2.Response(200, **reply)))
+    cfg = ProviderConfig(kind="openai_compatible", base_url="http://x/v1")
+    provider = OpenAICompatibleProvider("local", cfg, client=client)
+    with pytest.raises(LLMError):
+        await provider.structured(REQUEST, spec("local:qwen4"))
+    with pytest.raises(LLMError):
+        await provider.embed(["text"], "qwen4", 8)
+
+
 def test_only_the_local_server_waits_longer_than_the_sdk_default() -> None:
     providers = LLMSettings().providers
     assert providers["local"].timeout == 1800
@@ -176,7 +238,6 @@ def test_only_the_local_server_waits_longer_than_the_sdk_default() -> None:
 
 
 def test_a_picture_travels_with_its_question_in_each_provider_format() -> None:
-    from paprish_llm import ChatRequest, ChatTurn
     from paprish_llm.providers import anthropic, openai_compat
 
     url = "data:image/jpeg;base64,/9j/4AAQ"
@@ -192,7 +253,7 @@ def test_a_picture_travels_with_its_question_in_each_provider_format() -> None:
 
 
 def _tool_request(steps: Any = ()) -> Any:
-    from paprish_llm import ChatTurn, Tool, ToolRequest
+    from paprish_llm import Tool, ToolRequest
 
     find = Tool("find", "Finds things.", {"type": "object", "properties": {"q": {"type": "string"}}})
     return ToolRequest(turns=[ChatTurn("user", "Where is it?")], tools=[find], system="sys", steps=list(steps))

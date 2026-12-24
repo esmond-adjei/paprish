@@ -4,7 +4,7 @@ from typing import Any, Literal, cast
 
 from openai import NOT_GIVEN, AsyncOpenAI, AsyncStream, BadRequestError, LengthFinishReasonError, OpenAIError
 from openai.types.chat import ChatCompletionChunk
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from paprish_llm.config import ProviderConfig
 from paprish_llm.types import (
@@ -31,6 +31,10 @@ _REASONING: dict[Effort, Literal["low", "medium", "high"]] = {
     "xhigh": "high",
     "max": "high",
 }
+
+
+# What the SDK lets through when a 200 reply is not the JSON it expects, such as a gateway's error page.
+UNREADABLE = (ValueError, TypeError, AttributeError)
 
 
 def build_messages(request: StructuredRequest[Any]) -> list[dict[str, str]]:
@@ -93,6 +97,8 @@ class OpenAICompatibleProvider:
             out = await self._client.embeddings.create(model=model, input=texts, dimensions=dimensions)
         except OpenAIError as exc:
             raise LLMError(f"{self.name} could not embed: {exc}") from exc
+        except UNREADABLE as exc:
+            raise LLMError(f"{self.name} sent no embeddings back") from exc
         return [d.embedding for d in sorted(out.data, key=lambda d: d.index)]
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
@@ -110,6 +116,12 @@ class OpenAICompatibleProvider:
             raise truncated(spec.ref.model, spec.max_tokens, usage.completion_tokens if usage else None) from e
         except OpenAIError as e:
             raise LLMError(f"{self.name}: {e}") from e
+        except ValidationError as e:
+            raise LLMError(f"{spec.ref.model} didn't answer in the form Paprish needs") from e
+        except UNREADABLE as e:
+            raise LLMError(f"{self.name} sent a reply with no answer in it") from e
+        if not completion.choices:
+            raise LLMError(f"{self.name} sent a reply with no answer in it")
         choice = completion.choices[0]
         if choice.message.refusal:
             raise LLMRefusalError(completion.model)

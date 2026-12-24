@@ -4,6 +4,7 @@ import { Check, ChevronDown, RotateCw, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ProviderLogo, withoutMaker } from "@/components/ProviderLogo";
+import { useTabActive } from "@/components/TabActions";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -71,8 +72,10 @@ export function ModelPicker() {
     );
   }, []);
 
-  // Read at once, so a new model shows on the button before the list is opened.
+  const active = useTabActive();
+  // Read whenever its page comes into view, so the button names a model chosen elsewhere.
   useEffect(() => {
+    if (!active) return;
     api.status().then(
       (s) => {
         setStatus(s);
@@ -81,7 +84,7 @@ export function ModelPicker() {
       },
       () => {},
     );
-  }, [listAgent]);
+  }, [listAgent, active]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: each search starts from its first result
   useEffect(() => {

@@ -926,6 +926,10 @@ test.describe("asking about the paper", () => {
     await button.click();
     await menu.getByRole("button", { name: "Model settings" }).click();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+    api.status.chat_model = "local:large";
+    await page.getByRole("tab", { name: "A small paper" }).click();
+    await expect(button).toHaveText("large");
   });
 
   test("a new model from an agent is marked until its list is opened", async ({ page }) => {

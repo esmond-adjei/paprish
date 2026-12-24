@@ -1582,6 +1582,19 @@ test("a finished map still loading says it is opening, not that the paper is bei
   await expect(page.locator(".mark-map").first()).toBeVisible();
 });
 
+test("the library shows how far a paper was just read", async ({ page }) => {
+  await fakeApi(page, [paper()]);
+  await page.goto("/");
+  const row = page.locator('[data-page="library"]');
+  await row.getByText("A small paper").first().dblclick();
+  await expect(page).toHaveURL(/\/p\/p1$/);
+  await page.getByLabel("Page", { exact: true }).fill("2");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
+  await page.getByRole("link", { name: "paprish" }).click();
+  await expect(row.getByRole("progressbar", { name: "Read to the end" })).toBeVisible();
+});
+
 test("the library stays as it was behind a paper tab", async ({ page }) => {
   await fakeApi(page, [paper({ graph_version: 2 }), paper({ id: "p2", title: "Second" })]);
   await page.goto("/");

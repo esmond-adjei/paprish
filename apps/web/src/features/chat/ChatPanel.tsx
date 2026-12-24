@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Working } from "@/components/ui/Loading";
 import { CardsWindow } from "@/components/ui/WindowIcons";
+import { useFollow } from "@/hooks/useFollow";
 import { api, explain } from "@/lib/api";
 import { type ChatContext, useAsk } from "@/stores/ask";
 import { useCanSpeak } from "@/stores/speech";
@@ -76,19 +77,8 @@ export function ChatPanel({
   const reading = useRef<AbortController | null>(null);
   const openId = useRef<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const log = useRef<HTMLDivElement>(null);
+  const { log, far, onScroll, follow } = useFollow();
   const [footHeight, setFootHeight] = useState(0);
-  // Far enough from the end that the latest turn is out of sight.
-  const [far, setFar] = useState(false);
-  // Measured when the reader scrolls, not after text lands, so a big chunk never stops the follow.
-  const following = useRef(true);
-  const measure = () => {
-    const el = log.current;
-    if (!el) return;
-    const left = el.scrollHeight - el.scrollTop - el.clientHeight;
-    following.current = left < 160;
-    setFar(left > el.clientHeight * 0.75);
-  };
   // A callback ref, as the footer mounts only once the panel has loaded.
   const foot = useCallback((el: HTMLFormElement | null) => {
     if (!el) return;
@@ -204,7 +194,7 @@ export function ChatPanel({
       reading.current = null;
       setLive(null);
       openId.current = id;
-      following.current = true;
+      follow();
       setChatId(id);
       setProblem(null);
       setDeleting(false);
@@ -222,7 +212,7 @@ export function ChatPanel({
         if (openId.current === id) setProblem(explain(e));
       }
     },
-    [paperId, join],
+    [paperId, join, follow],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads once per paper
@@ -243,11 +233,6 @@ export function ChatPanel({
     };
   }, [paperId]);
 
-  useEffect(() => {
-    const el = log.current;
-    if (el && following.current) el.scrollTop = el.scrollHeight;
-  });
-
   const send = useCallback(
     async (question: string, about: ChatContext | null, said = false) => {
       const text = question.trim();
@@ -258,7 +243,7 @@ export function ChatPanel({
       reading.current = controller;
       setProblem(null);
       setLive({ text: "", thinking: "" });
-      following.current = true;
+      follow();
       setDraft("");
       setContext(null);
       let asked: string | null = null;
@@ -333,7 +318,7 @@ export function ChatPanel({
         setLive(null);
       }
     },
-    [paperId, apply, writingId, refreshThreads],
+    [paperId, apply, writingId, refreshThreads, follow],
   );
 
   const answers = useAnswersOnMap(paperId);
@@ -456,7 +441,7 @@ export function ChatPanel({
           aria-label="Conversation"
           className="size-full overflow-y-auto px-4 pt-4"
           style={{ paddingBottom: footHeight + 48 }}
-          onScroll={measure}
+          onScroll={onScroll}
         >
           {messages?.length === 0 && !busy && (
             <Starters questions={suggested} onAsk={(q) => void send(q, null)} />

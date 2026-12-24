@@ -17,6 +17,8 @@ export function withoutWebPictures(nodes: JSONContent[], inline = false): JSONCo
     }
     if (!node.content) return [node];
     const holdsText = node.type === "paragraph" || node.type === "heading";
-    return [{ ...node, content: withoutWebPictures(node.content, holdsText) }];
+    const content = withoutWebPictures(node.content, holdsText);
+    // The editor refuses a quote or list item with nothing in it.
+    return content.length || holdsText ? [{ ...node, content }] : [];
   });
 }

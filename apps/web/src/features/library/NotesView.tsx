@@ -601,7 +601,7 @@ export function NotesView({
                           <div className="border-t border-line">
                             <Folded>
                               <div id={`notebook-${e.paper.id}`}>
-                                <Markdown text={e.notebook.text} cite={noCite} />
+                                <Markdown text={e.notebook.text} cite={noCite} own />
                               </div>
                             </Folded>
                           </div>

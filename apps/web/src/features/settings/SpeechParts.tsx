@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Progress } from "@/components/ui/Loading";
 import { usePoll } from "@/hooks/usePoll";
-import { api, explain } from "@/lib/api";
+import { api, explain, explainRetrying } from "@/lib/api";
 import { useSpeech } from "@/stores/speech";
 import type { SpeechPart } from "@/types/library";
 
@@ -51,7 +51,7 @@ export function useSpeechParts() {
   };
   return {
     parts: data,
-    problem: problem ?? (data === null && error ? explain(error) : null),
+    problem: problem ?? (data === null && error ? explainRetrying(error) : null),
     download: (id: PartId) => act(api.downloadSpeech(id)),
     stop: (id: PartId) => act(api.stopSpeech(id)),
     remove: (id: PartId) => act(api.removeSpeech(id)),

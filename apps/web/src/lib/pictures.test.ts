@@ -19,10 +19,5 @@ it("puts a web picture's description in its place, wherever it is", () => {
       { type: "paragraph", content: [image("https://evil.test/x.png", "chart")] },
       { type: "blockquote", content: [image("https://evil.test/x.png")] },
     ]),
-  ).toEqual([
-    kept,
-    { type: "paragraph", content: [text] },
-    { type: "paragraph", content: [text] },
-    { type: "blockquote", content: [] },
-  ]);
+  ).toEqual([kept, { type: "paragraph", content: [text] }, { type: "paragraph", content: [text] }]);
 });

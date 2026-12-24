@@ -40,6 +40,8 @@ class Turn:
     thoughts: list[str] = field(default_factory=list)
     log: list[ChatEvent] = field(default_factory=list)
     finished: bool = False
+    # Set once the answer is being saved or stopped, as a second cancel would interrupt the save.
+    ending: bool = False
     listeners: set[asyncio.Queue[ChatEvent | None]] = field(default_factory=set)
     task: asyncio.Task[None] | None = None
 
@@ -71,17 +73,28 @@ class ChatTurns:
         self.write_cards = write_cards
         self.selector = selector
         self.running: dict[str, Turn] = {}
+        self._starting: set[str] = set()
 
     async def ask(self, paper_id: str, doc: DocModel, body: ChatAsk) -> Turn:
         """Saves the question and starts the answer; it goes on whether or not anyone follows it."""
+        chat_id = body.chat_id
+        if chat_id is None:
+            return await self._ask(paper_id, doc, body)
+        if chat_id in self.running or chat_id in self._starting:
+            raise StillAnsweringError(chat_id)
+        self._starting.add(chat_id)
+        try:
+            return await self._ask(paper_id, doc, body)
+        finally:
+            self._starting.discard(chat_id)
+
+    async def _ask(self, paper_id: str, doc: DocModel, body: ChatAsk) -> Turn:
         store = self.stores.chat
         if body.chat_id is None:
             chat_id, history, earlier = (await store.start(paper_id, body.question)).id, [], []
         else:
             if await store.thread(paper_id, body.chat_id) is None:
                 raise UnknownChatError(body.chat_id)
-            if body.chat_id in self.running:
-                raise StillAnsweringError(body.chat_id)
             chat_id = body.chat_id
             earlier = [m for m in await store.messages(chat_id) if m.status == "done"]
             history = self._history(earlier)
@@ -172,8 +185,10 @@ class ChatTurns:
     async def stop(self, chat_id: str) -> None:
         turn = self.running.get(chat_id)
         if turn and turn.task:
-            turn.task.cancel()
-            await asyncio.gather(turn.task, return_exceptions=True)
+            if not turn.ending:
+                turn.ending = True
+                turn.task.cancel()
+            await asyncio.wait([turn.task])
 
     async def shutdown(self) -> None:
         for chat_id in list(self.running):
@@ -234,6 +249,7 @@ class ChatTurns:
         except Exception as exc:
             log.warning("answer failed", chat_id=turn.answer.chat_id, error=str(exc))
             failure = f"The model couldn't answer: {exc}"
+        turn.ending = True
         try:
             content, thinking = turn.so_far()
             if content:

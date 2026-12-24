@@ -83,7 +83,7 @@ class Library:
         self.discover: Callable[[str], Awaitable[list[Found]]] = discover.find
         self._finding_terms: dict[str, asyncio.Task[Glossary]] = {}
         self._making_lenses: dict[tuple[str, int, str], asyncio.Task[Lens]] = {}
-        self._embedding: dict[str, asyncio.Task[Vectors | None]] = {}
+        self._embedding: dict[str, asyncio.Task[bool]] = {}
         self._backfill: asyncio.Task[None] | None = None
         self.active: dict[str, str] = {}
         self.progress: dict[str, JobEvent] = {}
@@ -235,8 +235,8 @@ class Library:
     def _vectors_path(self, paper_id: str) -> Path | None:
         return self.models_dir.parent / "embeddings" / f"{paper_id}.npz" if self.models_dir else None
 
-    def embed(self, paper_id: str) -> asyncio.Task[Vectors | None]:
-        """Embeds a paper's sentences in the background, once; a failure leaves it to keywords."""
+    def embed(self, paper_id: str) -> asyncio.Task[bool]:
+        """Embeds a paper's sentences in the background, once; False when the model fails, and keywords do."""
         task = self._embedding.get(paper_id)
         if task is None:
             task = asyncio.create_task(self._embed(paper_id))
@@ -244,22 +244,22 @@ class Library:
             task.add_done_callback(lambda _: self._embedding.pop(paper_id, None))
         return task
 
-    async def _embed(self, paper_id: str) -> Vectors | None:
+    async def _embed(self, paper_id: str) -> bool:
         path = self._vectors_path(paper_id)
         if path is None:
-            return None
-        if have := await asyncio.to_thread(meaning.load, path, self.selector.embedding_model):
-            return have
+            return True
+        if await asyncio.to_thread(meaning.load, path, self.selector.embedding_model) is not None:
+            return True
         doc = await self.stores.papers.document(paper_id)
         if doc is None or not doc.sentences:
-            return None
+            return True
         try:
             made = await meaning.embed_document(doc, self.selector)
         except LLMError as exc:
             log.info("no sentence vectors", paper_id=paper_id, reason=str(exc))
-            return None
+            return False
         await asyncio.to_thread(meaning.save, path, made)
-        return made
+        return True
 
     def embed_missing(self) -> None:
         """Gives every read paper its sentence vectors in the background, one paper at a time."""
@@ -267,7 +267,7 @@ class Library:
 
     async def _embed_missing(self) -> None:
         for p in await self.stores.papers.search():
-            if p.has_document and await self.embed(p.id) is None:
+            if p.has_document and not await self.embed(p.id):
                 # The embedding server is down or refuses; trying the rest now would only fail too.
                 return
 

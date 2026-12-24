@@ -20,7 +20,7 @@ from paprish_api.testing import PDF, add, finish, upload
 from paprish_llm import LLMError
 from paprish_pipeline.sources.arxiv import ArxivError, ArxivMeta
 from paprish_pipeline.sources.lookup import DetailsLookupError, Found
-from paprish_pipeline.testing import make_pdf, small_doc
+from paprish_pipeline.testing import FakeSelector, make_pdf, small_doc
 
 
 def test_upload_is_read_now_and_mapped_on_request(client: TestClient) -> None:
@@ -382,3 +382,20 @@ def test_papers_waiting_to_be_read_do_not_hold_their_pdfs(
         assert tracemalloc.get_traced_memory()[0] < 3 * size
     finally:
         tracemalloc.stop()
+
+
+def test_a_paper_without_text_does_not_keep_the_others_from_being_embedded(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    older = add(client, build=False)
+    scan = small_doc().model_copy(update={"sentences": []})
+    monkeypatch.setattr(papers_library, "parse_pdf", lambda *_: asyncio.sleep(0, scan))
+    finish(client, upload(client, make_pdf([""])).json()["paper"]["id"])
+
+    vectors = {"embed": lambda texts: [[1.0, 0.0] for _ in texts]}
+    monkeypatch.setattr(papers_library, "ModelSelector", lambda: FakeSelector(vectors))
+    with TestClient(main.create_app()):
+        deadline = time.monotonic() + 5
+        while not (settings.data_dir / "embeddings" / f"{older}.npz").exists():
+            assert time.monotonic() < deadline
+            time.sleep(0.05)

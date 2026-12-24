@@ -600,10 +600,28 @@ test("clicking another tab and straight back stays on the tab clicked last", asy
   await expect(first).toHaveAttribute("aria-selected", "true");
 });
 
+test("a paper opened while its text and map cannot be had gets both once they can", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  let away = true;
+  await page.route(/\/papers\/p1\/(document|graph)/, (r) => (away ? r.abort() : r.fallback()));
+  await page.goto("/p/p1");
+  const notice = page.locator("[data-page=p1]").getByText("Can't reach Paprish");
+  await expect(notice).toBeVisible();
+  away = false;
+  await expect(page.locator(".mark-map").first()).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await openWindow(page, "Chat");
+  await expect(page.getByRole("textbox", { name: "Your question" })).toBeVisible();
+});
+
 test("an unknown paper leads back to the library", async ({ page }) => {
   await fakeApi(page, []);
   await page.goto("/p/nope");
   await expect(page.getByText("isn't in your library")).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page).toHaveTitle("Paprish");
   await page.getByRole("link", { name: "Back to your library" }).click();
   await expect(page).toHaveURL("/");
 });

@@ -59,7 +59,8 @@ export function useNotebook(paperId: string) {
       setState("saving");
       try {
         const body = { version: version.current, doc: next.doc, text: next.text };
-        const keep = leaving && JSON.stringify(body).length < KEEPALIVE_MAX;
+        const keep =
+          leaving && new TextEncoder().encode(JSON.stringify(body)).length < KEEPALIVE_MAX;
         version.current = (await api.saveNotebook(paperId, body, keep)).version;
         setProblem(null);
       } catch (e) {

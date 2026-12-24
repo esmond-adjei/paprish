@@ -5,18 +5,21 @@ import sys
 from functools import cache
 from pathlib import Path
 
-import httpx2
 import numpy as np
 import onnxruntime as ort  # type: ignore[import-untyped]
 from tokenizers import Tokenizer
 
-from paprish_pipeline.onnx import options
+from paprish_pipeline.onnx import fetch, options
 
 MAX_TOKENS = 512
 MODEL_FOLDER = "nli-deberta-v3-base"
 # cross-encoder/nli-deberta-v3-base (Apache-2.0), pinned; the int8 build for AVX2 CPUs is 244 MB.
 SOURCE = "https://huggingface.co/cross-encoder/nli-deberta-v3-base/resolve/6c749ce3425cd33b46d187e45b92bbf96ee12ec7"
-FILES = {"config.json": "config.json", "tokenizer.json": "tokenizer.json", "model.onnx": "onnx/model_quint8_avx2.onnx"}
+FILES = {
+    "config.json": ("config.json", "897e756eb59d3183adb505952e7910e7cbc7750a43f3b3747a96b688d2b02a47"),
+    "tokenizer.json": ("tokenizer.json", "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964"),
+    "model.onnx": ("onnx/model_quint8_avx2.onnx", "36784d97274ef019db9f54fd16812f9a460e787703658b0f3b2200999692680b"),
+}
 
 
 class Entailment:
@@ -55,19 +58,10 @@ def load(folder: Path) -> Entailment | None:
 
 def download(folder: Path) -> None:
     """Fetches the model files that are missing from `folder`."""
-    folder.mkdir(parents=True, exist_ok=True)
-    with httpx2.Client(follow_redirects=True, timeout=60) as client:
-        for name, path in FILES.items():
-            target = folder / name
-            if target.exists():
-                continue
+    for name, (path, sha256) in FILES.items():
+        if not (folder / name).exists():
             print(f"Downloading {path}", flush=True)
-            partial = target.with_suffix(".part")
-            with client.stream("GET", f"{SOURCE}/{path}") as response, partial.open("wb") as out:
-                response.raise_for_status()
-                for chunk in response.iter_bytes(1 << 20):
-                    out.write(chunk)
-            partial.replace(target)
+            fetch(f"{SOURCE}/{path}", folder / name, sha256)
 
 
 if __name__ == "__main__":

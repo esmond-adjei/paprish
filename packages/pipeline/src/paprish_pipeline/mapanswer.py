@@ -37,6 +37,7 @@ class _Hit:
     importance: float
     metric: dict[str, Any]
     sentence: str | None
+    checked: bool
 
 
 def _num(v: float) -> str:
@@ -51,7 +52,7 @@ def _line(m: dict[str, Any], sentence: str | None) -> str:
     out = f"{name}: {value}"
     if m.get("dataset") and not _UNSTATED.search(str(m["dataset"])):
         out += f" on {m['dataset']}"
-    if m.get("baseline_value") is not None:
+    if m.get("baseline_value"):
         against = f"{_num(float(m['baseline_value']))}"
         out += f", against {against}" + (f" for {m['baseline_name']}" if m.get("baseline_name") else "")
     elif m.get("baseline_name"):
@@ -69,11 +70,14 @@ def answer_from_map(question: str, graph: dict[str, Any] | None) -> str | None:
     generic = bool(set(_WORD.findall(question.lower())) & _GENERIC)
     hits: list[_Hit] = []
     for node in graph.get("nodes", []):
-        if (node.get("verification") or {}).get("status") == "failed":
+        checked = node.get("verification") or {}
+        if checked.get("status") == "failed":
             continue
+        sure = checked.get("numbers_checked") is not False
         fallback = next((sid for sp in node.get("spans") or [] for sid in sp.get("sentence_ids") or []), None)
         for m in node.get("metrics") or []:
-            if m.get("value") is None or not m.get("name"):
+            # Models write 0 where the paper gives no number.
+            if not m.get("value") or not m.get("name"):
                 continue
             if _UNSTATED.search(f"{m['name']} {m.get('unit') or ''}"):
                 continue
@@ -84,10 +88,13 @@ def answer_from_map(question: str, graph: dict[str, Any] | None) -> str | None:
                 continue
             span = m.get("span") or {}
             sentence = next(iter(span.get("sentence_ids") or []), None) or fallback
-            hits.append(_Hit(2 * len(named) + len(where), float(node.get("importance") or 0), m, sentence))
+            hits.append(_Hit(2 * len(named) + len(where), float(node.get("importance") or 0), m, sentence, sure))
     if not hits:
         return None
     best = max(h.score for h in hits)
+    # Leaving out a number the check could not find would hide that there is another answer.
+    if not all(h.checked for h in hits if h.score == best):
+        return None
     top: dict[tuple[float, str], _Hit] = {}
     for h in sorted((h for h in hits if h.score == best), key=lambda h: -h.importance):
         key = (float(h.metric["value"]), str(h.metric.get("unit") or "").lower())

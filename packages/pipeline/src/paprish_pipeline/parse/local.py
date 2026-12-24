@@ -4,6 +4,7 @@
 
 import re
 import statistics
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -125,12 +126,14 @@ class _Reader:
         self.sentences: list[Sentence] = []
         self.citations: list[Citation] = []
         self.sizes: dict[str, float] = {}
+        self.cites_raised = False
 
     def read(self) -> DocModel:
         title = next((b for b in self.blocks if b.label == "doc_title" and b.page <= 2), None)
         self.blocks = _joined_heads(_without_furniture(self._without_front(title)), self.hyphens)
         bibliography = self._bibliography()
         self.finder = references.Finder(bibliography)
+        self.cites_raised = self._cites_raised()
         self._body()
         figures = self._figures()
         return DocModel(
@@ -256,7 +259,7 @@ class _Reader:
         if _ABSTRACT.fullmatch(title):
             return self._section("Abstract", None, 1, b)
         size = statistics.median(w.height for w in b.words) if b.words else 0
-        self._section(_spaced(title).rstrip(" :.") or text, number, self._level(number, m, size), b)
+        self._section(_spaced(title, self.hyphens.seen).rstrip(" :.") or text, number, self._level(number, m, size), b)
 
     def _level(self, number: str | None, m: re.Match[str] | None, size: float) -> int:
         romans = any(s.n and re.fullmatch(r"[IVX]{2,}|[IV]", s.n) for s in self.sections)
@@ -302,9 +305,15 @@ class _Reader:
             if current:
                 current.sentence_ids.append(sid)
 
+    def _cites_raised(self) -> bool:
+        """Whether raised numbers cite works here; in a paper that cites in brackets they are exponents."""
+        runs = [b.run for b in self.blocks if b.label in PROSE] if self.finder.numbered else []
+        raised = {m.bib_id for r in runs for m in self.finder.raised(r.text, _raised(r))}
+        return len(raised) > len({m.bib_id for r in runs for m in self.finder.brackets(r.text)})
+
     def _cite(self, part: Run, sid: str) -> list[str]:
         marks = list(self.finder.brackets(part.text))
-        if not marks and self.finder.numbered:
+        if not marks and self.cites_raised:
             marks = list(self.finder.raised(part.text, _raised(part)))
         if not self.finder.numbered:
             marks += self.finder.names(part.text)
@@ -495,9 +504,16 @@ def _around(blocks: Iterable[Block]) -> BBox:
     )
 
 
-def _spaced(title: str) -> str:
-    """Small capitals come out as "I NTRODUCTION"; this closes the gap."""
-    return re.sub(r"\b([A-Z]) (?=[A-Z]{2,}\b)", r"\1", title)
+def _spaced(title: str, seen: Counter[str]) -> str:
+    """Small capitals come out as "I NTRODUCTION"; this closes the gap, but not after the word "A"."""
+
+    def close(m: re.Match[str]) -> str:
+        rest = m[2].lower()
+        # The heading itself counts once.
+        article = m[1] == "A" and seen[rest] > max(1, seen[f"a{rest}"])
+        return m[0] if article else m[1]
+
+    return re.sub(r"\b([A-Z]) (?=([A-Z]{2,})\b)", close, title)
 
 
 __all__ = ["Char", "local_docmodel"]

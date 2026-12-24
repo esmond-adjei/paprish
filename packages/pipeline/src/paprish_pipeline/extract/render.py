@@ -53,8 +53,14 @@ def split_parts(doc: DocModel) -> list[Part]:
     parts: list[Part] = []
     keys: dict[str, Part] = {}
     in_sections: set[str] = set()
+    above: str | None = None
     for section in doc.sections:
         top = section.n.split(".")[0] if section.n else section.title
+        # An "A" under "II" and an "A" under "III" are different sections.
+        if section.level > 1 and section.n and "." not in section.n:
+            top = above or top
+        elif section.level == 1 or section.n:
+            above = top
         part = keys.get(top)
         if part is None:
             part = Part(name=f"{section.n} {section.title}" if section.n else section.title)

@@ -4,17 +4,21 @@ import re
 import struct
 import threading
 import zlib
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 
 from papergraph import BBox, DocModel, PageInfo, Section, Sentence
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z(\[])")
 _WS = re.compile(r"\s+")
 
+
+# What pdfium writes in its text for a hyphen that breaks a word over two lines.
+LINE_HYPHEN = 0xFFFE
 
 # PDFium is not thread-safe, and parsing runs in worker threads.
 _PDFIUM = threading.Lock()
@@ -39,9 +43,36 @@ def open_pdf(data: bytes) -> Iterator[pdfium.PdfDocument]:
             pdf.close()
 
 
-def page_info(data: bytes) -> list[PageInfo]:
+@dataclass(frozen=True)
+class Frame:
+    """The part of a page that shows, in the PDF's own space, and how far the page is turned clockwise."""
+
+    left: float
+    bottom: float
+    right: float
+    top: float
+    rotation: int = 0
+
+    @classmethod
+    def of(cls, page: pdfium.PdfPage) -> Frame:
+        left, bottom, right, top = page.get_bbox()
+        return cls(left, bottom, right, top, page.get_rotation())
+
+    def place(self, x0: float, y0: float, x1: float, y1: float) -> tuple[float, float, float, float]:
+        """Where a rectangle of the PDF's space shows: left, top, right and bottom, from the visible top left."""
+        match self.rotation:
+            case 90:
+                return y0 - self.bottom, x0 - self.left, y1 - self.bottom, x1 - self.left
+            case 180:
+                return self.right - x1, y0 - self.bottom, self.right - x0, y1 - self.bottom
+            case 270:
+                return self.top - y1, self.right - x1, self.top - y0, self.right - x0
+        return x0 - self.left, self.top - y1, x1 - self.left, self.top - y0
+
+
+def page_frames(data: bytes) -> list[Frame]:
     with open_pdf(data) as pdf:
-        return [PageInfo(n=i + 1, width=pdf[i].get_width(), height=pdf[i].get_height()) for i in range(len(pdf))]
+        return [Frame.of(pdf[i]) for i in range(len(pdf))]
 
 
 def page_png(data: bytes, width: int, page: int = 0, box: BBox | None = None) -> bytes:
@@ -87,14 +118,31 @@ def pdf_meta(data: bytes) -> PdfMeta:
     return PdfMeta(title=meta.get("Title") or None, authors=authors)
 
 
-def line_boxes(textpage: pdfium.PdfTextPage, start: int, end: int, page_no: int, height: float) -> list[BBox]:
-    """Merges character boxes into one box per printed line; pdfium's origin is bottom left, ours is top left."""
+def page_text(textpage: pdfium.PdfTextPage) -> tuple[str, list[int]]:
+    """The page's text, and pdfium's index of each of its characters."""
+    # pdfium's own text leaves some characters out, so its indexes cannot be matched to places afterwards.
+    units = [pdfium_c.FPDFText_GetUnicode(textpage, i) for i in range(textpage.count_chars())]
+    text: list[str] = []
+    indexes: list[int] = []
+    for i, unit in enumerate(units):
+        if 0xD800 <= unit < 0xDC00 and i + 1 < len(units) and 0xDC00 <= units[i + 1] < 0xE000:
+            unit = 0x10000 + ((unit - 0xD800) << 10) + units[i + 1] - 0xDC00
+        elif unit == 0x02 and pdfium_c.FPDFText_IsHyphen(textpage, i):
+            unit = LINE_HYPHEN
+        if unit and not 0xD800 <= unit < 0xE000:
+            text.append(chr(unit))
+            indexes.append(i)
+    return "".join(text), indexes
+
+
+def line_boxes(page: pdfium.PdfPage, textpage: pdfium.PdfTextPage, indexes: Iterable[int], page_no: int) -> list[BBox]:
+    """One box per printed line for the characters at pdfium's `indexes`."""
+    frame = Frame.of(page)
     boxes: list[BBox] = []
-    for i in range(start, end):
-        left, bottom, right, top = textpage.get_charbox(i)
+    for i in indexes:
+        left, y0, right, y1 = frame.place(*textpage.get_charbox(i))
         if right <= left:
             continue
-        y0, y1 = height - top, height - bottom
         last = boxes[-1] if boxes else None
         if last and y0 < last.y1 and y1 > last.y0 and left >= last.x0 - 1:
             last.x1 = max(last.x1, right)
@@ -113,10 +161,9 @@ def pdfium_docmodel(data: bytes) -> DocModel:
     with open_pdf(data) as pdf:
         for index in range(len(pdf)):
             page = pdf[index]
-            height = page.get_height()
-            pages.append(PageInfo(n=index + 1, width=page.get_width(), height=height))
+            pages.append(PageInfo(n=index + 1, width=page.get_width(), height=page.get_height()))
             textpage = page.get_textpage()
-            text = textpage.get_text_range()
+            text, indexes = page_text(textpage)
             section = Section(id=f"h{index + 1:03d}", title=f"Page {index + 1}", page=index + 1)
             cursor = 0
             for chunk in _SENTENCE_END.split(text):
@@ -133,7 +180,7 @@ def pdfium_docmodel(data: bytes) -> DocModel:
                         page=index + 1,
                         section=section.title,
                         section_id=section.id,
-                        bboxes=line_boxes(textpage, at, at + len(chunk), index + 1, height),
+                        bboxes=line_boxes(page, textpage, indexes[at : at + len(chunk)], index + 1),
                     )
                 )
                 section.sentence_ids.append(sid)

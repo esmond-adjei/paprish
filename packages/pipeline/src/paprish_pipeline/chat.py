@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from papergraph import ChatCitation, ChatFigure, DocModel
 from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage, Thought
 from paprish_pipeline.extract.render import render_document, render_figures
+from paprish_pipeline.extract.spans import single_markers
 from paprish_pipeline.prompts import prompt
 
 CITE = re.compile(r"\[(s\d{4})\]")
@@ -90,7 +91,7 @@ def clean(answer: str, doc: DocModel) -> str:
     """Drops markers for ids not in the paper, and all markers in the background paragraph, which is not the paper."""
     known = {s.id for s in doc.sentences}
     figs = {f.id for f in doc.figures}
-    paper, beyond, background = answer.partition(BEYOND)
+    paper, beyond, background = single_markers(answer).partition(BEYOND)
     paper = MARKER.sub(lambda m: m.group(0) if m.group(1) in known else "", paper)
     paper = FIG.sub(lambda m: m.group(0) if m.group(1) in figs else "", paper)
     background = FIG.sub("", MARKER.sub("", background))

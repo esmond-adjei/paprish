@@ -23,6 +23,7 @@ WORK = {
     ("text", "expected"),
     [
         ("arXiv:1706.03762v7 [cs.CL] 2 Aug 2023", ("1706.03762v7", None)),
+        ("We extend BERT (arXiv:1810.04805). arXiv:1706.03762v7 [cs.CL]", ("1706.03762v7", None)),
         ("arXiv: hep-th/9901001", ("hep-th/9901001", None)),
         ("Published at https://doi.org/10.1145/3292500.3330701.", (None, "10.1145/3292500.3330701")),
         ("DOI: 10.1007/s00453-019-00566-y)", (None, "10.1007/s00453-019-00566-y")),
@@ -69,6 +70,25 @@ async def test_lookup_prefers_the_arxiv_stamp() -> None:
         "The dominant models.",
     )
     assert seen == ["export.arxiv.org"]
+
+
+@pytest.mark.parametrize(
+    ("lines", "title"),
+    [
+        (["Attention Is All", "You Need", "arXiv:1706.03762"], "Attention Is All You Need"),
+        (["Our Own Paper", "We extend arXiv:1706.03762."], None),
+        (["A Sorted", "Result", "doi:10.1234/x cites arXiv:1706.03762"], "A Sorted Result"),
+        (["Our Own Paper", "We extend doi:10.1234/x"], None),
+    ],
+)
+async def test_details_of_a_paper_the_page_only_cites_are_not_used(lines: list[str], title: str | None) -> None:
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        arxiv = request.url.host == "export.arxiv.org"
+        return httpx2.Response(200, content=ATOM) if arxiv else httpx2.Response(200, json=WORK)
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(answer)) as c:
+        found = await lookup(make_pdf(lines), c)
+    assert (found.title if found else None) == title
 
 
 async def test_lookup_finds_nothing_on_a_plain_page() -> None:

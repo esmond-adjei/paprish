@@ -30,6 +30,7 @@ from paprish_llm import (
     ToolsUnsupportedError,
 )
 from paprish_pipeline import library
+from paprish_pipeline.extract.spans import sentence_id, single_markers
 from paprish_pipeline.prompts import prompt
 from paprish_pipeline.sources.discover import Found
 
@@ -194,6 +195,16 @@ TOOLS = [
 ]
 
 
+def _items(value: Any) -> list[Any]:
+    """A list argument, which smaller models may send as JSON text; anything else is no items."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return []
+    return value if isinstance(value, list) else []
+
+
 def _problem(p: PaperRecord | None, action: str, value: str) -> str:
     """Why a proposed change cannot be made, or "" when it can."""
     if p is None:
@@ -225,6 +236,10 @@ class Shelf:
         return self.number.setdefault(paper_id, len(self.number) + 1)
 
     def paper(self, n: Any) -> PaperRecord | None:
+        if isinstance(n, str) and n.strip().isdecimal():
+            n = int(n)
+        if not isinstance(n, int):
+            return None
         by_n = {v: k for k, v in self.number.items()}
         return next((p for p in self.source.papers if p.id == by_n.get(n)), None)
 
@@ -251,14 +266,14 @@ class Shelf:
             case "paper_overview":
                 return f"Read the map of {title}"
             case "read_sentences":
-                return f"Read {len(args.get('sentences') or [])} sentences of {title}"
+                return f"Read {len(_items(args.get('sentences')))} sentences of {title}"
             case "propose_changes":
-                n = len(args.get("changes") or [])
+                n = len(_items(args.get("changes")))
                 return f"Proposed {n} change{'' if n == 1 else 's'} to the library"
             case "find_papers":
                 return f'Searched arXiv and OpenAlex for "{args.get("query", "")}"'
             case "suggest_papers":
-                n = len(args.get("papers") or [])
+                n = len(_items(args.get("papers")))
                 return f"Suggested {n} paper{'' if n == 1 else 's'}"
         return f"Used {call.name}"
 
@@ -274,13 +289,13 @@ class Shelf:
             case "paper_overview":
                 return await self.overview(args.get("paper"))
             case "read_sentences":
-                return await self.read(args.get("paper"), [str(s) for s in args.get("sentences") or []])
+                return await self.read(args.get("paper"), [str(s) for s in _items(args.get("sentences"))])
             case "propose_changes":
-                return self.propose(args.get("changes") or [])
+                return self.propose(_items(args.get("changes")))
             case "find_papers":
                 return await self.find(str(args.get("query") or ""))
             case "suggest_papers":
-                return self.suggest(args.get("papers") or [])
+                return self.suggest(_items(args.get("papers")))
         return Outcome(f"There is no tool named {call.name}.", "No such tool", True)
 
     def propose(self, changes: list[Any]) -> Outcome:
@@ -307,7 +322,8 @@ class Shelf:
                 "Say in one sentence what you proposed and why."
             )
         n = len(made)
-        return Outcome("\n".join(lines), f"{n} change{'' if n == 1 else 's'}", error=not made)
+        content = "\n".join(lines) or "Nothing new could be read from that list."
+        return Outcome(content, f"{n} change{'' if n == 1 else 's'}", error=not made)
 
     def held(self, f: Found) -> PaperRecord | None:
         """The library's copy of a found paper: same arXiv id or DOI, or the same title."""
@@ -380,7 +396,8 @@ class Shelf:
         if made:
             lines.append("The reader sees these as cards with an Add button. Mention them briefly; do not list them.")
         n = len(made)
-        return Outcome("\n".join(lines), f"{n} paper{'' if n == 1 else 's'}", error=not made)
+        content = "\n".join(lines) or "Nothing new could be read from that list."
+        return Outcome(content, f"{n} paper{'' if n == 1 else 's'}", error=not made)
 
     def list_papers(self, words: str, folder: str) -> Outcome:
         wanted = set(library.terms(words))
@@ -458,6 +475,7 @@ class Shelf:
         if p is None or doc is None:
             return Outcome(f"Paper {n} has no text to read.", "No text", True)
         index = {s.id: i for i, s in enumerate(doc.sentences)}
+        ids = [sentence_id(re.sub(r"^\s*\[?\s*\d+\s*:", "", i)) for i in ids]
         picked = sorted({j for i in ids if i in index for j in (index[i] - 1, index[i], index[i] + 1)})
         picked = [j for j in picked if 0 <= j < len(doc.sentences)]
         if not picked:
@@ -473,7 +491,7 @@ class Shelf:
             pid = by_n.get(m.group(1))
             return f" [{pid}:{m.group(2)}]" if pid and (pid, m.group(2)) in self.shown else ""
 
-        return MARKER.sub(swap, text).strip()
+        return MARKER.sub(swap, single_markers(text)).strip()
 
     def citations(self, text: str) -> list[LibraryCitation]:
         papers = [library.Paper(p.id, p.title, self.docs[p.id]) for p in self.source.papers if p.id in self.docs]

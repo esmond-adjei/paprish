@@ -1,10 +1,12 @@
 # ruff: noqa: RUF001
+from collections import Counter
+
 import numpy as np
 
 from papergraph import PageInfo
 from paprish_pipeline.parse import references, sentences
 from paprish_pipeline.parse.layout import Region
-from paprish_pipeline.parse.local import Block, _blocks, _Reader
+from paprish_pipeline.parse.local import Block, _blocks, _Reader, _spaced
 from paprish_pipeline.parse.text import Char, Hyphens, Word, flow, lines
 
 
@@ -110,3 +112,33 @@ def test_regions_become_sections_sentences_and_captions() -> None:
     figure = doc.figures[0]
     assert (figure.label, figure.bboxes[0].y0, figure.bboxes[0].y1) == ("Figure 1", 98, 172)
     assert np.isclose(doc.sentences[0].bboxes[0].y0, 80)
+
+
+def test_a_raised_number_is_a_citation_only_where_the_paper_cites_that_way() -> None:
+    def cited(first: list[Word]) -> list[list[str]]:
+        five = Word([Char("5", 1, 100, 39, 103, 45)])
+        rows = {20: first, 40: [*_words("Then we train on 10", 0, 40), five, *_words("runs.", 110, 40)]}
+        listed = [(f"[{n}] B. Dee. A title of some length {n}. 2014.", 100 + 20 * n) for n in range(1, 7)]
+        regions = [Region("paragraph_title", 0.9, 0, 0, 300, 12)]
+        regions += [Region("text", 0.9, 0, y - 2, 300, y + 12) for y in rows]
+        regions += [Region("reference_content", 0.9, 0, y - 2, 400, y + 12) for _, y in listed]
+        rows[0] = _words("1 Introduction", 0, 0)
+        words = [w for row in rows.values() for w in row] + [w for text, y in listed for w in _words(text, 0, y)]
+        hyphens = Hyphens(words)
+        doc = _Reader([PageInfo(n=1, width=400, height=400)], _blocks(regions, words, 1, hyphens), hyphens).read()
+        return [s.bib_ids for s in doc.sentences]
+
+    assert cited(_words("We sort as before [3].", 0, 20)) == [["b2"], []]
+    assert cited(_words("We sort as before.", 0, 20)) == [[], ["b4"]]
+
+
+def test_small_capitals_close_up_but_a_keeps_its_space() -> None:
+    seen = Counter({"survey": 4, "proofs": 2, "pproach": 1, "approach": 6, "framework": 3, "ramework": 1})
+    titles = ["A SURVEY OF METHODS", "A PROOFS", "A PPROACH", "A F RAMEWORK", "I NTRODUCTION"]
+    assert [_spaced(t, seen) for t in titles] == [
+        "A SURVEY OF METHODS",
+        "A PROOFS",
+        "APPROACH",
+        "A FRAMEWORK",
+        "INTRODUCTION",
+    ]

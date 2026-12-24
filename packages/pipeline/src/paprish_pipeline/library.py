@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from papergraph import DocModel, LibraryCitation, Sentence
 from paprish_llm import ChatRequest, ChatTurn, ModelSelector, Stage, Thought
+from paprish_pipeline.extract.spans import single_markers
 from paprish_pipeline.prompts import prompt
 
 WORD = re.compile(r"[a-z0-9]+")
@@ -191,7 +192,7 @@ def clean(answer: str, passages: Passages) -> str:
         pid = given.get((m.group(1), m.group(2)))
         return f" [{pid}:{m.group(2)}]" if pid else ""
 
-    return MARKER.sub(swap, answer).strip()
+    return MARKER.sub(swap, single_markers(answer)).strip()
 
 
 def citations(answer: str, papers: list[Paper]) -> list[LibraryCitation]:

@@ -102,6 +102,8 @@ The API has no login. It listens on this machine only, and so does the database.
 
 ## Reasons worth knowing
 
+**Downloaded models.** Each file is pinned and checked against its SHA-256.
+
 **Licences.** Paprish is MIT, so it uses no AGPL code: pypdfium2 instead of PyMuPDF, and our own PDF reader instead of Zotero's. Reading aloud installs phonemizer and espeak-ng, which are GPL 3. They are not part of this repository, but anything that bundles them, such as a desktop app, has to meet the GPL's terms or replace them. The Parakeet dictation models are CC BY 4.0.
 
 **PDF and parsing**
@@ -132,7 +134,7 @@ The API has no login. It listens on this machine only, and so does the database.
 - A save names the version it builds on. An older one is refused and the window shows the saved notes, so nothing is overwritten silently.
 - A merged highlight whose words are not in the kept PDF keeps its quote and loses its mark. Maps do not move, as they cite sentences of their own PDF.
 
-**Speech.** Each download is pinned and checked against its SHA-256. The dictation socket checks where the page came from, as browsers do not apply CORS to sockets.
+**Speech.** The dictation socket checks where the page came from, as browsers do not apply CORS to sockets.
 
 ## Change something
 

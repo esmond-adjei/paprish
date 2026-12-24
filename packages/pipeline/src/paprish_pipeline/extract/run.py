@@ -19,6 +19,7 @@ from paprish_pipeline.extract.models import (
     Group,
     GroupsOut,
     ReferencesOut,
+    RefJudgement,
     SectionOut,
     SynthesisOut,
     VerifyOut,
@@ -90,6 +91,7 @@ class Extraction:
     cache: StageCache | None = None
     on_draft: OnDraft | None = None
     shortlist: bool = False
+    fresh: bool = False
     document: str = field(init=False)
     spans: Spans = field(init=False)
     served_by: str = ""
@@ -99,21 +101,30 @@ class Extraction:
         self.spans = Spans(self.doc)
 
     async def _ask[T: BaseModel](
-        self, stage: Stage, instructions: str, output: type[T], document: str | None = None
+        self,
+        stage: Stage,
+        instructions: str,
+        output: type[T],
+        document: str | None = None,
+        took: list[float] | None = None,
     ) -> T:
+        """`took` gathers how long the model needed, leaving out answers from the cache."""
         provider, spec = self.selector.for_stage(stage)
         system = prompt("system")
         document = document or self.document
         key = StageCache.key(stage.value, repr(spec), system, instructions, output, document)
-        if self.cache and (hit := await asyncio.to_thread(self.cache.get, key, output)):
+        if self.cache and not self.fresh and (hit := await asyncio.to_thread(self.cache.get, key, output)):
             log.info("llm stage", stage=stage.value, served_by=hit.served_by, cached=True)
             if stage == Stage.SYNTHESIS:
                 self.served_by = hit.served_by
             return hit.output
+        start = time.monotonic()
         result = await provider.structured(
             StructuredRequest(instructions=instructions, output=output, document=document, system=system),
             spec,
         )
+        if took is not None:
+            took.append(time.monotonic() - start)
         if stage == Stage.SYNTHESIS:
             self.served_by = result.served_by
         log.info("llm stage", stage=stage.value, served_by=result.served_by, usage=vars(result.usage))
@@ -131,7 +142,8 @@ class Extraction:
         took: list[float] = []
 
         def patience() -> float | None:
-            if len(took) * 2 < len(parts) or len(took) < 2:
+            cached = done - len(took) - len(failures)
+            if len(took) * 2 < len(parts) - cached or len(took) < 2:
                 return None
             return max(SLOW_FACTOR * statistics.median(took), SLOW_FLOOR)
 
@@ -147,9 +159,9 @@ class Extraction:
                 instructions = prompt("section_shortlist") + "\n" + instructions
             async with gate:
                 try:
-                    start = time.monotonic()
-                    out = await race(lambda: self._ask(Stage.SECTION, instructions, SectionOut, document), patience)
-                    took.append(time.monotonic() - start)
+                    out = await race(
+                        lambda: self._ask(Stage.SECTION, instructions, SectionOut, document, took), patience
+                    )
                 except LLMError as exc:
                     log.warning("section pass failed", part=part.name, error=str(exc))
                     failures.append(exc)
@@ -176,6 +188,8 @@ class Extraction:
 
     async def run(self) -> PaperGraph:
         parts = split_parts(self.doc)
+        if not parts:
+            raise LLMError("This PDF has no text to read, only pictures of its pages. A map needs a copy with text.")
         await self.report("extracting", 35, "Reading the paper")
         candidates = await self.section_pass(parts)
         cids = {f"c{i + 1:02d}": c for i, c in enumerate(candidates)}
@@ -197,8 +211,6 @@ class Extraction:
             merges=len(synthesis.merges),
             relations=len(synthesis.relations),
         )
-        builder = GraphBuilder(self.paper, self.spans, cids, synthesis)
-        builder.arrange()
         builder = GraphBuilder(self.paper, self.spans, cids, synthesis)
         builder.arrange()
         await self.split_crowded(builder)
@@ -290,7 +302,10 @@ class Extraction:
                 ReferencesOut,
                 self.title,
             )
-            judged = [j for j in out.references if j.bib_id in bibs]
+            once: dict[str, RefJudgement] = {}
+            for j in out.references:
+                once.setdefault(j.bib_id, j)
+            judged = [j for j in once.values() if j.bib_id in bibs]
         except LLMError as exc:
             log.warning("references pass failed, judging them by rules", error=str(exc))
             judged = [j for j in rules.values() if j.bib_id in bibs]
@@ -415,8 +430,10 @@ async def extract_graph(
     cache: StageCache | None = None,
     on_draft: OnDraft | None = None,
     shortlist: bool = False,
+    *,
+    fresh: bool = False,
 ) -> PaperGraph:
-    """`on_draft` gets the map before checks; `shortlist` has the section pass read code-ranked sentences only."""
+    """`on_draft` gets the map before checks; `shortlist` reads code-ranked sentences only; `fresh` asks anew."""
     return await Extraction(
-        doc, paper, selector, report, entail=entail, cache=cache, on_draft=on_draft, shortlist=shortlist
+        doc, paper, selector, report, entail=entail, cache=cache, on_draft=on_draft, shortlist=shortlist, fresh=fresh
     ).run()

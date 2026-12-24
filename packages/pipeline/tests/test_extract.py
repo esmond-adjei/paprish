@@ -6,11 +6,12 @@ import pytest
 
 from papergraph import EdgeType, NodeType, PaperGraph, PaperMeta, VerificationStatus, compute_depths
 from paprish_llm import LLMError
+from paprish_pipeline.extract import run
 from paprish_pipeline.extract.build import number_found, numbers_in
 from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.render import render_document, split_parts
 from paprish_pipeline.extract.run import extract_graph, race
-from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers
+from paprish_pipeline.testing import FakeSelector, small_doc, small_paper_answers, text_doc
 
 
 async def _quiet(stage: str, percent: float, message: str) -> None:
@@ -27,6 +28,18 @@ def test_document_lists_every_sentence_once() -> None:
     text = render_document(doc)
     assert all(text.count(f"[{s.id}]") == 1 for s in doc.sentences)
     assert sorted(s.id for p in split_parts(doc) for s in p.sentences) == [s.id for s in doc.sentences]
+
+
+def test_lettered_subsections_stay_with_their_own_section() -> None:
+    heads = [("I", 1), ("II", 1), ("A", 2), ("III", 1), ("A", 2), ("B", 2)]
+    doc = text_doc([(f"Head {k}", [f"Sentence {k} says {'much ' * 200}."]) for k in range(len(heads))])
+    for section, (n, level) in zip(doc.sections, heads, strict=True):
+        section.n, section.level = n, level
+    assert [[s.section for s in p.sentences] for p in split_parts(doc)] == [
+        ["Head 0"],
+        ["Head 1", "Head 2"],
+        ["Head 3", "Head 4", "Head 5"],
+    ]
 
 
 async def test_quotes_are_copied_from_the_document() -> None:
@@ -218,6 +231,13 @@ async def test_entailment_settles_points_so_the_judge_sees_only_the_rest() -> No
     assert gist.verification.note == "Not clearly stated in the cited text"
 
 
+async def test_a_cited_work_judged_twice_is_on_the_map_once() -> None:
+    answers = small_paper_answers()
+    answers["ReferencesOut"]["references"] *= 2
+    graph = await _extract(**answers)
+    assert len([n for n in graph.nodes if n.type == NodeType.PRIOR_WORK and not n.synthetic]) == 1
+
+
 async def test_cited_works_are_judged_by_rules_when_the_model_fails() -> None:
     graph = await _extract(ReferencesOut=LLMError("no"))
     prior = [n for n in graph.nodes if n.type == NodeType.PRIOR_WORK and not n.synthetic]
@@ -252,6 +272,51 @@ async def test_a_rebuild_reuses_every_stage_whose_input_did_not_change(tmp_path:
     assert len(asked) > calls
 
 
+async def test_a_fresh_build_asks_again_and_keeps_the_new_answers(tmp_path: Path) -> None:
+    cache = StageCache(tmp_path)
+    meta = PaperMeta(id="p", title="Small Paper")
+    answers = small_paper_answers()
+    await extract_graph(small_doc(), meta, FakeSelector(answers), _quiet, cache=cache)
+    answers["SynthesisOut"]["gist"]["label"] = "A newer map"
+    kept = await extract_graph(small_doc(), meta, FakeSelector(answers), _quiet, cache=cache)
+    fresh = await extract_graph(small_doc(), meta, FakeSelector(answers), _quiet, cache=cache, fresh=True)
+    resumed = await extract_graph(small_doc(), meta, FakeSelector({}), _quiet, cache=cache)
+    labels = [g.nodes[0].label for g in (kept, fresh, resumed)]
+    assert labels[0] != "A newer map"
+    assert labels[1:] == ["A newer map"] * 2
+
+
+async def test_answers_from_the_cache_do_not_make_the_rest_look_slow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run, "SLOW_FLOOR", 0.02)
+    monkeypatch.setattr(run.race, "__defaults__", (0.01,))
+    doc = text_doc([(f"{n} Part {n}", [f"Sentence {n} says {'much ' * 200}."]) for n in range(1, 7)])
+    parts = split_parts(doc)
+    asked: list[str] = []
+
+    class Slow(FakeSelector):
+        async def structured(self, request: Any, spec: Any) -> Any:
+            asked.append(request.instructions)
+            await asyncio.sleep(0.2)
+            return await super().structured(request, spec)
+
+    def extraction() -> run.Extraction:
+        meta = PaperMeta(id="p", title="Small Paper")
+        selector = Slow({"SectionOut": {"candidates": [_point(1)]}})
+        return run.Extraction(doc, meta, selector, _quiet, concurrency=6, cache=StageCache(tmp_path))
+
+    await extraction().section_pass(parts[:4])
+    await extraction().section_pass(parts)
+    assert len(asked) == len(parts) == 6
+
+
+async def test_a_pdf_without_text_says_so() -> None:
+    doc = text_doc([("Page 1", [])])
+    with pytest.raises(LLMError, match="no text to read"):
+        await extract_graph(doc, PaperMeta(id="p", title="Scan"), FakeSelector({}), _quiet)
+
+
 async def test_nothing_extracted_is_an_error() -> None:
     with pytest.raises(LLMError, match="found nothing"):
         await _extract(SectionOut={"candidates": []})
@@ -277,6 +342,16 @@ async def test_a_model_that_never_answers_is_named_as_the_problem() -> None:
         (10, "over ten matched runs", True),
         (0.001, "a rate of 1e-3", True),
         (50, "ResNet-50 backbone", True),
+        (1e-4, "a rate of 10\u22124 for all runs", True),
+        (3e-4, "a rate of 3 \u00d7 10\u22124", True),
+        (1.5e6, "1.5 \u00d7 106 images", True),
+        (1e5, "10^{5} steps", True),
+        (1e5, "10\u2075 steps", True),
+        (1e6, "seed 106", False),
+        (25, "twenty-five tasks", True),
+        (1200, "one thousand two hundred runs", True),
+        (64, "a batch of sixty four", True),
+        (5, "id 5e999", False),
         (3, "version v1.2.3", False),
     ],
 )

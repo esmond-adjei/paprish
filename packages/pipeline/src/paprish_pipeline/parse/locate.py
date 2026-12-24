@@ -1,13 +1,13 @@
 """Finds quoted text again in another copy of a paper, whose pages may be laid out differently."""
 
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 import pypdfium2 as pdfium
 
 from papergraph import BBox
-from paprish_pipeline.parse.pdf import line_boxes, open_pdf
+from paprish_pipeline.parse.pdf import line_boxes, open_pdf, page_text
 
 # A shorter quote could match anywhere, so it is only looked for on its own page.
 _DISTINCT = 12
@@ -19,11 +19,11 @@ class Quote:
     page: int
 
 
-def _letters(text: str) -> tuple[str, list[int]]:
-    """Letters and digits only, with where each came from: copies differ in spaces, hyphens and ligatures."""
+def _letters(text: str, indexes: Iterable[int]) -> tuple[str, list[int]]:
+    """Letters and digits only, with each one's index: copies differ in spaces, hyphens and ligatures."""
     kept: list[str] = []
     places: list[int] = []
-    for i, char in enumerate(text):
+    for char, i in zip(text, indexes, strict=True):
         for c in unicodedata.normalize("NFKD", char).lower():
             if c.isalnum():
                 kept.append(c)
@@ -39,7 +39,7 @@ def find_quotes(data: bytes, quotes: list[Quote]) -> list[list[BBox] | None]:
         def letters(n: int) -> tuple[str, list[int]]:
             if n not in pages:
                 textpage = pdf[n - 1].get_textpage()
-                pages[n] = _letters(textpage.get_text_range())
+                pages[n] = _letters(*page_text(textpage))
                 textpage.close()
             return pages[n]
 
@@ -47,7 +47,7 @@ def find_quotes(data: bytes, quotes: list[Quote]) -> list[list[BBox] | None]:
 
 
 def _find(pdf: pdfium.PdfDocument, quote: Quote, letters: Callable[[int], tuple[str, list[int]]]) -> list[BBox] | None:
-    wanted, _ = _letters(quote.text)
+    wanted, _ = _letters(quote.text, range(len(quote.text)))
     if not wanted:
         return None
     order = sorted(range(1, len(pdf) + 1), key=lambda n: abs(n - quote.page))
@@ -58,7 +58,7 @@ def _find(pdf: pdfium.PdfDocument, quote: Quote, letters: Callable[[int], tuple[
             continue
         page = pdf[n - 1]
         textpage = page.get_textpage()
-        boxes = line_boxes(textpage, places[at], places[at + len(wanted) - 1] + 1, n, page.get_height())
+        boxes = line_boxes(page, textpage, range(places[at], places[at + len(wanted) - 1] + 1), n)
         textpage.close()
         if boxes:
             return boxes

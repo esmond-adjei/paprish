@@ -21,7 +21,7 @@ from papergraph import (
 )
 from paprish_api.config import get_settings
 from paprish_api.papers.library import Library
-from paprish_pipeline.parse.pdf import PdfError, page_info
+from paprish_pipeline.parse.pdf import Frame, PdfError, page_frames
 from paprish_pipeline.sources import zotero as z
 from paprish_pipeline.sources import zotero_web as zw
 
@@ -109,13 +109,13 @@ def colour(hex_value: str) -> str:
     return min(_RGB, key=lambda name: sum((a - b) ** 2 for a, b in zip(_RGB[name], rgb, strict=True)))
 
 
-def to_annotation(ann: z.ZoteroAnnotation, heights: list[float]) -> AnnotationIn | None:
-    """Zotero rects have their origin at the bottom left of the page; ours at the top left."""
-    if not 0 <= ann.page_index < len(heights):
+def to_annotation(ann: z.ZoteroAnnotation, frames: list[Frame]) -> AnnotationIn | None:
+    """Zotero keeps places in the PDF's own space; ours are on the page as it shows."""
+    if not 0 <= ann.page_index < len(frames):
         return None
     page = ann.page_index + 1
-    h = heights[ann.page_index]
-    boxes = [BBox(page=page, x0=x0, y0=h - y1, x1=x1, y1=h - y0) for x0, y0, x1, y1 in ann.rects]
+    placed = (frames[ann.page_index].place(*rect) for rect in ann.rects)
+    boxes = [BBox(page=page, x0=x0, y0=y0, x1=x1, y1=y1) for x0, y0, x1, y1 in placed]
     if ann.kind in ("highlight", "underline"):
         return AnnotationIn(
             kind="highlight",
@@ -210,7 +210,7 @@ async def import_items(library: Library, source: Source, request: ZoteroImport) 
             if await library.stores.papers.find(arxiv_id=item.arxiv_id, sha256=digest):
                 skipped += 1
                 continue
-            heights = [p.height for p in await asyncio.to_thread(page_info, data)]
+            frames = await asyncio.to_thread(page_frames, data)
         except (OSError, PdfError) as exc:  # ZoteroError is an OSError
             failed.append(f"{item.title}: {exc}")
             continue
@@ -233,7 +233,7 @@ async def import_items(library: Library, source: Source, request: ZoteroImport) 
         library.stores.papers.write_pdf(paper.id, data)
         if request.annotations:
             for ann in item.annotations:
-                converted = to_annotation(ann, heights)
+                converted = to_annotation(ann, frames)
                 if converted:
                     await library.stores.annotations.add(paper.id, converted)
                     notes += 1

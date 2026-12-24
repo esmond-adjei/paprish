@@ -260,7 +260,7 @@ export function Answer({
   const keep = () => {
     useNoteInbox.getState().send(
       paperId,
-      { markdown: keptMarkdown(text, sources, figures) },
+      { markdown: keptMarkdown(text, sources, figures), fromModel: true },
       ...cited.map((c) => ({
         quote: {
           annotationId: null,

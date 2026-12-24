@@ -24,6 +24,7 @@ import { Stop } from "@/components/ui/Stop";
 import { Waveform } from "@/components/Waveform";
 import { api, explain } from "@/lib/api";
 import { exportPaperNotes } from "@/lib/exportNotes";
+import { withoutWebPictures } from "@/lib/pictures";
 import { printNotes } from "@/lib/printNotes";
 import { useAnnotationStore, useAnnotations } from "@/stores/annotations";
 import { QUOTE_MIME, type QuoteAttrs, useNoteInbox } from "@/stores/noteInbox";
@@ -200,13 +201,12 @@ export function NotesPanel({
     if (index !== null) showBlock(editor, index);
     const items = useNoteInbox.getState().take(paper.id);
     if (!items.length) return;
-    const nodes = items.flatMap((i) =>
-      "quote" in i
-        ? [quoteNode(i.quote)]
-        : "markdown" in i
-          ? (editor.markdown?.parse(i.markdown).content ?? [])
-          : [],
-    );
+    const nodes = items.flatMap((i) => {
+      if ("quote" in i) return [quoteNode(i.quote)];
+      if (!("markdown" in i)) return [];
+      const blocks = editor.markdown?.parse(i.markdown).content ?? [];
+      return i.fromModel ? withoutWebPictures(blocks) : blocks;
+    });
     for (const i of items) {
       if (!("picture" in i)) continue;
       void fetch(i.picture.image)

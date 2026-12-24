@@ -757,6 +757,29 @@ test.describe("asking about the paper", () => {
     expect(api.chats).toEqual([]);
   });
 
+  test("a picture from the web in an answer is never fetched, nor kept in the notes", async ({
+    page,
+  }) => {
+    const fetched: string[] = [];
+    await page.route("https://evil.test/**", (r) => {
+      fetched.push(r.request().url());
+      return r.abort();
+    });
+    api.reply =
+      "It is fast. ![a chart](https://evil.test/x.png?q=text)\n\n![two][a]\n\n[a]: https://evil.test/y.png";
+    await openWindow(page, "Chat");
+    await ask(page, "How fast is it?");
+    const answer = chat(page).getByTestId("answer");
+    await expect(answer).toContainText("It is fast. a chart");
+    await answer.hover();
+    await answer.getByRole("button", { name: "Keep in my notes" }).click();
+    const notes = page.getByRole("textbox", { name: "Notes on the paper" });
+    await expect(notes).toContainText("a chart");
+    await expect(notes.locator("img[src*=evil]")).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(fetched).toEqual([]);
+  });
+
   test("an answer shows the figure it points to, and clicking it opens that page", async ({
     page,
   }) => {

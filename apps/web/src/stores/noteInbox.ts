@@ -25,7 +25,7 @@ export const quoteOf = (a: Annotation): QuoteAttrs => ({
 
 export type Incoming =
   | { quote: QuoteAttrs }
-  | { markdown: string }
+  | { markdown: string; fromModel?: boolean }
   | { picture: { image: string; page: number } };
 
 /** What is sent to a paper's notebook, and a block to show in it, held until its panel is open to take them. */

@@ -1,4 +1,6 @@
+import asyncio
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,39 @@ def test_auto_map_builds_onadd(client: TestClient, monkeypatch: pytest.MonkeyPat
     assert client.put("/settings/auto-map", json={"auto_map": True}).json()["auto_map"] is True
     pid = upload(client).json()["paper"]["id"]
     assert finish(client, pid)["graph_version"] == 1
+
+
+@pytest.mark.parametrize("again", ["restart", "retry", "restore"])
+def test_auto_map_is_remembered_when_reading_starts_again(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, again: str
+) -> None:
+    async def hang(*_: Any) -> None:
+        await asyncio.sleep(60)
+
+    async def quick(*_: Any) -> Any:
+        return small_doc()
+
+    def read_again(c: TestClient) -> None:
+        monkeypatch.setattr(papers_library, "parse_pdf", quick)
+        if again == "retry":
+            c.post(f"/papers/{pid}/cancel")
+            c.post(f"/papers/{pid}/retry")
+        elif again == "restore":
+            c.delete(f"/papers/{pid}")
+            c.post(f"/trash/{pid}/restore")
+        assert finish(c, pid)["graph_version"] == 1
+
+    monkeypatch.setattr(papers_library, "parse_pdf", hang)
+    with TestClient(main.create_app()) as c:
+        c.portal.call(c.app.state.library.set_auto_map, True)  # type: ignore[attr-defined,union-attr]
+        pid = upload(c).json()["paper"]["id"]
+        while (c.get(f"/papers/{pid}").json()["progress"] or {}).get("percent") != 12:
+            time.sleep(0.01)
+        if again != "restart":
+            read_again(c)
+    if again == "restart":
+        with TestClient(main.create_app()) as restarted:
+            read_again(restarted)
 
 
 def test_model_choice_survives_a_restart(

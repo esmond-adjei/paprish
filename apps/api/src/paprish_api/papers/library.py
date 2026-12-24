@@ -115,7 +115,7 @@ class Library:
         paper = await self.stores.papers.create(
             title=_placeholder(arxiv_id), source="arxiv", status=PaperStatus.FETCHING, arxiv_id=arxiv_id
         )
-        job_id = self.start(paper.id, build_map=self.auto_map)
+        job_id = self.start(paper.id, build_map=self._maps_unasked(paper))
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
 
     async def add_upload(self, data: bytes, filename: str | None) -> PaperCreated:
@@ -129,7 +129,7 @@ class Library:
             title=title, authors=meta.authors, source="upload", status=PaperStatus.PARSING, sha256=digest
         )
         self.stores.papers.write_pdf(paper.id, data)
-        job_id = self.start(paper.id, build_map=self.auto_map)
+        job_id = self.start(paper.id, build_map=self._maps_unasked(paper))
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
 
     async def _reuse(self, paper: PaperRecord) -> PaperCreated:
@@ -157,9 +157,14 @@ class Library:
             await self.stores.papers.update(paper.id, status=PaperStatus.EXTRACTING, error=None)
         return self.start(paper.id, build_map=True)
 
+    def _maps_unasked(self, paper: PaperRecord) -> bool:
+        """Whether reading the paper goes on to its map; a whole Zotero library would keep the model busy for days."""
+        return self.auto_map and paper.source not in ("zotero", "sample")
+
     def retry(self, paper: PaperRecord) -> str:
         # A paper that failed after parsing failed while building its map.
-        return self.start(paper.id, build_map=paper.has_document and paper.source != "sample")
+        mapping = paper.has_document and paper.source != "sample"
+        return self.start(paper.id, build_map=mapping or self._maps_unasked(paper))
 
     async def build_maps(self, paper_ids: list[str]) -> list[PaperRecord]:
         """Queues map builds in the given order; the model gate runs them one at a time."""
@@ -332,7 +337,7 @@ class Library:
         await merge.restore(self.stores, paper_id)
         paper = await self.stores.papers.require(paper_id)
         if not paper.has_document:
-            self.start(paper_id)
+            self.start(paper_id, build_map=self._maps_unasked(paper))
         return self.decorate(paper)
 
     async def purge(self, paper_id: str) -> None:
@@ -395,8 +400,8 @@ class Library:
         for paper in await self.stores.papers.search():
             if paper.status not in (PaperStatus.READY, PaperStatus.FAILED):
                 log.info("resuming paper", paper_id=paper.id, status=paper.status)
-                mapping = paper.status in (PaperStatus.EXTRACTING, PaperStatus.VERIFYING)
-                self.start(paper.id, build_map=mapping and paper.source != "sample")
+                mapping = paper.status in (PaperStatus.EXTRACTING, PaperStatus.VERIFYING) and paper.source != "sample"
+                self.start(paper.id, build_map=mapping or self._maps_unasked(paper))
 
     async def _process(self, paper_id: str, report_job: Report, build_map: bool) -> None:
         async def report(stage: str, percent: float, message: str) -> None:

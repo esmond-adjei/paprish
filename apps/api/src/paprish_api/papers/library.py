@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import structlog
+from sqlalchemy.exc import IntegrityError
 
 from papergraph import (
     Glossary,
@@ -21,16 +22,16 @@ from papergraph import (
 from paprish_api.cards.decks import Decks
 from paprish_api.papers import merge
 from paprish_api.papers.sample import seed_graph
+from paprish_api.papers.vectors import SentenceVectors
+from paprish_api.runs import Runs
 from paprish_api.stores import Stores
-from paprish_llm import LLMError, ModelSelector, Stage
-from paprish_pipeline import JobRunner, meaning
+from paprish_llm import LLMError, LLMSettings, ModelSelector, Stage
+from paprish_pipeline import JobRunner
 from paprish_pipeline.extract.cache import StageCache
 from paprish_pipeline.extract.run import extract_graph
 from paprish_pipeline.extract.terms import extract_terms
 from paprish_pipeline.jobs import Report
 from paprish_pipeline.lens import reword
-from paprish_pipeline.library import Paper
-from paprish_pipeline.meaning import Vectors
 from paprish_pipeline.parse import parse_pdf
 from paprish_pipeline.parse.layout import MODEL_FOLDER as LAYOUT_FOLDER
 from paprish_pipeline.parse.layout import Layout
@@ -51,8 +52,6 @@ log = structlog.get_logger()
 MODEL_SETTING = "model"
 CHAT_MODEL_SETTING = "chat_model"
 AUTO_MAP_SETTING = "auto_map"
-# Seconds a library question waits for its own vector; a cold embedding model takes longer, and keywords answer then.
-QUESTION_WAIT = 10
 # The web app shows this message in place of the stage, so queued papers do not look stuck.
 WAITING_TO_READ = "Waiting to read"
 _STAGE_STATUS = {
@@ -63,24 +62,32 @@ _STAGE_STATUS = {
 }
 
 
+async def _nothing_to_stop(paper_id: str) -> None:
+    pass
+
+
+def _placeholder(arxiv_id: str) -> str:
+    return f"arXiv {arxiv_id}"
+
+
 class Library:
     def __init__(
         self,
         stores: Stores,
         jobs: JobRunner,
+        data_dir: Path,
         selector: ModelSelector | None = None,
-        models_dir: Path | None = None,
     ) -> None:
         self.stores = stores
-        self.models_dir = models_dir
+        self.models_dir = data_dir / "models"
+        self.stage_cache = StageCache(data_dir / "cache" / "stages")
         self.jobs = jobs
         self.selector = selector or ModelSelector()
         # Tests swap it for a fake so nothing reaches arXiv or OpenAlex.
         self.discover: Callable[[str], Awaitable[list[Found]]] = discover.find
-        self._finding_terms: dict[str, asyncio.Task[Glossary]] = {}
-        self._making_lenses: dict[tuple[str, int, str], asyncio.Task[Lens]] = {}
-        self._embedding: dict[str, asyncio.Task[Vectors | None]] = {}
-        self._backfill: asyncio.Task[None] | None = None
+        self.stop_answers: Callable[[str], Awaitable[None]] = _nothing_to_stop
+        self._finding_terms = Runs[str, Glossary]()
+        self._making_lenses = Runs[tuple[str, int, LensKind], Lens]()
         self.active: dict[str, str] = {}
         self.progress: dict[str, JobEvent] = {}
         # The local model serves one request at a time well; extracting two papers at once only slows both.
@@ -88,7 +95,8 @@ class Library:
         self.auto_map = False
         self._layout: Layout | None = None
         self._layout_lock = asyncio.Lock()
-        self.decks = Decks(stores, lambda: self.selector, self._extract_gate, models_dir)
+        self.decks = Decks(stores, lambda: self.selector, self._extract_gate, self.models_dir)
+        self.vectors = SentenceVectors(stores, lambda: self.selector, data_dir / "embeddings")
         # Reading takes the CPU, so a library import reads two PDFs at a time and the app stays responsive.
         self._parse_gate = asyncio.Semaphore(2)
 
@@ -108,10 +116,13 @@ class Library:
         existing = await self.stores.papers.find(arxiv_id=arxiv_id)
         if existing:
             return await self._reuse(existing)
-        paper = await self.stores.papers.create(
-            title=f"arXiv {arxiv_id}", source="arxiv", status=PaperStatus.FETCHING, arxiv_id=arxiv_id
-        )
-        job_id = self.start(paper.id, build_map=self.auto_map)
+        try:
+            paper = await self.stores.papers.create(
+                title=_placeholder(arxiv_id), source="arxiv", status=PaperStatus.FETCHING, arxiv_id=arxiv_id
+            )
+        except IntegrityError:
+            return await self._reuse(await self._just_added(arxiv_id=arxiv_id))
+        job_id = self.start(paper.id, build_map=self._maps_unasked(paper))
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
 
     async def add_upload(self, data: bytes, filename: str | None) -> PaperCreated:
@@ -121,12 +132,21 @@ class Library:
         if existing:
             return await self._reuse(existing)
         title = meta.title or (Path(filename).stem.replace("_", " ") if filename else "Untitled paper")
-        paper = await self.stores.papers.create(
-            title=title, authors=meta.authors, source="upload", status=PaperStatus.PARSING, sha256=digest
-        )
+        try:
+            paper = await self.stores.papers.create(
+                title=title, authors=meta.authors, source="upload", status=PaperStatus.PARSING, sha256=digest
+            )
+        except IntegrityError:
+            return await self._reuse(await self._just_added(sha256=digest))
         self.stores.papers.write_pdf(paper.id, data)
-        job_id = self.start(paper.id, build_map=self.auto_map)
+        job_id = self.start(paper.id, build_map=self._maps_unasked(paper))
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
+
+    async def _just_added(self, **unique: str) -> PaperRecord:
+        """The paper another window added at the same moment."""
+        paper = await self.stores.papers.find(**unique)
+        assert paper is not None
+        return paper
 
     async def _reuse(self, paper: PaperRecord) -> PaperCreated:
         if paper.deleted_at:
@@ -153,9 +173,14 @@ class Library:
             await self.stores.papers.update(paper.id, status=PaperStatus.EXTRACTING, error=None)
         return self.start(paper.id, build_map=True)
 
+    def _maps_unasked(self, paper: PaperRecord) -> bool:
+        """Whether reading the paper goes on to its map; a whole Zotero library would keep the model busy for days."""
+        return self.auto_map and paper.source not in ("zotero", "sample")
+
     def retry(self, paper: PaperRecord) -> str:
         # A paper that failed after parsing failed while building its map.
-        return self.start(paper.id, build_map=paper.has_document and paper.source != "sample")
+        mapping = paper.has_document and paper.source != "sample"
+        return self.start(paper.id, build_map=mapping or self._maps_unasked(paper))
 
     async def build_maps(self, paper_ids: list[str]) -> list[PaperRecord]:
         """Queues map builds in the given order; the model gate runs them one at a time."""
@@ -170,12 +195,10 @@ class Library:
 
     @property
     def reader_ready(self) -> bool:
-        return self._layout is not None or bool(self.models_dir and (self.models_dir / LAYOUT_FOLDER).exists())
+        return self._layout is not None or (self.models_dir / LAYOUT_FOLDER).exists()
 
     async def _layout_for_reading(self, report: Report) -> Layout | None:
         """The layout model, downloaded the first time; None when it cannot be had, and plain text is read."""
-        if self.models_dir is None:
-            return None
         folder = self.models_dir / LAYOUT_FOLDER
         async with self._layout_lock:
             if self._layout is None:
@@ -208,13 +231,8 @@ class Library:
             await self.stores.papers.update(paper_id, status=PaperStatus.FAILED, error="Stopped")
 
     async def find_terms(self, paper_id: str) -> Glossary:
-        """Finds the key terms again. Asking twice waits for the same run, and leaving the page does not stop it."""
-        task = self._finding_terms.get(paper_id)
-        if task is None:
-            task = asyncio.create_task(self._find_terms(paper_id))
-            self._finding_terms[paper_id] = task
-            task.add_done_callback(lambda _: self._finding_terms.pop(paper_id, None))
-        return await asyncio.shield(task)
+        """Finds the key terms again."""
+        return await self._finding_terms.run(paper_id, lambda: self._find_terms(paper_id))
 
     async def _find_terms(self, paper_id: str) -> Glossary:
         doc = await self.stores.papers.document(paper_id)
@@ -228,71 +246,10 @@ class Library:
         await self.stores.papers.save_glossary(paper_id, glossary)
         return glossary
 
-    def _vectors_path(self, paper_id: str) -> Path | None:
-        return self.models_dir.parent / "embeddings" / f"{paper_id}.npz" if self.models_dir else None
-
-    def embed(self, paper_id: str) -> asyncio.Task[Vectors | None]:
-        """Embeds a paper's sentences in the background, once; a failure leaves it to keywords."""
-        task = self._embedding.get(paper_id)
-        if task is None:
-            task = asyncio.create_task(self._embed(paper_id))
-            self._embedding[paper_id] = task
-            task.add_done_callback(lambda _: self._embedding.pop(paper_id, None))
-        return task
-
-    async def _embed(self, paper_id: str) -> Vectors | None:
-        path = self._vectors_path(paper_id)
-        if path is None:
-            return None
-        if have := await asyncio.to_thread(meaning.load, path, self.selector.embedding_model):
-            return have
-        doc = await self.stores.papers.document(paper_id)
-        if doc is None or not doc.sentences:
-            return None
-        try:
-            made = await meaning.embed_document(doc, self.selector)
-        except LLMError as exc:
-            log.info("no sentence vectors", paper_id=paper_id, reason=str(exc))
-            return None
-        await asyncio.to_thread(meaning.save, path, made)
-        return made
-
-    def embed_missing(self) -> None:
-        """Gives every read paper its sentence vectors in the background, one paper at a time."""
-        self._backfill = asyncio.create_task(self._embed_missing())
-
-    async def _embed_missing(self) -> None:
-        for p in await self.stores.papers.search():
-            if p.has_document and await self.embed(p.id) is None:
-                # The embedding server is down or refuses; trying the rest now would only fail too.
-                return
-
-    async def nearest(self, papers: list[Paper], question: str) -> list[tuple[str, str]] | None:
-        """Sentences nearest the question in meaning, or None when vectors or the server are missing."""
-        found: dict[str, Vectors] = {}
-        for p in papers:
-            path = self._vectors_path(p.id)
-            v = await asyncio.to_thread(meaning.load, path, self.selector.embedding_model) if path else None
-            if v is not None:
-                found[p.id] = v
-        if not found:
-            return None
-        try:
-            q = await asyncio.wait_for(meaning.embed_question(question, self.selector), QUESTION_WAIT)
-        except (LLMError, TimeoutError) as exc:
-            log.info("question not embedded", reason=str(exc))
-            return None
-        return meaning.nearest(q, found)
-
     async def make_lens(self, paper_id: str, version: int, kind: LensKind) -> Lens:
-        """Rewords one map version for a kind of reader; asking twice waits for the same run."""
+        """Rewords one map version for a kind of reader."""
         key = (paper_id, version, kind)
-        task = self._making_lenses.get(key)
-        if task is None:
-            task = asyncio.create_task(self._make_lens(paper_id, version, kind))
-            self._making_lenses[key] = task
-            task.add_done_callback(lambda _: self._making_lenses.pop(key, None))
-        return await asyncio.shield(task)
+        return await self._making_lenses.run(key, lambda: self._make_lens(*key))
 
     async def _make_lens(self, paper_id: str, version: int, kind: LensKind) -> Lens:
         raw = await self.stores.maps.get(paper_id, version)
@@ -303,20 +260,19 @@ class Library:
         return lens
 
     async def shutdown(self) -> None:
-        backfill = [self._backfill] if self._backfill else []
-        for task in [
-            *self._finding_terms.values(),
-            *self._making_lenses.values(),
-            *self._embedding.values(),
-            *backfill,
-        ]:
-            task.cancel()
+        await self._finding_terms.cancel()
+        await self._making_lenses.cancel()
+        await self.vectors.shutdown()
         await self.decks.shutdown()
 
     async def _halt(self, paper_id: str) -> None:
+        """Stops all work on the paper, so that no model stays busy with one that is gone."""
         await self.cancel(paper_id)
-        if task := self._finding_terms.get(paper_id):
-            task.cancel()
+        await self._finding_terms.cancel(lambda key: key == paper_id)
+        await self._making_lenses.cancel(lambda key: key[0] == paper_id)
+        await self.decks.stop(paper_id)
+        await self.stop_answers(paper_id)
+        await self.vectors.stop(paper_id)
 
     async def delete(self, paper_id: str) -> None:
         """Moves the paper to the trash, with all that was made in it."""
@@ -327,14 +283,15 @@ class Library:
         """Takes a paper out of the trash; one that was merged gets its highlights, notes and chats back."""
         await merge.restore(self.stores, paper_id)
         paper = await self.stores.papers.require(paper_id)
-        if not paper.has_document:
-            self.start(paper_id)
+        if paper.has_document:
+            self.vectors.embed(paper_id)
+        else:
+            self.start(paper_id, build_map=self._maps_unasked(paper))
         return self.decorate(paper)
 
     async def purge(self, paper_id: str) -> None:
         await self.stores.papers.purge(paper_id)
-        if vectors := self._vectors_path(paper_id):
-            vectors.unlink(missing_ok=True)
+        await self.vectors.forget(paper_id)
 
     async def merge(self, keep: str, others: list[str]) -> PaperRecord:
         """Gives one copy what was made in the others, which go to the trash."""
@@ -377,7 +334,8 @@ class Library:
         """Picks up providers and agents connected or removed in Settings."""
         store = self.stores.connections
         saved = await self.stores.settings.get(MODEL_SETTING) or await self.stores.settings.get(CHAT_MODEL_SETTING)
-        if not (saved or store.all() or store.agents()):
+        removed = self.selector.settings.providers != LLMSettings().providers
+        if not (saved or removed or store.all() or store.agents()):
             return
         selector = await self._selector()
         for setting in (MODEL_SETTING, CHAT_MODEL_SETTING):
@@ -391,8 +349,8 @@ class Library:
         for paper in await self.stores.papers.search():
             if paper.status not in (PaperStatus.READY, PaperStatus.FAILED):
                 log.info("resuming paper", paper_id=paper.id, status=paper.status)
-                mapping = paper.status in (PaperStatus.EXTRACTING, PaperStatus.VERIFYING)
-                self.start(paper.id, build_map=mapping and paper.source != "sample")
+                mapping = paper.status in (PaperStatus.EXTRACTING, PaperStatus.VERIFYING) and paper.source != "sample"
+                self.start(paper.id, build_map=mapping or self._maps_unasked(paper))
 
     async def _process(self, paper_id: str, report_job: Report, build_map: bool) -> None:
         async def report(stage: str, percent: float, message: str) -> None:
@@ -416,18 +374,18 @@ class Library:
         finally:
             self.active.pop(paper_id, None)
 
-    async def _look_up(self, paper: PaperRecord, data: bytes, report: Report) -> bool:
+    async def _look_up(self, paper: PaperRecord, report: Report) -> bool:
         """Fills in details from arXiv or Crossref when the first page names the paper, before the slow full read."""
         await report("parsing", 5, "Looking up details")
         try:
-            found = await lookup(data)
+            found = await lookup(await asyncio.to_thread(self.stores.papers.pdf_path(paper.id).read_bytes))
         except DetailsLookupError as exc:
             log.warning("details lookup failed", paper_id=paper.id, error=str(exc))
             return False
         if found is None:
             return False
+        await self.stores.papers.retitle(paper.id, paper.title, found.title)
         fields: dict[str, object] = {
-            "title": found.title,
             "authors": found.authors,
             "year": found.year,
             "venue": found.venue,
@@ -440,50 +398,52 @@ class Library:
         await self.stores.papers.update(paper.id, **{k: v for k, v in fields.items() if v})
         return True
 
+    async def _fetch(self, paper: PaperRecord, report: Report) -> None:
+        if not paper.arxiv_id:
+            raise FileNotFoundError("the PDF for this paper is missing")
+        await report("fetching", 2, f"Downloading arXiv {paper.arxiv_id}")
+        try:
+            meta = await fetch_meta(paper.arxiv_id)
+            await self.stores.papers.retitle(paper.id, _placeholder(paper.arxiv_id), meta.title)
+            await self.stores.papers.update(
+                paper.id,
+                authors=meta.authors,
+                year=meta.year,
+                venue=meta.venue,
+                abstract=meta.summary,
+            )
+        except ArxivError as exc:
+            log.warning("arxiv metadata failed", arxiv_id=paper.arxiv_id, error=str(exc))
+        data = await fetch_pdf(paper.arxiv_id)
+        digest = hashlib.sha256(data).hexdigest()
+        self.stores.papers.write_pdf(paper.id, data)
+        # The same file may already be in the library as an upload, and sha256 is unique.
+        if await self.stores.papers.find(sha256=digest) is None:
+            await self.stores.papers.update(paper.id, sha256=digest)
+        await report("fetching", 10, "PDF ready to read")
+
     async def _pipeline(self, paper_id: str, report: Report, build_map: bool) -> bool:
         """Returns whether a map was made."""
         paper = await self.stores.papers.require(paper_id)
+        # Hundreds of papers may wait their turn here, so none holds its PDF in memory while it does.
         path = self.stores.papers.pdf_path(paper_id)
-
         if not path.exists():
-            if not paper.arxiv_id:
-                raise FileNotFoundError("the PDF for this paper is missing")
-            await report("fetching", 2, f"Downloading arXiv {paper.arxiv_id}")
-            try:
-                meta = await fetch_meta(paper.arxiv_id)
-                await self.stores.papers.update(
-                    paper_id,
-                    title=meta.title,
-                    authors=meta.authors,
-                    year=meta.year,
-                    venue=meta.venue,
-                    abstract=meta.summary,
-                )
-            except ArxivError as exc:
-                log.warning("arxiv metadata failed", arxiv_id=paper.arxiv_id, error=str(exc))
-            data = await fetch_pdf(paper.arxiv_id)
-            digest = hashlib.sha256(data).hexdigest()
-            self.stores.papers.write_pdf(paper_id, data)
-            # The same file may already be in the library as an upload, and sha256 is unique.
-            if await self.stores.papers.find(sha256=digest) is None:
-                await self.stores.papers.update(paper_id, sha256=digest)
-            await report("fetching", 10, "PDF ready to read")
-        data = path.read_bytes()
+            await self._fetch(paper, report)
 
         doc = await self.stores.papers.document(paper_id)
         if doc is None:
-            found = paper.source == "upload" and await self._look_up(paper, data, report)
+            found = paper.source == "upload" and await self._look_up(paper, report)
             layout = await self._layout_for_reading(report)
             if self._parse_gate.locked():
                 await report("parsing", 12, WAITING_TO_READ)
             async with self._parse_gate:
                 await report("parsing", 12, "Finding sentences, sections and references")
-                doc = await parse_pdf(data, layout)
+                doc = await parse_pdf(await asyncio.to_thread(path.read_bytes), layout)
             await self.stores.papers.save_document(paper_id, doc)
-            self.embed(paper_id)
+            self.vectors.embed(paper_id)
             fields: dict[str, object] = {"page_count": len(doc.pages)}
             if paper.source == "upload" and doc.title and not found:
-                fields["title"] = doc.title
+                await self.stores.papers.retitle(paper_id, paper.title, doc.title)
                 fields["authors"] = doc.authors
             abstract = " ".join(s.text for s in doc.sentences if s.section == "Abstract")
             if abstract and not (await self.stores.papers.require(paper_id)).abstract:
@@ -518,15 +478,14 @@ class Library:
                 arxiv_id=paper.arxiv_id,
                 page_count=len(doc.pages),
             )
-            entail = await asyncio.to_thread(load_entailment, self.models_dir / NLI_FOLDER) if self.models_dir else None
-            cache = StageCache(self.models_dir.parent / "cache" / "stages") if self.models_dir else None
+            entail = await asyncio.to_thread(load_entailment, self.models_dir / NLI_FOLDER)
             drafted: int | None = None
 
             async def show_draft(draft: PaperGraph) -> None:
                 nonlocal drafted
                 drafted = await self.stores.maps.save(paper_id, draft, draft.provenance.model)
 
-            graph = await extract_graph(doc, paper_meta, self.selector, report, entail, cache, show_draft)
+            graph = await extract_graph(doc, paper_meta, self.selector, report, entail, self.stage_cache, show_draft)
         if drafted is None:
             await self.stores.maps.save(paper_id, graph, graph.provenance.model)
         else:

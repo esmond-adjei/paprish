@@ -4,13 +4,16 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
 import structlog
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from paprish_api import db, ops
 from paprish_api.annotations.router import router as annotations
 from paprish_api.cards.router import router as cards
+from paprish_api.chat.library_router import router as library_chat
 from paprish_api.chat.router import router as chat
 from paprish_api.chat.turns import ChatTurns
 from paprish_api.config import get_settings
@@ -24,6 +27,7 @@ from paprish_api.papers.router import router as papers
 from paprish_api.papers.sample import seed_sample
 from paprish_api.papers.trash_router import router as trash
 from paprish_api.reading.router import router as reading
+from paprish_api.runs import StoppedError
 from paprish_api.settings.agents import router as agents
 from paprish_api.settings.providers import router as providers
 from paprish_api.settings.router import router as settings_router
@@ -36,6 +40,7 @@ from paprish_speech import Speech
 log = structlog.get_logger()
 
 RETRY_SECONDS = 3.0
+LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 
 
 async def _load_model_sdks() -> None:
@@ -62,19 +67,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async def open_library() -> None:
         database = await db.connect(settings.database_url)
         opened.append(database)
-        library = Library(
-            Stores.open(database, settings.data_dir),
-            app.state.jobs,
-            models_dir=settings.data_dir / "models",
-        )
+        library = Library(Stores.open(database, settings.data_dir), app.state.jobs, settings.data_dir)
         await library.restore_settings()
         await library.resume_interrupted()
-        library.embed_missing()
+        library.vectors.embed_missing()
         turns = ChatTurns(library.stores, lambda: library.selector, library.decks.write_asked)
         await turns.recover()
+        library.stop_answers = turns.stop_paper
         app.state.turns = turns
-        await seed_sample(library, settings.data_dir)
         app.state.library = library
+        try:
+            await seed_sample(library, settings.data_dir)
+        except Exception:
+            log.exception("the sample paper could not be added")
 
     async def keep_trying() -> None:
         while app.state.library is None:
@@ -105,11 +110,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await database.close()
 
 
+async def stopped(request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse({"detail": "This was stopped before it finished"}, status.HTTP_409_CONFLICT)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Paprish API", version="0.1.0", lifespan=lifespan)
+    app.add_exception_handler(StoppedError, stopped)
     if token := get_settings().token:
         app.add_middleware(TokenCheck, token=token)
         app.add_api_route("/shutdown", shutdown, methods=["POST"], status_code=202, include_in_schema=False)
+    # A website can point its own name at this machine to pass as same-origin; only its Host header gives it away.
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=[*LOCAL_HOSTS, *get_settings().allowed_hosts], www_redirect=False
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=get_settings().cors_origins,
@@ -128,6 +142,7 @@ def create_app() -> FastAPI:
         cards,
         folders,
         chat,
+        library_chat,
         zotero,
         settings_router,
         providers,

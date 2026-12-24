@@ -51,7 +51,7 @@ def settings(request: pytest.FixtureRequest, tmp_path: Path) -> Settings:
         if request.param == "sqlite"
         else request.getfixturevalue("postgres")
     )
-    return Settings(data_dir=tmp_path, database_url=url)
+    return Settings(data_dir=tmp_path, database_url=url, allowed_hosts=["testserver"])
 
 
 @pytest.fixture

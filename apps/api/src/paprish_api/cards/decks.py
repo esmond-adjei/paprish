@@ -8,6 +8,7 @@ from pathlib import Path
 
 from papergraph import Card, CardBody, CardPaper, DailyCards, Deck, DocModel, PaperGraph
 from paprish_api.cards import schedule
+from paprish_api.runs import Runs
 from paprish_api.stores import Stores
 from paprish_llm import ModelSelector, Stage
 from paprish_pipeline.cards import link_cards, pictures, term_cards, write_cards
@@ -35,7 +36,7 @@ class Decks:
         self.selector = selector
         self.gate = gate
         self.models_dir = models_dir
-        self._writing: dict[str, asyncio.Task[None]] = {}
+        self._writing = Runs[str, None]()
 
     async def deck(self, paper_id: str, day: date) -> Deck:
         await self._freshen(paper_id)
@@ -73,13 +74,8 @@ class Decks:
         await self.stores.cards.set_free(paper_id, source, {_free_id(paper_id, c): c for c in cards})
 
     async def write(self, paper_id: str) -> None:
-        """Has the model write more questions. Asking twice waits for the same run."""
-        task = self._writing.get(paper_id)
-        if task is None:
-            task = asyncio.create_task(self._write(paper_id))
-            self._writing[paper_id] = task
-            task.add_done_callback(lambda _: self._writing.pop(paper_id, None))
-        await asyncio.shield(task)
+        """Has the model write more questions."""
+        await self._writing.run(paper_id, lambda: self._write(paper_id))
 
     async def _write(self, paper_id: str) -> None:
         doc = await self.stores.papers.document(paper_id)
@@ -140,8 +136,8 @@ class Decks:
                 )
         return None
 
+    async def stop(self, paper_id: str) -> None:
+        await self._writing.cancel(lambda key: key == paper_id)
+
     async def shutdown(self) -> None:
-        tasks = list(self._writing.values())
-        for t in tasks:
-            t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await self._writing.cancel()

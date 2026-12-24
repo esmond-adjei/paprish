@@ -7,8 +7,8 @@ from paprish_api.chat.library_store import LibraryAnswerStore
 from paprish_api.chat.store import ChatStore
 from paprish_api.db import Database
 from paprish_api.folders.store import FolderStore
-from paprish_api.maps.edits import EditStore
-from paprish_api.maps.lens import LensStore
+from paprish_api.maps.edits_store import EditStore
+from paprish_api.maps.lens_store import LensStore
 from paprish_api.maps.store import MapStore
 from paprish_api.notes.store import NoteStore
 from paprish_api.papers.duplicates_store import DuplicateStore

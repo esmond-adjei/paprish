@@ -1,12 +1,17 @@
+import asyncio
 import json
 import re
 import time
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
+from papergraph import ChatAsk
+from paprish_api.chat.turns import StillAnsweringError
 from paprish_api.testing import add
 from paprish_llm import LLMError, Stage
+from paprish_pipeline.testing import small_doc
 
 
 def _events(text: str) -> list[dict[str, Any]]:
@@ -171,6 +176,60 @@ def test_stopping_before_any_text_takes_the_question_away(client: TestClient) ->
     assert client.get(f"/papers/{pid}/chats").json() == []
 
 
+def test_a_chat_takes_one_question_at_a_time_even_from_two_windows(client: TestClient) -> None:
+    pid = add(client, build=False)
+    _answers(client)["chat"] = "It sorts quickly [s0005]."
+    cid = _events(client.post(f"/papers/{pid}/chat", json={"question": "How fast?"}).text)[0]["message"]["chat_id"]
+    turns = client.app.state.turns  # type: ignore[attr-defined]
+
+    async def both() -> list[Any]:
+        asks = [turns.ask(pid, small_doc(), ChatAsk(question=q, chat_id=cid)) for q in ("One?", "Two?")]
+        return await asyncio.gather(*asks, return_exceptions=True)
+
+    assert client.portal is not None
+    first, second = client.portal.call(both)
+    assert isinstance(second, StillAnsweringError)
+    assert first.question.content == "One?"
+    assert [m["content"] for m in _wait_until_answered(client, pid, cid) if m["role"] == "user"] == [
+        "How fast?",
+        "One?",
+    ]
+
+
+@pytest.mark.parametrize("already_saving", [False, True])
+def test_stopping_twice_or_while_the_answer_is_saved_keeps_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, already_saving: bool
+) -> None:
+    pid = add(client, build=False)
+    turns = client.app.state.turns  # type: ignore[attr-defined]
+    finish, saving = turns.stores.chat.finish, asyncio.Event()
+
+    async def slow(*args: Any, **kwargs: Any) -> Any:
+        saving.set()
+        await asyncio.sleep(0.05)
+        return await finish(*args, **kwargs)
+
+    monkeypatch.setattr(turns.stores.chat, "finish", slow)
+    _answers(client).update(chat="It sorts quickly, in a fraction of the usual time.", chat_delay=0.02)
+
+    async def stop_twice() -> list[str]:
+        turn = await turns.ask(pid, small_doc(), ChatAsk(question="How fast?"))
+        if already_saving:
+            await saving.wait()
+        else:
+            async for event in turns.follow(turn, from_start=True):
+                if event.kind == "text":
+                    break
+        first = asyncio.create_task(turns.stop(turn.answer.chat_id))
+        await saving.wait()
+        await turns.stop(turn.answer.chat_id)
+        await first
+        return [m.status for m in await turns.stores.chat.messages(turn.answer.chat_id)]
+
+    assert client.portal is not None
+    assert client.portal.call(stop_twice) == ["done", "done"]
+
+
 def test_an_answer_cut_off_by_a_restart_keeps_what_was_written(client: TestClient) -> None:
     pid = add(client, build=False)
     turns = client.app.state.turns  # type: ignore[attr-defined]
@@ -297,7 +356,7 @@ def test_a_library_question_finds_a_passage_by_meaning_when_no_word_matches(clie
 
     answers["embed"] = embed
     pid = add(client, build=False)
-    vectors = client.app.state.library.models_dir.parent / "embeddings" / f"{pid}.npz"  # type: ignore[attr-defined]
+    vectors = client.app.state.library.vectors.path(pid)  # type: ignore[attr-defined]
     for _ in range(50):
         if vectors.exists():
             break

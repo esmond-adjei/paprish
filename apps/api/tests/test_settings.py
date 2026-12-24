@@ -1,4 +1,6 @@
+import asyncio
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,39 @@ def test_auto_map_builds_onadd(client: TestClient, monkeypatch: pytest.MonkeyPat
     assert client.put("/settings/auto-map", json={"auto_map": True}).json()["auto_map"] is True
     pid = upload(client).json()["paper"]["id"]
     assert finish(client, pid)["graph_version"] == 1
+
+
+@pytest.mark.parametrize("again", ["restart", "retry", "restore"])
+def test_auto_map_is_remembered_when_reading_starts_again(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, again: str
+) -> None:
+    async def hang(*_: Any) -> None:
+        await asyncio.sleep(60)
+
+    async def quick(*_: Any) -> Any:
+        return small_doc()
+
+    def read_again(c: TestClient) -> None:
+        monkeypatch.setattr(papers_library, "parse_pdf", quick)
+        if again == "retry":
+            c.post(f"/papers/{pid}/cancel")
+            c.post(f"/papers/{pid}/retry")
+        elif again == "restore":
+            c.delete(f"/papers/{pid}")
+            c.post(f"/trash/{pid}/restore")
+        assert finish(c, pid)["graph_version"] == 1
+
+    monkeypatch.setattr(papers_library, "parse_pdf", hang)
+    with TestClient(main.create_app()) as c:
+        c.portal.call(c.app.state.library.set_auto_map, True)  # type: ignore[attr-defined,union-attr]
+        pid = upload(c).json()["paper"]["id"]
+        while (c.get(f"/papers/{pid}").json()["progress"] or {}).get("percent") != 12:
+            time.sleep(0.01)
+        if again != "restart":
+            read_again(c)
+    if again == "restart":
+        with TestClient(main.create_app()) as restarted:
+            read_again(restarted)
 
 
 def test_model_choice_survives_a_restart(
@@ -122,6 +157,18 @@ def test_a_server_of_ones_own_needs_an_address_and_gets_a_name_of_its_own(
     assert [c["id"] for c in again] == ["lab-box", "lab-box-2"]
     local = next(c for c in client.get("/status").json()["choices"] if c["ref"] == "lab-box:qwen4:35b")
     assert local["local"] is True
+
+
+def test_a_server_removed_before_any_model_was_chosen_is_forgotten_at_once(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(papers_library, "ModelSelector", ModelSelector)
+    box = {"preset": "custom", "label": "Box", "base_url": "http://box/v1", "models": [{"id": "m", "name": "M"}]}
+    client.post("/settings/providers", json=box)
+    library = client.app.state.library  # type: ignore[attr-defined]
+    assert "box" in library.selector.settings.providers
+    client.delete("/settings/providers/box")
+    assert "box" not in library.selector.settings.providers
 
 
 def test_asking_a_paid_provider_without_a_key_says_what_is_missing(client: TestClient) -> None:

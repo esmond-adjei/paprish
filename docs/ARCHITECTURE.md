@@ -37,7 +37,8 @@ packages/pipeline/  paprish_pipeline: the work on papers, with no database or HT
   cards/              questions for the reader
   prompts/            every prompt, as Markdown
 packages/speech/    paprish_speech: dictation and reading aloud, and downloading their models
-apps/api/           paprish_api: one folder per domain, with router.py (routes) and store.py (SQL)
+apps/api/           paprish_api: one folder per domain, with router.py (routes) and store.py (SQL),
+                    or *_store.py for a second one; papers/merge.py has its own SQL, as it spans many tables
 apps/web/src/
   app/                routes, and the pages that combine features
   features/           library, reader, map, chat, notes, study, settings
@@ -67,7 +68,7 @@ flowchart LR
 
 - **Parse** gives a `DocModel`: sentences with stable ids (`s0042`), each with its page and boxes. A small layout model (PP-DocLayout, 37 MB, downloaded with the first paper) finds headings, figures and references; pdfium gives the text. If the model can't be had, each page becomes plain text.
 - **Build map** gives a `PaperGraph`: typed nodes and edges, each with the sentences it rests on and whether they support it. Every build is kept as a version.
-- `papers/library.py` runs this as one background job per paper. Maps build one at a time. Finished model stages are cached, so a retry picks up where it stopped, and jobs cut off by a restart start again.
+- `papers/library.py` runs this as one background job per paper. Maps build one at a time. Finished model stages are cached, so a retry picks up where it stopped, and jobs cut off by a restart start again. Deleting a paper stops all work on it.
 
 ## Features, and where to find them
 
@@ -98,7 +99,7 @@ flowchart LR
 
 Paper details are looked up on arXiv, Crossref and OpenAlex. Paper text is sent only to the models and agents you connect; with a local model, it stays on your machine. Recordings stay there too, unless `NEXT_PUBLIC_SPEECH_URL` points at another machine. The voice models are downloaded from GitHub and Hugging Face.
 
-The API has no login. It listens on this machine only, and so does the database. Keep it that way until accounts exist.
+The API has no login. It listens on this machine only, and so does the database. Keep it that way until accounts exist. It refuses requests addressed to any name but `localhost` and `127.0.0.1`, so a website cannot reach it by pointing its own name at your machine; `PAPRISH_ALLOWED_HOSTS` adds more names.
 
 ## Reasons worth knowing
 

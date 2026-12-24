@@ -1,5 +1,6 @@
 import { download, safeName } from "@/lib/download";
 import { inPageOrder, paperMarkdown } from "@/lib/notesMarkdown";
+import { localDay } from "@/lib/reading";
 import type { Annotation, Note, PaperRecord } from "@/types/library";
 
 interface Gathered {
@@ -21,7 +22,6 @@ export function gather(papers: PaperRecord[], notes: Note[], marks: Annotation[]
 }
 
 const link = (id: string) => `${window.location.origin}/p/${id}`;
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** One Markdown file per paper, named by title and kept unique, for an Obsidian vault. */
 export function markdownFiles(gathered: Gathered[], linkTo: (id: string) => string) {
@@ -42,7 +42,7 @@ export function markdownFiles(gathered: Gathered[], linkTo: (id: string) => stri
 
 export async function saveLibraryMarkdown(gathered: Gathered[]) {
   const { strToU8, zipSync } = await import("fflate");
-  const folder = `Paprish notes ${today()}`;
+  const folder = `Paprish notes ${localDay()}`;
   const files = markdownFiles(gathered, link);
   const zip = zipSync(
     Object.fromEntries(
@@ -82,6 +82,6 @@ export function saveLibraryJson(gathered: Gathered[]) {
   };
   download(
     new Blob([JSON.stringify(everything, null, 2)], { type: "application/json" }),
-    `Paprish notes ${today()}.json`,
+    `Paprish notes ${localDay()}.json`,
   );
 }

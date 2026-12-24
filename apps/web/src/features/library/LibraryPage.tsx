@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Library,
   List,
+  Plus,
   Sparkles,
   Table,
   Trash2,
@@ -24,6 +25,7 @@ import {
   useState,
 } from "react";
 import { useTabActive } from "@/components/TabActions";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchField } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
@@ -146,6 +148,7 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
   const [sorting, setSortingState] = useState<Sorting>({ sort: "added", desc: true });
   const [pending, setPending] = useState<PaperRecord[]>([]);
   const [dragging, setDragging] = useState(0);
+  const [adding, setAdding] = useState(false);
   const [navWidth, setNavWidth] = useStoredWidth("library.nav", 240);
   const [itemWidth, setItemWidth] = useStoredWidth("library.item", 368);
   const depth = useRef(0);
@@ -166,6 +169,7 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
   }, []);
   const setFolder = useCallback((f: string) => {
     setFolderState(f);
+    setChosen(new Set());
     localStorage.setItem(FOLDER_KEY, f);
   }, []);
   const setSorting = (next: Sorting) => {
@@ -215,6 +219,15 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
     }
   };
 
+  /** Files a new paper in the folder, keeping any it is already in: adding one again returns the same paper. */
+  const fileInto = async (paper: PaperRecord, into: string | null): Promise<PaperRecord> => {
+    const was = paper.collections ?? [];
+    if (!into || was.includes(into)) return paper;
+    const collections = [...was, into];
+    await api.move(paper.id, collections);
+    return { ...paper, collections };
+  };
+
   const addFiles = async (files: File[], into: string | null) => {
     const pdfs = files.filter(isPdf);
     if (!pdfs.length) return;
@@ -226,10 +239,8 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
     for (const [i, file] of pdfs.entries()) {
       const row = rows[i]?.id;
       try {
-        const { paper } = await api.upload(file);
-        if (into) await api.move(paper.id, [into]);
-        first ??= paper.id;
-        const real = { ...paper, collections: into ? [into] : paper.collections };
+        const real = await fileInto((await api.upload(file)).paper, into);
+        first ??= real.id;
         setPending((was) => was.map((p) => (p.id === row ? real : p)));
         papers.refresh();
       } catch (err) {
@@ -241,10 +252,10 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
     if (failed.length) setProblem(failed.join(" "));
   };
 
-  const added = async (id: string) => {
-    if (realFolder) await api.move(id, [realFolder]);
+  const added = async (paper: PaperRecord) => {
+    await fileInto(paper, realFolder);
     papers.refresh();
-    setSelected(id);
+    setSelected(paper.id);
   };
 
   const buildMaps = async (ids: string[]) => {
@@ -267,7 +278,9 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
   );
   const notice = papers.error ? explain(papers.error) : (problem ?? actions.error);
   const unmapped = shown.filter(needsMap);
-  const picked = all.filter((p) => chosen.has(p.id));
+  // Only papers of the open folder, so nothing out of sight is moved or deleted.
+  const picked = here.filter((p) => chosen.has(p.id));
+  const ticked = new Set(picked.map((p) => p.id));
   const selecting = picked.length > 0;
   const paper = shown.find((p) => p.id === selected && !p.id.startsWith(PENDING));
   const title =
@@ -288,7 +301,9 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && selecting) setChosen(new Set());
+      if (e.key !== "Escape" || !selecting) return;
+      // An open list closes on this same press.
+      if (!document.querySelector("[popover=auto]:popover-open")) setChosen(new Set());
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -382,12 +397,16 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
           }}
         />
       ) : (
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
-          <div className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(12rem,22rem)_minmax(0,1fr)] items-center gap-3 px-gutter">
+        <main className="@container flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+          <div className="grid h-14 shrink-0 grid-cols-[minmax(3.5rem,1fr)_minmax(0,22rem)_minmax(auto,1fr)] items-center gap-3 px-gutter @xl:grid-cols-[minmax(9rem,1fr)_minmax(0,22rem)_minmax(auto,1fr)]">
             <div className="flex min-w-0 items-center gap-2">
               <TitleIcon className="size-4.5 shrink-0 text-icon" strokeWidth={1.75} aria-hidden />
-              <h1 className="fade-end font-sans text-title font-medium text-ink">{title}</h1>
-              <span className="text-caption text-muted tabular-nums">{shown.length}</span>
+              <h1 className="fade-end font-sans text-title font-medium text-ink @max-xl:sr-only">
+                {title}
+              </h1>
+              {papers.data && (
+                <span className="text-caption text-muted tabular-nums">{shown.length}</span>
+              )}
             </div>
             <div className="flex min-w-0 items-center gap-1">
               <SearchField
@@ -398,7 +417,12 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <AddPapers onAdded={added} onFiles={(files) => void addFiles(files, realFolder)} />
+              <AddPapers
+                open={adding}
+                onOpenChange={setAdding}
+                onAdded={added}
+                onFiles={(files) => void addFiles(files, realFolder)}
+              />
             </div>
             <div className="flex items-center justify-end gap-1">
               {listing !== "table" && <SortMenu sorting={sorting} onChange={setSorting} />}
@@ -509,13 +533,21 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
                       ? "No paper matches."
                       : "No papers in this folder yet."
                 }
+                action={
+                  !all.length &&
+                  !arriving.length && (
+                    <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
+                      Add papers
+                    </Button>
+                  )
+                }
               >
-                {!all.length && !arriving.length && "Drop PDFs here, or use Add papers."}
+                {!all.length && !arriving.length && "Drop PDFs here, or add them by link or file."}
               </EmptyState>
             ) : listing === "gallery" ? (
               <PaperGallery
                 papers={shown}
-                chosen={chosen}
+                chosen={ticked}
                 onChoose={toggle}
                 selected={selected}
                 onSelect={setSelected}
@@ -527,14 +559,16 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
                 papers={shown}
                 sorting={sorting}
                 onSort={(key) => setSorting(nextSorting(sorting, key))}
-                chosen={chosen}
+                chosen={ticked}
                 onChoose={toggle}
                 onChooseAll={(on) =>
-                  setChosen(
-                    on
-                      ? new Set(shown.filter((p) => !p.id.startsWith(PENDING)).map((p) => p.id))
-                      : new Set(),
-                  )
+                  setChosen((was) => {
+                    const next = new Set(was);
+                    for (const p of shown)
+                      if (!on) next.delete(p.id);
+                      else if (!p.id.startsWith(PENDING)) next.add(p.id);
+                    return next;
+                  })
                 }
                 selected={selected}
                 onSelect={setSelected}
@@ -548,7 +582,7 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
                     key={p.id}
                     paper={p}
                     actions={actions}
-                    chosen={chosen.has(p.id)}
+                    chosen={ticked.has(p.id)}
                     selecting={selecting}
                     onChoose={() => toggle(p.id)}
                     selected={selected === p.id}

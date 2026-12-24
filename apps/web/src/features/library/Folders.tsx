@@ -51,6 +51,9 @@ const SPRING_MS = 600;
 
 const OPEN_KEY = "paprish.folders.open";
 
+const taken = (parent: string, name: string) =>
+  `${parent ? nameOf(parent) : "The top level"} already has a folder named ${name}.`;
+
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
 
 /** The folder tree beside the paper list; folders take dropped papers and PDFs. */
@@ -120,7 +123,7 @@ export function Folders({
     const to = pathIn(parent, name);
     const place = parent ? nameOf(parent) : "The top level";
     if (folders.includes(to)) {
-      notify({ text: `${place} already has a folder named ${name}.` });
+      notify({ text: taken(parent, name) });
       return;
     }
     const go = async (from: string, to: string) => {
@@ -177,6 +180,7 @@ export function Folders({
       });
     }
     const to = pathIn(parentOf(ask.path), n);
+    if (to !== ask.path && folders.includes(to)) return setProblem(taken(parentOf(ask.path), n));
     return run(api.renameFolder(ask.path, to), () => follow(ask.path, to), { from: ask.path, to });
   };
   /** Deletes at once; the notice's Undo puts back the folders and each paper's place in them. */

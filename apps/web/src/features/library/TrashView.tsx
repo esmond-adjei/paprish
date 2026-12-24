@@ -11,7 +11,7 @@ import { paperMeta } from "@/lib/describe";
 import { notify } from "@/stores/notices";
 import { useTrash } from "@/stores/trash";
 import type { PaperRecord } from "@/types/library";
-import { ago } from "./NotesView";
+import { ago } from "./notes";
 import { Sheet } from "./Sheet";
 
 /** Deleted papers, with everything made in them, until they are deleted for good. */

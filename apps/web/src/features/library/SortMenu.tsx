@@ -42,7 +42,7 @@ export function SortMenu({
         className="tooltip-anchor flex h-control-sm items-center gap-1.5 rounded-sm pr-1.5 pl-2 text-caption text-body hover:bg-hover hover:text-ink aria-expanded:bg-active aria-expanded:text-ink"
       >
         <ArrowDownUp className="size-4 text-icon" strokeWidth={1.75} aria-hidden />
-        {field.label}
+        <span className="@max-3xl:hidden">{field.label}</span>
         <Way className="size-3.5 text-muted" strokeWidth={2} aria-hidden />
       </button>
       <div

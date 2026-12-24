@@ -27,6 +27,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Dots, Working } from "@/components/ui/Loading";
 import { Stop } from "@/components/ui/Stop";
 import { LibraryChat } from "@/components/ui/WindowIcons";
+import { useFollow } from "@/hooks/useFollow";
 import { api, explain } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
 import { useReadTo } from "@/lib/readTo";
@@ -48,7 +49,9 @@ import { Proposal } from "./Proposal";
 import { MapReady } from "./parts";
 import { Suggestions } from "./Suggestions";
 
-const RAW_MARKER = /\s*\[\d+:s\d{4}\]/g;
+// Marks in an answer still being written: whole, grouped as "[1:s0002, 2:s0004-s0006]", or cut off at the end.
+const RAW_MARKER =
+  /\s*\[\d+:s\d{4}(?:\s*[,;\u2013\u2014-]\s*(?:\d+:)?s\d{4})*\s*\]|\s*\[(?:\d+(?::(?:s[\ds:,;\u2013\u2014\s-]*)?)?)?$/gi;
 const MARKER = /\s*\[([0-9a-z_-]+):(s\d{4})\]/g;
 
 /** Splits a checked answer into text and numbered citations, numbered by first mention. */
@@ -305,7 +308,7 @@ export function AskLibrary({
   const openId = useRef<string | null>(null);
   const loaded = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
-  const log = useRef<HTMLDivElement>(null);
+  const { log, onScroll, follow } = useFollow();
   const spoken = useRef(false);
   const voice = useCanSpeak();
   const voiceNow = useRef(voice);
@@ -323,24 +326,28 @@ export function AskLibrary({
 
   const refreshThreads = useCallback(() => api.libraryThreads().then(setThreads, () => {}), []);
 
-  const openThread = useCallback(async (id: string | null) => {
-    stop.current?.abort();
-    openId.current = id;
-    setThreadId(id);
-    setDeleting(false);
-    setProblem(null);
-    setAsked(null);
-    setHistory(id ? null : []);
-    if (!id) return;
-    try {
-      const list = await api.libraryThread(id);
-      if (openId.current === id) setHistory(list);
-    } catch (err) {
-      if (openId.current !== id) return;
-      setHistory([]);
-      setProblem(explain(err));
-    }
-  }, []);
+  const openThread = useCallback(
+    async (id: string | null) => {
+      stop.current?.abort();
+      openId.current = id;
+      follow();
+      setThreadId(id);
+      setDeleting(false);
+      setProblem(null);
+      setAsked(null);
+      setHistory(id ? null : []);
+      if (!id) return;
+      try {
+        const list = await api.libraryThread(id);
+        if (openId.current === id) setHistory(list);
+      } catch (err) {
+        if (openId.current !== id) return;
+        setHistory([]);
+        setProblem(explain(err));
+      }
+    },
+    [follow],
+  );
 
   useEffect(() => () => stop.current?.abort(), []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: refiled papers and new answers fetch the cards' details again
@@ -369,12 +376,6 @@ export function AskLibrary({
       },
     );
   }, [open, openThread]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each new answer or piece of one scrolls to the end
-  useEffect(() => {
-    const el = log.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [history?.length, written, asked, steps.length]);
-
   const ask = async (text = draft) => {
     const question = text.trim();
     if (!question || busy) return;
@@ -382,6 +383,13 @@ export function AskLibrary({
     stop.current = controller;
     const said = spoken.current;
     spoken.current = false;
+    follow();
+    const fail = (why: string) => {
+      setProblem(why);
+      if (input.current?.value.trim()) return;
+      setDraft(question);
+      spoken.current = said;
+    };
     setAsked(question);
     if (text === draft) setDraft("");
     setWritten("");
@@ -412,13 +420,13 @@ export function AskLibrary({
             setSteps([]);
             void refreshThreads();
             if (said && voiceNow.current && useVoice.getState().speakSpoken) readAloud(done);
-          } else if (ev.kind === "error") setProblem(ev.text ?? "Something went wrong.");
+          } else if (ev.kind === "error") fail(ev.text ?? "Something went wrong.");
         },
         controller.signal,
         said,
       );
     } catch (err) {
-      if (!controller.signal.aborted) setProblem(explain(err));
+      if (!controller.signal.aborted) fail(explain(err));
     } finally {
       if (stop.current === controller) setBusy(false);
     }
@@ -521,6 +529,7 @@ export function AskLibrary({
       </div>
       <div
         ref={log}
+        onScroll={onScroll}
         className={`min-h-0 flex-1 overflow-y-auto px-gutter pt-4 ${playing ? "pb-28" : "pb-4"}`}
         aria-live="polite"
       >

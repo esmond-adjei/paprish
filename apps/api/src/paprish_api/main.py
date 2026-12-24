@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from paprish_api import db, ops
 from paprish_api.annotations.router import router as annotations
 from paprish_api.cards.router import router as cards
+from paprish_api.chat.library_router import router as library_chat
 from paprish_api.chat.router import router as chat
 from paprish_api.chat.turns import ChatTurns
 from paprish_api.config import get_settings
@@ -137,6 +138,7 @@ def create_app() -> FastAPI:
         cards,
         folders,
         chat,
+        library_chat,
         zotero,
         settings_router,
         providers,

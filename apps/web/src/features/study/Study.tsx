@@ -10,12 +10,12 @@ import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { explain } from "@/lib/api";
 import { askable, nextDue } from "@/lib/cards";
-import { localDay } from "@/lib/reading";
 import { useCards } from "@/stores/cards";
 import type { Card, Deck, SourceSpan } from "@/types/library";
 import { Calibration } from "./Calibration";
 import { Question } from "./Question";
 import { CardActions, type Editing, QuestionList } from "./QuestionList";
+import { useDay } from "./useDay";
 
 const later = (days: number | null) =>
   days === null
@@ -26,13 +26,15 @@ const later = (days: number | null) =>
 
 /** A round of cards: the ones to ask, in order, with a missed card asked once more at the end. */
 interface Round {
+  day: string;
   queue: string[];
   done: number;
   again: ReadonlySet<string>;
   skipped: ReadonlySet<string>;
 }
 
-const roundOf = (cards: Card[]): Round => ({
+const roundOf = (cards: Card[], day: string): Round => ({
+  day,
   queue: cards.map((c) => c.id),
   done: 0,
   again: new Set(),
@@ -128,20 +130,21 @@ function Practice({
 }) {
   const writing = useCards((s) => s.writing[paperId] ?? false);
   const [round, setRound] = useState<Round | null>(null);
-  const day = localDay();
+  const day = useDay();
 
   const byId = useMemo(() => new Map(deck.cards.map((c) => [c.id, c])), [deck]);
-  // A round starts once; cards written or made meanwhile join its end.
+  const finished = round?.queue.length === 0;
+  // A round starts once a day, after any still under way; cards written or made meanwhile join its end.
   useEffect(() => {
     const ready = deck.cards.filter((c) => askable(c, day));
     setRound((was) => {
-      if (!was) return roundOf(ready);
+      if (!was || (finished && was.day !== day)) return roundOf(ready, day);
       const known = new Set([...was.queue, ...was.skipped]);
       const fresh = ready.filter((c) => !known.has(c.id) && !c.memory).map((c) => c.id);
       const queue = [...was.queue.filter((id) => byId.has(id)), ...fresh];
       return queue.join() === was.queue.join() ? was : { ...was, queue };
     });
-  }, [deck, byId, day]);
+  }, [deck, byId, day, finished]);
 
   const done = round?.done ?? 0;
   const left = round?.queue.length ?? 0;
@@ -186,7 +189,7 @@ function Practice({
         <p className="text-ui text-muted">
           You skipped {passed.length} {passed.length === 1 ? "question" : "questions"}.
         </p>
-        <Button variant="primary" onClick={() => setRound(roundOf(passed))}>
+        <Button variant="primary" onClick={() => setRound(roundOf(passed, day))}>
           {passed.length === 1 ? "Ask it now" : "Ask them now"}
         </Button>
         <Calibration />
@@ -198,7 +201,7 @@ function Practice({
         <p className="text-reading text-ink">All caught up.</p>
         <p className="text-ui text-muted">{later(nextDue(deck.cards, day))}</p>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button onClick={() => setRound(roundOf(deck.cards))}>
+          <Button onClick={() => setRound(roundOf(deck.cards, day))}>
             Go through all {deck.cards.length} again
           </Button>
           {writer}
@@ -212,9 +215,10 @@ function Practice({
       if (!r) return r;
       const missed = byId.get(card.id)?.memory?.correct === false && !r.again.has(card.id);
       const rest = r.queue.slice(1);
+      const skipped = new Set([...r.skipped].filter((id) => id !== card.id));
       return missed
-        ? { ...r, queue: [...rest, card.id], again: new Set([...r.again, card.id]) }
-        : { ...r, queue: rest, done: r.done + 1 };
+        ? { ...r, skipped, queue: [...rest, card.id], again: new Set([...r.again, card.id]) }
+        : { ...r, skipped, queue: rest, done: r.done + 1 };
     });
   // Skipped once, it waits at the end of the round; skipped again, it leaves it.
   const skip = () =>

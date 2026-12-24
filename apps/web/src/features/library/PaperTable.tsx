@@ -48,14 +48,15 @@ export const authorShort = (p: PaperRecord) => {
   return (p.authors?.length ?? 0) > 1 ? `${surname} et al.` : surname;
 };
 
-const added = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+const added = new Intl.DateTimeFormat(undefined, { dateStyle: "short" });
+const addedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export const COLUMNS: Column[] = [
-  { key: "title", label: "Title", width: 420, value: (p) => p.title },
+  { key: "title", label: "Title", width: 240, value: (p) => p.title },
   { key: "type", label: "Type", width: 140, value: (p) => kindOf(p).label },
   { key: "authors", label: "Authors", width: 150, value: authorShort },
   { key: "year", label: "Year", width: 64, value: (p) => p.year ?? "", align: "right" },
-  { key: "venue", label: "Venue", width: 160, value: (p) => p.venue ?? "" },
+  { key: "venue", label: "Venue", width: 150, value: (p) => p.venue ?? "" },
   { key: "map", label: "Map", width: 128, value: (p) => mapBadge(p)?.[1] ?? "" },
   { key: "pages", label: "Pages", width: 64, value: (p) => p.page_count ?? "", align: "right" },
   {
@@ -67,7 +68,7 @@ export const COLUMNS: Column[] = [
       return r ? r.page / r.of : "";
     },
   },
-  { key: "added", label: "Added", width: 150, value: (p) => p.created_at },
+  { key: "added", label: "Added", width: 88, value: (p) => p.created_at },
 ];
 
 const STORE = "paprish.table";
@@ -169,24 +170,29 @@ function ColumnMenu({
 
   const drag = (key: Key) => (e: PointerEvent<HTMLSpanElement>) => {
     e.preventDefault();
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
     setHeld(key);
-    const rows = [...(root.current?.querySelectorAll<HTMLElement>("[data-column]") ?? [])];
     const over = (ev: globalThis.PointerEvent) => {
-      const to = rows.findIndex((r) => {
+      const rows = [...(root.current?.querySelectorAll<HTMLElement>("[data-column]") ?? [])];
+      const now = rows.map((r) => r.dataset.column as Key);
+      const others = rows.filter((r) => r.dataset.column !== key);
+      const to = others.findIndex((r) => {
         const box = r.getBoundingClientRect();
         return ev.clientY < box.top + box.height / 2;
       });
-      move(key, to < 0 ? rows.length - 1 : to);
+      const next = others.map((r) => r.dataset.column as Key);
+      next.splice(to < 0 ? next.length : to, 0, key);
+      if (next.join() !== now.join()) onOrder(next);
     };
-    const up = () => {
+    const end = () => {
       setHeld(null);
-      el.removeEventListener("pointermove", over);
-      el.removeEventListener("pointerup", up);
+      window.removeEventListener("pointermove", over);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
     };
-    el.addEventListener("pointermove", over);
-    el.addEventListener("pointerup", up);
+    // On the window, as moving the held row in the page ends any pointer capture it has.
+    window.addEventListener("pointermove", over);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   };
 
   return (
@@ -194,14 +200,14 @@ function ColumnMenu({
       ref={root}
       popover="manual"
       style={{ left: place.x, top: place.y, right: "auto", bottom: "auto", margin: 0 }}
-      className="fixed w-56 rounded-md border border-line-strong bg-surface py-1 text-body shadow-(--overlay-shadow)"
+      className="fixed w-56 rounded-md border border-line-strong bg-surface py-1 text-body shadow-(--overlay-shadow) select-none"
     >
       <legend className="sr-only">Columns to show, in order</legend>
       <p className="px-3 pt-1 pb-1.5 text-caption text-muted">Drag to reorder</p>
       {columns.map((c, i) => (
         <div
           key={c.key}
-          data-column
+          data-column={c.key}
           className={`flex items-center pl-1 transition-colors ${held === c.key ? "bg-selected" : ""}`}
         >
           <span
@@ -243,6 +249,10 @@ function compare(col: Column, a: PaperRecord, b: PaperRecord): number {
     ? x - y
     : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
 }
+
+/** The column that stays in view; the cells beside it fade under it while the table is wider than its pane. */
+const EDGE =
+  "sticky right-0 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-(--fade-end) before:bg-inherit before:[mask-image:linear-gradient(to_right,transparent,black)] before:[animation:fade-when-clipped_linear_both] before:[animation-timeline:scroll(nearest_inline)]";
 
 /** A sortable table of papers with resizable columns; double-click or Enter opens one. */
 export function PaperTable({
@@ -334,6 +344,7 @@ export function PaperTable({
 
   const open = onOpen;
   const selecting = chosen.size > 0;
+  const ticked = rows.filter((p) => chosen.has(p.id)).length;
   const onKey = (e: KeyboardEvent<HTMLTableRowElement>, i: number) => {
     const p = rows[i];
     if (!p) return;
@@ -372,11 +383,7 @@ export function PaperTable({
     );
   };
 
-  const TITLE_MIN = 240;
-  const total =
-    40 +
-    shown.reduce((s, c) => s + (c.key === "title" ? (widths.title ?? TITLE_MIN) : width(c)), 0) +
-    40;
+  const total = 40 + shown.reduce((s, c) => s + width(c), 0) + 40;
   return (
     <div data-testid="paper-table">
       <table
@@ -394,11 +401,18 @@ export function PaperTable({
         </colgroup>
         <thead className="sticky top-0 z-10 bg-surface text-caption text-muted">
           <tr className="h-control border-b border-line text-left" onContextMenu={openColumnMenu}>
-            <th scope="col" className="pl-2 font-normal">
+            <th
+              scope="col"
+              className="pl-2 font-normal"
+              ref={(el) => {
+                const box = el?.querySelector("input");
+                if (box) box.indeterminate = ticked > 0 && ticked < rows.length;
+              }}
+            >
               {selecting ? (
                 <Checkbox
                   aria-label="Choose all"
-                  checked={chosen.size === papers.length}
+                  checked={ticked > 0 && ticked === rows.length}
                   onChange={(e) => onChooseAll(e.target.checked)}
                 />
               ) : (
@@ -439,7 +453,7 @@ export function PaperTable({
                 />
               </th>
             ))}
-            <th scope="col" className="sticky right-0 bg-surface">
+            <th scope="col" className={`${EDGE} bg-surface`}>
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -516,7 +530,9 @@ const Row = memo(function Row({
         if (!(e.target as Element).closest("label")) act.select(p.id);
       }}
       onDoubleClick={() => act.open(p)}
-      onKeyDown={(e) => act.key(e, i)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget) act.key(e, i);
+      }}
       className="group h-row cursor-default border-b border-line outline-none select-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-on:bg-selected"
     >
       <td className="pl-2">
@@ -557,7 +573,13 @@ const Row = memo(function Row({
                     ? "text-caption text-muted"
                     : "text-body"
             }`}
-            title={c.key === "title" ? text : undefined}
+            title={
+              c.key === "title"
+                ? text
+                : c.key === "added" && v
+                  ? addedAt.format(new Date(v))
+                  : undefined
+            }
           >
             {text}
           </td>
@@ -565,7 +587,7 @@ const Row = memo(function Row({
       })}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a menu click from selecting the row */}
       <td
-        className="sticky right-0 bg-surface pr-1 text-right group-hover:bg-hover group-data-on:bg-selected"
+        className={`${EDGE} bg-surface pr-1 text-right group-hover:bg-hover group-data-on:bg-selected`}
         onClick={(e) => e.stopPropagation()}
       >
         <Menu

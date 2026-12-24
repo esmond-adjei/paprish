@@ -89,7 +89,7 @@ function Copy({
         <span
           ref={sheet}
           data-sheet
-          className={`relative w-28 shrink-0 rounded-xs outline-offset-3 transition-[transform,opacity,outline-color] ease-(--ease) peer-focus-visible:outline-accent ${
+          className={`relative w-28 shrink-0 self-start rounded-xs outline-offset-3 transition-[transform,opacity,outline-color] ease-(--ease) peer-focus-visible:outline-accent ${
             on
               ? "outline-2 outline-accent"
               : "-rotate-3 scale-92 opacity-55 outline-2 outline-transparent group-hover:-rotate-1 group-hover:scale-96 group-hover:opacity-90"

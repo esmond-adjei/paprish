@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ago, recency, tagsIn } from "./NotesView";
+import { ago, recency, tagsIn } from "./notes";
 
 test("tags start a word; headings and anchors in links are not tags", () => {
   expect(tagsIn("# Heading\nRead #Later, and (#rl-basics) again; issue#4 no")).toEqual([

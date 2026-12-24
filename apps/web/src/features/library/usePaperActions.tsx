@@ -34,15 +34,15 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
   const [folders, setFolders] = useState<string[]>([]);
   const [folder, setFolder] = useState(NONE);
 
-  const run = async (work: Promise<unknown>, then = onDone) => {
+  const run = async (work: Promise<unknown>) => {
     setAsk(null);
     setError(null);
     try {
       await work;
-      then();
     } catch (e) {
       setError(explain(e));
     }
+    onDone();
   };
   const open = (kind: Ask["kind"]) => (p: PaperRecord | PaperRecord[]) => {
     const papers = Array.isArray(p) ? p : [p];
@@ -51,8 +51,15 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
   };
   const only = ask?.papers[0];
   const many = (ask?.papers.length ?? 0) > 1;
-  const each = (work: (p: PaperRecord) => Promise<unknown>) =>
-    Promise.all((ask?.papers ?? []).map(work));
+  const moveAll = async (papers: PaperRecord[], to: string[]) => {
+    const results = await Promise.allSettled(papers.map((p) => api.move(p.id, to)));
+    const failed = results.filter((r) => r.status === "rejected");
+    if (!failed[0]) return;
+    if (papers.length === 1) throw failed[0].reason;
+    throw new Error(
+      `Couldn't move ${failed.length} of ${papers.length} papers: ${explain(failed[0].reason)}`,
+    );
+  };
 
   let dialog: ReactNode = null;
   if (ask?.kind === "rename" && only)
@@ -78,7 +85,7 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
         title={many ? `Move ${ask.papers.length} papers to a folder` : "Move to folder"}
         action="Move"
         onClose={() => setAsk(null)}
-        onConfirm={() => run(each((p) => api.move(p.id, folder === NONE ? [] : [folder])))}
+        onConfirm={() => run(moveAll(ask.papers, folder === NONE ? [] : [folder]))}
       >
         <select
           className={field}

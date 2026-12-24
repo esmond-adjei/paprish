@@ -7,6 +7,7 @@ import { OnTop } from "@/components/OnTop";
 import { Button } from "@/components/ui/Button";
 import { useTooltip } from "@/components/ui/Tooltip";
 import { api, explain } from "@/lib/api";
+import type { PaperRecord } from "@/types/library";
 
 /** A fresh page with a plus on it; pointing at it peels its corner back. */
 function AddButton({ onClick }: { onClick: () => void }) {
@@ -36,16 +37,19 @@ function AddButton({ onClick }: { onClick: () => void }) {
 
 /** One button that opens every way to add papers: an arXiv link, PDFs, or Zotero, in a modal like the map's search. */
 export function AddPapers({
+  open,
+  onOpenChange,
   onAdded,
   onFiles,
 }: {
-  onAdded: (id: string) => Promise<void> | void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onAdded: (paper: PaperRecord) => Promise<void> | void;
   onFiles: (files: File[]) => void;
 }) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -56,14 +60,14 @@ export function AddPapers({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
-      setOpen(false);
+      onOpenChange(false);
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [open]);
+  }, [open, onOpenChange]);
 
   const close = () => {
-    setOpen(false);
+    onOpenChange(false);
     setProblem(null);
   };
 
@@ -74,7 +78,7 @@ export function AddPapers({
     setProblem(null);
     try {
       const { paper } = await api.addArxiv(link.trim());
-      await onAdded(paper.id);
+      await onAdded(paper);
       setLink("");
       close();
     } catch (err) {
@@ -104,7 +108,7 @@ export function AddPapers({
 
   return (
     <>
-      <AddButton onClick={() => setOpen(true)} />
+      <AddButton onClick={() => onOpenChange(true)} />
       {open && (
         <OnTop>
           <div className="fixed inset-0 z-50 flex justify-center bg-ink/10 pt-[12vh]">

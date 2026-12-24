@@ -13,7 +13,7 @@ test("a pasted arXiv link opens the paper while it gets ready", async ({ page })
   await page.goto("/");
   await expect(page.getByText("Nothing here yet")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add papers" }).click();
+  await page.locator("main").getByRole("button", { name: "Add papers" }).last().click();
   await page.getByLabel("arXiv link or id").fill("hello");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.locator("#add-papers").getByRole("alert")).toContainText("isn't an arXiv link");
@@ -199,6 +199,7 @@ test("the library recovers by itself when the server comes back", async ({ page 
   api.down = true;
   await page.goto("/");
   await expect(page.locator("main").getByRole("alert")).toContainText("Trying again");
+  await expect(page.locator("main")).not.toContainText("All papers0");
   api.down = false;
   await expect(rows(page)).toHaveCount(1);
   await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
@@ -535,6 +536,144 @@ test("folders are dragged into and out of each other, with their papers", async 
   await expect.poll(() => api.folders).toEqual(["Agents", "Robots", "Robots / Sim"]);
 });
 
+test("a folder cannot take the name of another", async ({ page }) => {
+  const api = await fakeApi(page, [
+    paper({ id: "a", collections: ["One"] }),
+    paper({ id: "b", collections: ["Two"] }),
+  ]);
+  api.folders.push("One", "Two");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Actions for folder One" }).click();
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.getByLabel("Folder name").fill("Two");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("already has a folder named Two");
+  expect(api.folders).toEqual(["One", "Two"]);
+  await page.getByLabel("Folder name").fill("One");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("adding a paper again puts it in the open folder and keeps its others", async ({ page }) => {
+  const api = await fakeApi(page, [paper({ id: "a", collections: ["Thesis"] })]);
+  api.folders.push("Reading", "Thesis");
+  await page.route("**/papers", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 201, json: { paper: api.papers[0], job_id: null } })
+      : route.fallback(),
+  );
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Folders" })
+    .getByRole("button", { name: "Reading", exact: true })
+    .click();
+  await page.getByTestId("file").setInputFiles({
+    name: "again.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+  await expect.poll(() => api.papers[0]?.collections).toEqual(["Thesis", "Reading"]);
+});
+
+test("choosing papers stays within the open folder and what is shown", async ({ page }) => {
+  const api = await fakeApi(page, [
+    paper({ id: "a", title: "Alpha", collections: ["One"] }),
+    paper({ id: "b", title: "Beta", collections: ["Two"] }),
+    paper({ id: "c", title: "Gamma", collections: ["Two"] }),
+  ]);
+  api.folders.push("One", "Two");
+  await page.goto("/");
+  const folder = (name: string) =>
+    page.getByRole("navigation", { name: "Folders" }).getByRole("button", { name, exact: true });
+  const bar = page.getByRole("toolbar", { name: "Chosen papers" });
+  const every = page.getByRole("checkbox", { name: "Choose all" });
+  await folder("One").click();
+  await page.getByRole("checkbox", { name: "Choose Alpha" }).check({ force: true });
+  await expect(every).toBeChecked();
+  await folder("Two").click();
+  await expect(bar).toHaveCount(0);
+
+  await page.getByRole("checkbox", { name: "Choose Beta" }).check({ force: true });
+  await expect(every).not.toBeChecked();
+  await expect(every).toBeChecked({ indeterminate: true });
+  await every.check();
+  await expect(bar).toContainText("2 chosen");
+
+  // An open list takes the first Escape; the choice goes with the next.
+  await page.getByRole("radio", { name: "List" }).check({ force: true });
+  await page.getByRole("button", { name: /^Sort papers/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("radio", { name: "Newest first" })).toBeHidden();
+  await expect(bar).toContainText("2 chosen");
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+});
+
+test("a move that partly fails says how many, and shows the papers that moved", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, [
+    paper({ id: "a", title: "Alpha" }),
+    paper({ id: "b", title: "Beta" }),
+  ]);
+  api.folders.push("One");
+  await page.route("**/papers/b", (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, json: { detail: "The disk is full." } })
+      : route.fallback(),
+  );
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Folders" })
+    .getByRole("button", { name: /^Library/ })
+    .click();
+  await page.getByRole("checkbox", { name: "Choose Alpha" }).check({ force: true });
+  await page.getByRole("checkbox", { name: "Choose Beta" }).check();
+  await page.getByRole("button", { name: "Move to a folder" }).click();
+  await page.getByLabel("Folder", { exact: true }).selectOption("One");
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(
+    "Couldn't move 1 of 2 papers: The disk is full.",
+  );
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("Beta");
+  await expect(page.getByRole("toolbar", { name: "Chosen papers" })).toContainText("1 chosen");
+});
+
+test("keys on a row's own controls never open its paper", async ({ page }) => {
+  await fakeApi(page, [paper({ id: "a", title: "Alpha paper" })]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Actions for Alpha paper" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Move to folder" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Move to folder" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.keyboard.press("Escape");
+  await rows(page).first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/p\/a$/);
+});
+
+test("the library's header controls keep clear of each other in a narrow window", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper()]);
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Gallery" }).check({ force: true });
+  await page.getByTestId("paper-gallery").getByRole("listitem").click();
+  for (const width of [1440, 1280, 1000, 900]) {
+    await page.setViewportSize({ width, height: 700 });
+    // The row settles over a few frames after the window changes.
+    await expect(async () => {
+      const add = await page.getByRole("button", { name: "Add papers" }).boundingBox();
+      const sort = await page.getByRole("button", { name: /^Sort papers/ }).boundingBox();
+      if (!add || !sort) throw new Error("a control is missing");
+      expect(add.x + add.width).toBeLessThanOrEqual(sort.x);
+    }).toPass({ timeout: 5000 });
+  }
+});
+
 test("a column's edge follows the pointer and moves no other column", async ({ page }) => {
   await fakeApi(page, [paper({ id: "a", title: "Alpha paper" })]);
   await page.goto("/");
@@ -651,6 +790,21 @@ test("the list and gallery sort from a menu, on the same order as the table, and
   await expect(type).toBeFocused();
   await type.press("Alt+ArrowDown");
   await expect(type).toBeFocused();
+
+  const names = async () => (await page.locator("[data-column]").allInnerTexts()).join();
+  const order = await names();
+  const spots = await page.locator("[data-column]").all();
+  const from = await spots[0]?.locator("span").first().boundingBox();
+  const far = await spots[3]?.boundingBox();
+  if (!from || !far) throw new Error("no column rows");
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, far.y + far.height - 4, { steps: 12 });
+  await expect.poll(names).not.toBe(order);
+  await page.mouse.move(x, from.y + 4, { steps: 12 });
+  await expect.poll(names).toBe(order);
+  await page.mouse.up();
   await page.keyboard.press("Escape");
   const after = (await headers()).filter(Boolean);
   expect(after.indexOf("Type")).toBeGreaterThan(after.indexOf("Authors"));
@@ -883,6 +1037,7 @@ test("papers the assistant finds outside the library are added from their card",
   await radix.getByRole("button", { name: "Add", exact: true }).click();
   await expect(radix.getByRole("button", { name: "Open" })).toBeVisible();
   expect(api.papers[0]?.id).toBe("new");
+  await expect(rows(page)).toHaveCount(2);
   await radix.getByRole("button", { name: "Open" }).click();
   await expect(page).toHaveURL(/\/p\/new$/);
 });
@@ -919,6 +1074,43 @@ test("a library question the model fails on says why", async ({ page }) => {
   await expect(
     page.getByRole("region", { name: "Library Agent" }).getByRole("alert"),
   ).toContainText("No paper in the library mentions those words");
+  await expect(page.getByRole("textbox", { name: "Your question" })).toHaveValue("zebras");
+});
+
+test("the library's answers scroll into view only while the reader is at the end", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await fakeApi(page, [paper()]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Library Agent" }).click();
+  const panel = page.getByRole("region", { name: "Library Agent" });
+  const box = panel.getByRole("textbox", { name: "Your question" });
+  const answers = panel.getByTestId("library-answer");
+  for (const n of [1, 2, 3, 4, 5]) {
+    await box.fill(`Question ${n}?`);
+    await box.press("Enter");
+    await expect(answers).toHaveCount(n);
+  }
+  await expect(answers.last()).toBeInViewport();
+
+  let finish = () => {};
+  const held = new Promise<void>((r) => {
+    finish = r;
+  });
+  await page.route("**/library/ask", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await box.fill("Question 6?");
+  await box.press("Enter");
+  await expect(panel.getByText("Searching the library")).toBeInViewport();
+  const first = panel.getByRole("article", { name: "Question 1?" }).getByText("Question 1?");
+  await first.scrollIntoViewIfNeeded();
+  finish();
+  await expect(answers).toHaveCount(6);
+  await expect(first).toBeInViewport();
+  await expect(answers.last()).not.toBeInViewport();
 });
 
 test("a paper is renamed by clicking its title, and the pane's header stays out of the scroll", async ({
@@ -941,6 +1133,8 @@ test("a paper is renamed by clicking its title, and the pane's header stays out 
   await title.getByRole("button").click();
   const box = details.getByRole("textbox", { name: "Title" });
   await box.fill("A better name");
+  await box.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await expect(box).toBeVisible();
   await box.press("Enter");
   await expect(details.getByRole("heading", { name: "A better name" })).toBeVisible();
   await expect.poll(() => api.papers[0]?.title).toBe("A better name");
@@ -1008,6 +1202,31 @@ test("a provider connects with a key, offers its models with their context, and 
   await expect(connected).toHaveCount(0);
   await page.getByRole("tab", { name: "Models" }).click();
   await expect(opus).toHaveCount(0);
+});
+
+test("a key and what was found with it stay with their provider", async ({ page }) => {
+  await fakeApi(page, []);
+  let answer = () => {};
+  const held = new Promise<void>((r) => {
+    answer = r;
+  });
+  await page.route("**/settings/providers/models", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/settings#providers");
+  await page.getByRole("button", { name: "Connect a provider" }).click();
+  const form = page.getByRole("form", { name: "Connect a provider" });
+  await form.getByLabel("API key").fill("sk-ant-1234");
+  await form.getByRole("button", { name: "Find models" }).click();
+  await form.getByLabel("OpenAI", { exact: true }).check();
+  await expect(form.getByLabel("API key")).toHaveValue("");
+  const late = page.waitForResponse("**/settings/providers/models");
+  answer();
+  await late;
+  await expect(form.getByRole("button", { name: "Find models" })).toBeEnabled();
+  await page.waitForTimeout(200);
+  await expect(form.getByRole("list", { name: "Models" })).toHaveCount(0);
 });
 
 test("an agent connects after a check, and its models build maps and answer questions", async ({
@@ -1135,4 +1354,29 @@ test("every row of the sidebar is as wide as the next", async ({ page }) => {
   };
   const edge = await right("Notes");
   for (const name of ["All papers", "Duplicates", "Trash"]) expect(await right(name)).toBe(edge);
+});
+
+test("the notes view shows notes made while another tab was open", async ({ page }) => {
+  const api = await fakeApi(page, [paper()]);
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Folders" })
+    .getByRole("button", { name: "Notes" })
+    .click();
+  const notes = page.getByRole("main", { name: "Notes" });
+  await expect(notes).toContainText("No notebooks yet");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(notes).toBeHidden();
+  api.notebooks.p1 = {
+    id: "nb",
+    paper_id: "p1",
+    title: "",
+    doc: { type: "doc", content: [] },
+    text: "Check the proof",
+    version: 1,
+    created_at: "",
+    updated_at: "2026-12-15T11:00:00Z",
+  };
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(notes).toContainText("Check the proof");
 });

@@ -4,6 +4,7 @@ import { Check, ChevronRight, ExternalLink, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { api, explain } from "@/lib/api";
+import { useFiling } from "@/stores/filing";
 import type { PaperRecord, PaperSuggestion } from "@/types/library";
 
 type Adding =
@@ -45,6 +46,7 @@ export function Suggestions({
     put({ state: "adding" });
     try {
       put({ state: "added", id: (await api.addArxiv(s.arxiv_id)).paper.id });
+      useFiling.getState().changed();
     } catch (e) {
       put({ state: "failed", why: explain(e) });
     }

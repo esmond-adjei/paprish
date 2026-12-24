@@ -28,11 +28,16 @@ export function CardDesk({
   useEffect(() => setAt(0), [asking]);
 
   useEffect(() => {
-    if (!asking && !draft) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && useCards.getState().close();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [asking, draft]);
+    if (!active || (!asking && !draft)) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      useCards.getState().close();
+    };
+    // Caught first, so the same press does not also clear the map's selection behind it.
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [active, asking, draft]);
 
   if (!active) return null;
   if (draft) return <Make key={`${draft.at.x},${draft.at.y}`} draft={draft} />;

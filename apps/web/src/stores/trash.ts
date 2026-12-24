@@ -40,16 +40,15 @@ export const useTrash = create<Trash>((set, get) => ({
     });
   },
   restore: async (ids) => {
-    try {
-      for (const id of ids) await api.restore(id);
-      return true;
-    } catch (e) {
-      notify({ text: `Couldn't restore: ${explain(e)}` });
-      return false;
-    } finally {
-      set((s) => ({ hidden: without(s.hidden, ids) }));
-      useFiling.getState().changed();
+    const failures: unknown[] = [];
+    for (const id of ids) await api.restore(id).catch((e) => failures.push(e));
+    set((s) => ({ hidden: without(s.hidden, ids) }));
+    useFiling.getState().changed();
+    if (failures.length) {
+      const what = ids.length > 1 ? ` ${failures.length} of ${ids.length} papers` : "";
+      notify({ text: `Couldn't restore${what}: ${explain(failures[0])}` });
     }
+    return !failures.length;
   },
   settle: (listed) => {
     const gone = [...get().hidden].filter((id) => !listed.has(id));

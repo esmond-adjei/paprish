@@ -101,6 +101,8 @@ function Title({ title, onSave }: { title: string; onSave: (title: string) => vo
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => finish(true)}
         onKeyDown={(e) => {
+          // Enter also ends a word being composed, as in Japanese or Chinese.
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             finish(true);

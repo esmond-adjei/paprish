@@ -22,8 +22,11 @@ def test_a_score_on_a_dataset_needs_no_metric_name() -> None:
     assert "F1, semi-supervised: 92.7" in answer
 
 
-def test_lists_every_match_when_the_question_does_not_choose() -> None:
-    answer = answer_from_map("How long was training?", GRAPH)
+def test_lists_every_match_once_all_their_numbers_are_checked() -> None:
+    question = "How long was training?"
+    assert answer_from_map(question, GRAPH) is None
+    checked = json.loads(json.dumps(GRAPH).replace('"numbers_checked": false', '"numbers_checked": true'))
+    answer = answer_from_map(question, checked)
     assert answer is not None
     assert "3.5 days on 8 P100 GPUs" in answer
     assert "12 hours on 8 P100 GPUs" in answer
@@ -40,6 +43,16 @@ def test_lists_every_match_when_the_question_does_not_choose() -> None:
 )
 def test_leaves_other_questions_to_the_model(question: str) -> None:
     assert answer_from_map(question, GRAPH) is None
+
+
+def test_numbers_the_check_missed_and_blanks_are_left_to_the_model() -> None:
+    accuracy = {"name": "Accuracy", "value": 93.4, "unit": "%"}
+    unchecked = {"verification": {"status": "partial", "numbers_checked": False}, "metrics": [accuracy]}
+    graph = {"nodes": [unchecked, {"metrics": [{"name": "Latency", "value": 0, "unit": "ms"}]}]}
+    assert answer_from_map("What is the accuracy?", graph) is None
+    assert answer_from_map("What is the latency?", graph) is None
+    unchecked["verification"] = {"status": "partial", "numbers_checked": True}
+    assert (answer_from_map("What is the accuracy?", graph) or "").startswith("Accuracy: 93.4 %.")
 
 
 def test_cites_the_sentence_behind_the_number() -> None:

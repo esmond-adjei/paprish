@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
@@ -47,8 +47,44 @@ const block = (opener: string) =>
 const light = block('[data-theme="light"] {');
 const dark = block('\n[data-theme="dark"] {');
 
-test("the system dark theme matches the chosen dark theme", () => {
-  expect([...block(':root:not([data-theme="light"]) {')]).toEqual([...dark]);
+test("every dark palette is the same for the system's dark theme and the chosen one", () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
+  const chosen = new Map(
+    [...flat.matchAll(/([^{}]*\[data-theme="dark"\][^{}]*)\{ ([^{}]*)\}/g)].flatMap((m) =>
+      (m[1] ?? "").split(/,(?![^(]*\))/).map((s) => [s.trim(), m[2]?.trim()] as const),
+    ),
+  );
+  const system = [
+    ...flat.matchAll(/@media \(prefers-color-scheme: dark\) \{ ([^{}]*) \{ ([^{}]*)\} \}/g),
+  ];
+  expect(system).toHaveLength(css.split("@media (prefers-color-scheme: dark)").length - 1);
+  expect(system.length).toBeGreaterThanOrEqual(11);
+  for (const [, selector = "", rules] of system) {
+    const twin = selector.startsWith(":root:not")
+      ? selector.replace(':root:not([data-theme="light"])', '[data-theme="dark"]')
+      : selector.replace(':not([data-theme="light"])', '[data-theme="dark"]');
+    expect(rules?.trim(), selector).toBe(chosen.get(twin));
+  }
+});
+
+// Set by pdf.js and next/font.
+const OUTSIDE = ["--total-scale-factor", "--font-inter", "--font-plex-mono", "--font-source-serif"];
+
+test("every CSS variable used is defined", () => {
+  const src = new URL("../", import.meta.url);
+  const code = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((f) => /\.(css|tsx?)$/.test(f) && !f.includes(".test."))
+    .map((f) => readFileSync(new URL(f, src), "utf8"))
+    .join("\n");
+  const defined = new Set([...code.matchAll(/(--[\w-]+)["'\]]*\s*:/g)].map((m) => m[1] ?? ""));
+  for (const m of code.matchAll(/setProperty\("(--[\w-]+)"/g)) defined.add(m[1] ?? "");
+  // Names ending in a dash are completed in code, as in `--hl-${colour}`.
+  const known = (name: string) =>
+    OUTSIDE.includes(name) ||
+    defined.has(name) ||
+    (name.endsWith("-") && [...defined].some((d) => d.startsWith(name)));
+  const used = new Set([...code.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] ?? ""));
+  expect([...used].filter((name) => !known(name))).toEqual([]);
 });
 
 const BACKGROUNDS = ["g1", "g2", "g3", "g4", "accent-pale"];

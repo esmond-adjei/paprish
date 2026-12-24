@@ -1094,7 +1094,7 @@ dialog.overlay[open]::backdrop {
   color: var(--g10);
 }
 
-/* Highlighter colours: tints of the map's branch colours, so a mark matches its topic; tests/unit/highlights.test.ts holds their contrast. */
+/* Highlighter colours: tints of the map's branch colours, so a mark matches its topic; globals.test.ts holds their contrast. */
 :root {
   --hl-question: #d9d1f7;
   --hl-claim: #c1dfd9;
@@ -1858,7 +1858,7 @@ dialog.overlay[open]::backdrop {
   max-width: 100%;
   height: auto;
   margin-block: 0.5rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--g5);
   border-radius: var(--radius-sm);
 }
 

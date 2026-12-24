@@ -104,6 +104,8 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await send(path, init);
+  // An answer already on its way may predate this change, so the next caller asks anew.
+  if (init.method) for (const seen of polled.values()) seen.flight = undefined;
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
@@ -113,16 +115,19 @@ const polled = new Map<string, { text?: string; data?: unknown; flight?: Promise
 function fresh<T>(path: string): Promise<T> {
   const seen = polled.get(path) ?? {};
   polled.set(path, seen);
-  seen.flight ??= send(path)
+  if (seen.flight) return seen.flight as Promise<T>;
+  const flight: Promise<unknown> = send(path)
     .then((res) => res.text())
     .then((text) => {
+      if (seen.flight !== flight) return JSON.parse(text);
       if (text !== seen.text) Object.assign(seen, { text, data: JSON.parse(text) });
       return seen.data;
     })
     .finally(() => {
-      seen.flight = undefined;
+      if (seen.flight === flight) seen.flight = undefined;
     });
-  return seen.flight as Promise<T>;
+  seen.flight = flight;
+  return flight as Promise<T>;
 }
 
 /** Feeds each server-sent `data:` record to onEvent; returns leftover text that has no blank line after it yet. */

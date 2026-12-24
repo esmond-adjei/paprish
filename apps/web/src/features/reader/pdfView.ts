@@ -181,6 +181,7 @@ export class PdfView {
     const pdfjs = await import("pdfjs-dist");
     const web = await import("pdfjs-dist/web/pdf_viewer.mjs");
     const [worker, data] = await Promise.all([pdfWorker(), takePdf(url)]);
+    if (signal.aborted) return null;
     const task = pdfjs.getDocument({
       ...(data ? { data } : { url }),
       worker,
@@ -212,9 +213,11 @@ export class PdfView {
     const view = new PdfView(doc, viewer, bus, container, events);
     await new Promise<void>((done) => {
       bus.on("pagesinit", () => done(), { once: true } as never);
+      signal.addEventListener("abort", () => done());
       viewer.setDocument(doc);
       links.setDocument(doc, null);
     });
+    if (signal.aborted) return view;
     viewer.currentScaleValue = "page-width";
     if (start > 0) {
       await laidOut(container, signal);

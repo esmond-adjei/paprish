@@ -1,5 +1,6 @@
 """The synthesis plan to a PaperGraph: a valid contains tree, prior work, and verification from the judge's scores."""
 
+import math
 import re
 from collections import Counter
 
@@ -87,25 +88,47 @@ _NUMBER = re.compile(
 _SCALE = {"k": 1e3, "K": 1e3, "M": 1e6, "B": 1e9}
 _CARDINALS = """zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen
 sixteen seventeen eighteen nineteen twenty"""
+_TENS = "thirty forty fifty sixty seventy eighty ninety"
 _WORDS = {w: float(i) for i, w in enumerate(_CARDINALS.split())} | {
-    "thirty": 30,
-    "forty": 40,
-    "fifty": 50,
+    **{w: 10.0 * i for i, w in enumerate(_TENS.split(), 3)},
     "hundred": 100,
     "thousand": 1e3,
     "million": 1e6,
     "billion": 1e9,
 }
 _WORD = re.compile(r"\b(" + "|".join(_WORDS) + r")\b", re.IGNORECASE)
+_PHRASE = re.compile(rf"{_WORD.pattern}(?:[-\s]+(?:and\s+)?{_WORD.pattern})+", re.IGNORECASE)
+_RAISED = re.compile("[\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u207a\u207b]+")
+_LEVEL = str.maketrans(
+    "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b\u2212\u2013", "0123456789+---"
+)
+# Raised digits come out of a PDF level with the text, so "3 x 10-4" and, after a factor, "3 x 105" are powers.
+_POWER = re.compile(
+    r"(?:(\d+(?:\.\d+)?)\s*[\u00d7x\u00b7\u22c5*]\s*)?(?<![\d.])10"
+    r"(?:\s*\^\s*\{?\s*([-+]?\d{1,3})|(-\d{1,2})|(?(1)([1-9]\d?)|(?!)))(?!\.?\d)"
+)
+
+
+def _powers(text: str) -> set[float]:
+    level = _RAISED.sub(lambda m: f"^{m[0]}", text).translate(_LEVEL)
+    return {float(f"{m[1] or 1}e{m[2] or m[3] or m[4]}") for m in _POWER.finditer(level)}
+
+
+def _spelled(phrase: str) -> float:
+    total = part = 0.0
+    for value in (_WORDS[w.lower()] for w in _WORD.findall(phrase)):
+        if value >= 1000:
+            total, part = total + (part or 1) * value, 0.0
+        else:
+            part = (part or 1) * value if value == 100 else part + value
+    return total + part
 
 
 def numbers_in(text: str, words: bool = False) -> set[float]:
-    """Every number in the text, also scaled like '40K'; `words` adds ones spelled out, for searching cited text."""
+    """Every number in the text, also scaled like '40K'; `words` adds powers and spelled ones, for cited text."""
     out = set()
     for m in _NUMBER.finditer(text):
-        value = float(m.group(2).replace(",", ""))
-        if m.group(3):
-            value *= 10 ** int(m.group(3).replace("\u2212", "-"))
+        value = float(f"{m[2].replace(',', '')}e{(m[3] or '0').replace('\u2212', '-')}")
         if m.group(1):
             value = -value
         out.add(value)
@@ -113,7 +136,9 @@ def numbers_in(text: str, words: bool = False) -> set[float]:
             out.add(value * _SCALE[m.group(4)])
     if words:
         out.update(_WORDS[w.lower()] for w in _WORD.findall(text))
-    return out
+        out.update(_spelled(m[0]) for m in _PHRASE.finditer(text))
+        out.update(_powers(text))
+    return {v for v in out if math.isfinite(v)}
 
 
 def number_found(value: float, numbers: set[float]) -> bool:

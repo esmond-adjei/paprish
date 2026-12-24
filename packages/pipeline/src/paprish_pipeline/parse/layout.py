@@ -5,18 +5,18 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-import httpx2
 import numpy as np
 import onnxruntime as ort  # type: ignore[import-untyped]
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
-from paprish_pipeline.onnx import options
+from paprish_pipeline.onnx import fetch, options
 
 MODEL_FOLDER = "layout-v4"
 MODEL_FILE = "PP-DocLayoutV4-int8.onnx"
 # PP-DocLayoutV4 (Apache-2.0), pinned; the int8 file is 37 MB.
 SOURCE = "https://huggingface.co/aloudreader/PP-DocLayoutV4-int8/resolve/5c1ce8100c61c0e9793c6dd5bd04bb25d403e018"
+SHA256 = "738292afe985a7ee4eaae4dbdc25afa1d1531ad210b995f39e7b3bc09f9e6111"
 SIDE = 800
 MIN_SCORE = 0.5
 LABELS = [
@@ -135,20 +135,7 @@ def load(folder: Path) -> Layout | None:
 
 
 def download(folder: Path) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    target = folder / MODEL_FILE
-    if target.exists():
-        return
-    partial = target.with_suffix(".part")
-    with (
-        httpx2.Client(follow_redirects=True, timeout=60) as client,
-        client.stream("GET", f"{SOURCE}/{MODEL_FILE}") as response,
-        partial.open("wb") as out,
-    ):
-        response.raise_for_status()
-        for chunk in response.iter_bytes(1 << 20):
-            out.write(chunk)
-    partial.replace(target)
+    fetch(f"{SOURCE}/{MODEL_FILE}", folder / MODEL_FILE, SHA256)
 
 
 if __name__ == "__main__":

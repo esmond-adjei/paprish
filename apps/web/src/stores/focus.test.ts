@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { elapsed, goalName, progress, type Session } from "./focus";
+import { describe, expect, it, vi } from "vitest";
+import { elapsed, goalName, progress, type Session, useFocus } from "./focus";
 
 const session = (over: Partial<Session>): Session => ({
   paperId: "p",
@@ -33,5 +33,20 @@ describe("a focus session", () => {
     );
     expect(goalName({ kind: "pages", count: 1 })).toBe("1 page");
     expect(goalName({ kind: "minutes", count: 25 })).toBe("25 minutes");
+  });
+
+  it("leaves out the hours the computer slept", () => {
+    vi.stubGlobal("localStorage", { setItem: () => {} });
+    vi.stubGlobal("document", { documentElement: { toggleAttribute: () => {} } });
+    vi.useFakeTimers({ now: 0 });
+    const { start, beat, read } = useFocus.getState();
+    start("p", { kind: "minutes", count: 25 });
+    vi.setSystemTime(60_000);
+    beat();
+    vi.setSystemTime(8 * 3_600_000);
+    read("p", 1, 1);
+    expect(useFocus.getState().session).toMatchObject({ kept: 60_000, since: null, pages: {} });
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 });

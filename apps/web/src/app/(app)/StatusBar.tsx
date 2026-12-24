@@ -53,6 +53,13 @@ export function StatusBar({ papers, current, onOpen }: StatusBarProps) {
     return () => window.removeEventListener("pagehide", leave);
   }, []);
 
+  const running = phase === "focus" && session !== null && session.since !== null;
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => useFocus.getState().beat(), 10_000);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
   return (
     <section
       aria-label="Status bar"

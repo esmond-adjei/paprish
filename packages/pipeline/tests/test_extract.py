@@ -30,6 +30,18 @@ def test_document_lists_every_sentence_once() -> None:
     assert sorted(s.id for p in split_parts(doc) for s in p.sentences) == [s.id for s in doc.sentences]
 
 
+def test_lettered_subsections_stay_with_their_own_section() -> None:
+    heads = [("I", 1), ("II", 1), ("A", 2), ("III", 1), ("A", 2), ("B", 2)]
+    doc = text_doc([(f"Head {k}", [f"Sentence {k} says {'much ' * 200}."]) for k in range(len(heads))])
+    for section, (n, level) in zip(doc.sections, heads, strict=True):
+        section.n, section.level = n, level
+    assert [[s.section for s in p.sentences] for p in split_parts(doc)] == [
+        ["Head 0"],
+        ["Head 1", "Head 2"],
+        ["Head 3", "Head 4", "Head 5"],
+    ]
+
+
 async def test_quotes_are_copied_from_the_document() -> None:
     doc = small_doc()
     graph = await _extract()

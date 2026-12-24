@@ -102,16 +102,16 @@ It opens Paprish in its own window and starts the API and web app on free ports,
 
 Check **Settings > Status** first. It lists which parts are running.
 
-| What you see                            | What to do                                                                                              |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| "Can't reach Paprish on your computer"  | Is `make serve` still running? Is another program using port 8000 or 3000?                              |
-| Library is not running                  | `make up`, then wait a few seconds                                                                      |
-| Port 5434 is taken                      | `cp .env.example .env`, then change the port and its URL together                                       |
-| A map fails: the model didn't answer    | Check the model under **Settings > Models**. "Not answering" means it can't be reached                  |
-| Your maps miss most of the paper        | Your model is cutting the text short; raise `OLLAMA_CONTEXT_LENGTH`                                     |
-| A model "ran out of room", or is slow   | Check `ollama ps` on its computer. `CONTEXT` should be 64000, and `PROCESSOR` should say GPU            |
-| Your papers have no sections or figures | See the note under this table                                                                           |
-| Your Ollama runs on another computer    | Set `PAPRISH_LLM_PROVIDERS__LOCAL__BASE_URL` in `.env`                                                  |
+| What you see                            | What to do                                                                                   |
+| --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| "Can't reach Paprish on your computer"  | Is `make serve` still running? Is another program using port 8000 or 3000?                   |
+| Library is not running                  | `make up`, then wait a few seconds                                                           |
+| Port 5434 is taken                      | `cp .env.example .env`, then change the port and its URL together                            |
+| A map fails: the model didn't answer    | Check the model under **Settings > Models**. "Not answering" means it can't be reached       |
+| Your maps miss most of the paper        | Your model is cutting the text short; raise `OLLAMA_CONTEXT_LENGTH`                          |
+| A model "ran out of room", or is slow   | Check `ollama ps` on its computer. `CONTEXT` should be 64000, and `PROCESSOR` should say GPU |
+| Your papers have no sections or figures | See the note under this table                                                                |
+| Your Ollama runs on another computer    | Set `PAPRISH_LLM_PROVIDERS__LOCAL__BASE_URL` in `.env`                                       |
 
 **Papers with no sections or figures** were added while the PDF reader was not ready. Paprish downloads it (37 MB) with your first paper, so check your connection and that **Settings > Status** shows **PDF reader** as ready. Then delete the paper for good and add it again. This also deletes its map, notes and highlights, so save any you want to keep first.
 

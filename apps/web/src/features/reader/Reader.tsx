@@ -244,16 +244,18 @@ export function Reader({
     };
   }, [id]);
 
-  // These are drawn over the whole window, so hiding the paper or moving it to another window does not take them along.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new window closes what was open in the old one
-  useEffect(() => {
+  const closeCards = useCallback(() => {
     window.clearTimeout(hoverTimer.current);
     dropSelection();
     setOpenNote(null);
     setTopic(null);
     setHover(null);
     setCut(null);
-  }, [onScreen, home, dropSelection]);
+  }, [dropSelection]);
+  // These are drawn over the whole window, so hiding the paper does not hide them.
+  useEffect(() => {
+    if (!onScreen) closeCards();
+  }, [onScreen, closeCards]);
 
   useEffect(() => {
     if (!selected) return;
@@ -674,7 +676,11 @@ export function Reader({
       className="relative flex size-full flex-col bg-page"
       aria-label="PDF"
       data-testid="reader"
-      onPointerEnter={(e) => setHome(e.currentTarget.ownerDocument)}
+      onPointerEnter={(e) => {
+        const now = e.currentTarget.ownerDocument;
+        if (home && home !== now) closeCards();
+        setHome(now);
+      }}
     >
       <PanelHeader role="toolbar" aria-label="Page and zoom" className="gap-1 px-2 text-caption">
         <form

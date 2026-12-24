@@ -1,19 +1,25 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer as createHttpServer } from "node:http";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Child } from "./children.ts";
 import { apiEnv, type Launch, sqliteUrl, webEnv } from "./env.ts";
-import { pdfPaths } from "./files.ts";
+import { addPaper, pdfPaths } from "./files.ts";
 import { exitWithParent } from "./parent.ts";
 import { freePort, freePorts } from "./ports.ts";
+import { closeWindows } from "./quit.ts";
 import { HEALTHY, Restarts } from "./restart.ts";
 import { parsePath, savedLoginPath } from "./shellPath.ts";
 import { apiCommand, webCommand } from "./start.ts";
 import { BAR, barColors, frame } from "./titleBar.ts";
 import { place } from "./windowState.ts";
+
+vi.mock("electron", () => ({ utilityProcess: {} }));
 
 const launch: Launch = {
   base: { HOME: "/home/a", PATH: "/usr/bin", PYTHONPATH: "/opt/ros/lib" },
@@ -137,6 +143,57 @@ describe("opening PDFs", () => {
     expect(
       pdfPaths(["--flag", "a b.PDF", pathToFileURL(pdf).href, "gone.pdf", "notes.txt", "."], dir),
     ).toEqual([pdf, pdf]);
+  });
+
+  it("gives the API's reason when a PDF is refused", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "paprish-open-")), "a.pdf");
+    writeFileSync(file, "%PDF");
+    const server = createHttpServer((req, res) => {
+      req.resume();
+      res.writeHead(422, { "Content-Type": "application/json" }).end('{"detail":"No pages"}');
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    await expect(addPaper(`http://127.0.0.1:${port}`, "t0k", file)).rejects.toThrow(/^No pages$/);
+    server.close();
+  });
+});
+
+describe("a child process", () => {
+  it("counts as gone when it can't start, so stopping it never waits", async () => {
+    const child = new Child("api", new PassThrough().resume());
+    const code = await new Promise((done) =>
+      child.start({ cmd: "no-such-command", args: [], cwd: tmpdir() }, {}, done),
+    );
+    expect(code).toBeNull();
+    expect(child.tail.join()).toContain("ENOENT");
+    child.start({ cmd: "no-such-command", args: [], cwd: tmpdir() }, {}, () => {});
+    await child.stop();
+  });
+});
+
+describe("quitting", () => {
+  function fakeWindow(closes: boolean) {
+    let gone = false;
+    let closed = () => {};
+    const end = () => {
+      gone = true;
+      closed();
+    };
+    return {
+      isDestroyed: () => gone,
+      close: vi.fn(() => closes && end()),
+      destroy: vi.fn(end),
+      once: (_event: "closed", done: () => void) => (closed = done),
+    };
+  }
+
+  it("lets each window close itself, and drops one that refuses", async () => {
+    const [polite, stuck] = [fakeWindow(true), fakeWindow(false)];
+    await closeWindows([polite, stuck], 20, 0);
+    expect(polite.destroy).not.toHaveBeenCalled();
+    expect(stuck.close).toHaveBeenCalled();
+    expect(stuck.destroy).toHaveBeenCalled();
   });
 });
 

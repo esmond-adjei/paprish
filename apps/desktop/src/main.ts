@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import {
   app,
   BrowserWindow,
@@ -18,6 +18,7 @@ import { apiEnv, type Launch, origin, webEnv } from "./env.ts";
 import { addPaper, pdfPaths } from "./files.ts";
 import { errorPage, type Look, loadingPage, QUIT, RETRY, STATUS_ID } from "./pages.ts";
 import { freePorts } from "./ports.ts";
+import { closeWindows } from "./quit.ts";
 import { Restarts } from "./restart.ts";
 import { savedLoginPath } from "./shellPath.ts";
 import { apiCommand, type Command, webCommand } from "./start.ts";
@@ -56,6 +57,7 @@ let launch: Launch | undefined;
 let main: BrowserWindow | undefined;
 let status: BrowserWindow | undefined;
 let quitting = false;
+let stopped = false;
 let failed = false;
 const timers = new Set<NodeJS.Timeout>();
 const pending = pdfPaths(process.argv.slice(1), process.cwd());
@@ -200,24 +202,41 @@ function guard(ses: Session, l: Launch): void {
 const paperUrl = (l: Launch, id?: string) =>
   `${origin(l.webPort)}${id ? `/p/${encodeURIComponent(id)}` : ""}`;
 
-/** Adds the PDFs waiting to be opened and gives the last one's paper id. */
-async function addPending(l: Launch): Promise<string | undefined> {
-  let last: string | undefined;
+/** Adds the PDFs waiting to be opened; gives the last one's paper id, and each refused file with the reason. */
+async function addPending(l: Launch): Promise<{ paper?: string; refused: string[] }> {
+  let paper: string | undefined;
+  const refused: string[] = [];
   for (const file of pending.splice(0)) {
     try {
-      last = await addPaper(origin(l.apiPort), l.token, file);
+      paper = await addPaper(origin(l.apiPort), l.token, file);
     } catch (err) {
+      refused.push(`${basename(file)}: ${err instanceof Error ? err.message : err}`);
       log.write(`[desktop] couldn't add ${file}: ${err}\n`);
     }
   }
-  return last;
+  return { ...(paper && { paper }), refused };
+}
+
+function tellRefused(refused: string[]): void {
+  const win = main;
+  if (!win || quitting || !refused.length) return;
+  const show = () =>
+    void dialog.showMessageBox(win, {
+      type: "warning",
+      message: refused.length === 1 ? "This PDF couldn't be added" : "These PDFs couldn't be added",
+      detail: refused.join("\n"),
+    });
+  if (win.isVisible()) show();
+  else win.once("show", show);
 }
 
 async function openPending(): Promise<void> {
   const l = launch;
   if (!l || !main || !pending.length) return;
-  const id = await addPending(l);
-  if (id && main && launch === l) void main.loadURL(paperUrl(l, id));
+  const { paper, refused } = await addPending(l);
+  if (launch !== l) return;
+  if (paper && main) void main.loadURL(paperUrl(l, paper));
+  tellRefused(refused);
 }
 
 function openMain(l: Launch, paper?: string): void {
@@ -296,6 +315,7 @@ async function start(): Promise<void> {
     webPort,
     parentPid: process.pid,
   };
+  if (quitting) return;
   launch = l;
   guard(session.defaultSession, l);
   log.write(
@@ -322,9 +342,10 @@ async function start(): Promise<void> {
   ]);
   if (failed || quitting || launch !== l) return;
   if (!ready.every(Boolean)) return fail(ready[0] ? web : api);
-  const paper = await addPending(l);
+  const { paper, refused } = await addPending(l);
   if (failed || quitting || launch !== l) return;
   openMain(l, paper);
+  tellRefused(refused);
   void openPending();
 }
 
@@ -384,11 +405,18 @@ process.on("uncaughtException", (err) => {
 });
 
 app.on("before-quit", (event) => {
+  if (stopped) return;
+  // Also holds back a second quit, such as Squirrel's when a Mac update restarts the app.
+  event.preventDefault();
   if (quitting) return;
   quitting = true;
   cancelRestarts();
-  event.preventDefault();
-  void Promise.all(children.map((c) => c.stop())).finally(() => app.quit());
+  void closeWindows(BrowserWindow.getAllWindows())
+    .then(() => Promise.all(children.map((c) => c.stop())))
+    .finally(() => {
+      stopped = true;
+      app.quit();
+    });
 });
 app.on("window-all-closed", () => app.quit());
 app.on("open-file", (event, path) => {

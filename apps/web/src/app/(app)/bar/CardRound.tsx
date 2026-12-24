@@ -87,7 +87,7 @@ export function WriteCards({ paper }: { paper: PaperRecord }) {
   return (
     <BarButton
       label="Have questions set from the whole paper"
-      className="@max-[760px]:hidden"
+      className="@max-[1000px]:hidden"
       onClick={() => void useCards.getState().write(paper.id)}
     >
       <PenLine className={ICON} strokeWidth={1.75} aria-hidden />

@@ -1588,6 +1588,7 @@ test("the library shows how far a paper was just read", async ({ page }) => {
   const row = page.locator('[data-page="library"]');
   await row.getByText("A small paper").first().dblclick();
   await expect(page).toHaveURL(/\/p\/p1$/);
+  await expect(line(page, "faster sorting")).toBeVisible();
   await page.getByLabel("Page", { exact: true }).fill("2");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");

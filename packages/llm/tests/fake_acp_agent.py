@@ -1,7 +1,10 @@
 """A stand-in ACP agent for tests: argument one picks its behaviour, as the modes below; two is a log file."""
 
 import json
+import os
+import subprocess
 import sys
+import time
 
 mode = sys.argv[1]
 journal = open(sys.argv[2], "a")  # noqa: SIM115
@@ -11,6 +14,10 @@ def note(text: str) -> None:
     journal.write(text + "\n")
     journal.flush()
 
+
+if mode in ("clingy", "deaf"):
+    child = subprocess.Popen(["sleep", "20"])
+    note(f"pids:{os.getpid()} {child.pid}")
 
 waiting: dict[int, str] = {}
 asked = 0
@@ -53,7 +60,11 @@ for line in sys.stdin:
             }
         )
     elif method == "session/new":
-        if mode == "auth":
+        if mode == "deaf":
+            send({"id": msg["id"], "result": {"sessionId": "s1"}})
+            note("asleep")
+            time.sleep(20)
+        elif mode == "auth":
             send({"id": msg["id"], "error": {"code": -32000, "message": "Authentication required"}})
         elif mode == "old-models":
             models = [{"modelId": m["value"], "name": m["name"]} for m in MODELS]
@@ -76,7 +87,7 @@ for line in sys.stdin:
         note("prompt:" + json.dumps(text))
         if mode == "eyes":
             note("images:" + json.dumps([b["mimeType"] for b in msg["params"]["prompt"][1:]]))
-        if mode == "hang":
+        if mode in ("hang", "clingy"):
             continue
         if mode in ("json", "stubborn"):
             asked += 1

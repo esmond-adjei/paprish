@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import sys
 from collections.abc import AsyncGenerator
 from pathlib import Path
@@ -21,6 +22,7 @@ from paprish_llm import (
     agent_models,
     check_agent,
 )
+from paprish_llm.providers import acp
 from paprish_llm.providers.acp import AcpError, AcpProvider, render
 from paprish_llm.types import ModelRef, Thought
 
@@ -94,6 +96,42 @@ async def test_stopping_early_cancels_the_turn(tmp_path: Path) -> None:
         await task
     await stream.aclose()
     assert journal.read_text().splitlines()[-1] == "cancelled"
+
+
+def running(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+@pytest.mark.parametrize("cancels", [1, 2])
+@pytest.mark.parametrize(("mode", "ready"), [("clingy", "prompt:"), ("deaf", "asleep")])
+async def test_stopping_ends_the_agent_and_what_it_started(
+    mode: str, ready: str, cancels: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(acp, "CANCEL_SECONDS", 0.3)
+    monkeypatch.setattr(acp, "EXIT_SECONDS", 0.5)
+    journal = tmp_path / "journal"
+    # Longer than a pipe holds, so an agent that has stopped reading leaves the prompt half sent.
+    long = ChatRequest(turns=[ChatTurn("user", "a" * 1_000_000)])
+    task = asyncio.create_task(collect(agent(mode, journal), long))
+    for _ in range(100):
+        if journal.exists() and ready in journal.read_text():
+            break
+        await asyncio.sleep(0.05)
+    for _ in range(cancels):
+        await asyncio.sleep(0.1)
+        task.cancel()
+    done, _ = await asyncio.wait({task}, timeout=5)
+    pids = [int(p) for p in journal.read_text().splitlines()[0].removeprefix("pids:").split()]
+    for _ in range(40):
+        if not any(map(running, pids)):
+            break
+        await asyncio.sleep(0.05)
+    assert done
+    assert [p for p in pids if running(p)] == []
 
 
 async def test_checking_an_agent_shakes_hands_without_a_session(tmp_path: Path) -> None:

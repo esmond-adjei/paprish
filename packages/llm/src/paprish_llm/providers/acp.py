@@ -4,10 +4,12 @@ import asyncio
 import contextlib
 import itertools
 import json
+import os
 import shutil
+import signal
 import tempfile
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,6 +38,8 @@ AUTH_REQUIRED = -32000
 LINE_LIMIT = 64 * 1024 * 1024
 START_SECONDS = 60
 QUIET_SECONDS = 600
+CANCEL_SECONDS = 1
+EXIT_SECONDS = 3
 CLIENT = {"name": "paprish", "title": "Paprish", "version": "0.1.0"}
 DONE = object()
 OWN_MODEL = "agent"
@@ -124,7 +128,10 @@ class _Connection:
             await self._send({"id": rid, "method": method, "params": params})
         except (BrokenPipeError, ConnectionResetError) as e:
             raise AcpError(self._stopped()) from e
-        return await future
+        else:
+            return await future
+        finally:
+            self.pending.pop(rid, None)
 
     async def notify(self, method: str, params: dict[str, Any]) -> None:
         with contextlib.suppress(BrokenPipeError, ConnectionResetError, AssertionError):
@@ -176,17 +183,28 @@ class _Connection:
         title = (params.get("toolCall") or {}).get("title") or "a tool"
         await self.updates.put({"sessionUpdate": "paprish_declined", "title": title})
 
+    def _kill(self) -> None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            if os.name == "posix":
+                # The agent leads its own group, so what it started goes too, even once it has exited itself.
+                os.killpg(self.proc.pid, signal.SIGKILL)
+            else:
+                self.proc.kill()
+
     async def close(self) -> None:
         if self.proc.stdin and not self.proc.stdin.is_closing():
             self.proc.stdin.close()
         try:
-            await asyncio.wait_for(self.proc.wait(), 3)
-        except TimeoutError:
-            with contextlib.suppress(ProcessLookupError):
-                self.proc.kill()
-            await self.proc.wait()
-        for task in self.tasks:
-            task.cancel()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self.proc.wait(), EXIT_SECONDS)
+        finally:
+            # No await before this: a second cancel must not leave the agent running.
+            self._kill()
+            for task in self.tasks:
+                task.cancel()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self.proc.wait(), EXIT_SECONDS)
+        await asyncio.gather(*self.tasks, return_exceptions=True)
 
 
 async def _open(argv: list[str], label: str, cwd: str) -> tuple[_Connection, dict[str, Any]]:
@@ -198,6 +216,7 @@ async def _open(argv: list[str], label: str, cwd: str) -> tuple[_Connection, dic
             stderr=asyncio.subprocess.PIPE,
             cwd=cwd,
             limit=LINE_LIMIT,
+            start_new_session=True,
         )
     except (FileNotFoundError, PermissionError) as e:
         raise LLMError(f"Could not start {argv[0]}: it is not installed, or not on the PATH Paprish runs with") from e
@@ -350,41 +369,56 @@ class AcpProvider:
                 session = _Session(conn, sid, model)
             yield session
         finally:
-            if conn:
-                if session and session.running:
-                    await conn.notify("session/cancel", {"sessionId": session.sid})
-                await conn.close()
-            shutil.rmtree(cwd, ignore_errors=True)
+            try:
+                if conn and session and session.running:
+                    # An agent that has stopped reading would hold this up for good.
+                    with contextlib.suppress(TimeoutError):
+                        notice = conn.notify("session/cancel", {"sessionId": session.sid})
+                        await asyncio.wait_for(notice, CANCEL_SECONDS)
+            finally:
+                try:
+                    if conn:
+                        await conn.close()
+                finally:
+                    shutil.rmtree(cwd, ignore_errors=True)
 
-    async def _turn(self, session: _Session, prompt: list[dict[str, Any]]) -> AsyncIterator[str | Thought]:
+    async def _turn(self, session: _Session, prompt: list[dict[str, Any]]) -> AsyncGenerator[str | Thought]:
         conn = session.conn
         session.running = True
         turn = asyncio.create_task(conn.request("session/prompt", {"sessionId": session.sid, "prompt": prompt}))
-        while not (turn.done() and conn.updates.empty()):
-            getter = asyncio.ensure_future(conn.updates.get())
-            done, _ = await asyncio.wait({getter, turn}, timeout=QUIET_SECONDS, return_when=asyncio.FIRST_COMPLETED)
-            if not getter.done():
-                getter.cancel()
-                if not done:
-                    raise LLMError(f"{self.label} went quiet for {QUIET_SECONDS // 60} minutes")
-                continue
-            update = getter.result()
-            if update is DONE:
-                break
-            kind = update.get("sessionUpdate")
-            if kind == "agent_message_chunk" and (text := _text(update)):
-                yield text
-            elif kind == "agent_thought_chunk" and (text := _text(update)):
-                yield Thought(text)
-            elif kind == "tool_call":
-                yield Thought(f"\n{update.get('title') or 'Using a tool'}\n")
-            elif kind == "paprish_declined":
-                yield Thought(f"\nPaprish declined: {update['title']}\n")
         try:
-            result = await turn
-        except AcpError as e:
-            # Some agents open a session and only ask for a login when their model is first called.
-            raise _signin(self.label, e) from e
+            while not (turn.done() and conn.updates.empty()):
+                getter = asyncio.ensure_future(conn.updates.get())
+                try:
+                    done, _ = await asyncio.wait(
+                        {getter, turn}, timeout=QUIET_SECONDS, return_when=asyncio.FIRST_COMPLETED
+                    )
+                finally:
+                    getter.cancel()
+                if getter not in done:
+                    if not done:
+                        raise LLMError(f"{self.label} went quiet for {QUIET_SECONDS // 60} minutes")
+                    continue
+                update = getter.result()
+                if update is DONE:
+                    break
+                kind = update.get("sessionUpdate")
+                if kind == "agent_message_chunk" and (text := _text(update)):
+                    yield text
+                elif kind == "agent_thought_chunk" and (text := _text(update)):
+                    yield Thought(text)
+                elif kind == "tool_call":
+                    yield Thought(f"\n{update.get('title') or 'Using a tool'}\n")
+                elif kind == "paprish_declined":
+                    yield Thought(f"\nPaprish declined: {update['title']}\n")
+            try:
+                result = await turn
+            except AcpError as e:
+                # Some agents open a session and only ask for a login when their model is first called.
+                raise _signin(self.label, e) from e
+        finally:
+            turn.cancel()
+            await asyncio.gather(turn, return_exceptions=True)
         session.running = False
         stop = (result or {}).get("stopReason")
         if stop == "refusal":
@@ -417,6 +451,9 @@ class AcpProvider:
         for url in pictures:
             media, data = image_parts(url)
             prompt.append({"type": "image", "mimeType": media, "data": data})
-        async with self._session(spec.ref.model, bool(pictures)) as session:
-            async for piece in self._turn(session, prompt):
+        async with (
+            self._session(spec.ref.model, bool(pictures)) as session,
+            contextlib.aclosing(self._turn(session, prompt)) as pieces,
+        ):
+            async for piece in pieces:
                 yield piece

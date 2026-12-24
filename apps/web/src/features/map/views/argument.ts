@@ -1,3 +1,4 @@
+import type { Wrapped } from "@/features/map/canvas/engine/text";
 import { type GraphIndex, isFailed } from "@/lib/graph";
 import type { EdgeType, NodeType } from "@/types/papergraph";
 import { measureNode } from "./mind/style";
@@ -72,7 +73,7 @@ export function layoutArgument(index: GraphIndex, opts: { hideFailed: boolean })
   }
 
   const placed = new Map<string, Placed>();
-  const lines = new Map<string, { lines: string[] }>();
+  const lines = new Map<string, Wrapped>();
   const notes: Note[] = [];
   let x = 0;
   let top = 0;
@@ -105,7 +106,7 @@ export function layoutArgument(index: GraphIndex, opts: { hideFailed: boolean })
         kids: 0,
         hiddenChildren: 0,
       });
-      lines.set(b.id, { lines: b.lines });
+      lines.set(b.id, b);
       y += b.h + GAP_Y;
     }
     notes.push({

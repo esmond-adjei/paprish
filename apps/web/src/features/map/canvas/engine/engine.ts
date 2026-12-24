@@ -6,7 +6,7 @@ import { type Badge, badgeCentre, type NodeVisual, type Scene } from "../scene";
 import { tierOf } from "../tiers";
 import { RelationMesh, RibbonMesh, RuleMesh, setLineDepth } from "./edges";
 import { NodeMesh } from "./nodes";
-import { type Item, nodeItems, type Viewport } from "./text";
+import { fadeEnd, type Item, nodeItems, type Viewport } from "./text";
 import { TextLayer } from "./textLayer";
 
 const TWEEN_MS = 260;
@@ -224,6 +224,7 @@ export class Engine {
           key: `note:${n.key}`,
           font: n.font,
           text: n.text,
+          cut: n.cut,
           size: n.size,
           lineHeight: n.lineHeight ?? 1.3,
           align: n.anchorX,
@@ -239,14 +240,14 @@ export class Engine {
           nudge: [0, 0],
         }),
       );
-    return [...(far ? declutter(labels, view.zoom, boxes) : items), ...notes];
+    return [...(far ? declutter(labels, view.zoom, boxes) : items), ...notes].flatMap(fadeEnd);
   }
 
   private badgeItem(b: Badge): Item {
     const [x, y] = this.badgeAt(b.id) ?? [b.x, b.y];
     return {
       key: `badge:${b.id}`,
-      font: "mono",
+      font: "sansMedium",
       text: b.label,
       size: b.size,
       lineHeight: 1,

@@ -37,7 +37,6 @@ export function TopicBadges<T>({
 
   useEffect(() => {
     if (!key) return;
-    let raf = 0;
     const place = () => {
       const box = pane.current?.getBoundingClientRect();
       for (const [id, el] of buttons.current) {
@@ -47,10 +46,12 @@ export function TopicBadges<T>({
         if (on)
           el.style.transform = `translate(${r.x + (side === "right" ? r.w : 0) - box.left - SIZE / 2}px, ${r.y - box.top - SIZE / 2}px)`;
       }
-      raf = requestAnimationFrame(place);
     };
     place();
-    return () => cancelAnimationFrame(raf);
+    api.drawn.add(place);
+    return () => {
+      api.drawn.delete(place);
+    };
   }, [key, api, pane, side]);
 
   return (

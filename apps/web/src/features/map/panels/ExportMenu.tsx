@@ -6,11 +6,10 @@ import { Menu } from "@/components/Menu";
 import { download, safeName } from "@/lib/download";
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
-import { zipOf } from "@/lib/zip";
 import { notify } from "@/stores/notices";
 import type { Scene } from "../canvas/scene";
 import { pngOf, sceneSvg } from "../canvas/svg";
-import { jsonOf, markdownOf, obsidianOf } from "../exports";
+import { jsonOf, markdownOf, obsidianOf, zipOf } from "../exports";
 
 const icon = "size-4 text-icon";
 
@@ -20,6 +19,13 @@ function ExportItems({ index, item }: { index: GraphIndex; item: string }) {
   const save = (blob: Blob, file: string, what: string) => {
     download(blob, file);
     notify({ text: `${what} saved.` });
+  };
+  const vault = async () => {
+    try {
+      save(await zipOf(obsidianOf(index)), `${name} (Obsidian).zip`, "Obsidian notes");
+    } catch {
+      notify({ text: "Couldn't save the Obsidian notes." });
+    }
   };
   return (
     <>
@@ -41,11 +47,7 @@ function ExportItems({ index, item }: { index: GraphIndex; item: string }) {
       >
         <Braces className={icon} /> Map data (JSON)
       </button>
-      <button
-        type="button"
-        className={item}
-        onClick={() => save(zipOf(obsidianOf(index)), `${name} (Obsidian).zip`, "Obsidian notes")}
-      >
+      <button type="button" className={item} onClick={() => void vault()}>
         <Gem className={icon} /> Obsidian vault (zip)
       </button>
     </>
@@ -84,7 +86,7 @@ export function ExportMenu({
     notify({ text: "Drawing saved." });
   };
   const heading = (text: ReactNode) => (
-    <p className="px-3 pt-1.5 pb-1 text-caption text-muted uppercase">{text}</p>
+    <p className="px-3 pt-1.5 pb-1 text-caption text-muted">{text}</p>
   );
   return (
     <Menu label="Export the map" icon={Download}>

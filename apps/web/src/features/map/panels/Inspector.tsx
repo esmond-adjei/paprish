@@ -194,6 +194,7 @@ export function Inspector({
                 className="min-w-0 flex-1 rounded-sm border border-accent bg-surface px-2 py-1 font-sans text-heading leading-snug font-medium text-ink outline-none"
                 onBlur={(e) => rename(e.currentTarget.value)}
                 onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
                   if (e.key === "Enter") rename(e.currentTarget.value);
                   if (e.key === "Escape") {
                     e.stopPropagation();

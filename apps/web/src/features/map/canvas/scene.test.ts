@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { declutter } from "@/features/map/canvas/declutter";
-import { truncate, wrapLines } from "@/features/map/canvas/engine/text";
+import { fadeEnd, type Item, wrapLines } from "@/features/map/canvas/engine/text";
 import { PickIndex } from "@/features/map/canvas/picking";
 import { buildScene } from "@/features/map/canvas/scene";
 import { syntheticGraph } from "@/features/map/demo/synthetic";
@@ -127,22 +127,58 @@ describe("picking", () => {
 
 describe("topic text", () => {
   it("keeps short text whole", () => {
-    expect(wrapLines("Self-attention", "sans", 14, 200, 2)).toEqual(["Self-attention"]);
+    expect(wrapLines("Self-attention", "sans", 14, 200, 2)).toEqual({
+      lines: ["Self-attention"],
+      cut: false,
+    });
   });
 
-  it("wraps at word boundaries and ends a cut with an ellipsis", () => {
+  it("wraps at word boundaries and fills the last line of a cut text", () => {
     const text = "Results: better translation, less training than any earlier model ever reported";
-    const out = wrapLines(text, "sansMedium", 16, 180, 2);
-    expect(out).toHaveLength(2);
-    expect(out.at(-1)?.endsWith("…")).toBe(true);
-    expect(out.join(" ")).not.toMatch(/[,\s]…$/);
-    for (const word of out.join(" ").replace("…", "").split(" ")) expect(text).toContain(word);
+    const { lines, cut } = wrapLines(text, "sansMedium", 16, 180, 2);
+    expect(lines).toHaveLength(2);
+    expect(cut).toBe(true);
+    expect(text.startsWith(lines.join(" "))).toBe(true);
+    expect(text.split(" ")).toContain(lines[0]?.split(" ").at(-1));
   });
 
-  it("hard-cuts a single word longer than a line", () => {
-    const out = truncate("Supercalifragilisticexpialidocious", "mono", 20, 100, 1);
-    expect(out.length).toBeLessThanOrEqual(9);
-    expect(out.endsWith("…")).toBe(true);
+  it("cuts a single word longer than a line", () => {
+    const { lines, cut } = wrapLines("Supercalifragilisticexpialidocious", "sans", 20, 100, 2);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.length).toBeLessThanOrEqual(9);
+    expect(cut).toBe(true);
+  });
+
+  it("fades the last letters of a cut text where they stood", () => {
+    const item: Item = {
+      key: "a",
+      font: "sans",
+      text: "First line\nsecond li",
+      size: 10,
+      lineHeight: 1.2,
+      color: "#000",
+      alpha: 1,
+      x: 100,
+      y: 0,
+      screenConstant: false,
+      letterSpacing: 0,
+      anchorX: "center",
+      anchorY: "top",
+      align: "center",
+      nudge: [0, 0],
+      cut: true,
+    };
+    const [head, start, ...letters] = fadeEnd(item);
+    expect([head?.text, start?.text, letters.map((l) => l.text).join("")]).toEqual([
+      "First line",
+      "secon",
+      "d li",
+    ]);
+    expect(start?.y).toBe(12);
+    expect(start?.x).toBeCloseTo(100 - (9 * 5.6) / 2);
+    expect(letters[0]?.x).toBeCloseTo((start?.x ?? 0) + 5 * 5.6);
+    expect(letters.every((l, i) => l.alpha < (letters[i - 1]?.alpha ?? 1))).toBe(true);
+    expect(fadeEnd({ ...item, cut: false })).toEqual([{ ...item, cut: false }]);
   });
 });
 

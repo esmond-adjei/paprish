@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { type OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
 import { type MapStore, useMapStore } from "@/features/map/store";
-import { LIFT, type ViewLayout } from "@/features/map/views/types";
+import { LIFT, type Placed, type ViewLayout } from "@/features/map/views/types";
 import type { GraphIndex } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
 import { type MapApi, useMapApi } from "./api";
@@ -91,9 +91,16 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PICK_PX = 14;
 
+/** What the flat camera shows: its centre in world space and its zoom. */
+interface View {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
 interface Flight {
-  from: { x: number; y: number; zoom: number };
-  to: { x: number; y: number; zoom: number };
+  from: View;
+  to: View;
   start: number;
   ms: number;
 }
@@ -130,6 +137,7 @@ interface Live {
   scene: Scene;
   size: { width: number; height: number };
   insets: Insets;
+  threeD: boolean;
 }
 
 /** Opens a collapsed node, or closes an open one, and asks the workspace to frame the result. */
@@ -167,13 +175,17 @@ function Bridge({
   const flight = useRef<Flight | null>(null);
   const shownLayout = useRef<ViewLayout | null>(null);
   const flown = useRef(0);
+  /** The pane size the whole map was last fitted to, or null once the camera has moved elsewhere. */
+  const fitted = useRef<Live["size"] | null>(null);
+  /** The view changed as the map went flat, so the camera lands on the new layout. */
+  const landing = useRef(false);
   const spinning = useRef({ on: spin, last: 0 });
   const engine = useMemo(() => new Engine(() => invalidate()), [invalidate]);
   const pick = useMemo(() => new PickIndex(layout.placed.values()), [layout]);
-  const live = useRef<Live>({ index, layout, pick, scene, size, insets });
+  const live = useRef<Live>({ index, layout, pick, scene, size, insets, threeD });
 
   useEffect(() => {
-    live.current = { index, layout, pick, scene, size, insets };
+    live.current = { index, layout, pick, scene, size, insets, threeD };
   });
 
   // Stable for the life of the canvas: they read only refs and fixed objects.
@@ -226,6 +238,7 @@ function Bridge({
       orbitFly(o, 1, animate ? TILT_MS : 0);
     };
     const fly3D = (id: string, closer = false) => {
+      fitted.current = null;
       const w = worldOf(id);
       const p = live.current.layout.placed.get(id);
       if (!w || !p) return;
@@ -263,8 +276,21 @@ function Bridge({
       const d = depth.current;
       return live.current.layout.view === "stack" ? d.orbit.tz + LIFT.stack * 0.5 : 1e9;
     };
-    return { worldOf, orbitFly, fit3D, fly3D, screenOf, quadOf, cutOf };
-  }, [gl, persp, invalidate]);
+    const show = (ids: string[], animate = true) => {
+      fitted.current = null;
+      if (depth.current.on) return fit3D(ids, animate);
+      const to = framed(live.current, ids);
+      if (to) startFlight(cam, flight, invalidate, to, animate ? 500 : 0);
+    };
+    /** Shows the whole map; `upright` also resets the 3D angle. */
+    const fitAll = (animate: boolean, upright = true) => {
+      const ids = [...live.current.layout.placed.keys()];
+      if (depth.current.on) fit3D(ids, animate, upright);
+      else show(ids, animate);
+      fitted.current = live.current.size;
+    };
+    return { orbitFly, fit3D, fly3D, screenOf, quadOf, cutOf, show, fitAll };
+  }, [cam, gl, persp, invalidate]);
 
   useEffect(() => {
     root.add(engine.group);
@@ -287,6 +313,13 @@ function Bridge({
   }, [engine, invalidate]);
 
   useEffect(() => {
+    const el = gl.domElement;
+    const redraw = () => invalidate();
+    el.addEventListener("webglcontextrestored", redraw);
+    return () => el.removeEventListener("webglcontextrestored", redraw);
+  }, [gl, invalidate]);
+
+  useEffect(() => {
     engine.setPalette(palette);
     invalidate();
   }, [engine, palette, invalidate]);
@@ -297,7 +330,8 @@ function Bridge({
     const newView = !first && shownLayout.current?.view !== layout.view;
     shownLayout.current = layout;
     engine.setScene(scene, changed, changed && !first && !reducedMotion(), performance.now());
-    if (first) frame(cam, live.current, flight, invalidate, [...layout.placed.keys()], false);
+    if (first) h.fitAll(false);
+    else if (newView && depth.current.on && !live.current.threeD) landing.current = true;
     else if (newView) {
       // Another view puts the topics elsewhere: follow the selection there, or show the whole view.
       const selected = map.getState().selected.at(-1);
@@ -305,7 +339,7 @@ function Bridge({
       else api.current?.fit(true);
     }
     invalidate();
-  }, [engine, scene, layout, cam, invalidate, api, map]);
+  }, [engine, scene, layout, invalidate, api, map, h]);
 
   // Camera moves that depend on a new layout run here, after the canvas has that layout.
   useEffect(() => {
@@ -320,8 +354,7 @@ function Bridge({
       const kids = layout.links.filter(([a]) => a === framing).map(([, b]) => b);
       if (kids.length) {
         map.getState().frameBranch(null);
-        if (depth.current.on) h.fit3D([framing, ...kids], true);
-        else frame(cam, live.current, flight, invalidate, [framing, ...kids], true);
+        h.show([framing, ...kids]);
         flown.current = fly.tick;
         return;
       }
@@ -330,7 +363,17 @@ function Bridge({
       flown.current = fly.tick;
       api.current?.flyTo(fly.id);
     }
-  }, [layout, framing, fly.id, fly.tick, cam, invalidate, api, h.fit3D, map]);
+  }, [layout, framing, fly.id, fly.tick, api, h, map]);
+
+  // A map still shown whole stays whole when its pane changes size, once a dragged divider rests.
+  useEffect(() => {
+    if (!size.width || !size.height) return;
+    const timer = setTimeout(() => {
+      const at = fitted.current;
+      if (at && (at.width !== size.width || at.height !== size.height)) h.fitAll(true, false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [size.width, size.height, h]);
 
   useEffect(() => {
     const in3D = () => depth.current.on;
@@ -352,21 +395,13 @@ function Bridge({
           sy < s.height - (inset.bottom ?? 0) - margin;
         const zoom = tierOf(cam.zoom) === "far" ? 1 : cam.zoom;
         if (inView && zoom === cam.zoom) return;
-        const shift = (inset.left - inset.right) / 2 / zoom;
-        startFlight(cam, flight, invalidate, {
-          x: cx - shift,
-          y: -cy - (inset.bottom ?? 0) / 2 / zoom,
-          zoom,
-        });
+        fitted.current = null;
+        startFlight(cam, flight, invalidate, centred(p, inset, zoom));
       },
-      fit: (animate = true) => {
-        const ids = [...live.current.layout.placed.keys()];
-        if (in3D()) h.fit3D(ids, animate, true);
-        else frame(cam, live.current, flight, invalidate, ids, animate);
-      },
-      fitIds: (ids, animate = true) =>
-        in3D() ? h.fit3D(ids, animate) : frame(cam, live.current, flight, invalidate, ids, animate),
+      fit: (animate = true) => h.fitAll(animate),
+      fitIds: h.show,
       zoomBy(f) {
+        fitted.current = null;
         if (in3D()) {
           const o = depth.current.orbit;
           return h.orbitFly({ ...o, dist: clampDist(o.dist / f) }, 1, 180);
@@ -380,6 +415,7 @@ function Bridge({
         );
       },
       setView(x, y, zoom) {
+        fitted.current = null;
         if (in3D()) {
           const d = depth.current;
           d.flight = null;
@@ -432,6 +468,7 @@ function Bridge({
       orbit: () => (in3D() ? { ...depth.current.orbit, k: depth.current.k } : null),
       setOrbit(o) {
         if (!in3D()) return;
+        fitted.current = null;
         const d = depth.current;
         d.flight = null;
         d.k = 1;
@@ -468,14 +505,26 @@ function Bridge({
       engine.set3D(true);
       const selected = map.getState().selected.at(-1);
       if (selected && live.current.layout.placed.has(selected)) h.fly3D(selected);
-      else h.fit3D([...live.current.layout.placed.keys()], true);
+      else h.fitAll(true, false);
     } else {
       d.on = false;
-      const o = d.orbit;
-      const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomForDist(o.dist, height)));
+      const { layout: l, insets: inset } = live.current;
+      const chosen = l.placed.get(map.getState().selected.at(-1) ?? "");
+      const whole = landing.current ? !chosen : fitted.current !== null;
+      const to =
+        landing.current && chosen
+          ? centred(chosen, inset, 1)
+          : (whole && framed(live.current, l.placed.keys())) || {
+              x: d.orbit.tx,
+              y: d.orbit.ty,
+              zoom: clampZoom(zoomForDist(d.orbit.dist, height)),
+            };
+      landing.current = false;
+      fitted.current = whole ? live.current.size : null;
+      const { zoom } = to;
       const flat: Orbit = {
-        tx: o.tx,
-        ty: o.ty,
+        tx: to.x,
+        ty: to.y,
         tz: 0,
         yaw: 0,
         pitch: 0,
@@ -536,6 +585,7 @@ function Bridge({
         maxY: all,
       });
       map.getState().setZoom(Math.round(zoom * 100) / 100);
+      for (const follow of api.drawn) follow();
       if (animating || d.flight || (turn.on && d.on)) invalidate();
       return;
     }
@@ -561,6 +611,7 @@ function Bridge({
       maxY: -cam.position.y + halfH,
     });
     map.getState().setZoom(Math.round(cam.zoom * 100) / 100);
+    for (const follow of api.drawn) follow();
     moveDots(gl.domElement, cam.position.x, cam.position.y, cam.zoom, size.width, size.height);
     if (animating || flight.current) invalidate();
   });
@@ -568,6 +619,8 @@ function Bridge({
   useEffect(() => {
     const el = gl.domElement;
     let drag: { x: number; y: number; moved: boolean; id: number; pan: boolean } | null = null;
+    /** Topics opened by the clicks of what may become a double click. */
+    let opened: string[] = [];
     const apply = () => {
       cam.updateProjectionMatrix();
       invalidate();
@@ -656,6 +709,7 @@ function Bridge({
         if (!drag.moved && Math.hypot(dx, dy) < 4) return;
         if (!drag.moved) map.getState().hover(null);
         drag.moved = true;
+        fitted.current = null;
         el.style.cursor = "grabbing";
         if (depth.current.on) {
           const d = depth.current;
@@ -693,7 +747,13 @@ function Bridge({
       if (!hit) return store.select(null);
       if (hit.badge) return toggle(map, live.current.layout, hit.id);
       store.select(hit.id, { additive: e.shiftKey });
-      if (!e.shiftKey && store.collapsed.has(hit.id)) toggle(map, live.current.layout, hit.id);
+      if (!e.shiftKey && store.collapsed.has(hit.id)) {
+        opened.push(hit.id);
+        toggle(map, live.current.layout, hit.id);
+      }
+    };
+    const onPress = (e: MouseEvent) => {
+      if (e.detail === 1) opened = [];
     };
     const onLeave = () => map.getState().hover(null);
     const onDouble = (e: MouseEvent) => {
@@ -702,7 +762,8 @@ function Bridge({
         if (hit) h.fly3D(hit.id, true);
         return;
       }
-      // A single click already opened a collapsed node; double-click closes an open one.
+      // Its first click opened the topic; its second stopped the camera on the way there.
+      if (hit && opened.includes(hit.id)) return map.getState().frameBranch(hit.id);
       if (hit && !hit.badge && !map.getState().collapsed.has(hit.id)) {
         const layout = live.current.layout;
         if (layout.links.some(([a]) => a === hit.id) && hit.id !== layout.pivot)
@@ -712,6 +773,7 @@ function Bridge({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       flight.current = null;
+      fitted.current = null;
       // Mouse wheels send whole-line or large integer steps; trackpads send small fractional deltas.
       const mouseWheel =
         e.deltaMode === 1 ||
@@ -758,6 +820,7 @@ function Bridge({
     el.style.cursor = "grab";
     el.addEventListener("contextmenu", onMenu);
     el.addEventListener("pointerdown", onDown);
+    el.addEventListener("mousedown", onPress);
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", onUp);
@@ -767,6 +830,7 @@ function Bridge({
     return () => {
       el.removeEventListener("contextmenu", onMenu);
       el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("mousedown", onPress);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onUp);
@@ -779,13 +843,7 @@ function Bridge({
   return null;
 }
 
-function startFlight(
-  cam: Camera,
-  flight: FlightRef,
-  invalidate: () => void,
-  to: Flight["to"],
-  ms = 500,
-) {
+function startFlight(cam: Camera, flight: FlightRef, invalidate: () => void, to: View, ms = 500) {
   const target = { ...to, zoom: clampZoom(to.zoom) };
   if (ms === 0 || reducedMotion()) {
     cam.position.x = target.x;
@@ -804,15 +862,17 @@ function startFlight(
   invalidate();
 }
 
-/** Frames the given nodes inside the area the drawers leave free, never zooming past 1:1. */
-function frame(
-  cam: Camera,
-  live: Live,
-  flight: FlightRef,
-  invalidate: () => void,
-  ids: string[],
-  animate: boolean,
-) {
+/** The view centred on one topic in the area the drawers leave free. */
+function centred(p: Placed, insets: Insets, zoom: number): View {
+  return {
+    x: p.x + p.w / 2 - (insets.left - insets.right) / 2 / zoom,
+    y: -(p.y + p.h / 2) - (insets.bottom ?? 0) / 2 / zoom,
+    zoom,
+  };
+}
+
+/** The view that shows the given nodes in the area the drawers leave free, never closer than 1:1. */
+function framed(live: Live, ids: Iterable<string>): View | null {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -825,18 +885,15 @@ function frame(
     maxX = Math.max(maxX, p.x + p.w + 30);
     maxY = Math.max(maxY, p.y + p.h);
   }
-  if (!Number.isFinite(minX)) return;
-  const pad = 56;
-  const width = live.size.width - live.insets.left - live.insets.right - pad * 2;
+  if (!Number.isFinite(minX)) return null;
   const bottom = live.insets.bottom ?? 0;
-  const height = live.size.height - bottom - pad * 2 - 48;
+  const width = roomIn(live.size.width - live.insets.left - live.insets.right, 112);
+  const height = roomIn(live.size.height - bottom, 160);
   const zoom = clampZoom(Math.min(width / (maxX - minX), height / (maxY - minY), 1));
   const shift = (live.insets.left - live.insets.right) / 2 / zoom;
-  startFlight(
-    cam,
-    flight,
-    invalidate,
-    { x: (minX + maxX) / 2 - shift, y: -(minY + maxY) / 2 - bottom / 2 / zoom, zoom },
-    animate ? 500 : 0,
-  );
+  return { x: (minX + maxX) / 2 - shift, y: -(minY + maxY) / 2 - bottom / 2 / zoom, zoom };
 }
+
+/** A free stretch less its margins, which shrink with it so a small pane still shows the map. */
+const roomIn = (free: number, margins: number) =>
+  Math.max(60, free - Math.min(margins, free * 0.3));

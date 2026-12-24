@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import { useTabActive } from "@/components/TabActions";
 import { IconButton } from "@/components/ui/IconButton";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
-import { type MapApi, MapApiContext } from "@/features/map/canvas/api";
+import { MapApiContext, newMapHandle } from "@/features/map/canvas/api";
 import { loadMeasureFonts } from "@/features/map/canvas/engine/fonts";
 import { buildScene } from "@/features/map/canvas/scene";
 import {
@@ -157,7 +157,7 @@ export function MapPane({
   }, [view, index, collapsed, hideFailed, sizes, ready]);
   const layout = view === "mind" ? mind : (other?.layout ?? null);
   const lines = view === "mind" ? sizes : (other?.lines ?? null);
-  const api = useRef<MapApi | null>(null);
+  const [api] = useState(newMapHandle);
   const [message, setMessage] = useState("");
   const detailsOpen = useMap((s) => s.detailsOpen);
   const drawerOpen = detailsOpen && !detachedDetails;
@@ -286,8 +286,8 @@ export function MapPane({
 
   useEffect(() => {
     if (active) (window as HookWindow).__paprish = { api, store: map, layout, index };
-    map.setState({ layout });
-  }, [layout, index, active, map]);
+    map.setState({ layout, parents: index.parent });
+  }, [layout, index, active, map, api]);
 
   useEffect(() => {
     if (!active) return;
@@ -318,7 +318,7 @@ export function MapPane({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, map, detachedDetails, detachedOutline]);
+  }, [active, map, api, detachedDetails, detachedOutline]);
 
   const onCanvasKey = (e: KeyboardEvent<HTMLElement>) => {
     if (!layout || e.altKey || e.ctrlKey || e.metaKey) return;

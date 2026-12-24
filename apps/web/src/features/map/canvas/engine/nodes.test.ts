@@ -31,6 +31,7 @@ const visual = (i: number): NodeVisual => ({
   contribution: false,
   importance: 0.5,
   selected: false,
+  cut: false,
   lines: [`Topic ${i}`],
   branchLine: "#2a9d8f",
 });

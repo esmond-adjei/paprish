@@ -39,6 +39,8 @@ export interface MapState {
   memory: boolean;
   /** The map's current layout, for panels that show map details outside the map. */
   layout: ViewLayout | null;
+  /** Each topic's parent on the current map. */
+  parents: ReadonlyMap<string, string>;
   load: (graphKey: string, collapsed: Set<string>, opts?: { allEdges?: boolean }) => void;
   select: (id: string | null, opts?: { additive?: boolean; fly?: boolean }) => void;
   hover: (id: string | null) => void;
@@ -63,6 +65,17 @@ export interface MapState {
 
 export type MapStore = StoreApi<MapState>;
 
+/** The map opens whatever hides the selection, so when topics close, what was selected inside them gives way to the closed topic. */
+function lifted(s: MapState, collapsed: ReadonlySet<string>): string[] {
+  const shown = (id: string) => {
+    let at = id;
+    for (let p = s.parents.get(id); p !== undefined; p = s.parents.get(p))
+      if (collapsed.has(p)) at = p;
+    return at;
+  };
+  return [...new Set(s.selected.map(shown))];
+}
+
 /** One map's state; each open paper has its own, so papers kept open in the background never share a selection. */
 export const createMapStore = (): MapStore =>
   createStore<MapState>()((set) => ({
@@ -73,6 +86,7 @@ export const createMapStore = (): MapStore =>
     dots: false,
     memory: false,
     layout: null,
+    parents: new Map(),
     selected: [],
     hovered: null,
     collapsed: new Set(),
@@ -111,9 +125,9 @@ export const createMapStore = (): MapStore =>
     toggleCollapsed: (id) =>
       set((s) => {
         const collapsed = new Set(s.collapsed);
-        if (collapsed.has(id)) collapsed.delete(id);
-        else collapsed.add(id);
-        return { collapsed };
+        if (collapsed.delete(id)) return { collapsed };
+        collapsed.add(id);
+        return { collapsed, selected: lifted(s, collapsed) };
       }),
     expand: (ids) =>
       set((s) => {
@@ -123,8 +137,14 @@ export const createMapStore = (): MapStore =>
         return changed ? { collapsed } : s;
       }),
     frameBranch: (framing) => set({ framing }),
-    resetCollapsed: (collapsed) => set({ collapsed }),
-    refold: (collapsed) => set((s) => ({ collapsed, framing: null, refitFrom: s.layout })),
+    resetCollapsed: (collapsed) => set((s) => ({ collapsed, selected: lifted(s, collapsed) })),
+    refold: (collapsed) =>
+      set((s) => ({
+        collapsed,
+        selected: lifted(s, collapsed),
+        framing: null,
+        refitFrom: s.layout,
+      })),
     focusInspector: () => {
       localStorage.setItem(DETAILS_KEY, "1");
       set((s) => ({ detailsOpen: true, inspectorFocusTick: s.inspectorFocusTick + 1 }));

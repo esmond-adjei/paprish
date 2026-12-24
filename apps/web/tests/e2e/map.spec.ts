@@ -1,8 +1,24 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { HookWindow, PaprishHook } from "@/features/map/testHook";
+import { card, everyKind, fakeApi, paper } from "./fakeApi";
 import { badgeOf, centreOf, display, fitMap, openDetails, openMap, probe, settle } from "./helpers";
 
 const canvas = (page: Page) => page.getByTestId("canvas");
+/** Topics whose centre lies outside the map's window. */
+const outside = async (page: Page) => {
+  const box = await canvas(page).boundingBox();
+  if (!box) throw new Error("no canvas");
+  const ids = await page.evaluate(() => [
+    ...(((window as HookWindow).__paprish as PaprishHook).layout?.placed.keys() ?? []),
+  ]);
+  const out: string[] = [];
+  for (const id of ids) {
+    const c = await centreOf(page, id);
+    if (c.x < box.x || c.x > box.x + box.width || c.y < box.y || c.y > box.y + box.height)
+      out.push(id);
+  }
+  return out;
+};
 const drawerHeading = (page: Page) =>
   page.getByTestId("inspector").getByRole("heading", { level: 2 });
 
@@ -49,6 +65,52 @@ test.describe("mind map", () => {
     await page.mouse.click(...(Object.values(await badgeOf(page, "r1")) as [number, number]));
     await expect.poll(async () => (await probe(page)).placed).toBe(7);
     expect((await probe(page)).collapsed).toContain("r1");
+  });
+
+  test("double-clicking a closed topic opens it; double-clicking it again closes it", async ({
+    page,
+  }) => {
+    const twice = async () => {
+      const r1 = await centreOf(page, "r1");
+      await page.mouse.dblclick(r1.x, r1.y, { delay: 40 });
+      await settle(page);
+    };
+    await twice();
+    expect((await probe(page)).collapsed).not.toContain("r1");
+    expect((await probe(page)).placed).toBe(14);
+    await twice();
+    expect((await probe(page)).collapsed).toContain("r1");
+  });
+
+  test("the whole map refits when its window narrows, until the reader moves it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 560, height: 900 });
+    await expect.poll(() => outside(page)).toEqual([]);
+    await settle(page);
+    const { zoom } = await probe(page);
+    expect(zoom).toBeLessThan(0.9);
+
+    await page.mouse.move(280, 820);
+    await page.mouse.down();
+    await page.mouse.move(300, 780, { steps: 4 });
+    await page.mouse.up();
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.waitForTimeout(600);
+    expect((await probe(page)).zoom).toBe(zoom);
+  });
+
+  test("the map is drawn again when the graphics context comes back", async ({ page }) => {
+    const picture = async () => (await canvas(page).screenshot()).length;
+    const before = await picture();
+    await page.evaluate(async () => {
+      const gl = document.querySelector("canvas")?.getContext("webgl2");
+      const ext = gl?.getExtension("WEBGL_lose_context");
+      ext?.loseContext();
+      await new Promise((done) => setTimeout(done, 200));
+      ext?.restoreContext();
+    });
+    await expect.poll(picture).toBeGreaterThan(before * 0.9);
   });
 
   test("a count badge opens its branch without changing the selection", async ({ page }) => {
@@ -167,6 +229,12 @@ test.describe("mind map", () => {
 
     await page.keyboard.press("/");
     await expect(page.getByTestId("search")).toBeVisible();
+    await box.fill("e");
+    await expect(page.getByRole("option")).toHaveCount(12);
+    for (let i = 1; i < 12; i++) await page.keyboard.press("ArrowDown");
+    const last = page.getByRole("option").last();
+    await expect(last).toHaveAttribute("aria-selected", "true");
+    await expect(last).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("search")).toHaveCount(0);
     expect((await probe(page)).selected).toEqual(["r2"]);
@@ -191,6 +259,10 @@ test.describe("mind map", () => {
     });
     await expect.poll(async () => (await probe(page)).collapsed).not.toContain("m2");
     await expect(tree.locator('[data-id="c3"]')).toHaveAttribute("aria-selected", "true");
+
+    // Folding the topic away with the mouse leaves its closest open parent to Tab to.
+    await tree.locator('[data-id="m1"] button').first().click();
+    await expect(tree.locator('[tabindex="0"]')).toHaveAttribute("data-id", "m1");
 
     await page.getByRole("button", { name: "Hide outline" }).first().click();
     await expect(page.getByRole("tree")).toHaveCount(1);
@@ -251,6 +323,11 @@ test.describe("mind map", () => {
     await edge.focus();
     await page.keyboard.press("ArrowDown");
     await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBe(before + 84);
+
+    await page.keyboard.press("End");
+    await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBeGreaterThan(400);
+    await fitMap(page);
+    expect((await probe(page)).zoom).toBeGreaterThan(0.15);
   });
 
   test("the outline opens from the map, resizes, and closes from its header; O and I toggle it and the details", async ({
@@ -348,24 +425,13 @@ test.describe("mind map", () => {
   test("one button opens every branch, then closes them, with the whole map in view", async ({
     page,
   }) => {
-    const canvasBox = await canvas(page).boundingBox();
-    if (!canvasBox) throw new Error("no canvas");
     const expand = page.getByRole("button", { name: "Expand all" });
     const collapse = page.getByRole("button", { name: "Collapse all" });
     await expand.click();
     await expect(collapse).toBeVisible();
     await expect.poll(async () => (await probe(page)).placed).toBeGreaterThan(20);
     await settle(page);
-    const ids = await page.evaluate(() => [
-      ...(((window as HookWindow).__paprish as PaprishHook).layout?.placed.keys() ?? []),
-    ]);
-    for (const id of ids) {
-      const c = await centreOf(page, id);
-      expect(c.x).toBeGreaterThan(canvasBox.x);
-      expect(c.x).toBeLessThan(canvasBox.x + canvasBox.width);
-      expect(c.y).toBeGreaterThan(canvasBox.y);
-      expect(c.y).toBeLessThan(canvasBox.y + canvasBox.height);
-    }
+    expect(await outside(page)).toEqual([]);
 
     // A selected point inside a branch would open it again, so the selection moves to the branch.
     const r2 = await centreOf(page, "r2");
@@ -540,5 +606,54 @@ test.describe("3D", () => {
     await expect.poll(async () => (await probe(page)).view).toBe("layers");
     await expect.poll(async () => orbit(page)).toBeNull();
     await expect(page.getByRole("button", { name: "3D" })).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => outside(page)).toEqual([]);
+
+    await page.keyboard.press("5");
+    await expect.poll(async () => (await orbit(page))?.k).toBe(1);
+    await page.evaluate(() => (window as HookWindow).__paprish?.store.getState().select("r2"));
+    await page.keyboard.press("d");
+    await expect.poll(async () => orbit(page)).toBeNull();
+    await expect
+      .poll(async () => {
+        const r2 = await centreOf(page, "r2");
+        return Math.hypot(r2.x - (box.x + box.width / 2), r2.y - (box.y + box.height / 2));
+      })
+      .toBeLessThan(5);
   });
+});
+
+test("a badge follows its topic, and a still map with one draws no frames", async ({ page }) => {
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    Object.assign(window, { frames: 0 });
+    window.requestAnimationFrame = (f) => {
+      (window as unknown as { frames: number }).frames++;
+      return raf(f);
+    };
+  });
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  api.cards = [card({ ...everyKind().find((c) => c.id === "link"), id: "link" })];
+  await page.goto("/p/p1?show=map");
+  await display(page, "Recall strength");
+  const badge = page.getByTestId("ask-badge");
+  await expect(badge).toBeVisible();
+  await settle(page);
+
+  const at = await badge.boundingBox();
+  const box = await canvas(page).boundingBox();
+  if (!at || !box) throw new Error("not on screen");
+  await page.mouse.move(box.x + 40, box.y + box.height - 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 100, box.y + box.height - 80, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round(((await badge.boundingBox())?.x ?? 0) - at.x)).toBe(60);
+
+  const frames = () => page.evaluate(() => (window as unknown as { frames: number }).frames);
+  await expect
+    .poll(async () => {
+      const before = await frames();
+      await page.waitForTimeout(500);
+      return (await frames()) - before;
+    })
+    .toBe(0);
 });

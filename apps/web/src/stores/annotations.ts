@@ -19,6 +19,9 @@ const update = (paperId: string, change: (list: Annotation[]) => Annotation[]) =
     byPaper: { ...s.byPaper, [paperId]: change(s.byPaper[paperId] ?? NONE) },
   }));
 
+/** Comments typed but not saved yet, by highlight: one whose save failed is still there when its card opens again. */
+export const unsaved = new Map<string, string>();
+
 /** The reader's own highlights and notes on a paper, with chat answers kept as notes merged in. */
 export function useAnnotations(paperId: string, onProblem: (problem: string | null) => void) {
   const list = useAnnotationList(paperId);
@@ -62,6 +65,7 @@ export function useAnnotations(paperId: string, onProblem: (problem: string | nu
   const edit = (id: string, patch: AnnotationPatch) =>
     saving(async () => {
       const changed = await api.editAnnotation(paperId, id, patch);
+      if (unsaved.get(id) === patch.comment) unsaved.delete(id);
       update(paperId, (all) => all.map((a) => (a.id === id ? changed : a)));
     });
 

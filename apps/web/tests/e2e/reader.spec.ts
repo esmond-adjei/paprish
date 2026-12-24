@@ -174,6 +174,28 @@ test.describe("reader", () => {
     expect(api.notes).toEqual([]);
   });
 
+  test("a comment outlives a reload while its card is open, and a save that fails", async ({
+    page,
+  }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    const comment = page.getByRole("textbox", { name: "Comment" });
+    await comment.fill("Kept by itself");
+    await expect.poll(() => api.notes[0]?.comment).toBe("Kept by itself");
+    await page.reload();
+    await line(page, "Plain words").click();
+    await expect(comment).toHaveValue("Kept by itself");
+
+    api.down = true;
+    await comment.fill("Typed while away");
+    await page.getByRole("button", { name: "Close comment" }).click();
+    await expect(page.getByTestId("reader").getByRole("alert")).toContainText("wasn't saved");
+    api.down = false;
+    await line(page, "Plain words").click();
+    await expect(comment).toHaveValue("Typed while away");
+    await expect.poll(() => api.notes[0]?.comment).toBe("Typed while away");
+  });
+
   test("highlights copy from the menu, go to the notes later, and stay shown when the map's are off", async ({
     page,
   }) => {

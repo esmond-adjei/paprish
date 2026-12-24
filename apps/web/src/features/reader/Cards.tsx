@@ -19,6 +19,7 @@ import { OnTop } from "@/components/OnTop";
 import { IconButton } from "@/components/ui/IconButton";
 import { CardsWindow, NotesWindow, PaperChat } from "@/components/ui/WindowIcons";
 import { ink } from "@/lib/palette";
+import { unsaved } from "@/stores/annotations";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
 import type { Box } from "./Cutter";
@@ -91,6 +92,8 @@ function CopyAction({ text, image }: { text?: string; image?: string }) {
 }
 
 const MENU = 184;
+/** How long the reader stops typing before a comment is saved. */
+const PAUSE_MS = 800;
 
 export function SelectionBar({
   selected,
@@ -216,21 +219,32 @@ export function NoteCard({
   onClose: () => void;
 }) {
   const [sent, setSent] = useState(false);
-  const [text, setText] = useState(note.comment ?? "");
+  const [text, setText] = useState(() => unsaved.get(note.id) ?? note.comment ?? "");
   const box = useRef<HTMLTextAreaElement>(null);
-  const saved = useRef(note.comment ?? "");
-  const latest = useRef({ text, onSave });
+  const { id } = note;
+  const save = useRef(() => {});
 
   useEffect(() => {
-    latest.current = { text, onSave };
+    save.current = () => {
+      const typed = unsaved.get(id);
+      if (typed !== undefined) onSave(typed);
+    };
   });
   useEffect(() => {
     box.current?.focus({ preventScroll: true });
+    const keep = () => save.current();
+    window.addEventListener("pagehide", keep);
     // Closing the card in any way keeps what was typed.
     return () => {
-      if (latest.current.text !== saved.current) latest.current.onSave(latest.current.text);
+      window.removeEventListener("pagehide", keep);
+      keep();
     };
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each change of the text starts the wait again
+  useEffect(() => {
+    const timer = window.setTimeout(() => save.current(), PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [text]);
 
   return (
     <Floating at={at} width={300} role="dialog" aria-label="Your comment" data-testid="note">
@@ -242,7 +256,7 @@ export function NoteCard({
           label="Delete highlight"
           danger
           onClick={() => {
-            saved.current = text;
+            unsaved.delete(id);
             onDelete();
           }}
         />
@@ -268,7 +282,10 @@ export function NoteCard({
         placeholder="Write a comment"
         aria-label="Comment"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          unsaved.set(id, e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key !== "Escape") return;
           e.stopPropagation();

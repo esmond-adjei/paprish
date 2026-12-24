@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 import httpx2
 
-from paprish_llm.config import ProviderConfig, ProviderKind
+from paprish_llm.config import LimitField, ProviderConfig, ProviderKind
 from paprish_llm.types import LLMError
 
 Lister = Literal["anthropic", "gemini", "openai"]
@@ -29,6 +29,7 @@ class Preset:
     needs_key: bool = True
     keys_url: str | None = None
     reasoning_effort: bool = False
+    limit_field: LimitField = "max_completion_tokens"
 
     def config(
         self, base_url: str | None = None, api_key: str | None = None, timeout: float | None = None
@@ -38,6 +39,7 @@ class Preset:
             base_url=base_url or self.base_url,
             api_key=api_key or None,
             reasoning_effort=self.reasoning_effort,
+            limit_field=self.limit_field,
             timeout=timeout,
         )
 
@@ -90,6 +92,7 @@ PRESETS: dict[str, Preset] = {
             "openai_compatible",
             "https://api.mistral.ai/v1",
             keys_url="https://console.mistral.ai/api-keys",
+            limit_field="max_tokens",
         ),
         Preset(
             "deepseek",

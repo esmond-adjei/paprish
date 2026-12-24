@@ -11,6 +11,7 @@ import pytest
 from pydantic import BaseModel, SecretStr
 
 from paprish_llm import (
+    PRESETS,
     ChatRequest,
     ChatTurn,
     LLMError,
@@ -204,6 +205,15 @@ async def test_openai_maps_effort_when_supported() -> None:
     provider, fake = openai(completion(), reasoning=True)
     await provider.structured(REQUEST, spec("openai:gpt-6", effort="max"))
     assert fake.calls[0]["reasoning_effort"] == "high"
+
+
+async def test_the_answer_limit_goes_in_the_field_the_provider_takes() -> None:
+    for preset, field in (("mistral", "max_tokens"), ("openai", "max_completion_tokens")):
+        fake = FakeOpenAI(completion())
+        config = PRESETS[preset].config(api_key="k")
+        provider = OpenAICompatibleProvider(preset, config, client=fake)  # type: ignore[arg-type]
+        await provider.structured(REQUEST, spec(f"{preset}:m"))
+        assert {k: v for k, v in fake.calls[0].items() if k.startswith("max_")} == {field: 1000}
 
 
 @pytest.mark.parametrize(

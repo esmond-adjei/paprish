@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from paprish_llm.types import Effort, ModelRef, Stage
 
 ProviderKind = Literal["anthropic", "openai_compatible", "acp"]
+LimitField = Literal["max_completion_tokens", "max_tokens"]
 
 
 class ProviderConfig(BaseModel):
@@ -15,6 +16,9 @@ class ProviderConfig(BaseModel):
     api_key_env: str | None = Field(default=None, description="Name of the env var holding the key, never the key")
     api_key: SecretStr | None = Field(default=None, description="A key entered in Settings; wins over api_key_env")
     reasoning_effort: bool = Field(default=False, description="Send effort as OpenAI reasoning_effort")
+    limit_field: LimitField = Field(
+        default="max_completion_tokens", description="The request field for the longest answer allowed"
+    )
     command: list[str] | None = Field(default=None, description="An ACP agent's program and arguments")
     label: str | None = Field(default=None, description="The name people know the provider by")
     timeout: float | None = Field(

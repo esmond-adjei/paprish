@@ -86,11 +86,18 @@ class OpenAICompatibleProvider:
     def __init__(self, name: str, config: ProviderConfig, client: AsyncOpenAI | None = None) -> None:
         self.name = name
         self._reasoning = config.reasoning_effort
+        self._limit_field = config.limit_field
         key = config.key()
         # Local servers ignore the key, but the SDK refuses to start without one.
         self._client = client or AsyncOpenAI(
             api_key=key or "unused", base_url=config.base_url, timeout=config.timeout or NOT_GIVEN
         )
+
+    def _options(self, spec: StageSpec) -> dict[str, Any]:
+        options: dict[str, Any] = {self._limit_field: spec.max_tokens}
+        if self._reasoning:
+            options["reasoning_effort"] = _REASONING[spec.effort]
+        return options
 
     async def embed(self, texts: list[str], model: str, dimensions: int) -> list[list[float]]:
         try:
@@ -102,14 +109,12 @@ class OpenAICompatibleProvider:
         return [d.embedding for d in sorted(out.data, key=lambda d: d.index)]
 
     async def structured[T: BaseModel](self, request: StructuredRequest[T], spec: StageSpec) -> LLMResult[T]:
-        extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
         try:
             completion = await self._client.chat.completions.parse(
                 model=spec.ref.model,
                 messages=build_messages(request),  # type: ignore[arg-type]
                 response_format=request.output,
-                max_completion_tokens=spec.max_tokens,
-                **extra,
+                **self._options(spec),
             )
         except LengthFinishReasonError as e:
             usage = e.completion.usage
@@ -144,7 +149,6 @@ class OpenAICompatibleProvider:
         )
 
     async def chat(self, request: ChatRequest, spec: StageSpec) -> AsyncIterator[str | Thought]:
-        extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
         finish = None
         model = spec.ref.model
         try:
@@ -153,9 +157,8 @@ class OpenAICompatibleProvider:
                 await self._client.chat.completions.create(
                     model=spec.ref.model,
                     messages=build_chat(request),  # type: ignore[arg-type]
-                    max_completion_tokens=spec.max_tokens,
                     stream=True,
-                    **extra,
+                    **self._options(spec),
                 ),
             )
             async for chunk in stream:
@@ -179,7 +182,6 @@ class OpenAICompatibleProvider:
             raise truncated(model, spec.max_tokens)
 
     async def step(self, request: ToolRequest, spec: StageSpec) -> AsyncIterator[str | Thought | Step]:
-        extra: dict[str, Any] = {"reasoning_effort": _REASONING[spec.effort]} if self._reasoning else {}
         tools = [
             {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}
             for t in request.tools
@@ -195,9 +197,8 @@ class OpenAICompatibleProvider:
                     model=spec.ref.model,
                     messages=build_steps(request),  # type: ignore[arg-type]
                     tools=tools,  # type: ignore[arg-type]
-                    max_completion_tokens=spec.max_tokens,
                     stream=True,
-                    **extra,
+                    **self._options(spec),
                 ),
             )
             async for chunk in stream:

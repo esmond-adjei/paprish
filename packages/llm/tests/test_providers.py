@@ -94,8 +94,22 @@ async def test_anthropic_request_shape() -> None:
 
 async def test_anthropic_skips_fallbacks_for_models_without_them() -> None:
     provider, fake = anthropic(anthropic_message())
+    await provider.structured(REQUEST, spec("anthropic:claude-sonnet-5-6"))
+    assert fake.calls.pop()["fallbacks"] == "default"
     await provider.structured(REQUEST, spec("anthropic:claude-haiku-5-5"))
     assert "fallbacks" not in {k for k, v in fake.calls[0].items() if type(v).__name__ != "Omit"}
+
+
+@pytest.mark.parametrize(
+    ("model", "effort"), [("claude-haiku-4-5-20251001", None), ("claude-opus-4-5-20251101", "high")]
+)
+async def test_anthropic_models_without_adaptive_thinking_are_not_sent_it(model: str, effort: str | None) -> None:
+    provider, fake = anthropic(anthropic_message())
+    await provider.structured(REQUEST, spec(f"anthropic:{model}"))
+    call = fake.calls[0]
+    assert call["thinking"] is anthropic_sdk.omit
+    assert call["output_config"].get("effort") == effort
+    assert "format" in call["output_config"]
 
 
 async def test_anthropic_refusal_and_truncation_are_told_apart() -> None:

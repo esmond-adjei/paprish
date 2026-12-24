@@ -25,7 +25,23 @@ from paprish_llm.types import (
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # Models that accept server-side refusal fallbacks with `fallbacks="default"`.
-FALLBACK_MODELS = frozenset({"claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"})
+FALLBACK_MODELS = frozenset(
+    {
+        "claude-fable-5-2",
+        "claude-fable-5-1",
+        "claude-fable-5",
+        "claude-mythos-5-2",
+        "claude-mythos-5-1",
+        "claude-opus-5-6",
+        "claude-opus-5-5",
+        "claude-opus-5",
+        "claude-sonnet-5-6",
+        "claude-sonnet-5-5",
+    }
+)
+# Models that refuse adaptive thinking or effort; prefixes, as the listed ids end in a date.
+NO_ADAPTIVE = ("claude-opus-4-5", "claude-haiku-4-5")
+NO_EFFORT = ("claude-haiku-4-5",)
 
 SUMMARIZED = {"type": "adaptive", "display": "summarized"}
 
@@ -103,13 +119,15 @@ class AnthropicProvider:
     ) -> AsyncIterator[Any]:
         if not self._signed_in:
             raise LLMError(f"{self.name} has no API key. Add one in Settings.")
-        fallback = spec.ref.model in FALLBACK_MODELS
+        model = spec.ref.model
+        fallback = model in FALLBACK_MODELS
+        effort = {} if model.startswith(NO_EFFORT) else {"effort": spec.effort}
         try:
             async with self._client.beta.messages.stream(
-                model=spec.ref.model,
+                model=model,
                 max_tokens=spec.max_tokens,
-                thinking=thinking,  # type: ignore[arg-type]
-                output_config={"effort": spec.effort, **(output or {})},  # type: ignore[arg-type]
+                thinking=omit if model.startswith(NO_ADAPTIVE) else thinking,  # type: ignore[arg-type]
+                output_config={**effort, **(output or {})} or omit,  # type: ignore[arg-type]
                 betas=[FALLBACK_BETA] if fallback else omit,
                 fallbacks="default" if fallback else omit,
                 **request,

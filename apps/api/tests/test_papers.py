@@ -3,6 +3,7 @@
 import asyncio
 import threading
 import time
+import tracemalloc
 from typing import Any
 
 import pytest
@@ -349,8 +350,35 @@ def test_papers_queued_behind_two_being_read_say_they_wait(client: TestClient, s
     second = upload(client, PDF + b"\n%second").json()["paper"]["id"]
     third = upload(client, PDF + b"\n%third").json()["paper"]["id"]
     deadline = time.monotonic() + 5
-    while (client.get(f"/papers/{third}").json()["progress"] or {}).get("message") != WAITING_TO_READ:
+    while _message(client, third) != WAITING_TO_READ:
         assert time.monotonic() < deadline
         time.sleep(0.05)
     for reading in (stuck, second):
-        assert client.get(f"/papers/{reading}").json()["progress"]["message"] != WAITING_TO_READ
+        assert _message(client, reading) != WAITING_TO_READ
+
+
+def _message(client: TestClient, paper_id: str) -> str | None:
+    message: str | None = (client.get(f"/papers/{paper_id}").json()["progress"] or {}).get("message")
+    return message
+
+
+def test_papers_waiting_to_be_read_do_not_hold_their_pdfs(
+    client: TestClient, stuck: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    size = 4_000_000
+
+    async def big(arxiv_id: str) -> bytes:
+        return PDF + arxiv_id.encode() * (size // len(arxiv_id))
+
+    monkeypatch.setattr(papers_library, "fetch_pdf", big)
+    tracemalloc.start()
+    try:
+        urls = [f"2001.{i:05}" for i in range(1, 9)]
+        added = [client.post("/papers/arxiv", json={"url": u}).json()["paper"]["id"] for u in urls]
+        deadline = time.monotonic() + 10
+        while sum(_message(client, pid) == WAITING_TO_READ for pid in added) < 7:
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+        assert tracemalloc.get_traced_memory()[0] < 3 * size
+    finally:
+        tracemalloc.stop()

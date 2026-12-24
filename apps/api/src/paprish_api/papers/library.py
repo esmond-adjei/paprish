@@ -420,11 +420,11 @@ class Library:
         finally:
             self.active.pop(paper_id, None)
 
-    async def _look_up(self, paper: PaperRecord, data: bytes, report: Report) -> bool:
+    async def _look_up(self, paper: PaperRecord, report: Report) -> bool:
         """Fills in details from arXiv or Crossref when the first page names the paper, before the slow full read."""
         await report("parsing", 5, "Looking up details")
         try:
-            found = await lookup(data)
+            found = await lookup(await asyncio.to_thread(self.stores.papers.pdf_path(paper.id).read_bytes))
         except DetailsLookupError as exc:
             log.warning("details lookup failed", paper_id=paper.id, error=str(exc))
             return False
@@ -444,45 +444,47 @@ class Library:
         await self.stores.papers.update(paper.id, **{k: v for k, v in fields.items() if v})
         return True
 
+    async def _fetch(self, paper: PaperRecord, report: Report) -> None:
+        if not paper.arxiv_id:
+            raise FileNotFoundError("the PDF for this paper is missing")
+        await report("fetching", 2, f"Downloading arXiv {paper.arxiv_id}")
+        try:
+            meta = await fetch_meta(paper.arxiv_id)
+            await self.stores.papers.retitle(paper.id, _placeholder(paper.arxiv_id), meta.title)
+            await self.stores.papers.update(
+                paper.id,
+                authors=meta.authors,
+                year=meta.year,
+                venue=meta.venue,
+                abstract=meta.summary,
+            )
+        except ArxivError as exc:
+            log.warning("arxiv metadata failed", arxiv_id=paper.arxiv_id, error=str(exc))
+        data = await fetch_pdf(paper.arxiv_id)
+        digest = hashlib.sha256(data).hexdigest()
+        self.stores.papers.write_pdf(paper.id, data)
+        # The same file may already be in the library as an upload, and sha256 is unique.
+        if await self.stores.papers.find(sha256=digest) is None:
+            await self.stores.papers.update(paper.id, sha256=digest)
+        await report("fetching", 10, "PDF ready to read")
+
     async def _pipeline(self, paper_id: str, report: Report, build_map: bool) -> bool:
         """Returns whether a map was made."""
         paper = await self.stores.papers.require(paper_id)
+        # Hundreds of papers may wait their turn here, so none holds its PDF in memory while it does.
         path = self.stores.papers.pdf_path(paper_id)
-
         if not path.exists():
-            if not paper.arxiv_id:
-                raise FileNotFoundError("the PDF for this paper is missing")
-            await report("fetching", 2, f"Downloading arXiv {paper.arxiv_id}")
-            try:
-                meta = await fetch_meta(paper.arxiv_id)
-                await self.stores.papers.retitle(paper_id, _placeholder(paper.arxiv_id), meta.title)
-                await self.stores.papers.update(
-                    paper_id,
-                    authors=meta.authors,
-                    year=meta.year,
-                    venue=meta.venue,
-                    abstract=meta.summary,
-                )
-            except ArxivError as exc:
-                log.warning("arxiv metadata failed", arxiv_id=paper.arxiv_id, error=str(exc))
-            data = await fetch_pdf(paper.arxiv_id)
-            digest = hashlib.sha256(data).hexdigest()
-            self.stores.papers.write_pdf(paper_id, data)
-            # The same file may already be in the library as an upload, and sha256 is unique.
-            if await self.stores.papers.find(sha256=digest) is None:
-                await self.stores.papers.update(paper_id, sha256=digest)
-            await report("fetching", 10, "PDF ready to read")
-        data = path.read_bytes()
+            await self._fetch(paper, report)
 
         doc = await self.stores.papers.document(paper_id)
         if doc is None:
-            found = paper.source == "upload" and await self._look_up(paper, data, report)
+            found = paper.source == "upload" and await self._look_up(paper, report)
             layout = await self._layout_for_reading(report)
             if self._parse_gate.locked():
                 await report("parsing", 12, WAITING_TO_READ)
             async with self._parse_gate:
                 await report("parsing", 12, "Finding sentences, sections and references")
-                doc = await parse_pdf(data, layout)
+                doc = await parse_pdf(await asyncio.to_thread(path.read_bytes), layout)
             await self.stores.papers.save_document(paper_id, doc)
             self.embed(paper_id)
             fields: dict[str, object] = {"page_count": len(doc.pages)}

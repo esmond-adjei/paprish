@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { everyKind, fakeApi, paper } from "./fakeApi";
+import { openWindow } from "./helpers";
 
 const bar = (page: Page) => page.getByRole("region", { name: "Status bar" });
 const button = (page: Page, name: string | RegExp) => bar(page).getByRole("button", { name });
@@ -134,6 +135,45 @@ test("a focus session runs from goal to receipt to break", async ({ page }) => {
   await expect(bar(page)).toContainText("Rest your eyes for a while.");
   await button(page, "Back to reading").click();
   await expect(button(page, "Start a focus session")).toBeVisible();
+});
+
+test("work under way leaves the strip of pages clear, with cards open or not", async ({ page }) => {
+  const api = await fakeApi(page, [
+    paper({
+      status: "extracting",
+      job_id: "j",
+      progress: { stage: "extracting", percent: 40, message: "Read 2 of 5 parts" },
+    }),
+  ]);
+  api.cards = everyKind();
+  await open(page);
+  // Buttons may not reach past the group that clips them, which a check of their own boxes would miss.
+  const clipped = () =>
+    bar(page).evaluate((el) =>
+      [...el.querySelectorAll("button, button *")]
+        .filter((b) => b.checkVisibility() && !b.closest("[popover]") && b.clientWidth)
+        .filter((b) => {
+          const strip = el.querySelector("[role=slider]")?.getBoundingClientRect();
+          const box = b.getBoundingClientRect();
+          return strip && box.left < strip.left && box.right > strip.left;
+        })
+        .map((b) => b.textContent),
+    );
+  const clear = async () => {
+    for (const width of [1440, 1280, 1100, 1001, 900, 720]) {
+      await page.setViewportSize({ width, height: 700 });
+      expect(await clipped(), `at ${width} px`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
+  await expect(button(page, /Building the map/)).toBeVisible();
+  await clear();
+  await openWindow(page, "Cards");
+  await expect(button(page, "Cards in this round")).toBeVisible();
+  await clear();
+  await fits(page);
+  await button(page, /Work in progress: 1/).click();
+  await expect(popover(page, "Work in progress")).toContainText("A small paper");
 });
 
 test("a goal that is reached leaves the session running", async ({ page }) => {

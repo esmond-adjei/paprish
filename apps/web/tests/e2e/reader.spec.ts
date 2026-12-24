@@ -8,12 +8,13 @@ const line = (page: Page, text: string) => page.locator(".textLayer span", { has
 const layout = (page: Page, name: "Map" | "Split" | "PDF") =>
   page.getByRole("group", { name: "Windows" }).getByRole("button", { name, exact: true }).click();
 
-async function selectLine(page: Page, text: string) {
+async function selectLine(page: Page, text: string, letGoAt?: { x: number; y: number }) {
   const r = await line(page, text).boundingBox();
   if (!r) throw new Error("no such line");
   await page.mouse.move(r.x + 1, r.y + r.height / 2);
   await page.mouse.down();
   await page.mouse.move(r.x + r.width - 1, r.y + r.height / 2, { steps: 6 });
+  if (letGoAt) await page.mouse.move(letGoAt.x, letGoAt.y, { steps: 6 });
   await page.mouse.up();
 }
 
@@ -174,6 +175,28 @@ test.describe("reader", () => {
     expect(api.notes).toEqual([]);
   });
 
+  test("a comment outlives a reload while its card is open, and a save that fails", async ({
+    page,
+  }) => {
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    const comment = page.getByRole("textbox", { name: "Comment" });
+    await comment.fill("Kept by itself");
+    await expect.poll(() => api.notes[0]?.comment).toBe("Kept by itself");
+    await page.reload();
+    await line(page, "Plain words").click();
+    await expect(comment).toHaveValue("Kept by itself");
+
+    api.down = true;
+    await comment.fill("Typed while away");
+    await page.getByRole("button", { name: "Close comment" }).click();
+    await expect(page.getByTestId("reader").getByRole("alert")).toContainText("wasn't saved");
+    api.down = false;
+    await line(page, "Plain words").click();
+    await expect(comment).toHaveValue("Typed while away");
+    await expect.poll(() => api.notes[0]?.comment).toBe("Typed while away");
+  });
+
   test("highlights copy from the menu, go to the notes later, and stay shown when the map's are off", async ({
     page,
   }) => {
@@ -311,6 +334,83 @@ test.describe("reader", () => {
     await expect(background).toHaveCount(0);
     await page.getByRole("button", { name: /^1\s*Introduction/ }).click();
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
+  });
+
+  test("the menu and the comment card go when another tab is picked", async ({ page }) => {
+    const bar = page.getByRole("toolbar", { name: "Highlight the selection" });
+    const library = page.getByRole("link", { name: "paprish" });
+    await selectLine(page, "Plain words");
+    await expect(bar).toBeVisible();
+    await library.click();
+    await expect(bar).toHaveCount(0);
+    await page.getByRole("tab", { name: "A small paper" }).click();
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    await page.getByRole("textbox", { name: "Comment" }).fill("Half a thought");
+    await library.click();
+    await expect(page.getByTestId("note")).toHaveCount(0);
+    await expect.poll(() => api.notes[0]?.comment).toBe("Half a thought");
+  });
+
+  test("a selection let go outside the PDF offers its menu, and Escape or finding closes it", async ({
+    page,
+  }) => {
+    const bar = page.getByRole("toolbar", { name: "Highlight the selection" });
+    const selection = () => page.evaluate(() => getSelection()?.toString() ?? "");
+    const status = await page.getByRole("region", { name: "Status bar" }).boundingBox();
+    if (!status) throw new Error("no status bar");
+    await selectLine(page, "Plain words", { x: status.x + status.width / 2, y: status.y + 5 });
+    await expect(bar).toBeVisible();
+    await page.keyboard.press("Control+f");
+    await expect(page.getByLabel("Find in the PDF text")).toBeFocused();
+    await expect(bar).toHaveCount(0);
+    await selectLine(page, "Plain words");
+    await expect(bar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(bar).toHaveCount(0);
+    expect(await selection()).toBe("");
+    await expect(page.getByLabel("Find in the PDF text")).toBeVisible();
+  });
+
+  test("a card opened on the way out of the PDF closes again", async ({ page }) => {
+    const r = await line(page, "studied before").boundingBox();
+    if (!r) throw new Error("no such line");
+    const cited = [r.x + 140 * (r.height / 12), r.y + r.height / 2] as const;
+    await page.mouse.move(...cited, { steps: 3 });
+    await expect(page.getByTestId("citation")).toBeVisible();
+    await page.mouse.move(cited[0], 5);
+    await expect(page.getByTestId("citation")).toHaveCount(0);
+  });
+
+  test("the PDF stays where the reader left it when the map changes or the PDF opens again", async ({
+    page,
+  }) => {
+    const pages = page.locator(".pdf-scroll");
+    const top = () => pages.evaluate((el) => el.scrollTop);
+    await page.evaluate(() => {
+      const w = window as unknown as import("@/features/map/testHook").HookWindow;
+      w.__paprish?.store.getState().select("r2");
+    });
+    await expect.poll(top).toBeGreaterThan(300);
+    // A smooth scroll still under way would win over the one below.
+    await page.waitForTimeout(1200);
+    await pages.evaluate((el) => el.scrollTo(0, 0));
+
+    await openWindow(page, "Chat");
+    const chat = page.getByRole("region", { name: "Ask about the paper" });
+    await chat.getByRole("textbox", { name: "Your question" }).fill("How fast?");
+    await page.keyboard.press("Enter");
+    await chat.getByRole("button", { name: "Add to the map" }).click();
+    await expect(chat.getByRole("button", { name: "Take it off the map" })).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(await top()).toBe(0);
+
+    await page.getByRole("button", { name: "Close PDF" }).click();
+    await expect(page.getByTestId("reader")).toHaveCount(0);
+    await openWindow(page, "PDF");
+    await expect(line(page, "faster sorting")).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(await top()).toBe(0);
   });
 
   test("PDF alone explains a highlight, and leads back to the map", async ({ page }) => {
@@ -475,10 +575,53 @@ test("a paper kept behind another tab shows on the click, before its route arriv
   await expect(page).toHaveURL(/\/p\/p1$/, { timeout: 8000 });
 });
 
+test("clicking another tab and straight back stays on the tab clicked last", async ({ page }) => {
+  await fakeApi(page, [
+    paper({ graph_version: 2 }),
+    paper({ id: "p2", title: "Another paper", graph_version: 2 }),
+  ]);
+  await page.goto("/p/p2");
+  await expect(page.getByRole("tab", { name: "Another paper" })).toBeVisible();
+  await page.goto("/p/p1");
+  const first = page.getByRole("tab", { name: "A small paper" });
+  await expect(first).toBeVisible();
+  await page.evaluate(() => {
+    const tab = (name: string) =>
+      [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((t) =>
+        t.textContent?.includes(name),
+      );
+    tab("Another paper")?.click();
+    setTimeout(() => tab("A small paper")?.click(), 10);
+  });
+  // Long enough for a route that lost the race to have arrived.
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/\/p\/p1$/);
+  await expect(page.locator('[data-page="p1"]')).not.toHaveAttribute("inert");
+  await expect(first).toHaveAttribute("aria-selected", "true");
+});
+
+test("a paper opened while its text and map cannot be had gets both once they can", async ({
+  page,
+}) => {
+  await fakeApi(page, [paper({ graph_version: 2 })]);
+  let away = true;
+  await page.route(/\/papers\/p1\/(document|graph)/, (r) => (away ? r.abort() : r.fallback()));
+  await page.goto("/p/p1");
+  const notice = page.locator("[data-page=p1]").getByText("Can't reach Paprish");
+  await expect(notice).toBeVisible();
+  away = false;
+  await expect(page.locator(".mark-map").first()).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await openWindow(page, "Chat");
+  await expect(page.getByRole("textbox", { name: "Your question" })).toBeVisible();
+});
+
 test("an unknown paper leads back to the library", async ({ page }) => {
   await fakeApi(page, []);
   await page.goto("/p/nope");
   await expect(page.getByText("isn't in your library")).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page).toHaveTitle("Paprish");
   await page.getByRole("link", { name: "Back to your library" }).click();
   await expect(page).toHaveURL("/");
 });
@@ -694,6 +837,45 @@ test.describe("panels", () => {
     ]);
     await again.getByRole("button", { name: "Put Map back" }).click();
     await expect(page.getByTestId("canvas")).toBeVisible();
+  });
+
+  test("a popped-out PDF can be highlighted, commented on and cut from in its own window", async ({
+    page,
+  }) => {
+    const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+    await page.goto("/p/p1");
+    const [win] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("button", { name: "Pop PDF out" }).click(),
+    ]);
+    await expect(win.locator(".mark-map").first()).toBeVisible();
+    // The pages are fitted to the new window's width first.
+    await win.waitForTimeout(800);
+    await selectLine(win, "Plain words");
+    await win.getByRole("button", { name: "Comment", exact: true }).click();
+    await win.getByRole("textbox", { name: "Comment" }).fill("From the other window");
+    await win.getByRole("button", { name: "Close comment" }).click();
+    await expect.poll(() => api.notes[0]?.comment).toBe("From the other window");
+    expect(api.notes[0]?.quote).toContain("Plain words for the reader");
+
+    const cutter = win.getByTestId("cutter");
+    const cut = win.getByRole("button", { name: "Cut out part of a page" });
+    await cut.click();
+    await expect(cutter).toBeVisible();
+    await win.keyboard.press("Escape");
+    await expect(cutter).toHaveCount(0);
+    await cut.click();
+    const r = await line(win, "Plain words").boundingBox();
+    if (!r) throw new Error("no such line");
+    await win.mouse.move(r.x - 4, r.y - 4);
+    await win.mouse.down();
+    await win.mouse.move(r.x + 120, r.y + r.height + 30, { steps: 4 });
+    await win.mouse.up();
+    const menu = win.getByRole("dialog", { name: "The part you cut out" });
+    await expect(menu).toBeInViewport();
+    await win.screenshot({ path: ".cache/shots/popout-cut.png" });
+    await win.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
   });
 });
 
@@ -1458,6 +1640,20 @@ test("a finished map still loading says it is opening, not that the paper is bei
   await expect(page.getByText("Opening the map")).toBeVisible();
   await expect(page.getByText("Getting your paper ready")).toHaveCount(0);
   await expect(page.locator(".mark-map").first()).toBeVisible();
+});
+
+test("the library shows how far a paper was just read", async ({ page }) => {
+  await fakeApi(page, [paper()]);
+  await page.goto("/");
+  const row = page.locator('[data-page="library"]');
+  await row.getByText("A small paper").first().dblclick();
+  await expect(page).toHaveURL(/\/p\/p1$/);
+  await expect(line(page, "faster sorting")).toBeVisible();
+  await page.getByLabel("Page", { exact: true }).fill("2");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Page", { exact: true })).toHaveValue("2");
+  await page.getByRole("link", { name: "paprish" }).click();
+  await expect(row.getByRole("progressbar", { name: "Read to the end" })).toBeVisible();
 });
 
 test("the library stays as it was behind a paper tab", async ({ page }) => {

@@ -12,13 +12,14 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
 import { OnTop } from "@/components/OnTop";
 import { IconButton } from "@/components/ui/IconButton";
 import { CardsWindow, NotesWindow, PaperChat } from "@/components/ui/WindowIcons";
 import { ink } from "@/lib/palette";
+import { unsaved } from "@/stores/annotations";
 import type { BibEntry } from "@/types/docmodel";
 import type { Annotation, Term } from "@/types/library";
 import type { Box } from "./Cutter";
@@ -53,7 +54,7 @@ function Action({
 }: {
   icon: LucideIcon;
   label: string;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLElement>) => void;
 }) {
   return (
     <button
@@ -78,12 +79,14 @@ function CopyAction({ text, image }: { text?: string; image?: string }) {
     <Action
       icon={copied ? Check : Copy}
       label={copied ? "Copied" : image ? "Copy image" : "Copy"}
-      onClick={() => {
+      onClick={(e) => {
+        // Only the window in focus may write to the clipboard.
+        const { clipboard } = (e.currentTarget.ownerDocument.defaultView ?? window).navigator;
         const copying = image
           ? fetch(image)
               .then((r) => r.blob())
-              .then((blob) => navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]))
-          : navigator.clipboard.writeText(text ?? "");
+              .then((blob) => clipboard.write([new ClipboardItem({ [blob.type]: blob })]))
+          : clipboard.writeText(text ?? "");
         void copying.then(() => setCopied(true));
       }}
     />
@@ -91,6 +94,8 @@ function CopyAction({ text, image }: { text?: string; image?: string }) {
 }
 
 const MENU = 184;
+/** How long the reader stops typing before a comment is saved. */
+const PAUSE_MS = 800;
 
 export function SelectionBar({
   selected,
@@ -155,17 +160,18 @@ export function CutMenu({
 }) {
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const win = card.current?.ownerDocument.defaultView ?? window;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const onDown = (e: PointerEvent) => {
       if (!card.current?.contains(e.target as Node)) onClose();
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("wheel", onClose, { passive: true });
+    win.addEventListener("keydown", onKey);
+    win.addEventListener("pointerdown", onDown, true);
+    win.addEventListener("wheel", onClose, { passive: true });
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("wheel", onClose);
+      win.removeEventListener("keydown", onKey);
+      win.removeEventListener("pointerdown", onDown, true);
+      win.removeEventListener("wheel", onClose);
     };
   }, [onClose]);
   return (
@@ -216,21 +222,32 @@ export function NoteCard({
   onClose: () => void;
 }) {
   const [sent, setSent] = useState(false);
-  const [text, setText] = useState(note.comment ?? "");
+  const [text, setText] = useState(() => unsaved.get(note.id) ?? note.comment ?? "");
   const box = useRef<HTMLTextAreaElement>(null);
-  const saved = useRef(note.comment ?? "");
-  const latest = useRef({ text, onSave });
+  const { id } = note;
+  const save = useRef(() => {});
 
   useEffect(() => {
-    latest.current = { text, onSave };
+    save.current = () => {
+      const typed = unsaved.get(id);
+      if (typed !== undefined) onSave(typed);
+    };
   });
   useEffect(() => {
     box.current?.focus({ preventScroll: true });
+    const keep = () => save.current();
+    window.addEventListener("pagehide", keep);
     // Closing the card in any way keeps what was typed.
     return () => {
-      if (latest.current.text !== saved.current) latest.current.onSave(latest.current.text);
+      window.removeEventListener("pagehide", keep);
+      keep();
     };
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each change of the text starts the wait again
+  useEffect(() => {
+    const timer = window.setTimeout(() => save.current(), PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [text]);
 
   return (
     <Floating at={at} width={300} role="dialog" aria-label="Your comment" data-testid="note">
@@ -242,7 +259,7 @@ export function NoteCard({
           label="Delete highlight"
           danger
           onClick={() => {
-            saved.current = text;
+            unsaved.delete(id);
             onDelete();
           }}
         />
@@ -268,7 +285,10 @@ export function NoteCard({
         placeholder="Write a comment"
         aria-label="Comment"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          unsaved.set(id, e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key !== "Escape") return;
           e.stopPropagation();

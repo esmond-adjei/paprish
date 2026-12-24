@@ -2,7 +2,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { escaped, type MarginAsk } from "@/lib/cards";
 import type { BBox, Term } from "@/types/library";
-import { inside, mergeLines, type Rect, toBoxes } from "./geometry";
+import { inside, isElement, mergeLines, type Rect, toBoxes } from "./geometry";
 import type { Mark } from "./highlights";
 import { firstUses, type TermHit } from "./terms";
 import { pdfWorker, takePdf } from "./warm";
@@ -181,6 +181,7 @@ export class PdfView {
     const pdfjs = await import("pdfjs-dist");
     const web = await import("pdfjs-dist/web/pdf_viewer.mjs");
     const [worker, data] = await Promise.all([pdfWorker(), takePdf(url)]);
+    if (signal.aborted) return null;
     const task = pdfjs.getDocument({
       ...(data ? { data } : { url }),
       worker,
@@ -212,9 +213,11 @@ export class PdfView {
     const view = new PdfView(doc, viewer, bus, container, events);
     await new Promise<void>((done) => {
       bus.on("pagesinit", () => done(), { once: true } as never);
+      signal.addEventListener("abort", () => done());
       viewer.setDocument(doc);
       links.setDocument(doc, null);
     });
+    if (signal.aborted) return view;
     viewer.currentScaleValue = "page-width";
     if (start > 0) {
       await laidOut(container, signal);
@@ -544,8 +547,6 @@ export class PdfView {
       if (!here.length) return;
       layer = document.createElement("div");
       layer.className = "ask-layer";
-      // The reader would take a press here for one on the page's text.
-      layer.addEventListener("pointerup", (e) => e.stopPropagation());
       this.askLayers.set(n, layer);
     }
     const wide = p.viewport.width / p.viewport.scale;
@@ -578,7 +579,7 @@ export class PdfView {
 
   /** The place on a page under a pointer. */
   spotAt(clientX: number, clientY: number, target: EventTarget | null): Spot | null {
-    const div = target instanceof Element ? target.closest<HTMLElement>(".page") : null;
+    const div = isElement(target) ? target.closest<HTMLElement>(".page") : null;
     const n = Number(div?.dataset.pageNumber);
     const p = n ? this.page(n) : undefined;
     if (!div || !p) return null;
@@ -600,7 +601,7 @@ export class PdfView {
 
   /** The current text selection, when it lies inside this document. */
   selection(): Selected | null {
-    const sel = window.getSelection();
+    const sel = this.container.ownerDocument.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0);
     if (!this.container.contains(range.commonAncestorContainer)) return null;

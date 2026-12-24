@@ -27,11 +27,12 @@ export function Floating({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const win = el.ownerDocument.defaultView ?? window;
     const place = () => {
       const h = el.offsetHeight;
-      const below = at.y + 10 + h < window.innerHeight - 8;
+      const below = at.y + 10 + h < win.innerHeight - 8;
       setPos({
-        left: Math.max(8, Math.min(at.x - width / 2, window.innerWidth - width - 8)),
+        left: Math.max(8, Math.min(at.x - width / 2, win.innerWidth - width - 8)),
         top: below ? at.y + 10 : Math.max(8, (above ?? at.y - 12) - h - 10),
       });
     };
@@ -39,10 +40,10 @@ export function Floating({
     // Lists that fill in or filter as the reader types change the card's height after it opens.
     const watch = new ResizeObserver(place);
     watch.observe(el);
-    window.addEventListener("resize", place);
+    win.addEventListener("resize", place);
     return () => {
       watch.disconnect();
-      window.removeEventListener("resize", place);
+      win.removeEventListener("resize", place);
     };
   }, [at.x, at.y, above, width]);
   return (

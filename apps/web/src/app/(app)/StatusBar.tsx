@@ -2,6 +2,7 @@
 
 import { PenLine } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useCards } from "@/stores/cards";
 import { useFocus } from "@/stores/focus";
 import { useReading } from "@/stores/reading";
 import type { PaperRecord } from "@/types/library";
@@ -26,6 +27,8 @@ import { usePlace } from "./bar/usePlace";
 
 const PARK_KEY = "n";
 const LEFT = "flex h-full min-w-0 flex-1 basis-0 items-center gap-0.5";
+// Clipped, so a long job never runs under the page strip; the margin leaves room for focus rings.
+const BESIDE_STRIP = `${LEFT} overflow-clip [overflow-clip-margin:2px]`;
 const RIGHT = "flex h-full min-w-max flex-1 basis-0 items-center justify-end gap-0.5";
 
 interface StatusBarProps {
@@ -52,6 +55,13 @@ export function StatusBar({ papers, current, onOpen }: StatusBarProps) {
     window.addEventListener("pagehide", leave);
     return () => window.removeEventListener("pagehide", leave);
   }, []);
+
+  const running = phase === "focus" && session !== null && session.since !== null;
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => useFocus.getState().beat(), 10_000);
+    return () => window.clearInterval(timer);
+  }, [running]);
 
   return (
     <section
@@ -105,6 +115,7 @@ function PaperTools({
   const place = usePlace(paper);
   const phase = useFocus((s) => s.phase);
   const session = useFocus((s) => s.session);
+  const cards = useCards((s) => Boolean(s.rounds[id] && s.decks[id]));
   const [typing, setTyping] = useState<"thought" | "recall" | null>(null);
   const mine = session?.paperId === id ? session : null;
   const state = mine ? phase : "idle";
@@ -146,13 +157,17 @@ function PaperTools({
       )}
       {/* Hidden rather than removed, so a break keeps its place while a thought is typed. */}
       <div className={typing ? "hidden" : "contents"}>
-        <div className={LEFT}>
+        <div className={BESIDE_STRIP}>
           {state === "focus" && mine && <SessionGoal session={mine} place={place} />}
           {state === "break" && <BreakClock />}
           {state === "done" && mine && <Receipt session={mine} />}
           <CardTools paper={paper} />
           <div role="status" className="flex h-full min-w-0 items-center">
-            <Jobs papers={papers} onOpen={onOpen} compact={state !== "idle"} />
+            <Jobs
+              papers={papers}
+              onOpen={onOpen}
+              room={state !== "idle" || cards ? "count" : "shared"}
+            />
           </div>
         </div>
         {state === "break" ? (

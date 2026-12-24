@@ -50,6 +50,7 @@ const seen = new Map<
   { paper: PaperRecord; doc: DocModel | null; shown: { graph: PaperGraph; version: number } | null }
 >();
 const indexes = new WeakMap<PaperGraph, GraphIndex>();
+const RETRY_MS = 3000;
 
 export function PaperPage({ id }: { id: string }) {
   const router = useRouter();
@@ -72,6 +73,7 @@ export function PaperPage({ id }: { id: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [goTo, setGoTo] = useState<GoTo | null>(null);
   const fromReader = useRef<string | null>(null);
+  const lastPicked = useRef<string | null>(null);
   const [map] = useState(createMapStore);
   useEffect(() => {
     warmPaper(api.pdfUrl(id));
@@ -95,18 +97,22 @@ export function PaperPage({ id }: { id: string }) {
   const newest = paper?.graph_version ?? null;
   const wanted = version ?? newest;
   const hasDocument = Boolean(paper?.has_document);
+  const missing = !paper && poll.error instanceof ApiError && poll.error.status === 404;
 
   useEffect(() => {
+    if (missing) return useTabs.getState().close(id);
     const known = useTabs.getState().papers.find((t) => t.id === id);
     useTabs.getState().open({
       id,
       title: paper?.title ?? known?.title ?? "Opening the paper",
       kind: paper?.kind ?? known?.kind,
     });
-  }, [paper, id]);
+  }, [paper, id, missing]);
 
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks again
   useEffect(() => {
-    if (!hasDocument || last?.doc) return;
+    if (!hasDocument || doc) return;
     let alive = true;
     api
       .document(id)
@@ -115,12 +121,14 @@ export function PaperPage({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, hasDocument, last]);
+  }, [id, hasDocument, doc, attempt]);
 
   // A draft is filled in under the same version once its paper is no longer being mapped.
   const filled = shown?.graph.provenance.draft === true && paper != null && !isBusy(paper);
+  const mapDue = wanted !== null && (shown?.version !== wanted || filled);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks again
   useEffect(() => {
-    if (wanted === null || (shown?.version === wanted && !filled)) return;
+    if (!mapDue) return;
     let alive = true;
     api
       .graph(id, wanted)
@@ -129,7 +137,16 @@ export function PaperPage({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, wanted, shown?.version, filled]);
+  }, [id, wanted, mapDue, attempt]);
+
+  const waiting = mapDue || (hasDocument && !doc);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each failed attempt leads to the next
+  useEffect(() => {
+    if (!problem) return;
+    if (!waiting) return setProblem(null);
+    const timer = window.setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [problem, waiting, attempt]);
 
   useEffect(() => {
     void useEdits.getState().load(id);
@@ -180,12 +197,14 @@ export function PaperPage({ id }: { id: string }) {
     if (boxes.length) setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
   };
 
-  // Selecting a topic on the map brings its quote into view, unless the click came from the PDF.
+  // Selecting a topic on the map brings its quote into view once, unless the click came from the PDF.
   useEffect(() => {
     const cameFromReader = fromReader.current === picked;
     fromReader.current = null;
-    if (!picked || cameFromReader || !showMap || !showPdf) return;
-    const boxes = index?.byId.get(picked)?.spans?.flatMap((s) => s.bboxes ?? []) ?? [];
+    if (!picked || cameFromReader) lastPicked.current = picked;
+    if (!index || !picked || lastPicked.current === picked || !showMap || !showPdf) return;
+    lastPicked.current = picked;
+    const boxes = index.byId.get(picked)?.spans?.flatMap((s) => s.bboxes ?? []) ?? [];
     if (boxes.length) setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
   }, [picked, index, showMap, showPdf]);
 
@@ -302,7 +321,6 @@ export function PaperPage({ id }: { id: string }) {
       </Delayed>
     );
   if (!paper) {
-    const missing = poll.error instanceof ApiError && poll.error.status === 404;
     return (
       <main className="grid h-full place-items-center px-6 text-center text-reading text-muted">
         <div>

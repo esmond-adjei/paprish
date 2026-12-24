@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { HookWindow, PaprishHook } from "@/features/map/testHook";
+import { fakeApi } from "./fakeApi";
 import { openMap, probe } from "./helpers";
 
 test("renders the sample mind map", async ({ page }) => {
@@ -7,6 +8,7 @@ test("renders the sample mind map", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(`${m.text()} ${m.location().url}`));
   page.on("response", (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+  await fakeApi(page, []);
   await openMap(page);
   await page.screenshot({ path: ".cache/shots/smoke.png" });
   expect(errors).toEqual([]);

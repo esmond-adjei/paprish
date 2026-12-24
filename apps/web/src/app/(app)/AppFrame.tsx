@@ -68,7 +68,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const shown = aim ?? path;
   const current = shown.startsWith("/p/") ? decodeURIComponent(shown.slice(3)) : null;
   const go = (to: string) => {
-    if (to !== path && (to === LIBRARY || to.startsWith("/p/"))) setAim(to);
+    setAim(to !== path && (to === LIBRARY || to.startsWith("/p/")) ? to : null);
     router.push(to as "/");
   };
   const [recent, setRecent] = useState<string[]>([]);
@@ -138,7 +138,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <div className="flex shrink-0 items-center pl-1.5">
           <Link
             href="/"
-            onClick={() => path !== LIBRARY && setAim(LIBRARY)}
+            onClick={() => setAim(path === LIBRARY ? null : LIBRARY)}
             aria-current={onLibrary ? "page" : undefined}
             className="flex h-control items-center rounded-sm px-2 text-reading text-ink no-underline transition-colors hover:bg-hover aria-[current=page]:text-accent aria-[current=page]:hover:bg-transparent"
           >

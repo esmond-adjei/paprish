@@ -42,6 +42,8 @@ interface FocusState extends Saved {
   rest: () => void;
   /** Back to plain reading. */
   clear: () => void;
+  /** Called often while a session runs; one that comes far too late pauses it from the last. */
+  beat: () => void;
   read: (paperId: string, page: number, seconds: number) => void;
   answered: (paperId: string) => void;
   park: (paperId: string, text: string, page: number | null) => void;
@@ -50,6 +52,8 @@ interface FocusState extends Saved {
 
 const KEY = "paprish.focus";
 export const BREAK_MS = 5 * 60_000;
+// Timers in a hidden window still run once a minute, so a longer silence is the computer asleep.
+const ASLEEP_MS = 5 * 60_000;
 const IDLE: Saved = { phase: "idle", session: null, breakEnds: 0, thoughts: {} };
 
 export const elapsed = (s: Session, now = Date.now()) =>
@@ -82,6 +86,7 @@ export const useFocus = create<FocusState>()((set, get) => {
     useNotices.getState().hold(phase === "focus");
     document.documentElement.toggleAttribute("data-focusing", phase === "focus");
   };
+  let awake = 0;
   const running = (paperId: string) => {
     const { phase, session } = get();
     return phase === "focus" && session?.paperId === paperId && session.since !== null
@@ -131,7 +136,19 @@ export const useFocus = create<FocusState>()((set, get) => {
     },
     rest: () => put({ phase: "break", breakEnds: Date.now() + BREAK_MS }),
     clear: () => put({ phase: "idle", session: null }),
+    beat: () => {
+      const { session } = get();
+      const now = Date.now();
+      const since = session?.since;
+      if (session && since != null) {
+        const last = Math.max(awake, since);
+        if (now - last > ASLEEP_MS)
+          put({ session: { ...session, kept: elapsed(session, last), since: null } });
+      }
+      awake = now;
+    },
     read: (paperId, page, seconds) => {
+      get().beat();
       const session = running(paperId);
       if (!session) return;
       const pages = { ...session.pages, [page]: (session.pages[page] ?? 0) + seconds };

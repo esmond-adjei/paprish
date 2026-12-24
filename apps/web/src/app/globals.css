@@ -1094,7 +1094,7 @@ dialog.overlay[open]::backdrop {
   color: var(--g10);
 }
 
-/* Highlighter colours: tints of the map's branch colours, so a mark matches its topic; tests/unit/highlights.test.ts holds their contrast. */
+/* Highlighter colours: tints of the map's branch colours, so a mark matches its topic; globals.test.ts holds their contrast. */
 :root {
   --hl-question: #d9d1f7;
   --hl-claim: #c1dfd9;
@@ -1162,6 +1162,14 @@ dialog.overlay[open]::backdrop {
   background: var(--g4);
   /* The PDF's layers set their own z-index and blend modes; kept inside, they stay under the reader's controls. */
   isolation: isolate;
+}
+
+/* A selection dragged out of the PDF stops at its edge instead of running on into the rest of the window. */
+[data-selecting="pdf"] body {
+  user-select: none;
+}
+[data-selecting="pdf"] .pdf-scroll {
+  user-select: text;
 }
 
 .pdf-scroll .pdfViewer .page {
@@ -1850,7 +1858,7 @@ dialog.overlay[open]::backdrop {
   max-width: 100%;
   height: auto;
   margin-block: 0.5rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--g5);
   border-radius: var(--radius-sm);
 }
 

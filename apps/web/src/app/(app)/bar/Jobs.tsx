@@ -101,15 +101,19 @@ function JobLine({
   );
 }
 
-/** The work still running: maps, downloads, rewordings. Compact leaves only a count, so it never interrupts. */
+const COUNT =
+  "tooltip-anchor flex h-full shrink-0 items-center gap-1.5 rounded-sm px-1.5 text-ink hover:bg-hover";
+
+/** The work still running: maps, downloads, rewordings. */
 export function Jobs({
   papers,
   onOpen,
-  compact = false,
+  room = "wide",
 }: {
   papers: PaperRecord[] | null;
   onOpen: (paperId: string) => void;
-  compact?: boolean;
+  /** "count" shows only how many, so it never interrupts; "shared" does so once the bar is narrow. */
+  room?: "wide" | "shared" | "count";
 }) {
   const byMap = useLens((s) => s.byMap);
   const rewording = Object.entries(byMap)
@@ -122,62 +126,70 @@ export function Jobs({
   const [first, ...rest] = running;
 
   if (!first)
-    return compact ? null : (
+    return room === "count" || !papers ? null : (
       <span className="flex items-center px-1.5" title="Nothing running">
         <CircleCheck className="size-3.5 text-success" strokeWidth={1.75} aria-hidden />
-        {papers && <span className="sr-only">Nothing running</span>}
+        <span className="sr-only">Nothing running</span>
       </span>
     );
   return (
     <>
-      {!compact && rest.length === 0 && <JobLine job={first} onOpen={onOpen} />}
-      {(compact || rest.length > 0) && (
-        <>
-          <button
-            type="button"
-            popoverTarget={list}
-            aria-haspopup="dialog"
-            className="tooltip-anchor flex h-full shrink-0 items-center gap-1.5 rounded-sm px-1.5 text-ink hover:bg-hover"
-            style={anchor}
-          >
-            {compact ? (
-              <>
-                <Spinner />
-                <span className="sr-only">Work in progress:</span> {running.length}
-              </>
-            ) : (
-              <>
-                <JobIcon job={first} />
-                {first.what}
-                <span className="text-muted">+{rest.length} more</span>
-              </>
-            )}
-          </button>
-          <div
-            id={list}
-            popover="auto"
-            role="dialog"
-            aria-label="Work in progress"
-            data-align="start"
-            style={anchor}
-            className="anchored w-96 rounded-md border border-line-strong bg-surface p-1 text-caption text-muted"
-          >
-            <ul className="fade-edges-y grid max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain">
-              {running.map((job) => (
-                <li key={job.key} className="flex h-7 min-w-0">
-                  <JobLine
-                    wide
-                    job={job}
-                    onOpen={(id) => {
-                      document.getElementById(list)?.hidePopover();
-                      onOpen(id);
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        </>
+      {room !== "count" && (
+        <span className={`contents ${room === "shared" ? "@max-[1000px]:hidden" : ""}`}>
+          {rest.length === 0 ? (
+            <JobLine job={first} onOpen={onOpen} />
+          ) : (
+            <button
+              type="button"
+              popoverTarget={list}
+              aria-haspopup="dialog"
+              className={COUNT}
+              style={anchor}
+            >
+              <JobIcon job={first} />
+              {first.what}
+              <span className="text-muted">+{rest.length} more</span>
+            </button>
+          )}
+        </span>
+      )}
+      {room !== "wide" && (
+        <button
+          type="button"
+          popoverTarget={list}
+          aria-haspopup="dialog"
+          className={`${COUNT} tabular-nums ${room === "shared" ? "@min-[1000px]:hidden" : ""}`}
+          style={anchor}
+        >
+          <Spinner />
+          <span className="sr-only">Work in progress:</span> {running.length}
+        </button>
+      )}
+      {(room !== "wide" || rest.length > 0) && (
+        <div
+          id={list}
+          popover="auto"
+          role="dialog"
+          aria-label="Work in progress"
+          data-align="start"
+          style={anchor}
+          className="anchored w-96 rounded-md border border-line-strong bg-surface p-1 text-caption text-muted"
+        >
+          <ul className="fade-edges-y grid max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain">
+            {running.map((job) => (
+              <li key={job.key} className="flex h-7 min-w-0">
+                <JobLine
+                  wide
+                  job={job}
+                  onOpen={(id) => {
+                    document.getElementById(list)?.hidePopover();
+                    onOpen(id);
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   );

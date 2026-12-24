@@ -176,7 +176,7 @@ export function TabBar({ label, tabs, active, onSelect, onClose, onMove }: TabBa
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new active tab ends the wait
   useLayoutEffect(() => setAim(null), [active]);
   const select = (id: string) => {
-    if (id !== active) setAim(id);
+    setAim(id === active ? null : id);
     onSelect(id);
   };
   // With too many tabs for the room, the row scrolls and the open one stays in view.

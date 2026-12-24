@@ -335,6 +335,63 @@ test.describe("reader", () => {
     await expect(page.getByLabel("Page", { exact: true })).toHaveValue("1");
   });
 
+  test("the menu and the comment card go when another tab is picked", async ({ page }) => {
+    const bar = page.getByRole("toolbar", { name: "Highlight the selection" });
+    const library = page.getByRole("link", { name: "paprish" });
+    await selectLine(page, "Plain words");
+    await expect(bar).toBeVisible();
+    await library.click();
+    await expect(bar).toHaveCount(0);
+    await page.getByRole("tab", { name: "A small paper" }).click();
+    await selectLine(page, "Plain words");
+    await page.getByRole("button", { name: "Comment", exact: true }).click();
+    await page.getByRole("textbox", { name: "Comment" }).fill("Half a thought");
+    await library.click();
+    await expect(page.getByTestId("note")).toHaveCount(0);
+    await expect.poll(() => api.notes[0]?.comment).toBe("Half a thought");
+  });
+
+  test("a card opened on the way out of the PDF closes again", async ({ page }) => {
+    const r = await line(page, "studied before").boundingBox();
+    if (!r) throw new Error("no such line");
+    const cited = [r.x + 140 * (r.height / 12), r.y + r.height / 2] as const;
+    await page.mouse.move(...cited, { steps: 3 });
+    await expect(page.getByTestId("citation")).toBeVisible();
+    await page.mouse.move(cited[0], 5);
+    await expect(page.getByTestId("citation")).toHaveCount(0);
+  });
+
+  test("the PDF stays where the reader left it when the map changes or the PDF opens again", async ({
+    page,
+  }) => {
+    const pages = page.locator(".pdf-scroll");
+    const top = () => pages.evaluate((el) => el.scrollTop);
+    await page.evaluate(() => {
+      const w = window as unknown as import("@/features/map/testHook").HookWindow;
+      w.__paprish?.store.getState().select("r2");
+    });
+    await expect.poll(top).toBeGreaterThan(300);
+    // A smooth scroll still under way would win over the one below.
+    await page.waitForTimeout(1200);
+    await pages.evaluate((el) => el.scrollTo(0, 0));
+
+    await openWindow(page, "Chat");
+    const chat = page.getByRole("region", { name: "Ask about the paper" });
+    await chat.getByRole("textbox", { name: "Your question" }).fill("How fast?");
+    await page.keyboard.press("Enter");
+    await chat.getByRole("button", { name: "Add to the map" }).click();
+    await expect(chat.getByRole("button", { name: "Take it off the map" })).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(await top()).toBe(0);
+
+    await page.getByRole("button", { name: "Close PDF" }).click();
+    await expect(page.getByTestId("reader")).toHaveCount(0);
+    await openWindow(page, "PDF");
+    await expect(line(page, "faster sorting")).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(await top()).toBe(0);
+  });
+
   test("PDF alone explains a highlight, and leads back to the map", async ({ page }) => {
     await openDetails(page);
     await layout(page, "PDF");
@@ -495,6 +552,31 @@ test("a paper kept behind another tab shows on the click, before its route arriv
   await expect(page.locator('[data-page="p1"]')).not.toHaveAttribute("inert", { timeout: 2000 });
   await expect(page).toHaveURL(/\/p\/p2$/);
   await expect(page).toHaveURL(/\/p\/p1$/, { timeout: 8000 });
+});
+
+test("clicking another tab and straight back stays on the tab clicked last", async ({ page }) => {
+  await fakeApi(page, [
+    paper({ graph_version: 2 }),
+    paper({ id: "p2", title: "Another paper", graph_version: 2 }),
+  ]);
+  await page.goto("/p/p2");
+  await expect(page.getByRole("tab", { name: "Another paper" })).toBeVisible();
+  await page.goto("/p/p1");
+  const first = page.getByRole("tab", { name: "A small paper" });
+  await expect(first).toBeVisible();
+  await page.evaluate(() => {
+    const tab = (name: string) =>
+      [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((t) =>
+        t.textContent?.includes(name),
+      );
+    tab("Another paper")?.click();
+    setTimeout(() => tab("A small paper")?.click(), 10);
+  });
+  // Long enough for a route that lost the race to have arrived.
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/\/p\/p1$/);
+  await expect(page.locator('[data-page="p1"]')).not.toHaveAttribute("inert");
+  await expect(first).toHaveAttribute("aria-selected", "true");
 });
 
 test("an unknown paper leads back to the library", async ({ page }) => {

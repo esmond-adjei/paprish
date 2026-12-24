@@ -34,6 +34,7 @@ import type { Point } from "@/components/Floating";
 import { Menu } from "@/components/Menu";
 import { PanelHeader } from "@/components/PanelHeader";
 import { SpeechControls } from "@/components/SpeechControls";
+import { useTabActive } from "@/components/TabActions";
 import { IconButton } from "@/components/ui/IconButton";
 import { Delayed, Loading, Skeleton } from "@/components/ui/Loading";
 import { Pane, useStoredWidth } from "@/components/ui/Pane";
@@ -77,6 +78,9 @@ export interface GoTo {
   boxes: BBox[];
   tick: number;
 }
+
+// Outlives the reader, so a PDF closed and opened again is not scrolled back to the last passage shown.
+const went = new WeakSet<GoTo>();
 
 /** The paper's spoken summary, when there is a map to make it from and a voice to read it. */
 export interface Brief {
@@ -156,6 +160,13 @@ export function Reader({
   const hoverTimer = useRef(0);
   const findBox = useRef<HTMLInputElement>(null);
   const { id } = paper;
+  const onScreen = useTabActive();
+  const dropSelection = useCallback(() => {
+    setSelected(null);
+    const el = container.current;
+    const range = el?.ownerDocument.getSelection();
+    if (el?.contains(range?.anchorNode ?? null)) range?.removeAllRanges();
+  }, []);
   const voice = useCanSpeak();
   const aloud = `paper:${id}`;
   const listening = useVoice((s) => s.reading === aloud);
@@ -227,6 +238,17 @@ export function Reader({
       setView(null);
     };
   }, [id]);
+
+  // These are drawn over the whole window, so hiding the paper does not hide them.
+  useEffect(() => {
+    if (onScreen) return;
+    window.clearTimeout(hoverTimer.current);
+    dropSelection();
+    setOpenNote(null);
+    setTopic(null);
+    setHover(null);
+    setCut(null);
+  }, [onScreen, dropSelection]);
 
   useEffect(() => {
     if (terms) useVoice.getState().learn(id, terms);
@@ -321,7 +343,9 @@ export function Reader({
   }, [view, marks, visible, active, showMarks]);
 
   useEffect(() => {
-    if (view && goTo?.boxes.length) view.reveal(goTo.boxes);
+    if (!view || !goTo?.boxes.length || went.has(goTo)) return;
+    went.add(goTo);
+    view.reveal(goTo.boxes);
   }, [view, goTo]);
 
   const listen = (from?: { page: number; y: number }) => {
@@ -402,8 +426,7 @@ export function Reader({
   const explainSelection = () => {
     if (!selected) return;
     const quote = selected.quote;
-    setSelected(null);
-    window.getSelection()?.removeAllRanges();
+    dropSelection();
     useAsk
       .getState()
       .request(
@@ -415,8 +438,7 @@ export function Reader({
   const highlight = async (colour: Colour, note: boolean) => {
     const first = selected?.boxes[0];
     if (!selected || !first) return null;
-    setSelected(null);
-    window.getSelection()?.removeAllRanges();
+    dropSelection();
     const made = await add({
       kind: note ? "note" : "highlight",
       page: first.page,
@@ -810,6 +832,10 @@ export function Reader({
             aria-label={paper.title}
             onPointerUp={onPointerUp}
             onPointerMove={onPointerMove}
+            onPointerLeave={() => {
+              window.clearTimeout(hoverTimer.current);
+              hoverTimer.current = window.setTimeout(() => setHover(null), 250);
+            }}
           >
             <div className="pdfViewer" />
           </div>
@@ -869,8 +895,7 @@ export function Reader({
           onToNotes={toNotes}
           onMakeCard={() => {
             const { quote, boxes, x, y } = selected;
-            setSelected(null);
-            window.getSelection()?.removeAllRanges();
+            dropSelection();
             makeCard(quote, boxes, boxes[0]?.page ?? page, { x, y });
           }}
           onExplain={doc ? explainSelection : undefined}
@@ -878,8 +903,7 @@ export function Reader({
             voice && doc
               ? () => {
                   const first = selected.boxes[0];
-                  setSelected(null);
-                  window.getSelection()?.removeAllRanges();
+                  dropSelection();
                   listen(first && { page: first.page, y: first.y0 });
                 }
               : undefined

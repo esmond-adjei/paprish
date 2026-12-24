@@ -72,6 +72,7 @@ export function PaperPage({ id }: { id: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [goTo, setGoTo] = useState<GoTo | null>(null);
   const fromReader = useRef<string | null>(null);
+  const lastPicked = useRef<string | null>(null);
   const [map] = useState(createMapStore);
   useEffect(() => {
     warmPaper(api.pdfUrl(id));
@@ -180,12 +181,14 @@ export function PaperPage({ id }: { id: string }) {
     if (boxes.length) setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
   };
 
-  // Selecting a topic on the map brings its quote into view, unless the click came from the PDF.
+  // Selecting a topic on the map brings its quote into view once, unless the click came from the PDF.
   useEffect(() => {
     const cameFromReader = fromReader.current === picked;
     fromReader.current = null;
-    if (!picked || cameFromReader || !showMap || !showPdf) return;
-    const boxes = index?.byId.get(picked)?.spans?.flatMap((s) => s.bboxes ?? []) ?? [];
+    if (!picked || cameFromReader) lastPicked.current = picked;
+    if (!index || !picked || lastPicked.current === picked || !showMap || !showPdf) return;
+    lastPicked.current = picked;
+    const boxes = index.byId.get(picked)?.spans?.flatMap((s) => s.bboxes ?? []) ?? [];
     if (boxes.length) setGoTo((g) => ({ boxes, tick: (g?.tick ?? 0) + 1 }));
   }, [picked, index, showMap, showPdf]);
 

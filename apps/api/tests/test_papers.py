@@ -135,6 +135,17 @@ def test_same_file_is_added_once(client: TestClient) -> None:
     assert (again["paper"]["id"], again["job_id"]) == (pid, None)
 
 
+def test_the_same_paper_added_twice_at_once_is_added_once(client: TestClient) -> None:
+    library, portal = client.app.state.library, client.portal  # type: ignore[attr-defined]
+    assert portal is not None
+
+    async def twice(add: Any) -> set[str]:
+        return {c.paper.id for c in await asyncio.gather(add(), add())}
+
+    assert len(portal.call(twice, lambda: library.add_upload(PDF, "a.pdf"))) == 1
+    assert len(portal.call(twice, lambda: library.add_arxiv("2001.00001"))) == 1
+
+
 def test_thumbnail_is_the_first_page_as_a_png(client: TestClient) -> None:
     pid = add(client)
     first = client.get(f"/papers/{pid}/thumbnail")

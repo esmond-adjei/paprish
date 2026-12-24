@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import structlog
+from sqlalchemy.exc import IntegrityError
 
 from papergraph import (
     Glossary,
@@ -112,9 +113,12 @@ class Library:
         existing = await self.stores.papers.find(arxiv_id=arxiv_id)
         if existing:
             return await self._reuse(existing)
-        paper = await self.stores.papers.create(
-            title=_placeholder(arxiv_id), source="arxiv", status=PaperStatus.FETCHING, arxiv_id=arxiv_id
-        )
+        try:
+            paper = await self.stores.papers.create(
+                title=_placeholder(arxiv_id), source="arxiv", status=PaperStatus.FETCHING, arxiv_id=arxiv_id
+            )
+        except IntegrityError:
+            return await self._reuse(await self._just_added(arxiv_id=arxiv_id))
         job_id = self.start(paper.id, build_map=self._maps_unasked(paper))
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
 
@@ -125,12 +129,21 @@ class Library:
         if existing:
             return await self._reuse(existing)
         title = meta.title or (Path(filename).stem.replace("_", " ") if filename else "Untitled paper")
-        paper = await self.stores.papers.create(
-            title=title, authors=meta.authors, source="upload", status=PaperStatus.PARSING, sha256=digest
-        )
+        try:
+            paper = await self.stores.papers.create(
+                title=title, authors=meta.authors, source="upload", status=PaperStatus.PARSING, sha256=digest
+            )
+        except IntegrityError:
+            return await self._reuse(await self._just_added(sha256=digest))
         self.stores.papers.write_pdf(paper.id, data)
         job_id = self.start(paper.id, build_map=self._maps_unasked(paper))
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
+
+    async def _just_added(self, **unique: str) -> PaperRecord:
+        """The paper another window added at the same moment."""
+        paper = await self.stores.papers.find(**unique)
+        assert paper is not None
+        return paper
 
     async def _reuse(self, paper: PaperRecord) -> PaperCreated:
         if paper.deleted_at:

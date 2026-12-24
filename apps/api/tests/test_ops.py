@@ -12,7 +12,7 @@ from paprish_pipeline import JobRunner
 def test_lifespan_owns_job_runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     settings = Settings(data_dir=tmp_path / "data", database_url="postgresql://x@127.0.0.1:1/x")
     monkeypatch.setattr(main, "get_settings", lambda: settings)
-    with TestClient(main.create_app()) as client:
+    with TestClient(main.create_app(), base_url="http://localhost") as client:
         assert isinstance(client.app.state.jobs, JobRunner)  # type: ignore[attr-defined]
         assert client.get("/papers").status_code == 503
     assert (tmp_path / "data").is_dir()
@@ -26,7 +26,7 @@ def test_health_is_always_ok_and_readiness_follows_the_database(
         return pg
 
     monkeypatch.setattr(ops, "database_ok", fake_pg)
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost")
     assert client.get("/healthz").json() == {"status": "ok"}
     res = client.get("/readyz")
     assert res.status_code == code
@@ -35,7 +35,7 @@ def test_health_is_always_ok_and_readiness_follows_the_database(
 
 def test_llm_models_lists_stages_and_hides_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-secret")
-    res = TestClient(app).get("/llm/models")
+    res = TestClient(app, base_url="http://localhost").get("/llm/models")
     assert res.status_code == 200
     body = res.json()
     stages = {"terms", "section", "synthesis", "references", "verify", "chat", "eval"}

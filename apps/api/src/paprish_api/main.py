@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager, suppress
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from paprish_api import db, ops
@@ -36,6 +37,7 @@ from paprish_speech import Speech
 log = structlog.get_logger()
 
 RETRY_SECONDS = 3.0
+LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 
 
 async def _load_model_sdks() -> None:
@@ -113,6 +115,10 @@ def create_app() -> FastAPI:
     if token := get_settings().token:
         app.add_middleware(TokenCheck, token=token)
         app.add_api_route("/shutdown", shutdown, methods=["POST"], status_code=202, include_in_schema=False)
+    # A website can point its own name at this machine to pass as same-origin; only its Host header gives it away.
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=[*LOCAL_HOSTS, *get_settings().allowed_hosts], www_redirect=False
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=get_settings().cors_origins,

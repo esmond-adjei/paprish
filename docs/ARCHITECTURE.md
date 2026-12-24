@@ -98,7 +98,7 @@ flowchart LR
 
 Paper details are looked up on arXiv, Crossref and OpenAlex. Paper text is sent only to the models and agents you connect; with a local model, it stays on your machine. Recordings stay there too, unless `NEXT_PUBLIC_SPEECH_URL` points at another machine. The voice models are downloaded from GitHub and Hugging Face.
 
-The API has no login. It listens on this machine only, and so does the database. Keep it that way until accounts exist.
+The API has no login. It listens on this machine only, and so does the database. Keep it that way until accounts exist. It refuses requests addressed to any name but `localhost` and `127.0.0.1`, so a website cannot reach it by pointing its own name at your machine; `PAPRISH_ALLOWED_HOSTS` adds more names.
 
 ## Reasons worth knowing
 

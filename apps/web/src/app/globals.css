@@ -1164,6 +1164,14 @@ dialog.overlay[open]::backdrop {
   isolation: isolate;
 }
 
+/* A selection dragged out of the PDF stops at its edge instead of running on into the rest of the window. */
+[data-selecting="pdf"] body {
+  user-select: none;
+}
+[data-selecting="pdf"] .pdf-scroll {
+  user-select: text;
+}
+
 .pdf-scroll .pdfViewer .page {
   margin: 12px auto;
   border: 0;

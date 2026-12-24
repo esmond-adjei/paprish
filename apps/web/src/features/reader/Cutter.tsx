@@ -1,6 +1,13 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { isElement } from "./geometry";
 
 /** The longest side sent to a model; larger pictures cost time and add little. */
 const LONGEST = 1600;
@@ -21,11 +28,11 @@ const ordered = (b: Box): Box => ({
 });
 
 /** The part of a rendered page inside a box in client pixels, as a PNG data URL. */
-export function cutOut(box: Box): { image: string; page: number } | null {
+export function cutOut(box: Box, home: Document): { image: string; page: number } | null {
   const b = ordered(box);
-  const page = document
+  const page = home
     .elementsFromPoint((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)
-    .find((e): e is HTMLElement => e instanceof HTMLElement && e.classList.contains("page"));
+    .find((e): e is HTMLElement => isElement(e) && e.classList.contains("page"));
   const canvas = page?.querySelector("canvas");
   if (!page || !canvas) return null;
   const r = canvas.getBoundingClientRect();
@@ -68,16 +75,19 @@ export function Cutter({
 }) {
   const [box, setBox] = useState<Box | null>(null);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
+  const cover = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const win = cover.current?.ownerDocument.defaultView ?? window;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    win.addEventListener("keydown", onKey);
+    return () => win.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
   const at = (e: ReactPointerEvent) => ({ x: e.clientX, y: e.clientY });
   const shown = box && ordered(box);
   return (
     <div
+      ref={cover}
       role="presentation"
       data-testid="cutter"
       className="absolute inset-0 z-10 cursor-crosshair touch-none select-none"
@@ -96,7 +106,7 @@ export function Cutter({
         // The box is measured with this cover out of the way, so the page beneath can be found.
         e.currentTarget.style.pointerEvents = "none";
         const drawn = ordered({ ...box, x1: e.clientX, y1: e.clientY });
-        const cut = cutOut(drawn);
+        const cut = cutOut(drawn, e.currentTarget.ownerDocument);
         e.currentTarget.style.pointerEvents = "";
         if (cut) onCut(cut.image, cut.page, drawn);
       }}

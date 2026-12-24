@@ -8,12 +8,13 @@ const line = (page: Page, text: string) => page.locator(".textLayer span", { has
 const layout = (page: Page, name: "Map" | "Split" | "PDF") =>
   page.getByRole("group", { name: "Windows" }).getByRole("button", { name, exact: true }).click();
 
-async function selectLine(page: Page, text: string) {
+async function selectLine(page: Page, text: string, letGoAt?: { x: number; y: number }) {
   const r = await line(page, text).boundingBox();
   if (!r) throw new Error("no such line");
   await page.mouse.move(r.x + 1, r.y + r.height / 2);
   await page.mouse.down();
   await page.mouse.move(r.x + r.width - 1, r.y + r.height / 2, { steps: 6 });
+  if (letGoAt) await page.mouse.move(letGoAt.x, letGoAt.y, { steps: 6 });
   await page.mouse.up();
 }
 
@@ -349,6 +350,26 @@ test.describe("reader", () => {
     await library.click();
     await expect(page.getByTestId("note")).toHaveCount(0);
     await expect.poll(() => api.notes[0]?.comment).toBe("Half a thought");
+  });
+
+  test("a selection let go outside the PDF offers its menu, and Escape or finding closes it", async ({
+    page,
+  }) => {
+    const bar = page.getByRole("toolbar", { name: "Highlight the selection" });
+    const selection = () => page.evaluate(() => getSelection()?.toString() ?? "");
+    const status = await page.getByRole("region", { name: "Status bar" }).boundingBox();
+    if (!status) throw new Error("no status bar");
+    await selectLine(page, "Plain words", { x: status.x + status.width / 2, y: status.y + 5 });
+    await expect(bar).toBeVisible();
+    await page.keyboard.press("Control+f");
+    await expect(page.getByLabel("Find in the PDF text")).toBeFocused();
+    await expect(bar).toHaveCount(0);
+    await selectLine(page, "Plain words");
+    await expect(bar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(bar).toHaveCount(0);
+    expect(await selection()).toBe("");
+    await expect(page.getByLabel("Find in the PDF text")).toBeVisible();
   });
 
   test("a card opened on the way out of the PDF closes again", async ({ page }) => {
@@ -798,6 +819,45 @@ test.describe("panels", () => {
     ]);
     await again.getByRole("button", { name: "Put Map back" }).click();
     await expect(page.getByTestId("canvas")).toBeVisible();
+  });
+
+  test("a popped-out PDF can be highlighted, commented on and cut from in its own window", async ({
+    page,
+  }) => {
+    const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+    await page.goto("/p/p1");
+    const [win] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("button", { name: "Pop PDF out" }).click(),
+    ]);
+    await expect(win.locator(".mark-map").first()).toBeVisible();
+    // The pages are fitted to the new window's width first.
+    await win.waitForTimeout(800);
+    await selectLine(win, "Plain words");
+    await win.getByRole("button", { name: "Comment", exact: true }).click();
+    await win.getByRole("textbox", { name: "Comment" }).fill("From the other window");
+    await win.getByRole("button", { name: "Close comment" }).click();
+    await expect.poll(() => api.notes[0]?.comment).toBe("From the other window");
+    expect(api.notes[0]?.quote).toContain("Plain words for the reader");
+
+    const cutter = win.getByTestId("cutter");
+    const cut = win.getByRole("button", { name: "Cut out part of a page" });
+    await cut.click();
+    await expect(cutter).toBeVisible();
+    await win.keyboard.press("Escape");
+    await expect(cutter).toHaveCount(0);
+    await cut.click();
+    const r = await line(win, "Plain words").boundingBox();
+    if (!r) throw new Error("no such line");
+    await win.mouse.move(r.x - 4, r.y - 4);
+    await win.mouse.down();
+    await win.mouse.move(r.x + 120, r.y + r.height + 30, { steps: 4 });
+    await win.mouse.up();
+    const menu = win.getByRole("dialog", { name: "The part you cut out" });
+    await expect(menu).toBeInViewport();
+    await win.screenshot({ path: ".cache/shots/popout-cut.png" });
+    await win.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
   });
 });
 

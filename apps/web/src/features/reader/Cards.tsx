@@ -12,7 +12,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { Floating, type Point } from "@/components/Floating";
 import { MathText } from "@/components/MathText";
 import { OnTop } from "@/components/OnTop";
@@ -54,7 +54,7 @@ function Action({
 }: {
   icon: LucideIcon;
   label: string;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLElement>) => void;
 }) {
   return (
     <button
@@ -79,12 +79,14 @@ function CopyAction({ text, image }: { text?: string; image?: string }) {
     <Action
       icon={copied ? Check : Copy}
       label={copied ? "Copied" : image ? "Copy image" : "Copy"}
-      onClick={() => {
+      onClick={(e) => {
+        // Only the window in focus may write to the clipboard.
+        const { clipboard } = (e.currentTarget.ownerDocument.defaultView ?? window).navigator;
         const copying = image
           ? fetch(image)
               .then((r) => r.blob())
-              .then((blob) => navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]))
-          : navigator.clipboard.writeText(text ?? "");
+              .then((blob) => clipboard.write([new ClipboardItem({ [blob.type]: blob })]))
+          : clipboard.writeText(text ?? "");
         void copying.then(() => setCopied(true));
       }}
     />
@@ -158,17 +160,18 @@ export function CutMenu({
 }) {
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const win = card.current?.ownerDocument.defaultView ?? window;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const onDown = (e: PointerEvent) => {
       if (!card.current?.contains(e.target as Node)) onClose();
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("wheel", onClose, { passive: true });
+    win.addEventListener("keydown", onKey);
+    win.addEventListener("pointerdown", onDown, true);
+    win.addEventListener("wheel", onClose, { passive: true });
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("wheel", onClose);
+      win.removeEventListener("keydown", onKey);
+      win.removeEventListener("pointerdown", onDown, true);
+      win.removeEventListener("wheel", onClose);
     };
   }, [onClose]);
   return (

@@ -32,6 +32,7 @@ import {
 } from "react";
 import type { Point } from "@/components/Floating";
 import { Menu } from "@/components/Menu";
+import { PopupDocument } from "@/components/OnTop";
 import { PanelHeader } from "@/components/PanelHeader";
 import { SpeechControls } from "@/components/SpeechControls";
 import { useTabActive } from "@/components/TabActions";
@@ -61,7 +62,7 @@ import type { BibEntry, DocModel, Sentence } from "@/types/docmodel";
 import type { BBox, PaperRecord, Term } from "@/types/library";
 import { CitationCard, CutMenu, NoteCard, SelectionBar, TermCard, TopicCard } from "./Cards";
 import { type Box, Cutter } from "./Cutter";
-import { inside } from "./geometry";
+import { inside, isElement } from "./geometry";
 import { type Colour, groupsOf, MAIN, type Mark, mapMarks, OWN, ownMarks } from "./highlights";
 import { readable, startAt } from "./listen";
 import { MapMarks } from "./MapMarks";
@@ -160,6 +161,10 @@ export function Reader({
   const hoverTimer = useRef(0);
   const findBox = useRef<HTMLInputElement>(null);
   const { id } = paper;
+  const press = useRef<AbortController | null>(null);
+  useEffect(() => () => press.current?.abort(), []);
+  // The PDF may be popped out to a window of its own, where its menus and cards must show.
+  const [home, setHome] = useState<Document | null>(null);
   const onScreen = useTabActive();
   const dropSelection = useCallback(() => {
     setSelected(null);
@@ -239,16 +244,29 @@ export function Reader({
     };
   }, [id]);
 
-  // These are drawn over the whole window, so hiding the paper does not hide them.
+  // These are drawn over the whole window, so hiding the paper or moving it to another window does not take them along.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new window closes what was open in the old one
   useEffect(() => {
-    if (onScreen) return;
     window.clearTimeout(hoverTimer.current);
     dropSelection();
     setOpenNote(null);
     setTopic(null);
     setHover(null);
     setCut(null);
-  }, [onScreen, dropSelection]);
+  }, [onScreen, home, dropSelection]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const win = home?.defaultView ?? window;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // One Escape closes the menu alone, not what is behind it.
+      e.stopPropagation();
+      dropSelection();
+    };
+    win.addEventListener("keydown", onKey, true);
+    return () => win.removeEventListener("keydown", onKey, true);
+  }, [selected, home, dropSelection]);
 
   useEffect(() => {
     if (terms) useVoice.getState().learn(id, terms);
@@ -411,9 +429,10 @@ export function Reader({
   };
 
   const openFind = useCallback(() => {
+    dropSelection();
     setFinding(true);
     requestAnimationFrame(() => findBox.current?.select());
-  }, []);
+  }, [dropSelection]);
 
   const closeFind = () => {
     view?.endFind();
@@ -468,16 +487,13 @@ export function Reader({
     else setTopic({ id: m.id, at });
   };
 
-  const onPointerUp = (e: ReactPointerEvent) => {
-    if (!view || e.button !== 0) return;
-    const { clientX: x, clientY: y, target } = e;
-    window.clearTimeout(hoverTimer.current);
-    setHover(null);
+  const settle = ({ clientX: x, clientY: y, target }: PointerEvent) => {
+    if (!view) return;
     // The browser settles the selection after this event.
     window.setTimeout(() => {
       const sel = view.selection();
       setSelected(sel);
-      if (sel || (target instanceof Element && target.closest("a"))) return;
+      if (sel || (isElement(target) && target.closest("a"))) return;
       const spot = view.spotAt(x, y, target);
       const hits = spot ? view.marksAt(spot) : [];
       const at = hits.findIndex((m) => m.id === active);
@@ -489,6 +505,30 @@ export function Reader({
         setTopic(null);
       }
     });
+  };
+
+  /** A press that began on the pages may end anywhere in the window, as a selection dragged past the edge does. */
+  const onPointerDown = (e: ReactPointerEvent) => {
+    press.current?.abort();
+    if (e.button !== 0 || (isElement(e.target) && e.target.closest(".ask-layer"))) return;
+    window.clearTimeout(hoverTimer.current);
+    setHover(null);
+    const held = new AbortController();
+    press.current = held;
+    const win = e.currentTarget.ownerDocument.defaultView ?? window;
+    const { signal } = held;
+    const { dataset } = e.currentTarget.ownerDocument.documentElement;
+    dataset.selecting = "pdf";
+    signal.addEventListener("abort", () => delete dataset.selecting);
+    win.addEventListener("pointercancel", () => held.abort(), { signal });
+    win.addEventListener(
+      "pointerup",
+      (up) => {
+        held.abort();
+        settle(up);
+      },
+      { signal, capture: true },
+    );
   };
 
   const onPointerMove = (e: ReactPointerEvent) => {
@@ -634,6 +674,7 @@ export function Reader({
       className="relative flex size-full flex-col bg-page"
       aria-label="PDF"
       data-testid="reader"
+      onPointerEnter={(e) => setHome(e.currentTarget.ownerDocument)}
     >
       <PanelHeader role="toolbar" aria-label="Page and zoom" className="gap-1 px-2 text-caption">
         <form
@@ -830,7 +871,7 @@ export function Reader({
             tabIndex={0}
             role="document"
             aria-label={paper.title}
-            onPointerUp={onPointerUp}
+            onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerLeave={() => {
               window.clearTimeout(hoverTimer.current);
@@ -888,110 +929,114 @@ export function Reader({
         </div>
       </div>
 
-      {selected && (
-        <SelectionBar
-          selected={selected}
-          onHighlight={highlight}
-          onToNotes={toNotes}
-          onMakeCard={() => {
-            const { quote, boxes, x, y } = selected;
-            dropSelection();
-            makeCard(quote, boxes, boxes[0]?.page ?? page, { x, y });
-          }}
-          onExplain={doc ? explainSelection : undefined}
-          onListen={
-            voice && doc
-              ? () => {
-                  const first = selected.boxes[0];
-                  dropSelection();
-                  listen(first && { page: first.page, y: first.y0 });
-                }
-              : undefined
-          }
-        />
-      )}
-      {note && openNote && (
-        <NoteCard
-          key={note.id}
-          note={note}
-          at={openNote.at}
-          onSave={(comment) => edit(note.id, { comment })}
-          onColour={(color) => edit(note.id, { color })}
-          onDelete={() => remove(note.id)}
-          onToNotes={() => useNoteInbox.getState().send(id, { quote: quoteOf(note) })}
-          onMakeCard={() => {
-            setOpenNote(null);
-            makeCard(note.quote ?? "", note.bboxes ?? [], note.page, openNote.at);
-          }}
-          onClose={() => setOpenNote(null)}
-        />
-      )}
-      {cut && (
-        <CutMenu
-          box={cut.box}
-          image={cut.image}
-          onAsk={
-            doc
-              ? withCut(({ image, page }) =>
-                  useAsk.getState().request({
-                    kind: "picture",
-                    text: `page ${page}`,
-                    label: `the part of page ${page} you cut out`,
-                    image,
-                  }),
-                )
-              : undefined
-          }
-          onMakeCard={withCut(({ image }) =>
-            useCards.getState().start({
-              paperId: id,
-              at: { x: (cut.box.x0 + cut.box.x1) / 2, y: cut.box.y1 },
-              image,
-            }),
-          )}
-          onToNotes={withCut((picture) => useNoteInbox.getState().send(id, { picture }))}
-          onDownload={withCut(
-            ({ image, page }) =>
-              void fetch(image)
-                .then((r) => r.blob())
-                .then((blob) => download(blob, `${safeName(paper.title, 60)} - page ${page}.png`)),
-          )}
-          onClose={closeCut}
-        />
-      )}
-      {node && topic && index && (
-        <TopicCard
-          label={node.label}
-          summary={node.summary}
-          colour={marks.find((m) => m.id === node.id)?.colour ?? ink("other")}
-          at={topic.at}
-          onShow={() => {
-            setTopic(null);
-            onTopic(node.id);
-          }}
-          onClose={() => setTopic(null)}
-        />
-      )}
-      {hover && !selected && "entry" in hover && (
-        <CitationCard
-          entries={[hover.entry]}
-          at={hover.at}
-          onEnter={() => window.clearTimeout(hoverTimer.current)}
-          onLeave={() => setHover(null)}
-          onAdd={addCited}
-          onShow={(b) => b.bboxes?.length && view?.reveal(b.bboxes)}
-        />
-      )}
-      {hover && !selected && "term" in hover && (
-        <TermCard
-          term={hover.term}
-          page={placeOf(hover.term)?.page ?? null}
-          at={hover.at}
-          onEnter={() => window.clearTimeout(hoverTimer.current)}
-          onLeave={() => setHover(null)}
-          onShow={() => showTerm(hover.term)}
-        />
-      )}
+      <PopupDocument value={home}>
+        {selected && (
+          <SelectionBar
+            selected={selected}
+            onHighlight={highlight}
+            onToNotes={toNotes}
+            onMakeCard={() => {
+              const { quote, boxes, x, y } = selected;
+              dropSelection();
+              makeCard(quote, boxes, boxes[0]?.page ?? page, { x, y });
+            }}
+            onExplain={doc ? explainSelection : undefined}
+            onListen={
+              voice && doc
+                ? () => {
+                    const first = selected.boxes[0];
+                    dropSelection();
+                    listen(first && { page: first.page, y: first.y0 });
+                  }
+                : undefined
+            }
+          />
+        )}
+        {note && openNote && (
+          <NoteCard
+            key={note.id}
+            note={note}
+            at={openNote.at}
+            onSave={(comment) => edit(note.id, { comment })}
+            onColour={(color) => edit(note.id, { color })}
+            onDelete={() => remove(note.id)}
+            onToNotes={() => useNoteInbox.getState().send(id, { quote: quoteOf(note) })}
+            onMakeCard={() => {
+              setOpenNote(null);
+              makeCard(note.quote ?? "", note.bboxes ?? [], note.page, openNote.at);
+            }}
+            onClose={() => setOpenNote(null)}
+          />
+        )}
+        {cut && (
+          <CutMenu
+            box={cut.box}
+            image={cut.image}
+            onAsk={
+              doc
+                ? withCut(({ image, page }) =>
+                    useAsk.getState().request({
+                      kind: "picture",
+                      text: `page ${page}`,
+                      label: `the part of page ${page} you cut out`,
+                      image,
+                    }),
+                  )
+                : undefined
+            }
+            onMakeCard={withCut(({ image }) =>
+              useCards.getState().start({
+                paperId: id,
+                at: { x: (cut.box.x0 + cut.box.x1) / 2, y: cut.box.y1 },
+                image,
+              }),
+            )}
+            onToNotes={withCut((picture) => useNoteInbox.getState().send(id, { picture }))}
+            onDownload={withCut(
+              ({ image, page }) =>
+                void fetch(image)
+                  .then((r) => r.blob())
+                  .then((blob) =>
+                    download(blob, `${safeName(paper.title, 60)} - page ${page}.png`),
+                  ),
+            )}
+            onClose={closeCut}
+          />
+        )}
+        {node && topic && index && (
+          <TopicCard
+            label={node.label}
+            summary={node.summary}
+            colour={marks.find((m) => m.id === node.id)?.colour ?? ink("other")}
+            at={topic.at}
+            onShow={() => {
+              setTopic(null);
+              onTopic(node.id);
+            }}
+            onClose={() => setTopic(null)}
+          />
+        )}
+        {hover && !selected && "entry" in hover && (
+          <CitationCard
+            entries={[hover.entry]}
+            at={hover.at}
+            onEnter={() => window.clearTimeout(hoverTimer.current)}
+            onLeave={() => setHover(null)}
+            onAdd={addCited}
+            onShow={(b) => b.bboxes?.length && view?.reveal(b.bboxes)}
+          />
+        )}
+        {hover && !selected && "term" in hover && (
+          <TermCard
+            term={hover.term}
+            page={placeOf(hover.term)?.page ?? null}
+            at={hover.at}
+            onEnter={() => window.clearTimeout(hoverTimer.current)}
+            onLeave={() => setHover(null)}
+            onShow={() => showTerm(hover.term)}
+          />
+        )}
+      </PopupDocument>
     </section>
   );
 }

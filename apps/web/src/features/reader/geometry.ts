@@ -43,3 +43,7 @@ export function toBoxes(rects: Rect[], page: number, frame: Rect, scale: number)
       y1: (r.bottom - frame.top) / scale,
     }));
 }
+
+/** `instanceof` fails for elements of a popped-out window, which has classes of its own. */
+export const isElement = (t: EventTarget | null): t is HTMLElement =>
+  t !== null && "nodeType" in t && t.nodeType === 1;

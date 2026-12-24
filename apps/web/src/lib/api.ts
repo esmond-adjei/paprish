@@ -226,7 +226,11 @@ export const api = {
   annotate: (id: string, a: AnnotationIn) =>
     call<Annotation>(`${paper(id)}/annotations`, json("POST", a)),
   editAnnotation: (id: string, ann: string, patch: AnnotationPatch) =>
-    call<Annotation>(`${paper(id)}/annotations/${ann}`, json("PATCH", patch)),
+    call<Annotation>(`${paper(id)}/annotations/${ann}`, {
+      ...json("PATCH", patch),
+      // Lets a comment typed just before the window closes arrive; browsers refuse it over 64 KB.
+      keepalive: (patch.comment?.length ?? 0) < 15_000,
+    }),
   removeAnnotation: (id: string, ann: string) =>
     call<void>(`${paper(id)}/annotations/${ann}`, { method: "DELETE" }),
   notebook: (id: string) => call<Note | null>(`${paper(id)}/notebook`),

@@ -117,7 +117,7 @@ export function PaperPage({ id }: { id: string }) {
     api
       .document(id)
       .then((d) => alive && setDoc(d))
-      .catch((e) => alive && setProblem(explain(e)));
+      .catch((e) => alive && setProblem(explainRetrying(e)));
     return () => {
       alive = false;
     };
@@ -133,7 +133,7 @@ export function PaperPage({ id }: { id: string }) {
     api
       .graph(id, wanted)
       .then((graph) => alive && setShown({ graph, version: wanted }))
-      .catch((e) => alive && setProblem(explain(e)));
+      .catch((e) => alive && setProblem(explainRetrying(e)));
     return () => {
       alive = false;
     };

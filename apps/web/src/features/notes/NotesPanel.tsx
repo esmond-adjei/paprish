@@ -159,7 +159,12 @@ export function NotesPanel({
 
   useEffect(() => {
     if (!editor || !book.loaded) return;
-    editor.commands.setContent(book.loaded.doc ?? "", { emitUpdate: false });
+    // Kept out of the undo history, or undoing past it would empty the notes.
+    editor
+      .chain()
+      .setMeta("addToHistory", false)
+      .setContent(book.loaded.doc ?? "", { emitUpdate: false })
+      .run();
     editor.setEditable(true, false);
   }, [editor, book.loaded]);
 

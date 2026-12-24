@@ -54,6 +54,13 @@ test.describe("notes", () => {
     // Opening the notes is not an edit.
     await page.waitForTimeout(1200);
     expect(api.notebooks.p1?.version).toBe(saved);
+
+    // Nor is it something to undo.
+    await editor(page).click();
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(1200);
+    expect(api.notebooks.p1?.version).toBe(saved);
+    await expect(editor(page)).toContainText("read the proof");
   });
 
   test("empty notes show only the buttons that have something to act on", async ({ page }) => {

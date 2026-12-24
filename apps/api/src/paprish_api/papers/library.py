@@ -63,6 +63,10 @@ _STAGE_STATUS = {
 }
 
 
+def _placeholder(arxiv_id: str) -> str:
+    return f"arXiv {arxiv_id}"
+
+
 class Library:
     def __init__(
         self,
@@ -109,7 +113,7 @@ class Library:
         if existing:
             return await self._reuse(existing)
         paper = await self.stores.papers.create(
-            title=f"arXiv {arxiv_id}", source="arxiv", status=PaperStatus.FETCHING, arxiv_id=arxiv_id
+            title=_placeholder(arxiv_id), source="arxiv", status=PaperStatus.FETCHING, arxiv_id=arxiv_id
         )
         job_id = self.start(paper.id, build_map=self.auto_map)
         return PaperCreated(paper=await self._decorated(paper.id), job_id=job_id)
@@ -426,8 +430,8 @@ class Library:
             return False
         if found is None:
             return False
+        await self.stores.papers.retitle(paper.id, paper.title, found.title)
         fields: dict[str, object] = {
-            "title": found.title,
             "authors": found.authors,
             "year": found.year,
             "venue": found.venue,
@@ -451,9 +455,9 @@ class Library:
             await report("fetching", 2, f"Downloading arXiv {paper.arxiv_id}")
             try:
                 meta = await fetch_meta(paper.arxiv_id)
+                await self.stores.papers.retitle(paper_id, _placeholder(paper.arxiv_id), meta.title)
                 await self.stores.papers.update(
                     paper_id,
-                    title=meta.title,
                     authors=meta.authors,
                     year=meta.year,
                     venue=meta.venue,
@@ -483,7 +487,7 @@ class Library:
             self.embed(paper_id)
             fields: dict[str, object] = {"page_count": len(doc.pages)}
             if paper.source == "upload" and doc.title and not found:
-                fields["title"] = doc.title
+                await self.stores.papers.retitle(paper_id, paper.title, doc.title)
                 fields["authors"] = doc.authors
             abstract = " ".join(s.text for s in doc.sentences if s.section == "Abstract")
             if abstract and not (await self.stores.papers.require(paper_id)).abstract:

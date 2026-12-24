@@ -174,6 +174,11 @@ class PaperStore:
         values = {k: v.value if isinstance(v, PaperStatus) else v for k, v in fields.items()}
         await self.db.run(update(papers).where(_p.id == paper_id).values(**values, updated_at=utcnow()))
 
+    async def retitle(self, paper_id: str, was: str, title: str) -> None:
+        """Gives the paper the title found for it, unless the reader has renamed it from `was` meanwhile."""
+        stmt = update(papers).where(_p.id == paper_id, _p.title == was)
+        await self.db.run(stmt.values(title=title, updated_at=utcnow()))
+
     async def trash(self, paper_id: str) -> None:
         await self.db.run(update(papers).where(_p.id == paper_id).values(deleted_at=utcnow()))
 

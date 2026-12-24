@@ -1,6 +1,7 @@
 """Adding papers, reading them, and their jobs."""
 
 import asyncio
+import threading
 import time
 from typing import Any
 
@@ -16,7 +17,7 @@ from paprish_api.papers import library as papers_library
 from paprish_api.papers.library import WAITING_TO_READ
 from paprish_api.testing import PDF, add, finish, upload
 from paprish_llm import LLMError
-from paprish_pipeline.sources.arxiv import ArxivError
+from paprish_pipeline.sources.arxiv import ArxivError, ArxivMeta
 from paprish_pipeline.sources.lookup import DetailsLookupError, Found
 from paprish_pipeline.testing import make_pdf, small_doc
 
@@ -101,6 +102,32 @@ def test_a_looked_up_arxiv_id_already_in_the_library_is_not_taken(
     assert (paper["status"], paper["title"], paper["arxiv_id"]) == ("ready", "Found Title", None)
 
 
+@pytest.mark.parametrize("source", ["the PDF", "a lookup", "arXiv"])
+def test_a_rename_made_while_the_paper_is_read_is_kept(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, source: str
+) -> None:
+    renamed = threading.Event()
+
+    async def until_renamed(found: Any) -> Any:
+        await asyncio.to_thread(renamed.wait, 5)
+        return found
+
+    if source == "the PDF":
+        monkeypatch.setattr(papers_library, "parse_pdf", lambda *_: until_renamed(small_doc()))
+    elif source == "a lookup":
+        monkeypatch.setattr(papers_library, "lookup", lambda _: until_renamed(FOUND))
+    else:
+        meta = ArxivMeta("2001.00001", "From arXiv", ["Ada Lovelace"], 2012)
+        monkeypatch.setattr(papers_library, "fetch_meta", lambda _: until_renamed(meta))
+    added = client.post("/papers/arxiv", json={"url": "2001.00001"}) if source == "arXiv" else upload(client)
+    pid = added.json()["paper"]["id"]
+    client.patch(f"/papers/{pid}", json={"title": "Mine"})
+    renamed.set()
+    paper = finish(client, pid)
+    assert (paper["status"], paper["title"]) == ("ready", "Mine")
+    assert paper["authors"]
+
+
 def test_same_file_is_added_once(client: TestClient) -> None:
     pid = add(client)
     again = upload(client).json()
@@ -152,6 +179,9 @@ def test_arxiv_details_are_optional_but_the_pdf_is_not(client: TestClient, monke
     async def pdf(arxiv_id: str) -> bytes:
         return PDF
 
+    async def meta(arxiv_id: str) -> ArxivMeta:
+        return ArxivMeta(arxiv_id, "From arXiv", ["Ada Lovelace"], 2012)
+
     monkeypatch.setattr(papers_library, "fetch_meta", down)
     monkeypatch.setattr(papers_library, "fetch_pdf", down)
     pid = client.post("/papers/arxiv", json={"url": "1234.56789"}).json()["paper"]["id"]
@@ -159,9 +189,11 @@ def test_arxiv_details_are_optional_but_the_pdf_is_not(client: TestClient, monke
     assert (paper["status"], paper["error"]) == ("failed", "arXiv is down")
 
     monkeypatch.setattr(papers_library, "fetch_pdf", pdf)
+    monkeypatch.setattr(papers_library, "fetch_meta", meta)
+    client.patch(f"/papers/{pid}", json={"title": "Mine"})
     assert client.post(f"/papers/{pid}/retry").json()["job_id"]
     paper = finish(client, pid)
-    assert (paper["status"], paper["error"]) == ("ready", None)
+    assert (paper["status"], paper["error"], paper["title"]) == ("ready", None, "Mine")
 
 
 def test_search_ignores_case_in_any_alphabet(client: TestClient) -> None:

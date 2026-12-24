@@ -122,6 +122,8 @@ export function sceneSvg(
     );
   }
   const relations: string[] = [];
+  // Threads join the middles of topics, so they go behind them.
+  const threads: string[] = [];
   for (const e of scene.relations) {
     const a = rects.get(e.from);
     const b = rects.get(e.to);
@@ -146,10 +148,11 @@ export function sceneSvg(
         `${n(tx - 7 * Math.cos(ang + s * 0.45))} ${n(ty - 7 * Math.sin(ang + s * 0.45))}`;
       arrow = `<path d="M${wing(-1)}L${n(tx)} ${n(ty)}L${wing(1)}" fill="none" stroke="${e.color}" stroke-opacity="${n(e.alpha)}" stroke-width="1.4"/>`;
     }
-    relations.push(
+    (e.thread ? threads : relations).push(
       `<path d="${path(pts)}" fill="none" stroke="${e.color}" stroke-opacity="${n(e.alpha)}" stroke-width="1.4"${dash ? ` stroke-dasharray="${dash}"` : ""}/>${arrow}`,
     );
   }
+  out.push(...threads);
   if (scene.relationsBehind) out.push(...relations);
 
   for (const v of scene.nodes) {

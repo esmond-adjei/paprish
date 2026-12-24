@@ -98,7 +98,7 @@ async def test_the_model_searches_then_answers_with_checked_citations() -> None:
     model = FakeModel(
         [
             ("Let me look.", [("search_passages", {"query": "items sorted seconds"})]),
-            ("It sorts 40K items in 2.5 seconds [1:s0005], but not [1:s0999] or [7:s0005].", []),
+            ("It sorts 40K items in 2.5 seconds [1:s0005], but not [1:s0999, 7:s0005].", []),
         ]
     )
     events, s = await run(model)
@@ -109,7 +109,7 @@ async def test_the_model_searches_then_answers_with_checked_citations() -> None:
     assert not used.error
     done = events[-1]
     assert isinstance(done, assistant.Done)
-    assert done.text == "It sorts 40K items in 2.5 seconds [aaa:s0005], but not or."
+    assert done.text == "It sorts 40K items in 2.5 seconds [aaa:s0005], but not."
     assert done.model == "fake:m"
     assert [c.quote for c in s.citations(done.text)] == ["Our method sorts 40K items in 2.5 seconds."]
 
@@ -151,6 +151,28 @@ async def test_bad_arguments_and_unknown_tools_go_back_to_the_model_as_errors() 
     results = model.requests[1].steps[0][1]
     assert results[0].content == '{"INVALID_JSON": "{oops"}'
     assert results[1].content == "There is no tool named delete_everything."
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "result"),
+    [
+        ("read_sentences", {"paper": "1", "sentences": ["[1:s0005]"]}, "3 sentences"),
+        ("read_sentences", {"paper": 1, "sentences": '["S0005"]'}, "3 sentences"),
+        ("read_sentences", {"paper": 1, "sentences": 5}, "No such sentences"),
+        ("read_sentences", {"paper": [1], "sentences": ["s0005"]}, "No text"),
+        ("propose_changes", {"changes": '[{"paper": "1", "action": "add_tag", "value": "x"}]'}, "1 change"),
+        ("propose_changes", {"changes": "tag them all"}, "0 changes"),
+        ("suggest_papers", {"papers": 3}, "0 papers"),
+    ],
+)
+async def test_arguments_in_nearly_the_right_shape_are_read(tool: str, arguments: dict[str, Any], result: str) -> None:
+    s = shelf()
+    s.list_papers("", "")
+    call = ToolCall("c", tool, arguments)
+    assert s.label(call)
+    outcome = await s.run(call)
+    assert outcome.result == result
+    assert outcome.content
 
 
 async def test_the_model_is_told_to_answer_before_the_step_cap() -> None:

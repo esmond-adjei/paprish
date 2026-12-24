@@ -23,7 +23,7 @@ import { warmPaper } from "@/features/reader/warm";
 import { CardDesk } from "@/features/study/CardDesk";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
-import { ApiError, api, explain, explainRetrying, isBusy } from "@/lib/api";
+import { ApiError, api, explainRetrying, isBusy } from "@/lib/api";
 import { download, safeName } from "@/lib/download";
 import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";

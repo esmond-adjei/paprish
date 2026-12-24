@@ -10,6 +10,7 @@ import { useCards } from "@/stores/cards";
 import type { DailyCards, SourceSpan } from "@/types/library";
 import { Calibration } from "./Calibration";
 import { Question } from "./Question";
+import { useDay } from "./useDay";
 
 /** Five questions a day, mixed from the papers the reader has spent time in. */
 export function Daily({ onOpen }: { onOpen: (paperId: string, spans: SourceSpan[]) => void }) {
@@ -17,6 +18,7 @@ export function Daily({ onOpen }: { onOpen: (paperId: string, spans: SourceSpan[
   const [dealt, setDealt] = useState<DailyCards | null>(null);
   const [at, setAt] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
+  const today = useDay();
   const day = useRef("");
   const open = useRef(false);
 
@@ -35,9 +37,10 @@ export function Daily({ onOpen }: { onOpen: (paperId: string, spans: SourceSpan[
       setProblem(explain(e));
     }
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new day deals again
   useEffect(() => {
     if (active) void deal();
-  }, [active, deal]);
+  }, [active, deal, today]);
 
   const card = dealt?.cards[at];
   const done = (dealt?.done ?? 0) + at;

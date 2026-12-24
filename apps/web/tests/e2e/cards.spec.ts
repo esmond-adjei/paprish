@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import type { HookWindow, PaprishHook } from "@/features/map/testHook";
 import { card, everyKind, fakeApi, paper } from "./fakeApi";
-import { display, openWindow } from "./helpers";
+import { display, openWindow, probe } from "./helpers";
 
 const only = (...ids: string[]) => everyKind().filter((c) => ids.includes(c.id));
 
@@ -292,8 +293,17 @@ test("the map fades what is not remembered and asks about it", async ({ page }) 
   const badge = page.getByTestId("ask-badge");
   await expect(badge).toHaveCount(1);
   await expect(badge).toBeVisible();
+  // Escape closes the question and leaves the map behind it as it was.
+  await page.evaluate(() =>
+    ((window as HookWindow).__paprish as PaprishHook).store.getState().select("q1"),
+  );
   await badge.click();
   const ask = page.getByRole("dialog", { name: "Question" });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  expect((await probe(page)).selected).toEqual(["q1"]);
+  await badge.click();
   await ask.getByLabel("Sorting can be faster").check({ force: true });
   await ask.getByRole("button", { name: "Think so" }).click();
   await ask.getByRole("button", { name: "Done" }).click();
@@ -320,6 +330,26 @@ test("skipping keeps nothing, while not knowing shows the answer and counts", as
   expect(api.answers).toHaveLength(1);
   await cards.getByRole("button", { name: "Ask them now" }).click();
   await expect(bar(page).getByText("0 of 2")).toBeVisible();
+  // Answered in the end, even wrongly, a question no longer counts as skipped.
+  await skip.click();
+  await skip.click();
+  for (let i = 0; i < 3; i++) {
+    await cards.getByRole("button", { name: "I don't know" }).click();
+    await cards.getByRole("button", { name: "Next" }).click();
+  }
+  await skip.click();
+  await expect(cards.getByText("You skipped 1 question.")).toBeVisible();
+});
+
+test("cards that fall due overnight are asked in a window left open", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-03-02T21:00:00") });
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  const memory = { box: 1, due: "2026-03-03", last: "2026-03-02", sure: "think", correct: true };
+  api.cards = [card({ id: "term", memory: memory as never })];
+  const cards = await openCards(page);
+  await expect(cards.getByText("The next cards are due tomorrow.")).toBeVisible();
+  await page.clock.fastForward("11:00:00");
+  await expect(cards.getByLabel("Your answer")).toBeVisible();
 });
 
 test("the status bar says what is left and has questions written", async ({ page }) => {

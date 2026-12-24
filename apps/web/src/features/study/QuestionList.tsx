@@ -8,12 +8,12 @@ import { MathText } from "@/components/MathText";
 import { Menu, menuDanger } from "@/components/Menu";
 import { SearchField } from "@/components/ui/Field";
 import { daysBetween, grouped, KIND } from "@/lib/cards";
-import { localDay } from "@/lib/reading";
 import { useCards } from "@/stores/cards";
 import type { Card, Deck, SourceSpan } from "@/types/library";
 import { CardForm } from "./CardForm";
 import { Cited } from "./Cited";
 import { Pictures } from "./Question";
+import { useDay } from "./useDay";
 
 /** Which question is being written or changed: a card's id, or "new". */
 export type Editing = string | null;
@@ -63,7 +63,7 @@ export function QuestionList({
 }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const day = localDay();
+  const day = useDay();
   const groups = grouped(deck, day, search);
   const { add, edit } = useCards.getState();
   const total = deck.cards.length + (deck.daily?.length ?? 0) + (deck.archived?.length ?? 0);

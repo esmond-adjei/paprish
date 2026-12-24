@@ -13,8 +13,6 @@ export class TextLayer {
     this.batches = {
       sans: createBatch(),
       sansMedium: createBatch(),
-      mono: createBatch(),
-      serif: createBatch(),
     };
     for (const [font, b] of Object.entries(this.batches) as [FontId, TroikaBatch][]) {
       b.font = FONTS[font];

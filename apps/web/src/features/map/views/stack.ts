@@ -1,3 +1,4 @@
+import type { Wrapped } from "@/features/map/canvas/engine/text";
 import type { GraphIndex } from "@/lib/graph";
 import { layersChildren } from "./layers";
 import { measureNode, roleOf } from "./mind/style";
@@ -61,7 +62,7 @@ export function layoutStack(index: GraphIndex, opts: { hideFailed: boolean }): L
   // Depth-first order puts each node's children together, so a level lines up with the one above.
 
   const placed = new Map<string, Placed>();
-  const lines = new Map<string, { lines: string[] }>();
+  const lines = new Map<string, Wrapped>();
   const notes: Note[] = [];
   const planes: Plane[] = [];
   const floor = (
@@ -115,7 +116,7 @@ export function layoutStack(index: GraphIndex, opts: { hideFailed: boolean }): L
         kids: layersChildren(index, id, opts.hideFailed).length,
         hiddenChildren: 0,
       });
-      lines.set(id, { lines: b.lines });
+      lines.set(id, b);
     });
     floor(
       `level:${depth}`,

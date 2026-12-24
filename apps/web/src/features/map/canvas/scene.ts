@@ -4,7 +4,7 @@ import type { GraphIndex } from "@/lib/graph";
 import { hueOf, isUnverified } from "@/lib/graph";
 import type { Palette } from "@/lib/palette";
 import type { Edge } from "@/types/papergraph";
-import { textWidth } from "./engine/text";
+import { textWidth, type Wrapped } from "./engine/text";
 
 export type NodeKind = "box" | "underline";
 
@@ -27,6 +27,7 @@ export interface NodeVisual {
   importance: number;
   selected: boolean;
   lines: string[];
+  cut: boolean;
   branchLine: string;
 }
 
@@ -109,7 +110,7 @@ const FAINT = 0.5;
 export interface SceneInput {
   index: GraphIndex;
   layout: ViewLayout;
-  lines: ReadonlyMap<string, { lines: string[] }>;
+  lines: ReadonlyMap<string, Wrapped>;
   palette: Palette;
   selected: readonly string[];
   hovered: string | null;
@@ -153,7 +154,7 @@ export function badgeCentre(p: Placed, hw = BADGE_R): [number, number] {
 /** Badge label size and half width; counts past two digits widen into a pill. */
 export function badgeShape(label: string): { size: number; hw: number } {
   const size = label.length > 2 ? 10 : 11.5;
-  return { size, hw: Math.max(BADGE_R, (textWidth("mono", size, label) + 12) / 2) };
+  return { size, hw: Math.max(BADGE_R, (textWidth("sansMedium", size, label) + 12) / 2) };
 }
 
 function pathToPivot(layout: ViewLayout, id: string): string[] {
@@ -209,6 +210,7 @@ export function buildScene(input: SceneInput): Scene {
       importance: n.importance,
       selected: isSel,
       lines: lines.get(rect.id)?.lines ?? [n.label],
+      cut: lines.get(rect.id)?.cut ?? false,
       branchLine: central ? p.ink : colour.line,
     });
 

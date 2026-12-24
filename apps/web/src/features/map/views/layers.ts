@@ -1,3 +1,4 @@
+import type { Wrapped } from "@/features/map/canvas/engine/text";
 import { type GraphIndex, isFailed } from "@/lib/graph";
 import { measureNode, type Role, roleOf } from "./mind/style";
 import { bounds, type Laid, LIFT, type Note, type Placed } from "./types";
@@ -24,7 +25,7 @@ export function layoutLayers(index: GraphIndex, opts: LayersOptions): Laid {
   const placed = new Map<string, Placed>();
   const links: [string, string][] = [];
   const notes: Note[] = [];
-  const lines = new Map<string, { lines: string[] }>();
+  const lines = new Map<string, Wrapped>();
   const count = (id: string): number =>
     layersChildren(index, id, opts.hideFailed).reduce((s, c) => s + 1 + count(c), 0);
   let y = 0;
@@ -52,7 +53,7 @@ export function layoutLayers(index: GraphIndex, opts: LayersOptions): Laid {
       kids: kids.length,
       hiddenChildren: closed ? count(id) : 0,
     });
-    lines.set(id, { lines: box.lines });
+    lines.set(id, box);
     y += box.h;
     y += GAP[role];
     if (closed) return;

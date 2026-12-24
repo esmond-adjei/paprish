@@ -123,7 +123,7 @@ for (const theme of ["light", "dark"])
       await expect(page.getByTestId("search").getByRole("option").first()).toBeVisible();
       expect(await scan(page)).toEqual([]);
       await page.keyboard.type("zzz");
-      await expect(page.getByTestId("search")).toContainText("Nothing in this paper matches.");
+      await expect(page.getByTestId("search")).toContainText("Nothing on this map matches.");
       expect(await scan(page)).toEqual([]);
     });
 

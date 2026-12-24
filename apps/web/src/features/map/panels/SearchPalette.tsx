@@ -17,6 +17,7 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const hits = searchNodes(index, query, 12);
 
   useEffect(() => {
@@ -25,6 +26,10 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
     setActive(0);
     requestAnimationFrame(() => input.current?.focus());
   }, [open]);
+
+  useEffect(() => {
+    list.current?.children[active]?.scrollIntoView({ block: "nearest" });
+  }, [active]);
 
   if (!open) return null;
 
@@ -47,7 +52,7 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Search the paper"
+          aria-label="Search the map"
           data-presence="open"
           className="relative h-fit w-[min(640px,92vw)] rounded-lg border border-line-strong bg-surface shadow-overlay"
           data-testid="search"
@@ -69,6 +74,7 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
                 setActive(0);
               }}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
                 if (e.key === "ArrowDown") {
                   e.preventDefault();
                   setActive((a) => Math.min(a + 1, hits.length - 1));
@@ -89,11 +95,12 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
           </div>
           {query.trim() && hits.length === 0 && (
             <p role="status" className="px-4 py-3 text-ui text-muted">
-              Nothing in this paper matches.
+              Nothing on this map matches.
             </p>
           )}
           {hits.length > 0 && (
             <div
+              ref={list}
               id="search-results"
               role="listbox"
               aria-label="Results"
@@ -111,7 +118,10 @@ export function SearchPalette({ index }: { index: GraphIndex }) {
                     tabIndex={-1}
                     aria-selected={i === active}
                     className={`flex cursor-pointer gap-3 px-4 py-2.5 ${i === active ? "bg-hover" : ""}`}
-                    onMouseEnter={() => setActive(i)}
+                    onMouseMove={(e) => {
+                      // Scrolling by keys slides rows under a still pointer, which must not choose one.
+                      if (e.movementX || e.movementY) setActive(i);
+                    }}
                     onMouseDown={(e) => {
                       e.preventDefault();
                       choose(h.id);

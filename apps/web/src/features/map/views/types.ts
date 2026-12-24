@@ -1,4 +1,4 @@
-import type { FontId } from "@/features/map/canvas/engine/text";
+import type { FontId, Wrapped } from "@/features/map/canvas/engine/text";
 import type { Role } from "./mind/style";
 
 export type ViewId = "mind" | "layers" | "argument" | "citations" | "stack";
@@ -51,6 +51,7 @@ export interface Note {
   anchorX: "left" | "center" | "right";
   lineHeight?: number;
   z?: number;
+  cut?: boolean;
 }
 
 /** A translucent floor under one level of the depth stack. */
@@ -86,7 +87,7 @@ export interface ViewLayout {
 /** A layout and the wrapped label of every topic in it. */
 export interface Laid {
   layout: ViewLayout;
-  lines: ReadonlyMap<string, { lines: string[] }>;
+  lines: ReadonlyMap<string, Wrapped>;
 }
 
 export function bounds(placed: Iterable<Placed>, notes: readonly Note[] = []) {

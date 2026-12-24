@@ -60,17 +60,18 @@ export interface NodeBox {
   w: number;
   h: number;
   lines: string[];
+  cut: boolean;
 }
 
 export function measureNode(label: string, role: Role, contribution = false): NodeBox {
   const st = ROLES[role];
-  const lines = wrapLines(plainMath(label), st.font, st.size, st.maxWidth, st.maxLines);
+  const { lines, cut } = wrapLines(plainMath(label), st.font, st.size, st.maxWidth, st.maxLines);
   const textW = Math.max(...lines.map((l) => textWidth(st.font, st.size, l)), st.size * 2);
   const w = Math.ceil(textW + st.padX * 2 + (contribution ? DOT_ROOM : 0));
   const h = Math.ceil(
     lines.length * st.size * st.lineHeight + st.padY * 2 + (role === "sub" ? UNDERLINE : 0),
   );
-  return { w, h, lines };
+  return { w, h, lines, cut };
 }
 
 /** Sizes every node the mind map can show, by its depth from the pivot. */

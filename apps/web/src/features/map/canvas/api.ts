@@ -32,5 +32,13 @@ export interface MapApi {
   setOrbit(o: Partial<Orbit>): void;
 }
 
-export const MapApiContext = createContext<{ current: MapApi | null }>({ current: null });
+export interface MapHandle {
+  current: MapApi | null;
+  /** Called each time the canvas draws, so what sits over the map can follow it. */
+  readonly drawn: Set<() => void>;
+}
+
+export const newMapHandle = (): MapHandle => ({ current: null, drawn: new Set() });
+
+export const MapApiContext = createContext<MapHandle>(newMapHandle());
 export const useMapApi = () => useContext(MapApiContext);

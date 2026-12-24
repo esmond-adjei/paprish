@@ -10,12 +10,11 @@ export interface Hit {
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
 
-function snippetAround(text: string, token: string, radius = 50): string {
+/** The text from a few words before the match; the row fades what does not fit. */
+function snippetAround(text: string, token: string, radius = 30): string {
   const at = norm(text).indexOf(token);
-  if (at < 0) return text.slice(0, radius * 2);
-  const start = Math.max(0, at - radius);
-  const end = Math.min(text.length, at + token.length + radius);
-  return `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`;
+  if (at <= radius) return text;
+  return text.slice(text.lastIndexOf(" ", at - radius) + 1);
 }
 
 /** Every query word must appear somewhere in the node; label matches rank above summary and quote matches. */

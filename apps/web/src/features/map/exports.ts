@@ -1,6 +1,5 @@
 import { safeName } from "@/lib/download";
 import { EDGE_LABEL, type GraphIndex, TYPE_LABEL } from "@/lib/graph";
-import type { ZipFile } from "@/lib/zip";
 import type { Metric, Node } from "@/types/papergraph";
 
 const pageOf = (n: Node) => n.spans?.[0]?.page;
@@ -88,6 +87,17 @@ export function markdownOf(index: GraphIndex): string {
 export const jsonOf = (index: GraphIndex) => `${JSON.stringify(index.graph, null, 2)}\n`;
 
 const yaml = (v: string) => JSON.stringify(v);
+
+interface ZipFile {
+  name: string;
+  data: string;
+}
+
+export async function zipOf(files: ZipFile[]): Promise<Blob> {
+  const { strToU8, zipSync } = await import("fflate");
+  const zip = zipSync(Object.fromEntries(files.map((f) => [f.name, strToU8(f.data)])));
+  return new Blob([zip as BlobPart], { type: "application/zip" });
+}
 
 /** One note per topic, linked as the map links them, inside a folder named after the paper. */
 export function obsidianOf(index: GraphIndex): ZipFile[] {

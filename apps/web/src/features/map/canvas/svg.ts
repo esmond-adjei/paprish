@@ -2,6 +2,7 @@ import { ROLES, UNDERLINE } from "@/features/map/views/mind/style";
 import type { Placed } from "@/features/map/views/types";
 import type { Palette } from "@/lib/palette";
 import { cubic, curvePoints, elbowPoints, verticalPoints } from "./engine/edges";
+import { FADE } from "./engine/text";
 import { type DashStyle, inAnchor, outAnchor, type Scene } from "./scene";
 
 type Point = [number, number];
@@ -13,11 +14,7 @@ const DASH: Record<DashStyle, string | null> = {
   dotted: "1.8 3.2",
   dashdot: "7 2.5 1.5 2.5",
 };
-const FONT: Record<string, string> = {
-  sans: "Inter, system-ui, sans-serif",
-  sansMedium: "Inter, system-ui, sans-serif",
-  mono: "'IBM Plex Mono', ui-monospace, monospace",
-};
+const FONT = "Inter, system-ui, sans-serif";
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -41,11 +38,45 @@ function band(pts: Point[], w0: number, w1: number) {
   return `${path([...left, ...right.reverse()])}Z`;
 }
 
+/** Lays the depth stack's floors out one below the other, as flat they all lie in the same place. */
+function apart(scene: Scene): Scene {
+  if (!scene.floors.length) return scene;
+  const down = new Map<number, number>();
+  let y = 0;
+  for (const f of [...scene.floors].sort((a, b) => b.z - a.z)) {
+    down.set(f.z, y - f.y);
+    y += f.h + PAD;
+  }
+  const move = <T extends { y: number; z?: number }>(o: T): T => ({
+    ...o,
+    y: o.y + (down.get(o.z ?? 0) ?? 0),
+  });
+  const zOf = new Map(scene.nodes.map((v) => [v.id, v.rect.z]));
+  return {
+    ...scene,
+    floors: scene.floors.map(move),
+    notes: scene.notes.map(move),
+    nodes: scene.nodes.map((v) => ({ ...v, rect: move(v.rect) })),
+    badges: scene.badges.map((b) => ({ ...b, y: move({ y: b.y, z: zOf.get(b.id) }).y })),
+  };
+}
+
+/** Text whose last letters fade when it was cut. */
+function lettersOf(text: string, cut: boolean): string {
+  if (!cut || text.length <= FADE.length) return esc(text);
+  const from = text.length - FADE.length;
+  const faded = FADE.map(
+    (a, i) => `<tspan fill-opacity="${a}">${esc(text.charAt(from + i))}</tspan>`,
+  );
+  return esc(text.slice(0, from)) + faded.join("");
+}
+
 /** The view as drawn on screen, flattened to 2D, as a standalone SVG document. */
 export function sceneSvg(
-  scene: Scene,
+  drawn: Scene,
   palette: Palette,
 ): { svg: string; width: number; height: number } {
+  const scene = apart(drawn);
   const rects = new Map<string, Placed>(scene.nodes.map((v) => [v.id, v.rect]));
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
@@ -73,7 +104,7 @@ export function sceneSvg(
   );
   for (const f of scene.floors)
     out.push(
-      `<rect x="${n(f.x)}" y="${n(f.y)}" width="${n(f.w)}" height="${n(f.h)}" rx="12" fill="${f.fill}" stroke="${f.stroke}"/>`,
+      `<rect x="${n(f.x)}" y="${n(f.y)}" width="${n(f.w)}" height="${n(f.h)}" rx="12" fill="${f.fill}" fill-opacity="0.04" stroke="${f.stroke}"/>`,
     );
   for (const r of scene.rules) {
     const [x1, y1, x2, y2] = r.points;
@@ -143,10 +174,13 @@ export function sceneSvg(
     const x = centred ? r.x + r.w / 2 : r.x + st.padX;
     const line = st.size * st.lineHeight;
     const tspans = v.lines
-      .map((t, i) => `<tspan x="${n(x)}" dy="${i ? n(line) : n(st.size)}">${esc(t)}</tspan>`)
+      .map(
+        (t, i) =>
+          `<tspan x="${n(x)}" dy="${i ? n(line) : n(st.size)}">${lettersOf(t, v.cut && i === v.lines.length - 1)}</tspan>`,
+      )
       .join("");
     g.push(
-      `<text x="${n(x)}" y="${n(r.y + st.padY + (line - st.size) / 2 - 2)}" font-family="${FONT[st.font] ?? FONT.sans}" font-size="${st.size}"${st.font === "sansMedium" ? ' font-weight="500"' : ""} fill="${v.text}"${centred ? ' text-anchor="middle"' : ""}>${tspans}</text>`,
+      `<text x="${n(x)}" y="${n(r.y + st.padY + (line - st.size) / 2 - 2)}" font-family="${FONT}" font-size="${st.size}"${st.font === "sansMedium" ? ' font-weight="500"' : ""} fill="${v.text}"${centred ? ' text-anchor="middle"' : ""}>${tspans}</text>`,
     );
     out.push(`<g opacity="${n(v.alpha)}">${g.join("")}</g>`);
   }
@@ -154,12 +188,12 @@ export function sceneSvg(
 
   for (const b of scene.badges)
     out.push(
-      `<g opacity="${n(b.alpha)}"><rect x="${n(b.x - b.hw)}" y="${n(b.y - b.r)}" width="${n(b.hw * 2)}" height="${n(b.r * 2)}" rx="${n(b.r)}" fill="${palette.page}" stroke="${b.colour}" stroke-width="1.6"/><text x="${n(b.x)}" y="${n(b.y + b.size * 0.36)}" font-family="${FONT.sans}" font-size="${b.size}" font-weight="500" fill="${b.colour}" text-anchor="middle">${esc(b.label)}</text></g>`,
+      `<g opacity="${n(b.alpha)}"><rect x="${n(b.x - b.hw)}" y="${n(b.y - b.r)}" width="${n(b.hw * 2)}" height="${n(b.r * 2)}" rx="${n(b.r)}" fill="${palette.page}" stroke="${b.colour}" stroke-width="1.6"/><text x="${n(b.x)}" y="${n(b.y + b.size * 0.36)}" font-family="${FONT}" font-size="${b.size}" font-weight="500" fill="${b.colour}" text-anchor="middle">${esc(b.label)}</text></g>`,
     );
   for (const t of scene.notes) {
     const anchor = t.anchorX === "left" ? "start" : t.anchorX === "right" ? "end" : "middle";
     out.push(
-      `<text x="${n(t.x)}" y="${n(t.y + t.size)}" font-family="${FONT[t.font] ?? FONT.sans}" font-size="${t.size}" fill="${t.tone === "ink" ? palette.ink : palette.muted}" text-anchor="${anchor}">${esc(t.text)}</text>`,
+      `<text x="${n(t.x)}" y="${n(t.y + t.size)}" font-family="${FONT}" font-size="${t.size}" fill="${t.tone === "ink" ? palette.ink : palette.muted}" text-anchor="${anchor}">${lettersOf(t.text, t.cut ?? false)}</text>`,
     );
   }
   out.push("</svg>");
@@ -174,42 +208,35 @@ const blobUrl = (b: Blob) =>
     r.readAsDataURL(b);
   });
 
-/** The page's own web fonts, inlined as the families the SVG names: an SVG drawn as an image cannot reach them. */
-async function fontFaces(): Promise<string> {
-  const root = getComputedStyle(document.documentElement);
-  const families: [variable: string, as: string][] = [
-    ["--font-inter", "Inter"],
-    ["--font-plex-mono", "IBM Plex Mono"],
-  ];
+/** The page's own web font, inlined as the family the SVG names: an SVG drawn as an image cannot reach it. */
+async function fontFace(): Promise<string> {
+  const family = getComputedStyle(document.documentElement)
+    .getPropertyValue("--font-inter")
+    .split(",")[0]
+    ?.trim()
+    .replace(/^['"]|['"]$/g, "");
+  if (!family) return "";
   const rules: string[] = [];
-  for (const [variable, as] of families) {
-    const family = root
-      .getPropertyValue(variable)
-      .split(",")[0]
-      ?.trim()
-      .replace(/^['"]|['"]$/g, "");
-    if (!family) continue;
-    for (const sheet of Array.from(document.styleSheets)) {
-      let list: CSSRuleList;
-      try {
-        list = sheet.cssRules;
-      } catch {
+  for (const sheet of Array.from(document.styleSheets)) {
+    let list: CSSRuleList;
+    try {
+      list = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(list)) {
+      if (!(rule instanceof CSSFontFaceRule)) continue;
+      if (rule.style.getPropertyValue("font-family").replace(/['"]/g, "").trim() !== family)
         continue;
-      }
-      for (const rule of Array.from(list)) {
-        if (!(rule instanceof CSSFontFaceRule)) continue;
-        if (rule.style.getPropertyValue("font-family").replace(/['"]/g, "").trim() !== family)
-          continue;
-        const range = rule.style.getPropertyValue("unicode-range");
-        if (range && !/U\+0+-/i.test(range)) continue;
-        const url = /url\(["']?([^"')]+)/.exec(rule.style.getPropertyValue("src"))?.[1];
-        if (!url) continue;
-        const data = await blobUrl(
-          await (await fetch(new URL(url, sheet.href ?? location.href))).blob(),
-        );
-        const weight = rule.style.getPropertyValue("font-weight") || "100 900";
-        rules.push(`@font-face{font-family:"${as}";src:url(${data});font-weight:${weight};}`);
-      }
+      const range = rule.style.getPropertyValue("unicode-range");
+      if (range && !/U\+0+-/i.test(range)) continue;
+      const url = /url\(["']?([^"')]+)/.exec(rule.style.getPropertyValue("src"))?.[1];
+      if (!url) continue;
+      const data = await blobUrl(
+        await (await fetch(new URL(url, sheet.href ?? location.href))).blob(),
+      );
+      const weight = rule.style.getPropertyValue("font-weight") || "100 900";
+      rules.push(`@font-face{font-family:"Inter";src:url(${data});font-weight:${weight};}`);
     }
   }
   return rules.join("");
@@ -219,8 +246,8 @@ async function fontFaces(): Promise<string> {
 export async function pngOf(svg: string, width: number, height: number, scale = 2): Promise<Blob> {
   const max = 16000;
   const k = Math.min(scale, max / width, max / height);
-  const faces = await fontFaces().catch(() => "");
-  const styled = faces ? svg.replace(/(<svg[^>]*>)/, `$1<style>${faces}</style>`) : svg;
+  const face = await fontFace().catch(() => "");
+  const styled = face ? svg.replace(/(<svg[^>]*>)/, `$1<style>${face}</style>`) : svg;
   const img = new Image();
   img.src = URL.createObjectURL(new Blob([styled], { type: "image/svg+xml" }));
   try {

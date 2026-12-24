@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { HookWindow, PaprishHook } from "@/features/map/testHook";
+import { card, everyKind, fakeApi, paper } from "./fakeApi";
 import { badgeOf, centreOf, display, fitMap, openDetails, openMap, probe, settle } from "./helpers";
 
 const canvas = (page: Page) => page.getByTestId("canvas");
@@ -228,6 +229,12 @@ test.describe("mind map", () => {
 
     await page.keyboard.press("/");
     await expect(page.getByTestId("search")).toBeVisible();
+    await box.fill("e");
+    await expect(page.getByRole("option")).toHaveCount(12);
+    for (let i = 1; i < 12; i++) await page.keyboard.press("ArrowDown");
+    const last = page.getByRole("option").last();
+    await expect(last).toHaveAttribute("aria-selected", "true");
+    await expect(last).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("search")).toHaveCount(0);
     expect((await probe(page)).selected).toEqual(["r2"]);
@@ -252,6 +259,10 @@ test.describe("mind map", () => {
     });
     await expect.poll(async () => (await probe(page)).collapsed).not.toContain("m2");
     await expect(tree.locator('[data-id="c3"]')).toHaveAttribute("aria-selected", "true");
+
+    // Folding the topic away with the mouse leaves its closest open parent to Tab to.
+    await tree.locator('[data-id="m1"] button').first().click();
+    await expect(tree.locator('[tabindex="0"]')).toHaveAttribute("data-id", "m1");
 
     await page.getByRole("button", { name: "Hide outline" }).first().click();
     await expect(page.getByRole("tree")).toHaveCount(1);
@@ -609,4 +620,40 @@ test.describe("3D", () => {
       })
       .toBeLessThan(5);
   });
+});
+
+test("a badge follows its topic, and a still map with one draws no frames", async ({ page }) => {
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    Object.assign(window, { frames: 0 });
+    window.requestAnimationFrame = (f) => {
+      (window as unknown as { frames: number }).frames++;
+      return raf(f);
+    };
+  });
+  const api = await fakeApi(page, [paper({ graph_version: 2 })]);
+  api.cards = [card({ ...everyKind().find((c) => c.id === "link"), id: "link" })];
+  await page.goto("/p/p1?show=map");
+  await display(page, "Recall strength");
+  const badge = page.getByTestId("ask-badge");
+  await expect(badge).toBeVisible();
+  await settle(page);
+
+  const at = await badge.boundingBox();
+  const box = await canvas(page).boundingBox();
+  if (!at || !box) throw new Error("not on screen");
+  await page.mouse.move(box.x + 40, box.y + box.height - 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 100, box.y + box.height - 80, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round(((await badge.boundingBox())?.x ?? 0) - at.x)).toBe(60);
+
+  const frames = () => page.evaluate(() => (window as unknown as { frames: number }).frames);
+  await expect
+    .poll(async () => {
+      const before = await frames();
+      await page.waitForTimeout(500);
+      return (await frames()) - before;
+    })
+    .toBe(0);
 });

@@ -1,4 +1,4 @@
-import { wrapLines } from "@/features/map/canvas/engine/text";
+import { type Wrapped, wrapLines } from "@/features/map/canvas/engine/text";
 import { type GraphIndex, isFailed } from "@/lib/graph";
 import type { EdgeType, Node } from "@/types/papergraph";
 import { measureNode } from "./mind/style";
@@ -53,7 +53,7 @@ export function layoutCitations(index: GraphIndex, opts: { hideFailed: boolean }
   );
 
   const placed = new Map<string, Placed>();
-  const lines = new Map<string, { lines: string[] }>();
+  const lines = new Map<string, Wrapped>();
   const notes: Note[] = [];
   const rules: [number, number, number, number][] = [];
   const boxes = new Map(
@@ -81,13 +81,15 @@ export function layoutCitations(index: GraphIndex, opts: { hideFailed: boolean }
       kids: 0,
       hiddenChildren: 0,
     });
-    lines.set(n.id, { lines: b.lines });
+    lines.set(n.id, b);
   };
-  const laneName = (key: string, text: string, y: number, z = 0) =>
+  const laneName = (key: string, text: string, y: number, z = 0) => {
+    const name = wrapLines(text, "sansMedium", 14, LABEL_W - 24, 3);
     notes.push({
       z,
       key,
-      text: wrapLines(text, "sansMedium", 14, LABEL_W - 24, 3).join("\n"),
+      text: name.lines.join("\n"),
+      cut: name.cut,
       x: 0,
       y,
       size: 14,
@@ -95,6 +97,7 @@ export function layoutCitations(index: GraphIndex, opts: { hideFailed: boolean }
       tone: "ink",
       anchorX: "left",
     });
+  };
 
   let y = 0;
   const paperYear = index.graph.paper.year;
@@ -116,7 +119,7 @@ export function layoutCitations(index: GraphIndex, opts: { hideFailed: boolean }
       x: left + c * colW,
       y,
       size: 13,
-      font: "mono",
+      font: "sans",
       tone: "muted",
       anchorX: "left",
     });

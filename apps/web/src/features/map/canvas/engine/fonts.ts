@@ -3,8 +3,6 @@ import { FONTS, type FontId, setMeasure } from "./text";
 const FAMILY: Record<FontId, string> = {
   sans: "PaprishSans",
   sansMedium: "PaprishSansMedium",
-  mono: "PaprishMono",
-  serif: "PaprishSerif",
 };
 
 const REF = 100;

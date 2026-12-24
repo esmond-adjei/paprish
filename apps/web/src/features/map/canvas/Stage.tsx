@@ -585,6 +585,7 @@ function Bridge({
         maxY: all,
       });
       map.getState().setZoom(Math.round(zoom * 100) / 100);
+      for (const follow of api.drawn) follow();
       if (animating || d.flight || (turn.on && d.on)) invalidate();
       return;
     }
@@ -610,6 +611,7 @@ function Bridge({
       maxY: -cam.position.y + halfH,
     });
     map.getState().setZoom(Math.round(cam.zoom * 100) / 100);
+    for (const follow of api.drawn) follow();
     moveDots(gl.domElement, cam.position.x, cam.position.y, cam.zoom, size.width, size.height);
     if (animating || flight.current) invalidate();
   });

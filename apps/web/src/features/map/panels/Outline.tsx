@@ -67,6 +67,10 @@ export function Outline({
   };
   walk(root, 1);
 
+  // Folding can hide the active row; the tree must still take Tab and arrow keys.
+  const shown = new Set(rows.map((r) => r.id));
+  const at = [active, ...ancestors(index, active)].find((id) => shown.has(id)) ?? root;
+
   const setOpen = (id: string, open: boolean) =>
     setExpanded((prev) => {
       if (prev.has(id) === open) return prev;
@@ -85,7 +89,7 @@ export function Outline({
   };
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const i = rows.findIndex((r) => r.id === active);
+    const i = rows.findIndex((r) => r.id === at);
     const row = rows[i];
     if (!row) return;
     const go = (r: Row | undefined) => {
@@ -148,7 +152,7 @@ export function Outline({
         aria-level={depth}
         aria-selected={isSel}
         aria-expanded={children.length ? open : undefined}
-        tabIndex={visible && id === active ? 0 : -1}
+        tabIndex={visible && id === at ? 0 : -1}
         data-id={id}
         className="relative outline-none focus-visible:[&>[data-row]]:outline-2 focus-visible:[&>[data-row]]:-outline-offset-2 focus-visible:[&>[data-row]]:outline-accent"
         onClick={(e) => {

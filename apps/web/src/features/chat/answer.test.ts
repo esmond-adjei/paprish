@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { figuresOf, noteText, prepare, sourcesOf } from "@/features/chat/answer";
+import { figuresOf, noteText, prepare, sourcesOf, whileWriting } from "@/features/chat/answer";
 import { parseEvents } from "@/lib/api";
 import type { DocModel } from "@/types/docmodel";
 
@@ -35,6 +35,18 @@ describe("answers", () => {
     expect(out.main).toBe("Two costs:\n\n- [ ] memory [1](#cite-s0002)\n\n");
     expect(out.beyond).toBe("heaps are old.");
     expect(out.after).toBe("\n\n```py\nx = a[s0001]\n```");
+  });
+
+  it("splits grouped marks while the answer is written, and holds back one not finished", () => {
+    expect(whileWriting("Fast [s0001, S0002; s0004-s0006].")).toBe(
+      "Fast [s0001][s0002][s0004][s0005][s0006].",
+    );
+    expect(whileWriting("Fast [s0001 \u2013 s0099], [s0001, see below]")).toBe(
+      "Fast [s0001][s0099], [s0001, see below]",
+    );
+    for (const cut of [" [", " [s00", " [s0001, ", " [s0001-s00", " [fig_"])
+      expect(whileWriting(`Fast${cut}`)).toBe("Fast");
+    expect(whileWriting("```\nx[s0001, s0002]\n```")).toBe("```\nx[s0001, s0002]\n```");
   });
 
   it("turns LaTeX brackets into dollar signs and leaves prices alone", () => {

@@ -400,7 +400,7 @@ export function speakable(text: string, own?: ReadonlySet<string>): string {
     })
     .join("");
   let s = prose
-    .replace(/\s*\[s\d{4}\]/g, "")
+    .replace(/\s*\[(?:\d+:)?s\d{4}(?:\s*[,;\u2013\u2014-]\s*(?:\d+:)?s\d{4})*\]/gi, "")
     .replace(/\s*\[fig[0-9a-z_-]+\]/gi, "")
     .replace(/\s*\[\d+(?:\s*[-–,]\s*\d+)*\]/g, "")
     .replace(/\[([^\]]+)\]\((?:https?:)?[^)]+\)/g, "$1")

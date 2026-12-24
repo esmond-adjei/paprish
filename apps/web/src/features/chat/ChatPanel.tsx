@@ -21,7 +21,7 @@ import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { quizOn } from "./answer";
+import { quizOn, whileWriting } from "./answer";
 import { Answer, Question } from "./Messages";
 import { useAnswersOnMap } from "./useAnswersOnMap";
 
@@ -519,8 +519,7 @@ export function ChatPanel({
               ) : live.text || live.thinking ? (
                 <Answer
                   paperId={paperId}
-                  // A citation or figure mark still being written would show as stray text.
-                  text={live.text.replace(/\s*\[(?:s\d{0,4}|fig[0-9a-z_-]{0,8})?$/i, "")}
+                  text={whileWriting(live.text)}
                   thinking={live.thinking}
                   live
                   doc={doc}

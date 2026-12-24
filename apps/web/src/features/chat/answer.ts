@@ -7,6 +7,31 @@ export const BEYOND = "Beyond the paper:";
 const CITE = /\[(s\d{4})\]/g;
 const FIGURE = /\[(fig[0-9a-z_-]+)\]/gi;
 
+const GROUP = /\[\s*s\d{4}(?:\s*[,;\u2013\u2014-]\s*s\d{4})*\s*\]/gi;
+const UNFINISHED =
+  /\s*\[\s*(?:s\d{0,4}(?:\s*[,;\u2013\u2014-]\s*(?:s\d{0,4})?)*|fig[0-9a-z_-]{0,8})?\s*$/i;
+/** The server's limit; a longer range keeps its two ends. */
+const RANGE_MOST = 10;
+
+/** An answer still being written: a mark cut off at the end is held back, and "[s0042, s0044-s0046]" is a mark for each, as the server saves it. */
+export function whileWriting(text: string): string {
+  return outsideCode(text.replace(UNFINISHED, ""), (prose) =>
+    prose.replace(GROUP, (group) =>
+      group
+        .split(/[,;]/)
+        .flatMap((item) => {
+          const ends = [...item.matchAll(/\d{4}/g)].map(Number);
+          const [from = 0, to = from] = ends;
+          return from < to && to < from + RANGE_MOST
+            ? Array.from({ length: to - from + 1 }, (_, i) => from + i)
+            : ends;
+        })
+        .map((n) => `[s${String(n).padStart(4, "0")}]`)
+        .join(""),
+    ),
+  );
+}
+
 /** Sources for an answer: its saved citations, or while it is still being written, sentences from the document. */
 export function sourcesOf(
   text: string,

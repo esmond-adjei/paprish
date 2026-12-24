@@ -3,6 +3,7 @@
 # ruff: noqa: RUF001
 
 import ctypes
+import math
 import re
 import statistics
 from collections import Counter
@@ -13,6 +14,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
 from papergraph import BBox
+from paprish_pipeline.parse.pdf import Frame
 
 # pdfium marks a hyphen it takes for a line break with either of these.
 BROKEN_HYPHEN = "\x02￾"
@@ -104,9 +106,10 @@ class Run:
 
 
 def page_words(page: pdfium.PdfPage, number: int) -> list[Word]:
-    """Words in the order the PDF draws them, with boxes from the top left; slanted and upright text is left out."""
+    """Words in the order the PDF draws them, with boxes from the top left; text that shows tilted is left out."""
     textpage = page.get_textpage()
-    height = page.get_height()
+    frame = Frame.of(page)
+    turned = math.radians(frame.rotation)
     rect = pdfium_c.FS_RECTF()
     words: list[Word] = []
     current: list[Char] = []
@@ -125,12 +128,12 @@ def page_words(page: pdfium.PdfPage, number: int) -> list[Word]:
         if not text or text.isspace() or not text.isprintable():
             close(spaced=text == " ")
             continue
-        if abs(pdfium_c.FPDFText_GetCharAngle(textpage, i) % 6.2832 - 3.1416) < 3.04:
+        if abs((pdfium_c.FPDFText_GetCharAngle(textpage, i) + turned) % 6.2832 - 3.1416) < 3.04:
             continue
         pdfium_c.FPDFText_GetLooseCharBox(textpage, i, ctypes.byref(rect))
         if rect.right <= rect.left or rect.top <= rect.bottom:
             continue
-        char = Char(_LIGATURES.get(text, text), number, rect.left, height - rect.top, rect.right, height - rect.bottom)
+        char = Char(_LIGATURES.get(text, text), number, *frame.place(rect.left, rect.bottom, rect.right, rect.top))
         if current:
             last = current[-1]
             tall = max(char.y1 - char.y0, last.y1 - last.y0)

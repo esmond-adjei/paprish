@@ -6,7 +6,9 @@ from fastapi.testclient import TestClient
 from paprish_api.config import Settings
 from paprish_api.testing import finish
 from paprish_api.zotero import importer
+from paprish_pipeline.parse.pdf import page_frames
 from paprish_pipeline.sources import zotero_web
+from paprish_pipeline.sources.zotero import ZoteroAnnotation
 from paprish_pipeline.testing import make_pdf, make_zotero, zotero_org
 
 
@@ -60,6 +62,13 @@ def test_zotero_import_brings_papers_highlights_and_skips_repeats(
     again = client.post("/zotero/import", json={}).json()
     assert (again["added"], again["skipped"]) == (1, 1)
     assert client.get("/zotero").json()["imported"] == 2
+
+
+def test_a_highlight_lands_on_its_words_when_the_page_is_cropped() -> None:
+    highlight = ZoteroAnnotation("highlight", 0, [(122, 760, 250, 772)], "Words", "", "#ffd400")
+    placed = importer.to_annotation(highlight, page_frames(make_pdf(["Words"], box="/MediaBox [50 60 662 852]")))
+    assert placed is not None
+    assert [(b.x0, b.y0, b.x1, b.y1) for b in placed.bboxes] == [(72, 80, 200, 92)]
 
 
 def test_zotero_missing_is_reported(

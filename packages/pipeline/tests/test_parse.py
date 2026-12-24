@@ -8,17 +8,45 @@ from paprish_pipeline import parse
 from paprish_pipeline.parse import layout as layout_module
 from paprish_pipeline.parse import parse_pdf
 from paprish_pipeline.parse.layout import Layout
-from paprish_pipeline.parse.pdf import PdfError, page_info, pdf_meta
+from paprish_pipeline.parse.locate import Quote, find_quotes
+from paprish_pipeline.parse.pdf import Frame, PdfError, open_pdf, page_frames, pdf_meta
+from paprish_pipeline.parse.text import page_words
 from paprish_pipeline.testing import make_pdf, small_doc
 
 
 def test_pdf_metadata_and_bad_files() -> None:
     pdf = make_pdf(["Hello."])
     assert (pdf_meta(pdf).title, pdf_meta(pdf).authors) == ("Tiny", ["Ada Lovelace", "Grace Hopper"])
-    assert [(p.n, p.width, p.height) for p in page_info(pdf)] == [(1, 612, 792)]
+    assert page_frames(pdf) == [Frame(0, 0, 612, 792)]
     for bad in (b"hello", b"%PDF-1.4 truncated"):
         with pytest.raises(PdfError):
-            page_info(bad)
+            page_frames(bad)
+
+
+@pytest.mark.parametrize(
+    ("box", "start"),
+    [
+        ("/MediaBox [0 0 700 900] /CropBox [50 60 662 852]", "122 760 Td"),
+        ("/MediaBox [50 60 662 852]", "122 760 Td"),
+        ("/MediaBox [0 0 792 612] /Rotate 90", "0 1 -1 0 92 72 Tm"),
+        ("/MediaBox [0 0 612 792] /Rotate 180", "-1 0 0 -1 540 92 Tm"),
+        ("/MediaBox [0 0 792 612] /Rotate 270", "0 -1 1 0 700 540 Tm"),
+    ],
+)
+async def test_boxes_are_where_the_page_shows_the_text(box: str, start: str) -> None:
+    async def places(pdf: bytes) -> list[float]:
+        doc = await parse_pdf(pdf, None)
+        (found,) = find_quotes(pdf, [Quote("Second sentence here.", 1)])
+        with open_pdf(pdf) as opened:
+            words = page_words(opened[0], 1)
+        assert [w.text for w in words] == ["First", "sentence", "here.", "Second", "sentence", "here."]
+        boxes = [b for s in doc.sentences for b in s.bboxes] + (found or [])
+        return [doc.pages[0].width, doc.pages[0].height] + [
+            v for b in [*boxes, *words] for v in (b.x0, b.y0, b.x1, b.y1)
+        ]
+
+    lines = ["First sentence here.", "Second sentence here."]
+    assert await places(make_pdf(lines, box=box, start=start)) == pytest.approx(await places(make_pdf(lines)), abs=0.01)
 
 
 async def test_without_the_reader_a_pdf_opens_as_plain_text() -> None:

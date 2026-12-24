@@ -66,14 +66,15 @@ def text_doc(sections: list[tuple[str, list[str]]], bibliography: list[dict[str,
     return DocModel.model_validate(base)
 
 
-def make_pdf(lines: list[str], title: str = "Tiny") -> bytes:
+def make_pdf(
+    lines: list[str], title: str = "Tiny", box: str = "/MediaBox [0 0 612 792]", start: str = "72 700 Td"
+) -> bytes:
     text = " T* ".join(f"({line}) Tj" for line in lines)
-    stream = f"BT /F1 12 Tf 14 TL 72 700 Td {text} ET".encode()
+    stream = f"BT /F1 12 Tf 14 TL {start} {text} ET".encode()
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R"
-        b" /Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Type /Page /Parent 2 0 R {box} /Contents 4 0 R".encode() + b" /Resources << /Font << /F1 5 0 R >> >> >>",
         b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
         f"<< /Title ({title}) /Author (Ada Lovelace and Grace Hopper) >>".encode(),

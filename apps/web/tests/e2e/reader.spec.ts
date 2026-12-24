@@ -1310,7 +1310,7 @@ test.describe("asking about the paper", () => {
     page,
   }) => {
     await openWindow(page, "Chat");
-    const box = chat(page).getByRole("textbox", { name: "Your question" });
+    const box = chat(page).getByRole("textbox", { name: "Your question", exact: true });
     await box.fill("How fast is it?");
     await box.press("Enter");
     await expect(chat(page).getByTestId("answer")).toHaveCount(1);
@@ -1322,7 +1322,13 @@ test.describe("asking about the paper", () => {
     await expect(chat(page).getByRole("button", { name: "Copy question" }).first()).toBeVisible();
     await chat(page).getByRole("button", { name: "Edit question" }).first().click();
     const edit = chat(page).getByRole("textbox", { name: "Edit your question" });
+    await box.click();
+    await expect(edit).toHaveCount(0);
+    await said(page, "How fast is it?").hover();
+    await chat(page).getByRole("button", { name: "Edit question" }).first().click();
     await edit.fill("How quick is it?");
+    await line(page, "Plain words").click();
+    await expect(edit).toHaveValue("How quick is it?");
     await edit.press("Enter");
     await expect(said(page, "How quick is it?")).toBeVisible();
     await expect(said(page, "Any cost?")).toHaveCount(0);

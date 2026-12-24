@@ -42,9 +42,12 @@ export function Question({
 }) {
   const [editing, setEditing] = useState(false);
   const save = (text: string) => {
-    setEditing(false);
     const next = text.trim();
-    if (next && next !== message.content) onEdit?.(next);
+    const changed = next && next !== message.content;
+    // Kept open while an answer is being written, as it can't be asked yet.
+    if (changed && !onEdit) return;
+    setEditing(false);
+    if (changed) onEdit?.(next);
   };
   return (
     <div className="group/question mb-4 ml-auto flex w-fit max-w-[85%] flex-col items-end">
@@ -80,7 +83,9 @@ export function Question({
                 save(e.currentTarget.value);
               }
             }}
-            onBlur={() => setEditing(false)}
+            onBlur={(e) => {
+              if (e.currentTarget.value === message.content) setEditing(false);
+            }}
           />
         ) : (
           <p className="text-reading whitespace-pre-wrap text-ink">{message.content}</p>

@@ -22,7 +22,7 @@ describe("speakable", () => {
   it("drops citation marks and markup, and reads math in words", () => {
     expect(
       speakable(
-        "Attention scores are $\\frac{a}{b}$ [s0012][s0013], **not** `raw` logits [s0014].",
+        "Attention scores are $\\frac{a}{b}$ [s0012, s0013-s0015], **not** `raw` logits [s0014].",
       ),
     ).toBe("Attention scores are a over b, not raw logits.");
   });

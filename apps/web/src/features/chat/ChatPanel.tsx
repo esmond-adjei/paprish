@@ -21,7 +21,7 @@ import { useVoice } from "@/stores/voice";
 import type { DocModel } from "@/types/docmodel";
 import type { ChatEvent, ChatMessage, ChatThread } from "@/types/library";
 import type { SourceSpan } from "@/types/papergraph";
-import { quizOn } from "./answer";
+import { quizOn, whileWriting } from "./answer";
 import { Answer, Question } from "./Messages";
 import { useAnswersOnMap } from "./useAnswersOnMap";
 
@@ -124,6 +124,8 @@ export function ChatPanel({
   }, [voice]);
   const pendingTick = useAsk((s) => s.pending?.tick);
   const busy = live !== null;
+  // Until then, the conversation about to open would replace an answer already on its way.
+  const loaded = messages !== null || problem !== null;
 
   const refreshThreads = useCallback(
     () => api.chats(paperId).then(setThreads, () => {}),
@@ -306,6 +308,9 @@ export function ChatPanel({
           setProblem(explain(e));
         }
       }
+      // Left while its answer was being read; the voice would wait for the rest.
+      if (controller.signal.aborted && streaming && useVoice.getState().reading === writingId)
+        useVoice.getState().stop();
       if (failed) {
         if (streaming) useVoice.getState().stop();
         useVoice.getState().setTalking(null);
@@ -357,7 +362,7 @@ export function ChatPanel({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new request from the PDF or the map
   useEffect(() => {
-    if (pendingTick === undefined || !doc || !active) return;
+    if (pendingTick === undefined || !doc || !active || !loaded) return;
     const p = useAsk.getState().take();
     if (!p) return;
     if (p.ask && !reading.current) {
@@ -367,7 +372,7 @@ export function ChatPanel({
       // After the dock has brought the panel forward, which moves focus itself.
       requestAnimationFrame(() => input.current?.focus());
     }
-  }, [pendingTick, doc, active]);
+  }, [pendingTick, doc, active, loaded]);
 
   if (!doc) return <PanelEmpty>Chat is available once the paper has been processed.</PanelEmpty>;
 
@@ -514,8 +519,7 @@ export function ChatPanel({
               ) : live.text || live.thinking ? (
                 <Answer
                   paperId={paperId}
-                  // A citation or figure mark still being written would show as stray text.
-                  text={live.text.replace(/\s*\[(?:s\d{0,4}|fig[0-9a-z_-]{0,8})?$/i, "")}
+                  text={whileWriting(live.text)}
                   thinking={live.thinking}
                   live
                   doc={doc}

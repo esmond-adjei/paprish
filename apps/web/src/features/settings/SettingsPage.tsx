@@ -7,7 +7,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useDesktop } from "@/hooks/useDesktop";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
-import { api, explain } from "@/lib/api";
+import { api, explain, explainRetrying } from "@/lib/api";
 import { type Density, useDensity } from "@/stores/density";
 import { useReading } from "@/stores/reading";
 import { BUILT_IN, useSpeechHealth } from "@/stores/speech";
@@ -203,7 +203,7 @@ export function SettingsPage() {
               role="alert"
               className="mb-6 rounded-md border border-line-strong bg-surface px-4 py-3 text-ui text-ink"
             >
-              {problem ?? explain(status.error)}
+              {problem ?? explainRetrying(status.error)}
             </p>
           )}
 

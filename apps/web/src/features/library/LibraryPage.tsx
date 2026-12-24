@@ -33,7 +33,7 @@ import { Presence } from "@/components/ui/Presence";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { usePoll } from "@/hooks/usePoll";
-import { api, explain, isBusy, needsMap } from "@/lib/api";
+import { api, explain, explainRetrying, isBusy, needsMap } from "@/lib/api";
 import { useFiling } from "@/stores/filing";
 import { useJump } from "@/stores/jump";
 import { useNoteInbox } from "@/stores/noteInbox";
@@ -265,7 +265,7 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
     query.trim() ? here.filter((p) => matches(p, query.trim())) : here,
     sorting,
   );
-  const notice = papers.error ? explain(papers.error) : (problem ?? actions.error);
+  const notice = papers.error ? explainRetrying(papers.error) : (problem ?? actions.error);
   const unmapped = shown.filter(needsMap);
   const picked = all.filter((p) => chosen.has(p.id));
   const selecting = picked.length > 0;

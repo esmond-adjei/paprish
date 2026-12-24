@@ -8,6 +8,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { CopyButton } from "@/components/CopyButton";
 import { API } from "@/lib/api";
+import { isLocalPicture } from "@/lib/pictures";
 
 /** Links an answer's citations are written as; the rest of the href names the source. */
 export const CITE_HREF = "#cite-";
@@ -46,10 +47,13 @@ export function Markdown({
   text,
   cite,
   figure,
+  own = false,
 }: {
   text: string;
   cite: (id: string, n: number) => ReactNode;
   figure?: (id: string) => ReactNode;
+  /** The reader's own words, so their pictures may come from the web. */
+  own?: boolean;
 }) {
   const components: Components = {
     a: ({ href, children }) =>
@@ -67,14 +71,17 @@ export function Markdown({
         </a>
       ),
     // Notes keep a picture's API path, so they can move with the API.
-    img: ({ src, alt }) => (
-      // biome-ignore lint/performance/noImgElement: the API serves it, at a size only it knows
-      <img
-        src={typeof src === "string" && src.startsWith("/papers/") ? `${API}${src}` : src}
-        alt={alt ?? ""}
-        loading="lazy"
-      />
-    ),
+    img: ({ src, alt }) =>
+      own || isLocalPicture(src) ? (
+        // biome-ignore lint/performance/noImgElement: the API serves it, at a size only it knows
+        <img
+          src={typeof src === "string" && src.startsWith("/papers/") ? `${API}${src}` : src}
+          alt={alt ?? ""}
+          loading="lazy"
+        />
+      ) : (
+        alt
+      ),
     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
     input: ({ type, checked }) =>
       type === "checkbox" ? (

@@ -1,4 +1,12 @@
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, type PDFNumber } from "pdf-lib";
+import {
+  degrees,
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  type PDFNumber,
+} from "pdf-lib";
 import { expect, test } from "vitest";
 import type { Annotation } from "@/types/library";
 import { annotatedPdf } from "./annotatedPdf";
@@ -59,6 +67,20 @@ test("each highlight becomes a Highlight annotation on its pages, flipped to PDF
   if (!b) throw new Error("no second annotation");
   expect(text(b, "Contents")).toBe("A quote");
   expect(nums(b.lookup(PDFName.of("C"), PDFArray))).toEqual([1, 0.89, 0.29]);
+});
+
+test.each([
+  [90, [40, 500, 52, 580]],
+  [180, [32, 40, 112, 52]],
+  [270, [560, 212, 572, 292]],
+])("a highlight on a page turned %i degrees lands where it was shown", async (angle, rect) => {
+  const blank = await PDFDocument.create();
+  blank.addPage([612, 792]).setRotation(degrees(angle));
+  const out = await annotatedPdf((await blank.save()).buffer as ArrayBuffer, [
+    note({ bboxes: [{ page: 1, x0: 500, y0: 40, x1: 580, y1: 52 }] }),
+  ]);
+  const [[a] = []] = await annotsOf(out);
+  expect(a && nums(a.lookup(PDFName.of("Rect"), PDFArray))).toEqual(rect);
 });
 
 test("a box on a page the file does not have is skipped", async () => {

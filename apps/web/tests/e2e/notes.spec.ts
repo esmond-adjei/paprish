@@ -54,6 +54,13 @@ test.describe("notes", () => {
     // Opening the notes is not an edit.
     await page.waitForTimeout(1200);
     expect(api.notebooks.p1?.version).toBe(saved);
+
+    // Nor is it something to undo.
+    await editor(page).click();
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(1200);
+    expect(api.notebooks.p1?.version).toBe(saved);
+    await expect(editor(page)).toContainText("read the proof");
   });
 
   test("empty notes show only the buttons that have something to act on", async ({ page }) => {
@@ -128,6 +135,18 @@ test.describe("notes", () => {
     await expect(page.getByText("You changed these notes in another window")).toBeVisible();
     await expect(editor(page)).toHaveText("Theirs");
     expect(api.notebooks.p1?.version).toBe(2);
+  });
+
+  test("notes typed while the server is away are saved once it is back", async ({ page }) => {
+    await openWindow(page, "Notes");
+    await editor(page).click();
+    api.down = true;
+    await page.keyboard.type("Typed while away");
+    const alert = page.getByRole("region", { name: "Notes", exact: true }).getByRole("alert");
+    await expect(alert).toContainText("Trying again");
+    api.down = false;
+    await expect.poll(() => api.notebooks.p1?.text).toContain("Typed while away");
+    await expect(alert).toHaveCount(0);
   });
 
   test("the paper's highlights and notebook save together as Markdown, and print as a page of their own", async ({

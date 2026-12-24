@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, api, explain } from "@/lib/api";
+import { ApiError, api, explain, explainRetrying, isAway } from "@/lib/api";
 import { useNotebookDocs } from "@/stores/notebooks";
 import { notify } from "@/stores/notices";
 
@@ -12,6 +12,7 @@ interface Draft {
 }
 
 const PAUSE = 800;
+const RETRY = 3000;
 // Browsers drop a keepalive request over 64 KB.
 const KEEPALIVE_MAX = 60_000;
 
@@ -25,6 +26,7 @@ export function useNotebook(paperId: string) {
   const draft = useRef<Draft | null>(null);
   const timer = useRef(0);
   const busy = useRef(false);
+  const open = useRef(false);
 
   const load = useCallback(
     async (alive: () => boolean = () => true) => {
@@ -57,7 +59,8 @@ export function useNotebook(paperId: string) {
       setState("saving");
       try {
         const body = { version: version.current, doc: next.doc, text: next.text };
-        const keep = leaving && JSON.stringify(body).length < KEEPALIVE_MAX;
+        const keep =
+          leaving && new TextEncoder().encode(JSON.stringify(body)).length < KEEPALIVE_MAX;
         version.current = (await api.saveNotebook(paperId, body, keep)).version;
         setProblem(null);
       } catch (e) {
@@ -67,9 +70,13 @@ export function useNotebook(paperId: string) {
           await load().catch((err) => setProblem(explain(err)));
         } else {
           draft.current ??= next;
-          setProblem(`Your notes aren't saved yet. ${explain(e)}`);
+          setProblem(`Your notes aren't saved yet. ${explainRetrying(e)}`);
           busy.current = false;
           setState("failed");
+          if (open.current && isAway(e)) {
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => void save(), RETRY);
+          }
           return;
         }
       }
@@ -92,6 +99,7 @@ export function useNotebook(paperId: string) {
   );
 
   useEffect(() => {
+    open.current = true;
     const leave = () => void save(true);
     const hidden = () => document.visibilityState === "hidden" && leave();
     window.addEventListener("pagehide", leave);
@@ -99,6 +107,7 @@ export function useNotebook(paperId: string) {
     return () => {
       window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", hidden);
+      open.current = false;
       leave();
     };
   }, [save]);

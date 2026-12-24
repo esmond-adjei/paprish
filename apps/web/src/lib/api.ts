@@ -30,7 +30,6 @@ import type {
   LibraryThread,
   MapEdit,
   MapEditIn,
-  MapVersion,
   Note,
   NoteHit,
   NotePicture,
@@ -91,7 +90,8 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(API + path, { cache: "no-store", ...init });
-  } catch {
+  } catch (e) {
+    if (init.signal?.aborted) throw e;
     throw new ApiError(0, "Can't reach Paprish on your computer.");
   }
   if (!res.ok) {
@@ -104,6 +104,8 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await send(path, init);
+  // An answer already on its way may predate this change, so the next caller asks anew.
+  if (init.method) for (const seen of polled.values()) seen.flight = undefined;
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
@@ -113,16 +115,19 @@ const polled = new Map<string, { text?: string; data?: unknown; flight?: Promise
 function fresh<T>(path: string): Promise<T> {
   const seen = polled.get(path) ?? {};
   polled.set(path, seen);
-  seen.flight ??= send(path)
+  if (seen.flight) return seen.flight as Promise<T>;
+  const flight: Promise<unknown> = send(path)
     .then((res) => res.text())
     .then((text) => {
+      if (seen.flight !== flight) return JSON.parse(text);
       if (text !== seen.text) Object.assign(seen, { text, data: JSON.parse(text) });
       return seen.data;
     })
     .finally(() => {
-      seen.flight = undefined;
+      if (seen.flight === flight) seen.flight = undefined;
     });
-  return seen.flight as Promise<T>;
+  seen.flight = flight;
+  return flight as Promise<T>;
 }
 
 /** Feeds each server-sent `data:` record to onEvent; returns leftover text that has no blank line after it yet. */
@@ -141,19 +146,9 @@ export function parseEvents<T>(text: string, onEvent: (e: T) => void): string {
 }
 
 async function stream<T>(path: string, init: RequestInit, onEvent: (e: T) => void): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch(API + path, { cache: "no-store", ...init });
-  } catch (e) {
-    if (init.signal?.aborted) throw e;
-    throw new ApiError(0, "Can't reach Paprish on your computer.");
-  }
-  if (!res.ok || !res.body) {
-    const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
-    const detail = typeof body?.detail === "string" ? body.detail : "That didn't work. Try again.";
-    throw new ApiError(res.status, detail);
-  }
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const { body, status } = await send(path, init);
+  if (!body) throw new ApiError(status, "That didn't work. Try again.");
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
     const { done, value } = await reader.read();
@@ -213,7 +208,6 @@ export const api = {
   terms: (id: string) => call<Glossary | null>(`${paper(id)}/terms`),
   findTerms: (id: string) => call<Glossary>(`${paper(id)}/terms`, { method: "POST" }),
   graph: (id: string, version: number) => call<PaperGraph>(`${paper(id)}/graph?version=${version}`),
-  versions: (id: string) => call<MapVersion[]>(`${paper(id)}/versions`),
   lens: (id: string, kind: Lens["kind"], version: number) =>
     call<Lens | null>(`${paper(id)}/lens/${kind}?version=${version}`),
   makeLens: (id: string, kind: Lens["kind"], version: number) =>
@@ -261,7 +255,6 @@ export const api = {
   searchNotes: (q: string) => call<NoteHit[]>(`/notes/search?q=${encodeURIComponent(q)}`),
   saveNotebook: (id: string, note: NoteSave, leaving = false) =>
     call<Note>(`${paper(id)}/notebook`, { ...json("PUT", note), keepalive: leaving }),
-  removeNotebook: (id: string) => call<void>(`${paper(id)}/notebook`, { method: "DELETE" }),
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),
@@ -356,11 +349,15 @@ export const isBusy = (p: PaperRecord) => p.status !== "ready" && p.status !== "
 export const needsMap = (p: PaperRecord) =>
   p.status === "ready" && !p.graph_version && p.has_document && p.source !== "sample";
 
-/** Plain words for an error, saying what happens next when the app is already retrying. */
+/** The server or its database is away for now, so the same request may work later. */
+export const isAway = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status === 503);
+
+/** Plain words for an error. */
 export function explain(e: unknown): string {
-  if (e instanceof ApiError && e.status === 0)
-    return "Can't reach Paprish on your computer. Trying again.";
-  if (e instanceof ApiError && e.status === 503)
-    return "Your library isn't running yet. Trying again.";
+  if (e instanceof ApiError && e.status === 503) return "Your library isn't running yet.";
   return e instanceof Error ? e.message : "Something went wrong.";
 }
+
+/** As `explain`, only where the app does ask again by itself. */
+export const explainRetrying = (e: unknown) =>
+  isAway(e) ? `${explain(e)} Trying again.` : explain(e);

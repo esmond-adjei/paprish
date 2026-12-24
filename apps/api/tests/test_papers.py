@@ -2,7 +2,6 @@
 
 import asyncio
 import time
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -175,37 +174,72 @@ def test_search_ignores_case_in_any_alphabet(client: TestClient) -> None:
         assert len(client.get("/papers", params={"q": q}).json()) == 1, q
 
 
-def test_interrupted_paper_resumes_on_start(client: TestClient, settings: Settings) -> None:
-    pid = add(client)
-
-    async def interrupt() -> None:
+def _run_sql(settings: Settings, *statements: str) -> None:
+    async def run() -> None:
         engine = create_engine(settings.database_url)
         async with engine.begin() as conn:
-            await conn.execute(text("delete from graphs"))
-            await conn.execute(text("update papers set status = 'extracting'"))
+            for sql in statements:
+                await conn.execute(text(sql))
         await engine.dispose()
 
-    asyncio.run(interrupt())
+    asyncio.run(run())
+
+
+def test_interrupted_paper_resumes_on_start(client: TestClient, settings: Settings) -> None:
+    pid = add(client)
+    _run_sql(settings, "delete from graphs", "update papers set status = 'extracting'")
     with TestClient(main.create_app()) as restarted:
         assert finish(restarted, pid)["status"] == "ready"
         assert restarted.get(f"/papers/{pid}/graph").status_code == 200
 
 
-def test_sample_is_seeded_with_highlight_boxes(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    async def parse(data: bytes, layout: object = None) -> DocModel:
-        return small_doc()
+def _put_sample(settings: Settings) -> None:
+    folder = settings.data_dir / "samples"
+    folder.mkdir()
+    (folder / "1706.03762v7.pdf").write_bytes(PDF)
 
-    (tmp_path / "samples").mkdir()
-    (tmp_path / "samples" / "1706.03762v7.pdf").write_bytes(PDF)
-    monkeypatch.setattr(main, "get_settings", lambda: settings)
-    monkeypatch.setattr(papers_library, "parse_pdf", parse)
-    monkeypatch.setattr(papers_library, "load_layout", lambda folder: None)
-    monkeypatch.setattr(papers_library, "download_layout", lambda folder: None)
+
+def test_sample_is_seeded_with_highlight_boxes(client: TestClient, settings: Settings) -> None:
+    _put_sample(settings)
     with TestClient(main.create_app()) as c:
         assert finish(c, "sample")["status"] == "ready"
         assert c.get("/papers/sample/graph").json()["provenance"]["hand_built"] is True
+
+
+@pytest.mark.parametrize("kept", ["none", "same file", "merged into"])
+def test_a_sample_deleted_for_good_stays_away_and_never_keeps_the_library_shut(
+    client: TestClient, settings: Settings, kept: str
+) -> None:
+    _put_sample(settings)
+    mine = []
+    with TestClient(main.create_app()) as c:
+        finish(c, "sample")
+        if kept == "merged into":
+            mine = [upload(c, make_pdf(["Another copy."])).json()["paper"]["id"]]
+            finish(c, mine[0])
+            assert c.post("/duplicates/merge", json={"keep": mine[0], "others": ["sample"]}).status_code == 200
+        else:
+            c.delete("/papers/sample")
+        assert c.delete("/trash").status_code == 204
+        if kept == "same file":
+            mine = [upload(c).json()["paper"]["id"]]
+    for _ in range(2):
+        with TestClient(main.create_app()) as c:
+            assert [p["id"] for p in c.get("/papers").json()] == mine
+        # A library from before the choice was remembered finds the reader's own copy instead.
+        if mine:
+            _run_sql(settings, "delete from settings")
+
+
+def test_a_sample_that_cannot_be_added_leaves_the_library_open(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(*_: Any) -> None:
+        raise ValueError
+
+    monkeypatch.setattr(main, "seed_sample", fail)
+    with TestClient(main.create_app()) as c:
+        assert c.get("/papers").status_code == 200
 
 
 def test_a_running_paper_can_be_stopped_and_deleted(client: TestClient, stuck: str) -> None:

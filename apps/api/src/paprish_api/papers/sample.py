@@ -14,6 +14,8 @@ if TYPE_CHECKING:
     from paprish_api.papers.library import Library
 
 SAMPLE_ID = "sample"
+ARXIV_ID = "1706.03762v7"
+SEEDED_SETTING = "sample_seeded"
 
 
 def sample_graph_path() -> Path:
@@ -35,22 +37,32 @@ async def seed_graph(stores: Stores, paper: PaperRecord, doc: DocModel) -> None:
 
 
 async def seed_sample(library: Library, data_dir: Path) -> None:
-    papers = library.stores.papers
-    if await papers.get(SAMPLE_ID) or await papers.get(SAMPLE_ID, trashed=True):
+    """Adds the sample once ever, so deleting it for good is final, and never beside the reader's own copy."""
+    papers, settings = library.stores.papers, library.stores.settings
+    pdf = data_dir / "samples" / f"{ARXIV_ID}.pdf"
+    if await settings.get(SEEDED_SETTING) or not pdf.exists() or not sample_graph_path().exists():
         return
-    pdf = data_dir / "samples" / "1706.03762v7.pdf"
-    if not pdf.exists() or not sample_graph_path().exists():
-        return
-    graph = json.loads(sample_graph_path().read_text(encoding="utf-8"))["paper"]
     data = pdf.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if not (
+        await papers.get(SAMPLE_ID)
+        or await papers.get(SAMPLE_ID, trashed=True)
+        or await papers.find(arxiv_id=ARXIV_ID, sha256=digest)
+    ):
+        await _add_sample(library, data, digest)
+    await settings.put(SEEDED_SETTING, "1")
+
+
+async def _add_sample(library: Library, data: bytes, digest: str) -> None:
+    graph = json.loads(sample_graph_path().read_text(encoding="utf-8"))["paper"]
     await library.stores.papers.create(
         paper_id=SAMPLE_ID,
         title=graph["title"],
         authors=graph.get("authors", []),
         year=graph.get("year"),
         venue=graph.get("venue"),
-        arxiv_id="1706.03762v7",
-        sha256=hashlib.sha256(data).hexdigest(),
+        arxiv_id=ARXIV_ID,
+        sha256=digest,
         source="sample",
         status=PaperStatus.PARSING,
     )

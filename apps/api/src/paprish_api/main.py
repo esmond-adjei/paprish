@@ -73,8 +73,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         turns = ChatTurns(library.stores, lambda: library.selector, library.decks.write_asked)
         await turns.recover()
         app.state.turns = turns
-        await seed_sample(library, settings.data_dir)
         app.state.library = library
+        try:
+            await seed_sample(library, settings.data_dir)
+        except Exception:
+            log.exception("the sample paper could not be added")
 
     async def keep_trying() -> None:
         while app.state.library is None:

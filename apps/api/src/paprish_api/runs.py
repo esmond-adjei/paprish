@@ -5,6 +5,10 @@ from collections.abc import Callable, Coroutine, Hashable
 from typing import Any
 
 
+class StoppedError(RuntimeError):
+    """The work was stopped for everyone waiting on it."""
+
+
 class Runs[K: Hashable, T]:
     def __init__(self) -> None:
         self._tasks: dict[K, asyncio.Task[T]] = {}
@@ -24,7 +28,14 @@ class Runs[K: Hashable, T]:
 
     async def run(self, key: K, make: Callable[[], Coroutine[Any, Any, T]]) -> T:
         """Waits for the run; a caller who leaves does not stop it for the others."""
-        return await asyncio.shield(self.start(key, make))
+        task = self.start(key, make)
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            waiter = asyncio.current_task()
+            if task.cancelled() and not (waiter and waiter.cancelling()):
+                raise StoppedError from None
+            raise
 
     async def cancel(self, which: Callable[[K], bool] = lambda _: True) -> None:
         tasks = [task for key, task in self._tasks.items() if which(key)]

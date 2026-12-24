@@ -4,9 +4,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
 import structlog
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from paprish_api import db, ops
@@ -26,6 +27,7 @@ from paprish_api.papers.router import router as papers
 from paprish_api.papers.sample import seed_sample
 from paprish_api.papers.trash_router import router as trash
 from paprish_api.reading.router import router as reading
+from paprish_api.runs import StoppedError
 from paprish_api.settings.agents import router as agents
 from paprish_api.settings.providers import router as providers
 from paprish_api.settings.router import router as settings_router
@@ -71,6 +73,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         library.vectors.embed_missing()
         turns = ChatTurns(library.stores, lambda: library.selector, library.decks.write_asked)
         await turns.recover()
+        library.stop_answers = turns.stop_paper
         app.state.turns = turns
         app.state.library = library
         try:
@@ -107,8 +110,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await database.close()
 
 
+async def stopped(request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse({"detail": "This was stopped before it finished"}, status.HTTP_409_CONFLICT)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Paprish API", version="0.1.0", lifespan=lifespan)
+    app.add_exception_handler(StoppedError, stopped)
     if token := get_settings().token:
         app.add_middleware(TokenCheck, token=token)
         app.add_api_route("/shutdown", shutdown, methods=["POST"], status_code=202, include_in_schema=False)

@@ -136,5 +136,8 @@ class Decks:
                 )
         return None
 
+    async def stop(self, paper_id: str) -> None:
+        await self._writing.cancel(lambda key: key == paper_id)
+
     async def shutdown(self) -> None:
         await self._writing.cancel()

@@ -190,6 +190,10 @@ class ChatTurns:
                 turn.task.cancel()
             await asyncio.wait([turn.task])
 
+    async def stop_paper(self, paper_id: str) -> None:
+        for chat_id in [c for c, turn in self.running.items() if turn.answer.paper_id == paper_id]:
+            await self.stop(chat_id)
+
     async def shutdown(self) -> None:
         for chat_id in list(self.running):
             await self.stop(chat_id)

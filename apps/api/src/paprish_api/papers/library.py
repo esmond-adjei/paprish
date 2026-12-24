@@ -62,6 +62,10 @@ _STAGE_STATUS = {
 }
 
 
+async def _nothing_to_stop(paper_id: str) -> None:
+    pass
+
+
 def _placeholder(arxiv_id: str) -> str:
     return f"arXiv {arxiv_id}"
 
@@ -81,6 +85,7 @@ class Library:
         self.selector = selector or ModelSelector()
         # Tests swap it for a fake so nothing reaches arXiv or OpenAlex.
         self.discover: Callable[[str], Awaitable[list[Found]]] = discover.find
+        self.stop_answers: Callable[[str], Awaitable[None]] = _nothing_to_stop
         self._finding_terms = Runs[str, Glossary]()
         self._making_lenses = Runs[tuple[str, int, LensKind], Lens]()
         self.active: dict[str, str] = {}
@@ -261,8 +266,13 @@ class Library:
         await self.decks.shutdown()
 
     async def _halt(self, paper_id: str) -> None:
+        """Stops all work on the paper, so that no model stays busy with one that is gone."""
         await self.cancel(paper_id)
         await self._finding_terms.cancel(lambda key: key == paper_id)
+        await self._making_lenses.cancel(lambda key: key[0] == paper_id)
+        await self.decks.stop(paper_id)
+        await self.stop_answers(paper_id)
+        await self.vectors.stop(paper_id)
 
     async def delete(self, paper_id: str) -> None:
         """Moves the paper to the trash, with all that was made in it."""
@@ -273,13 +283,15 @@ class Library:
         """Takes a paper out of the trash; one that was merged gets its highlights, notes and chats back."""
         await merge.restore(self.stores, paper_id)
         paper = await self.stores.papers.require(paper_id)
-        if not paper.has_document:
+        if paper.has_document:
+            self.vectors.embed(paper_id)
+        else:
             self.start(paper_id, build_map=self._maps_unasked(paper))
         return self.decorate(paper)
 
     async def purge(self, paper_id: str) -> None:
         await self.stores.papers.purge(paper_id)
-        self.vectors.path(paper_id).unlink(missing_ok=True)
+        await self.vectors.forget(paper_id)
 
     async def merge(self, keep: str, others: list[str]) -> PaperRecord:
         """Gives one copy what was made in the others, which go to the trash."""

@@ -2,11 +2,13 @@
 
 import asyncio
 from collections.abc import Callable
+from contextlib import suppress
+from functools import partial
 from pathlib import Path
 
 import structlog
 
-from paprish_api.runs import Runs
+from paprish_api.runs import Runs, StoppedError
 from paprish_api.stores import Stores
 from paprish_llm import LLMError, ModelSelector
 from paprish_pipeline import meaning
@@ -38,6 +40,9 @@ class SentenceVectors:
         path = self.path(paper_id)
         if await asyncio.to_thread(meaning.load, path, self.selector().embedding_model) is not None:
             return True
+        # The backfill's list may be old, and a paper in the trash needs no vectors.
+        if await self.stores.papers.get(paper_id) is None:
+            return True
         doc = await self.stores.papers.document(paper_id)
         if doc is None or not doc.sentences:
             return True
@@ -46,7 +51,8 @@ class SentenceVectors:
         except LLMError as exc:
             log.info("no sentence vectors", paper_id=paper_id, reason=str(exc))
             return False
-        await asyncio.to_thread(meaning.save, path, made)
+        # Not in a thread, which a cancel would leave to write the file after a purge has removed it.
+        meaning.save(path, made)
         return True
 
     def embed_missing(self) -> None:
@@ -55,9 +61,12 @@ class SentenceVectors:
 
     async def _embed_missing(self) -> None:
         for p in await self.stores.papers.search():
-            if p.has_document and not await self.embed(p.id):
-                # The embedding server is down or refuses; trying the rest now would only fail too.
-                return
+            if not p.has_document:
+                continue
+            with suppress(StoppedError):
+                if not await self._embedding.run(p.id, partial(self._embed, p.id)):
+                    # The embedding server is down or refuses; trying the rest now would only fail too.
+                    return
 
     async def nearest(self, papers: list[Paper], question: str) -> list[tuple[str, str]] | None:
         """Sentences nearest the question in meaning, or None when vectors or the server are missing."""
@@ -74,6 +83,13 @@ class SentenceVectors:
             log.info("question not embedded", reason=str(exc))
             return None
         return meaning.nearest(q, found)
+
+    async def stop(self, paper_id: str) -> None:
+        await self._embedding.cancel(lambda key: key == paper_id)
+
+    async def forget(self, paper_id: str) -> None:
+        await self.stop(paper_id)
+        self.path(paper_id).unlink(missing_ok=True)
 
     async def shutdown(self) -> None:
         await self._backfill.cancel()

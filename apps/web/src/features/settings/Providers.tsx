@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ProviderLogo } from "@/components/ProviderLogo";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -143,6 +143,8 @@ function Connect({
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<"find" | "save" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Counts searches, so an answer for a provider no longer chosen is dropped.
+  const search = useRef(0);
 
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -152,13 +154,19 @@ function Connect({
   }, [models, filter]);
 
   const pickPreset = (id: string) => {
+    search.current += 1;
     setPresetId(id);
+    // A key belongs to one provider and is never sent to another.
+    setKey("");
+    setBusy((was) => (was === "find" ? null : was));
     setModels([]);
     setChosen(new Set());
     setProblem(null);
   };
 
   const find = async () => {
+    search.current += 1;
+    const mine = search.current;
     setBusy("find");
     setProblem(null);
     try {
@@ -168,10 +176,12 @@ function Connect({
         api_key: key || null,
         connection: conn?.id ?? null,
       });
+      if (mine !== search.current) return;
       setModels(found.models);
       setChosen((was) => new Set([...was].filter((id) => found.models.some((m) => m.id === id))));
       if (!found.models.length) setProblem("No chat models found at this provider.");
     } catch (e) {
+      if (mine !== search.current) return;
       setProblem(explain(e));
     }
     setBusy(null);

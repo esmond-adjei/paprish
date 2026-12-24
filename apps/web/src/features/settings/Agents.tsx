@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ProviderLogo } from "@/components/ProviderLogo";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
@@ -126,21 +126,33 @@ function ConnectAgent({
   const [busy, setBusy] = useState<"check" | "save" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const pick = (p: AgentPreset) => {
-    setPresetId(p.id);
-    setCommand(p.command);
+  // Counts checks, so an answer about a command since changed is dropped.
+  const asked = useRef(0);
+
+  const change = (to: string) => {
+    asked.current += 1;
+    setCommand(to);
+    setBusy((was) => (was === "check" ? null : was));
     setFound(null);
     setProblem(null);
   };
+  const pick = (p: AgentPreset) => {
+    setPresetId(p.id);
+    change(p.command);
+  };
 
   const check = async () => {
+    asked.current += 1;
+    const mine = asked.current;
     setBusy("check");
     setProblem(null);
     setFound(null);
     try {
       const info = await api.checkAgent(command);
+      if (mine !== asked.current) return;
       setFound(`${info.name}${info.version ? ` ${info.version}` : ""} answered.`);
     } catch (e) {
+      if (mine !== asked.current) return;
       setProblem(explain(e));
     }
     setBusy(null);
@@ -210,10 +222,7 @@ function ConnectAgent({
             ? `Install and sign in first: ${preset.install}`
             : "Enter the command that starts the agent in ACP mode."
         }
-        onChange={(e) => {
-          setCommand(e.target.value);
-          setFound(null);
-        }}
+        onChange={(e) => change(e.target.value)}
       />
 
       <div className="flex items-center gap-3">

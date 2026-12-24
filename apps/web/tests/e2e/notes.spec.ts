@@ -137,6 +137,18 @@ test.describe("notes", () => {
     expect(api.notebooks.p1?.version).toBe(2);
   });
 
+  test("notes typed while the server is away are saved once it is back", async ({ page }) => {
+    await openWindow(page, "Notes");
+    await editor(page).click();
+    api.down = true;
+    await page.keyboard.type("Typed while away");
+    const alert = page.getByRole("region", { name: "Notes", exact: true }).getByRole("alert");
+    await expect(alert).toContainText("Trying again");
+    api.down = false;
+    await expect.poll(() => api.notebooks.p1?.text).toContain("Typed while away");
+    await expect(alert).toHaveCount(0);
+  });
+
   test("the paper's highlights and notebook save together as Markdown, and print as a page of their own", async ({
     page,
   }) => {

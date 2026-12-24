@@ -23,7 +23,7 @@ import { warmPaper } from "@/features/reader/warm";
 import { CardDesk } from "@/features/study/CardDesk";
 import { usePoll } from "@/hooks/usePoll";
 import { useTheme } from "@/hooks/useTheme";
-import { ApiError, api, explain, isBusy } from "@/lib/api";
+import { ApiError, api, explain, explainRetrying, isBusy } from "@/lib/api";
 import { download, safeName } from "@/lib/download";
 import { type GraphIndex, indexGraph } from "@/lib/graph";
 import { useAsk } from "@/stores/ask";
@@ -306,7 +306,7 @@ export function PaperPage({ id }: { id: string }) {
     return (
       <main className="grid h-full place-items-center px-6 text-center text-reading text-muted">
         <div>
-          <p>{missing ? "This paper isn't in your library." : explain(poll.error)}</p>
+          <p>{missing ? "This paper isn't in your library." : explainRetrying(poll.error)}</p>
           <Link href="/" className={`${buttonClass()} mt-5`}>
             Back to your library
           </Link>
@@ -321,7 +321,7 @@ export function PaperPage({ id }: { id: string }) {
         showSource(spans);
       }
     : undefined;
-  const notice = actions.error ?? problem ?? (poll.error ? explain(poll.error) : null);
+  const notice = actions.error ?? problem ?? (poll.error ? explainRetrying(poll.error) : null);
 
   return (
     <MapStoreProvider value={map}>

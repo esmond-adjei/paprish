@@ -356,11 +356,15 @@ export const isBusy = (p: PaperRecord) => p.status !== "ready" && p.status !== "
 export const needsMap = (p: PaperRecord) =>
   p.status === "ready" && !p.graph_version && p.has_document && p.source !== "sample";
 
-/** Plain words for an error, saying what happens next when the app is already retrying. */
+/** The server or its database is away for now, so the same request may work later. */
+export const isAway = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status === 503);
+
+/** Plain words for an error. */
 export function explain(e: unknown): string {
-  if (e instanceof ApiError && e.status === 0)
-    return "Can't reach Paprish on your computer. Trying again.";
-  if (e instanceof ApiError && e.status === 503)
-    return "Your library isn't running yet. Trying again.";
+  if (e instanceof ApiError && e.status === 503) return "Your library isn't running yet.";
   return e instanceof Error ? e.message : "Something went wrong.";
 }
+
+/** As `explain`, only where the app does ask again by itself. */
+export const explainRetrying = (e: unknown) =>
+  isAway(e) ? `${explain(e)} Trying again.` : explain(e);

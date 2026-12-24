@@ -16,29 +16,44 @@ const RGB: Record<NonNullable<Annotation["color"]>, Rgb> = {
 
 const n = (v: number) => Number(v.toFixed(2));
 
-/** A box in PDF space, from one in points measured from the page's top left. */
-function placed(page: PDFPage, b: BBox) {
+/** A point in PDF space, from one in points measured from the top left of the page as shown. */
+function placed(page: PDFPage, x: number, y: number): [number, number] {
   const crop = page.getCropBox();
-  return {
-    left: n(crop.x + b.x0),
-    right: n(crop.x + b.x1),
-    top: n(crop.y + crop.height - b.y0),
-    bottom: n(crop.y + crop.height - b.y1),
-  };
+  const turned = ((page.getRotation().angle % 360) + 360) % 360;
+  const [u, v] =
+    turned === 90
+      ? [y, x]
+      : turned === 180
+        ? [crop.width - x, y]
+        : turned === 270
+          ? [crop.width - y, crop.height - x]
+          : [x, crop.height - y];
+  return [n(crop.x + u), n(crop.y + v)];
 }
 
+const around = (points: [number, number][]) => {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
+};
+
 function highlight(doc: PDFDocument, page: PDFPage, a: Annotation, boxes: BBox[]) {
-  const rects = boxes.map((b) => placed(page, b));
-  const rect = [
-    Math.min(...rects.map((r) => r.left)),
-    Math.min(...rects.map((r) => r.bottom)),
-    Math.max(...rects.map((r) => r.right)),
-    Math.max(...rects.map((r) => r.top)),
-  ];
+  // Each box's corners as shown: top left, top right, bottom left, bottom right.
+  const quads = boxes.map((b) => [
+    placed(page, b.x0, b.y0),
+    placed(page, b.x1, b.y0),
+    placed(page, b.x0, b.y1),
+    placed(page, b.x1, b.y1),
+  ]);
+  const rect = [...around(quads.flat())];
   const colour = RGB[a.color ?? "yellow"];
   // Drawn as well as described, so viewers that do not draw highlights themselves still show it.
-  const paint = rects
-    .map((r) => `${r.left} ${r.bottom} ${n(r.right - r.left)} ${n(r.top - r.bottom)} re f`)
+  const paint = quads
+    .map(around)
+    .map(
+      ([left, bottom, right, top]) =>
+        `${left} ${bottom} ${n(right - left)} ${n(top - bottom)} re f`,
+    )
     .join("\n");
   const look = doc.context.stream(`/G gs ${colour.join(" ")} rg\n${paint}`, {
     Type: "XObject",
@@ -51,17 +66,7 @@ function highlight(doc: PDFDocument, page: PDFPage, a: Annotation, boxes: BBox[]
     Subtype: "Highlight",
     F: 4,
     Rect: rect,
-    // Each box's corners: top left, top right, bottom left, bottom right.
-    QuadPoints: rects.flatMap((r) => [
-      r.left,
-      r.top,
-      r.right,
-      r.top,
-      r.left,
-      r.bottom,
-      r.right,
-      r.bottom,
-    ]),
+    QuadPoints: quads.flat(2),
     C: colour,
     T: PDFHexString.fromText("Paprish"),
     Contents: PDFHexString.fromText(a.comment || a.quote || ""),

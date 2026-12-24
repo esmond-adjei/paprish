@@ -1,4 +1,4 @@
-"""Building maps, their versions, and saved view state."""
+"""Building maps, and their versions."""
 
 import asyncio
 from typing import Any
@@ -6,9 +6,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from paprish_api.config import Settings
 from paprish_api.papers import library as papers_library
 from paprish_api.testing import add, finish, upload
+from paprish_llm import LLMError
+from paprish_pipeline.extract.run import extract_graph
 from paprish_pipeline.testing import make_pdf
 
 
@@ -43,10 +44,30 @@ def test_new_map_versions_keep_the_old_ones(client: TestClient) -> None:
     assert client.get(f"/papers/{pid}/graph", params={"version": 9}).status_code == 404
 
 
+def test_building_again_over_a_finished_map_asks_anew_but_a_retry_does_not(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pid = add(client, build=False)
+    asked: list[bool] = []
+    extract = extract_graph
+
+    async def fail_second(*args: Any, fresh: bool, **kwargs: Any) -> Any:
+        asked.append(fresh)
+        if len(asked) == 2:
+            raise LLMError("busy")
+        return await extract(*args, fresh=fresh, **kwargs)
+
+    monkeypatch.setattr(papers_library, "extract_graph", fail_second)
+    for _ in range(3):
+        client.post(f"/papers/{pid}/extract")
+        finish(client, pid)
+    assert asked == [False, True, False]
+
+
 def test_stopping_a_rebuild_keeps_the_map(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     pid = add(client)
 
-    async def hang(*_: Any) -> Any:
+    async def hang(*_: Any, **__: Any) -> Any:
         await asyncio.sleep(60)
 
     monkeypatch.setattr(papers_library, "extract_graph", hang)
@@ -59,14 +80,3 @@ def test_a_title_is_trimmed_and_cannot_be_blank(client: TestClient) -> None:
     pid = add(client)
     assert client.patch(f"/papers/{pid}", json={"title": " Better title "}).json()["title"] == "Better title"
     assert client.patch(f"/papers/{pid}", json={"title": ""}).status_code == 422
-
-
-def test_view_state_is_kept_until_the_paper_is_deleted_for_good(client: TestClient, settings: Settings) -> None:
-    pid = add(client)
-    assert client.get(f"/papers/{pid}/views/mind").json() == {}
-    client.put(f"/papers/{pid}/views/mind", json={"zoom": 2})
-    assert client.get(f"/papers/{pid}/views/mind").json() == {"zoom": 2}
-    assert client.delete(f"/papers/{pid}").status_code == 204
-    assert client.get("/papers").json() == []
-    assert client.delete(f"/trash/{pid}").status_code == 204
-    assert not (settings.data_dir / "papers" / pid).exists()

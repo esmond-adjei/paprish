@@ -68,7 +68,7 @@ flowchart LR
 
 - **Parse** gives a `DocModel`: sentences with stable ids (`s0042`), each with its page and boxes. A small layout model (PP-DocLayout, 37 MB, downloaded with the first paper) finds headings, figures and references; pdfium gives the text. If the model can't be had, each page becomes plain text.
 - **Build map** gives a `PaperGraph`: typed nodes and edges, each with the sentences it rests on and whether they support it. Every build is kept as a version.
-- `papers/library.py` runs this as one background job per paper. Maps build one at a time. Finished model stages are cached, so a retry picks up where it stopped, and jobs cut off by a restart start again. Deleting a paper stops all work on it.
+- `papers/library.py` runs this as one background job per paper. Maps build one at a time. Finished model stages are cached, so a retry picks up where it stopped; building again over a finished map asks the models anew. Jobs cut off by a restart start again. Deleting a paper stops all work on it.
 
 ## Features, and where to find them
 

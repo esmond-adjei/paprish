@@ -159,11 +159,11 @@ class Library:
     async def _decorated(self, paper_id: str) -> PaperRecord:
         return self.decorate(await self.stores.papers.require(paper_id))
 
-    def start(self, paper_id: str, *, build_map: bool = False) -> str:
+    def start(self, paper_id: str, *, build_map: bool = False, fresh: bool = False) -> str:
         """Fetches and parses as needed; with build_map also makes a map, a new version if one exists."""
         if paper_id in self.active:
             return self.active[paper_id]
-        job = self.jobs.start(lambda report: self._process(paper_id, report, build_map))
+        job = self.jobs.start(lambda report: self._process(paper_id, report, build_map, fresh))
         self.active[paper_id] = job.id
         return job.id
 
@@ -171,7 +171,9 @@ class Library:
         """Starts a map build, shown as under way at once rather than after the job's first step."""
         if paper.has_document and paper.id not in self.active:
             await self.stores.papers.update(paper.id, status=PaperStatus.EXTRACTING, error=None)
-        return self.start(paper.id, build_map=True)
+        # Another try after a finished map asks the models again; one after a failure goes on from what they answered.
+        fresh = paper.status == PaperStatus.READY and paper.graph_version is not None
+        return self.start(paper.id, build_map=True, fresh=fresh)
 
     def _maps_unasked(self, paper: PaperRecord) -> bool:
         """Whether reading the paper goes on to its map; a whole Zotero library would keep the model busy for days."""
@@ -352,7 +354,7 @@ class Library:
                 mapping = paper.status in (PaperStatus.EXTRACTING, PaperStatus.VERIFYING) and paper.source != "sample"
                 self.start(paper.id, build_map=mapping or self._maps_unasked(paper))
 
-    async def _process(self, paper_id: str, report_job: Report, build_map: bool) -> None:
+    async def _process(self, paper_id: str, report_job: Report, build_map: bool, fresh: bool) -> None:
         async def report(stage: str, percent: float, message: str) -> None:
             event = JobEvent(stage=stage, percent=round(min(100, max(0, percent)), 1), message=message)
             self.progress[paper_id] = event
@@ -361,7 +363,7 @@ class Library:
             await report_job(stage, event.percent, message)
 
         try:
-            built = await self._pipeline(paper_id, report, build_map)
+            built = await self._pipeline(paper_id, report, build_map, fresh)
         except Exception as exc:
             message = str(exc) or type(exc).__name__
             self.progress[paper_id] = JobEvent(stage="failed", percent=100, message=message, status="failed")
@@ -422,7 +424,7 @@ class Library:
             await self.stores.papers.update(paper.id, sha256=digest)
         await report("fetching", 10, "PDF ready to read")
 
-    async def _pipeline(self, paper_id: str, report: Report, build_map: bool) -> bool:
+    async def _pipeline(self, paper_id: str, report: Report, build_map: bool, fresh: bool) -> bool:
         """Returns whether a map was made."""
         paper = await self.stores.papers.require(paper_id)
         # Hundreds of papers may wait their turn here, so none holds its PDF in memory while it does.
@@ -485,7 +487,9 @@ class Library:
                 nonlocal drafted
                 drafted = await self.stores.maps.save(paper_id, draft, draft.provenance.model)
 
-            graph = await extract_graph(doc, paper_meta, self.selector, report, entail, self.stage_cache, show_draft)
+            graph = await extract_graph(
+                doc, paper_meta, self.selector, report, entail, self.stage_cache, show_draft, fresh=fresh
+            )
         if drafted is None:
             await self.stores.maps.save(paper_id, graph, graph.provenance.model)
         else:

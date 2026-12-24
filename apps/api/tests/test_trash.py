@@ -10,10 +10,10 @@ from papergraph import ChatAsk, DocModel
 from paprish_api.cards import decks
 from paprish_api.config import Settings
 from paprish_api.papers import library as papers_library
-from paprish_api.papers import vectors
 from paprish_api.runs import StoppedError
 from paprish_api.testing import add, finish, upload
 from paprish_llm import ModelSelector
+from paprish_pipeline import meaning
 from paprish_pipeline.meaning import Vectors
 from paprish_pipeline.testing import make_pdf, small_doc
 
@@ -79,10 +79,10 @@ def test_deleting_a_paper_stops_all_work_on_it(client: TestClient, monkeypatch: 
 
     for module, name in ((papers_library, "extract_terms"), (papers_library, "reword"), (decks, "write_cards")):
         monkeypatch.setattr(module, name, hang)
-    monkeypatch.setattr(vectors.meaning, "embed_document", hang)
+    monkeypatch.setattr(meaning, "embed_document", hang)
     library.selector.answers.update(chat="Slow.", chat_delay=60)
 
-    async def run() -> tuple[list[Any], Any, Any]:
+    async def run() -> tuple[tuple[Any, ...], Any, Any]:
         waiting = asyncio.gather(
             library.find_terms(pid),
             library.make_lens(pid, 1, "newcomer"),
@@ -128,13 +128,13 @@ def test_vectors_are_never_written_after_a_paper_is_deleted_for_good(
     pid = add(client, build=False)
     library = client.app.state.library  # type: ignore[attr-defined]
     library.selector.answers["embed"] = lambda texts: [[1.0, 0.0] for _ in texts]
-    save = vectors.meaning.save
+    save = meaning.save
 
     def slow(*args: Any) -> None:
         time.sleep(0.1)
         save(*args)
 
-    monkeypatch.setattr(vectors.meaning, "save", slow)
+    monkeypatch.setattr(meaning, "save", slow)
 
     async def run() -> None:
         library.vectors.embed(pid)
@@ -156,7 +156,7 @@ def test_deleting_a_paper_being_embedded_leaves_the_others_their_turn(
     finish(client, first)
     library = client.app.state.library  # type: ignore[attr-defined]
     library.selector.answers["embed"] = lambda texts: [[1.0, 0.0] for _ in texts]
-    embed, held = vectors.meaning.embed_document, asyncio.Event()
+    embed, held = meaning.embed_document, asyncio.Event()
 
     async def hold_the_first(doc: DocModel, selector: ModelSelector) -> Vectors:
         if not held.is_set():
@@ -164,7 +164,7 @@ def test_deleting_a_paper_being_embedded_leaves_the_others_their_turn(
             await asyncio.sleep(60)
         return await embed(doc, selector)
 
-    monkeypatch.setattr(vectors.meaning, "embed_document", hold_the_first)
+    monkeypatch.setattr(meaning, "embed_document", hold_the_first)
 
     async def delete_the_first() -> None:
         library.vectors.embed_missing()

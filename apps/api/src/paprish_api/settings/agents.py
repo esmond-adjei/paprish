@@ -1,6 +1,5 @@
 """Connecting agent harnesses that speak the Agent Client Protocol, so they can build maps and answer questions."""
 
-import asyncio
 import shlex
 import time
 from pathlib import Path
@@ -11,6 +10,7 @@ from pydantic import BaseModel, TypeAdapter
 from papergraph import AgentCheck, AgentFound, AgentIn, AgentModelOption, AgentModels, AgentPreset, AgentsOut
 from paprish_api.deps import Lib
 from paprish_api.papers.library import Library
+from paprish_api.runs import Runs
 from paprish_api.settings.connections import Agent
 from paprish_llm import AGENTS, LLMError, agent_models, check_agent
 
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/settings/agents", tags=["settings"])
 
 # Starting an agent takes seconds, so its listing is kept and shown at once, and asked again after this long.
 MODELS_SECONDS = 1800
-_asking: dict[str, asyncio.Task[AgentModels]] = {}
+_asking = Runs[str, AgentModels]()
 
 
 class _Kept(BaseModel):
@@ -89,12 +89,8 @@ async def models(library: Lib, aid: str, fresh: bool = False) -> AgentModels:
         was = None
     if was and not fresh:
         return was.models.model_copy(update={"stale": time.time() - was.at > MODELS_SECONDS})
-    # Two pickers asking at once share one start of the agent.
-    if aid not in _asking:
-        _asking[aid] = asyncio.create_task(_ask(library, aid, agent.command, agent.label, was))
-        _asking[aid].add_done_callback(lambda _: _asking.pop(aid, None))
     try:
-        return await asyncio.shield(_asking[aid])
+        return await _asking.run(aid, lambda: _ask(library, aid, agent.command, agent.label, was))
     except LLMError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
 

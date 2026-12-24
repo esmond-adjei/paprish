@@ -23,6 +23,7 @@ from paprish_api.cards.decks import Decks
 from paprish_api.papers import merge
 from paprish_api.papers.sample import seed_graph
 from paprish_api.papers.vectors import SentenceVectors
+from paprish_api.runs import Runs
 from paprish_api.stores import Stores
 from paprish_llm import LLMError, LLMSettings, ModelSelector, Stage
 from paprish_pipeline import JobRunner
@@ -80,8 +81,8 @@ class Library:
         self.selector = selector or ModelSelector()
         # Tests swap it for a fake so nothing reaches arXiv or OpenAlex.
         self.discover: Callable[[str], Awaitable[list[Found]]] = discover.find
-        self._finding_terms: dict[str, asyncio.Task[Glossary]] = {}
-        self._making_lenses: dict[tuple[str, int, str], asyncio.Task[Lens]] = {}
+        self._finding_terms = Runs[str, Glossary]()
+        self._making_lenses = Runs[tuple[str, int, LensKind], Lens]()
         self.active: dict[str, str] = {}
         self.progress: dict[str, JobEvent] = {}
         # The local model serves one request at a time well; extracting two papers at once only slows both.
@@ -225,13 +226,8 @@ class Library:
             await self.stores.papers.update(paper_id, status=PaperStatus.FAILED, error="Stopped")
 
     async def find_terms(self, paper_id: str) -> Glossary:
-        """Finds the key terms again. Asking twice waits for the same run, and leaving the page does not stop it."""
-        task = self._finding_terms.get(paper_id)
-        if task is None:
-            task = asyncio.create_task(self._find_terms(paper_id))
-            self._finding_terms[paper_id] = task
-            task.add_done_callback(lambda _: self._finding_terms.pop(paper_id, None))
-        return await asyncio.shield(task)
+        """Finds the key terms again."""
+        return await self._finding_terms.run(paper_id, lambda: self._find_terms(paper_id))
 
     async def _find_terms(self, paper_id: str) -> Glossary:
         doc = await self.stores.papers.document(paper_id)
@@ -246,14 +242,9 @@ class Library:
         return glossary
 
     async def make_lens(self, paper_id: str, version: int, kind: LensKind) -> Lens:
-        """Rewords one map version for a kind of reader; asking twice waits for the same run."""
+        """Rewords one map version for a kind of reader."""
         key = (paper_id, version, kind)
-        task = self._making_lenses.get(key)
-        if task is None:
-            task = asyncio.create_task(self._make_lens(paper_id, version, kind))
-            self._making_lenses[key] = task
-            task.add_done_callback(lambda _: self._making_lenses.pop(key, None))
-        return await asyncio.shield(task)
+        return await self._making_lenses.run(key, lambda: self._make_lens(*key))
 
     async def _make_lens(self, paper_id: str, version: int, kind: LensKind) -> Lens:
         raw = await self.stores.maps.get(paper_id, version)
@@ -264,15 +255,14 @@ class Library:
         return lens
 
     async def shutdown(self) -> None:
-        for task in [*self._finding_terms.values(), *self._making_lenses.values()]:
-            task.cancel()
-        self.vectors.shutdown()
+        await self._finding_terms.cancel()
+        await self._making_lenses.cancel()
+        await self.vectors.shutdown()
         await self.decks.shutdown()
 
     async def _halt(self, paper_id: str) -> None:
         await self.cancel(paper_id)
-        if task := self._finding_terms.get(paper_id):
-            task.cancel()
+        await self._finding_terms.cancel(lambda key: key == paper_id)
 
     async def delete(self, paper_id: str) -> None:
         """Moves the paper to the trash, with all that was made in it."""

@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -40,10 +40,8 @@ async def test_boxes_are_where_the_page_shows_the_text(box: str, start: str) -> 
         with open_pdf(pdf) as opened:
             words = page_words(opened[0], 1)
         assert [w.text for w in words] == ["First", "sentence", "here.", "Second", "sentence", "here."]
-        boxes = [b for s in doc.sentences for b in s.bboxes] + (found or [])
-        return [doc.pages[0].width, doc.pages[0].height] + [
-            v for b in [*boxes, *words] for v in (b.x0, b.y0, b.x1, b.y1)
-        ]
+        boxes: list[Any] = [*(b for s in doc.sentences for b in s.bboxes), *(found or []), *words]
+        return [doc.pages[0].width, doc.pages[0].height, *(v for b in boxes for v in (b.x0, b.y0, b.x1, b.y1))]
 
     lines = ["First sentence here.", "Second sentence here."]
     assert await places(make_pdf(lines, box=box, start=start)) == pytest.approx(await places(make_pdf(lines)), abs=0.01)

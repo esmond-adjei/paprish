@@ -14,10 +14,10 @@ import type { ReactNode } from "react";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { useTooltip } from "@/components/ui/Tooltip";
 import { useMapApi } from "@/features/map/canvas/api";
-import { primarySelection, useMap, useMapStore } from "@/features/map/store";
+import { useMap, useMapStore } from "@/features/map/store";
 import { closedAtDepth } from "@/features/map/views/layers";
 import { defaultCollapsed, mindAllOpen } from "@/features/map/views/mind/layout";
-import { ancestors, branchOf, type GraphIndex } from "@/lib/graph";
+import type { GraphIndex } from "@/lib/graph";
 
 /** The map's floating dock: 2D or 3D, zoom, and the open view's folding. */
 export function ZoomControls({ index }: { index: GraphIndex }) {
@@ -158,18 +158,11 @@ function FoldAll({ index }: { index: GraphIndex }) {
   const open = mindAllOpen(index, { collapsed, hideFailed });
   if (view !== "mind" || open === null) return null;
 
-  const fold = () => {
-    const store = map.getState();
-    if (!open) return store.refold(new Set());
-    const closed = defaultCollapsed(index);
-    const selected = primarySelection(store);
-    // The map opens whatever hides the selection, so the selection moves up to its branch.
-    if (selected && ancestors(index, selected).some((a) => closed.has(a)))
-      store.select(branchOf(index, selected));
-    store.refold(closed);
-  };
   return (
-    <DockButton label={open ? "Collapse all" : "Expand all"} onClick={fold}>
+    <DockButton
+      label={open ? "Collapse all" : "Expand all"}
+      onClick={() => map.getState().refold(open ? defaultCollapsed(index) : new Set())}
+    >
       <Glyph icon={open ? ChevronsDownUp : ChevronsUpDown} />
     </DockButton>
   );

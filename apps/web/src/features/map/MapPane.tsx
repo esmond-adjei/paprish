@@ -286,7 +286,7 @@ export function MapPane({
 
   useEffect(() => {
     if (active) (window as HookWindow).__paprish = { api, store: map, layout, index };
-    map.setState({ layout });
+    map.setState({ layout, parents: index.parent });
   }, [layout, index, active, map]);
 
   useEffect(() => {

@@ -308,6 +308,9 @@ export function ChatPanel({
           setProblem(explain(e));
         }
       }
+      // Left while its answer was being read; the voice would wait for the rest.
+      if (controller.signal.aborted && streaming && useVoice.getState().reading === writingId)
+        useVoice.getState().stop();
       if (failed) {
         if (streaming) useVoice.getState().stop();
         useVoice.getState().setTalking(null);

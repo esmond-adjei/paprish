@@ -172,6 +172,39 @@ test.describe("reading answers aloud", () => {
     await expect(stop).toHaveCount(0);
   });
 
+  test("leaving a conversation while its answer is read as it is written ends the reading", async ({
+    page,
+  }) => {
+    // Route handlers answer in one go, so an answer that never finishes is made in the page.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = async (input, init) => {
+        if (!String(input).endsWith("/papers/p1/chat")) return real(input, init);
+        const { question } = JSON.parse(String(init?.body));
+        const message = { id: "q", paper_id: "p1", chat_id: "c", role: "user", content: question };
+        const body = new ReadableStream({
+          start(c) {
+            const say = (e: object) =>
+              c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(e)}\n\n`));
+            say({ kind: "question", message });
+            say({ kind: "text", text: "It sorts quickly. It needs little memory. And" });
+            init?.signal?.addEventListener("abort", () =>
+              c.error(new DOMException("left", "AbortError")),
+            );
+          },
+        });
+        return new Response(body);
+      };
+    });
+    const hear = await chat(page, true, true);
+    await askAloud(page, hear);
+    const player = page.getByRole("toolbar", { name: "Reading aloud" });
+    await expect(player).toBeVisible();
+    await page.getByRole("button", { name: "New conversation" }).click();
+    await expect(player).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /reading aloud/ })).toHaveCount(0);
+  });
+
   test("a spoken question to the library is answered aloud too", async ({ page }) => {
     const hear = await chat(page, true, true);
     await page.getByRole("button", { name: "Close Chat" }).click();

@@ -30,7 +30,6 @@ import type {
   LibraryThread,
   MapEdit,
   MapEditIn,
-  MapVersion,
   Note,
   NoteHit,
   NotePicture,
@@ -91,7 +90,8 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(API + path, { cache: "no-store", ...init });
-  } catch {
+  } catch (e) {
+    if (init.signal?.aborted) throw e;
     throw new ApiError(0, "Can't reach Paprish on your computer.");
   }
   if (!res.ok) {
@@ -141,19 +141,9 @@ export function parseEvents<T>(text: string, onEvent: (e: T) => void): string {
 }
 
 async function stream<T>(path: string, init: RequestInit, onEvent: (e: T) => void): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch(API + path, { cache: "no-store", ...init });
-  } catch (e) {
-    if (init.signal?.aborted) throw e;
-    throw new ApiError(0, "Can't reach Paprish on your computer.");
-  }
-  if (!res.ok || !res.body) {
-    const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
-    const detail = typeof body?.detail === "string" ? body.detail : "That didn't work. Try again.";
-    throw new ApiError(res.status, detail);
-  }
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const { body, status } = await send(path, init);
+  if (!body) throw new ApiError(status, "That didn't work. Try again.");
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
     const { done, value } = await reader.read();
@@ -213,7 +203,6 @@ export const api = {
   terms: (id: string) => call<Glossary | null>(`${paper(id)}/terms`),
   findTerms: (id: string) => call<Glossary>(`${paper(id)}/terms`, { method: "POST" }),
   graph: (id: string, version: number) => call<PaperGraph>(`${paper(id)}/graph?version=${version}`),
-  versions: (id: string) => call<MapVersion[]>(`${paper(id)}/versions`),
   lens: (id: string, kind: Lens["kind"], version: number) =>
     call<Lens | null>(`${paper(id)}/lens/${kind}?version=${version}`),
   makeLens: (id: string, kind: Lens["kind"], version: number) =>
@@ -261,7 +250,6 @@ export const api = {
   searchNotes: (q: string) => call<NoteHit[]>(`/notes/search?q=${encodeURIComponent(q)}`),
   saveNotebook: (id: string, note: NoteSave, leaving = false) =>
     call<Note>(`${paper(id)}/notebook`, { ...json("PUT", note), keepalive: leaving }),
-  removeNotebook: (id: string) => call<void>(`${paper(id)}/notebook`, { method: "DELETE" }),
   status: () => call<AppStatus>("/status"),
   setModel: (model: string) => call<AppStatus>("/settings/model", json("PUT", { model })),
   setAutoMap: (on: boolean) => call<AppStatus>("/settings/auto-map", json("PUT", { auto_map: on })),

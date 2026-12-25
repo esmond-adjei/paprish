@@ -28,6 +28,18 @@ The bundled Python's archive is checked against the sha256 pinned in `apps/deskt
 
 Run the workflow by hand (**Actions > Desktop > Run workflow**) to get installers as build artifacts without a release.
 
+## Website
+
+https://paprish.esmondadjei.com is `apps/site`: a static page and the installers, served by nginx on the VPS behind Coolify's proxy.
+
+`make site-deploy` builds it and uploads it. The page offers whatever installers of the current version are in `apps/desktop/release`; a system with none is shown as not ready yet. To offer Windows and macOS, download those installers from the release first:
+
+```sh
+gh release download v1.2.3 --dir apps/desktop/release --pattern '*.exe' --pattern '*.dmg'
+```
+
+`make site` only builds it, into `apps/site/dist`.
+
 ## Signing
 
 Builds work unsigned. Each OS turns on signing when its secrets exist in the repository settings.

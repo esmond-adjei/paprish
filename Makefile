@@ -4,7 +4,7 @@ unexport PYTHONPATH
 PY_SRC := packages/schema/src packages/llm/src packages/pipeline/src packages/speech/src apps/api/src
 PY_TESTS := packages/schema/tests packages/llm/tests packages/pipeline/tests packages/speech/tests apps/api/tests
 
-.PHONY: install up down dev serve desktop desktop-package gen check-gen lint typecheck test check e2e bench eval eval-review models
+.PHONY: install up down dev serve desktop desktop-package gen check-gen lint typecheck test check e2e bench eval eval-review models site site-deploy
 
 install:
 	uv sync
@@ -80,3 +80,14 @@ eval-review:
 # 2,000-node frame-rate benchmark on a production build; writes apps/web/.cache/bench.json.
 bench:
 	pnpm --filter @paprish/web bench
+
+# The download page, with the installers now in apps/desktop/release. SITE_HOST is an ssh host running Docker behind Traefik.
+SITE_HOST ?= contabo
+site:
+	node apps/site/build.mts
+
+site-deploy: site
+	ssh $(SITE_HOST) mkdir -p paprish-site
+	rsync -r --times --partial --delete apps/site/dist/downloads apps/site/dist/public $(SITE_HOST):paprish-site/
+	rsync -r --times apps/site/deploy/ $(SITE_HOST):paprish-site/
+	ssh $(SITE_HOST) 'cd paprish-site && docker compose up -d --wait && docker compose exec -T web nginx -s reload'

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paprish: read research papers as maps</title>
+<meta name="description" content="Paprish turns a research paper into a map of its argument. Click any point to see the sentence it came from. Free, open source, and on your own computer.">
+<meta property="og:title" content="Read research papers as maps">
+<meta property="og:description" content="Click any point to see the sentence it came from. Free, open source, and on your own computer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://paprish.esmondadjei.com/">
+<meta property="og:image" content="https://paprish.esmondadjei.com/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#08129a">
+<link rel="canonical" href="https://paprish.esmondadjei.com/">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="hero band">
+  <nav aria-label="Main">
+    <a class="brand" href="/"><img src="/icon.svg" width="34" height="34" alt="">Paprish</a>
+    <a href="#features">Features</a>
+    <a href="#start">Get started</a>
+    <a href="https://github.com/esmond-adjei/paprish">GitHub</a>
+  </nav>
+  <div class="pitch">
+    <div class="say">
+    <h1>Read research papers as maps</h1>
+      <p>Paprish draws the argument of a paper: what it claims, how it was tested and what was found. Every point leads back to the sentence it came from.</p>
+      <p class="act"><a class="button" href="#download">Download Paprish</a> <span>Free and open source. {{ready}}</span></p>
+    </div>
+    <canvas class="art" data-scene="map" aria-hidden="true"></canvas>
+  </div>
+  <button type="button" id="pause" hidden>Pause animations</button>
+</header>
+
+<main id="main">
+<section class="band try">
+  <h2>Click a point, see its sentence</h2>
+  <div class="demo" id="demo">
+    <fieldset class="points" aria-label="Points on the map. Choose one to see its sentence.">
+      <button type="button" class="gist" data-to="s-gist" aria-pressed="false">Attention alone beats recurrent and convolutional translators, and trains far faster</button>
+      <button type="button" class="result" data-to="s-better" aria-pressed="false">Results: better translation, less training</button>
+      <button type="button" class="result" data-to="s-german" aria-pressed="true">28.4 BLEU English to German, over 2 points above the best earlier result</button>
+      <button type="button" class="result" data-to="s-french" aria-pressed="false">41.8 BLEU English to French after 3.5 days on 8 GPUs</button>
+      <button type="button" class="result" data-to="s-parse" aria-pressed="false">Also works for English constituency parsing</button>
+    </fieldset>
+    <article class="sheet">
+      <h2>Attention Is All You Need</h2>
+      <p class="by">Vaswani et al., 2017</p>
+      <h3>Abstract</h3>
+      <p>The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. <mark class="gist" id="s-gist">We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.</mark> <mark class="result" id="s-better">Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train.</mark> <mark class="result on" id="s-german">Our model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task, improving over the existing best results, including ensembles by over 2 BLEU.</mark> <mark class="result" id="s-french">On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature.</mark> <mark class="result" id="s-parse">We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.</mark></p>
+    </article>
+    <svg class="thread" aria-hidden="true"><path/><circle r="5"/></svg>
+  </div>
+</section>
+
+<section class="band features" id="features">
+  <h2>From a PDF to something you understand</h2>
+  <figure>
+    <div class="screen"><img src="/img/argument.webp" width="1440" height="900" alt="A map with methods, evidence and claims joined by arrows to the paper's thesis" loading="lazy"><canvas data-scene="argument" aria-hidden="true"></canvas></div>
+    <figcaption><h3>See how the argument holds together</h3><p>Follow the arrows from method to evidence to claim. Switch between five views, from mind map to citations, in 2D or 3D. Points the paper only weakly supports are marked.</p><button type="button" class="swap" hidden>See it in the app</button></figcaption>
+  </figure>
+  <figure>
+    <div class="screen"><img src="/img/chat.webp" width="1240" height="775" alt="An answer beside the PDF, with the sentence it cites highlighted on the page" loading="lazy"><canvas data-scene="chat" aria-hidden="true"></canvas></div>
+    <figcaption><h3>Ask, then check the answer</h3><p>Answers cite the paper's own sentences. Click a number and the PDF scrolls to it.</p><button type="button" class="swap" hidden>See it in the app</button></figcaption>
+  </figure>
+  <figure>
+    <div class="screen"><img src="/img/cards.webp" width="1240" height="775" alt="A question whose answer has been filled into the paper's own sentence" loading="lazy"><canvas data-scene="cards" aria-hidden="true"></canvas></div>
+    <figcaption><h3>Remember what you read</h3><p>Answer short questions set from the paper. The ones you get right come back less often.</p><button type="button" class="swap" hidden>See it in the app</button></figcaption>
+  </figure>
+  <figure>
+    <div class="screen"><img src="/img/library.webp" width="1200" height="900" alt="A library of papers beside a chat that compares two of them" loading="lazy"><canvas data-scene="library" aria-hidden="true"></canvas></div>
+    <figcaption><h3>Ask your whole library</h3><p>Compare papers, find new ones on arXiv and sort them into folders. Nothing changes until you apply it.</p><p>You can also highlight, take notes, import from Zotero, listen to papers and dictate instead of typing.</p><button type="button" class="swap" hidden>See it in the app</button></figcaption>
+  </figure>
+</section>
+
+<section class="band download" id="download">
+  <h2>Download Paprish</h2>
+  <p class="lead">Version {{version}}. No account needed, and your papers stay on your computer.</p>
+  <div class="systems">
+    {{systems}}
+  </div>
+  {{sums}}
+</section>
+
+<section class="band start" id="start">
+  <h2>Your first map</h2>
+  <ol>
+    <li><h3>Add a paper</h3><p>Press the plus button and paste an arXiv link or choose a PDF. The first time, Paprish also downloads its PDF reader (37 MB).</p></li>
+    <li><h3>Connect a model</h3><p>Reading, highlighting and notes work straight away. Maps, chat and questions need a model: use an API key from a provider, a model on your own machine with Ollama, or a coding agent such as Claude Code or Codex.</p></li>
+    <li><h3>Build the map</h3><p>It takes a few minutes, and you can keep reading while it builds. Then click any point to see its sentence.</p></li>
+  </ol>
+</section>
+
+<section class="band know">
+  <h2>Good to know</h2>
+  <dl>
+    <div><dt>Where do my papers go?</dt><dd>They are stored on your computer. Their text is sent only to the models and agents you connect. With a model on your own machine, it isn't sent to any provider.</dd></div>
+    <div><dt>What does it cost?</dt><dd>Paprish is free. If you connect a paid provider, you pay them for what you use.</dd></div>
+    <div><dt>Can a map be wrong?</dt><dd>Yes. Paprish marks points the paper only weakly supports, but the check can miss some. Read the source sentence before you rely on a point.</dd></div>
+    <div><dt>Can I change the code?</dt><dd>Yes, it is open source under the MIT License. <a href="https://github.com/esmond-adjei/paprish">See it on GitHub</a>.</dd></div>
+  </dl>
+</section>
+</main>
+
+<footer class="band">
+  <a class="brand" href="/"><img src="/icon.svg" width="28" height="28" alt="">Paprish</a>
+  <a href="https://github.com/esmond-adjei/paprish/issues">Report a problem</a>
+  <a href="https://github.com/esmond-adjei/paprish/blob/main/LICENSE">MIT License</a>
+</footer>
+<script src="/script.js"></script>
+<script src="/ascii.js"></script>
+</body>
+</html>

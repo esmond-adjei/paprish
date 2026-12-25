@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { gave, lookUpOf, stopsOf } from "./lookups";
+import { gave, lookUpOf, stopsOf } from "./lookUpText";
 
 const step = (label: string, result = "") => ({ label, result });
 

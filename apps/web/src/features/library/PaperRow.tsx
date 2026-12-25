@@ -8,7 +8,7 @@ import { isBusy } from "@/lib/api";
 import { paperMeta } from "@/lib/describe";
 import { type ReadTo, useReadTo } from "@/lib/readTo";
 import type { PaperRecord } from "@/types/library";
-import { PAPER_DRAG } from "./folders";
+import { PAPER_DRAG } from "./folderPaths";
 import { Progress } from "./Progress";
 import { isReading, MapBadge, MapReady, mapBadge, Pick } from "./parts";
 import type { PaperActions } from "./usePaperActions";

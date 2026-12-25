@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { Menu } from "@/components/Menu";
 import { api, isBusy } from "@/lib/api";
 import type { PaperRecord } from "@/types/library";
-import { PAPER_DRAG } from "./folders";
+import { PAPER_DRAG } from "./folderPaths";
 import { kindOf } from "./kinds";
 import { authorShort } from "./PaperTable";
 import { isReading, MapBadge, Pick } from "./parts";

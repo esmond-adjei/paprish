@@ -37,7 +37,7 @@ import {
   TRASH,
   UNFILED,
   within,
-} from "./folders";
+} from "./folderPaths";
 
 type Ask =
   | { kind: "new"; parent: string }

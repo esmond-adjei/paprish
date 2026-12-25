@@ -28,10 +28,6 @@ const TRIPLES: Record<string, [string, string]> = {
     "aarch64-unknown-linux-gnu",
     "0d5e1d3b73331d78d11d2d8653f20fb6efb1ac2fac62845cd7fdd87dc2da2758",
   ],
-  "darwin-x64": [
-    "x86_64-apple-darwin",
-    "9e108fdb39f20ebcd1e618c3ece8d34e9b98731429e5f81729c867e94604b191",
-  ],
   "darwin-arm64": [
     "aarch64-apple-darwin",
     "31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c",
@@ -51,14 +47,19 @@ const win = process.platform === "win32";
 const env = process.env;
 
 function run(cmd: string, args: string[], cwd = root, extra: Record<string, string> = {}): string {
-  return execFileSync(cmd, args, {
-    cwd,
-    env: { ...env, ...extra },
-    stdio: ["ignore", "pipe", "inherit"],
-    encoding: "utf8",
-    shell: win && cmd === "pnpm",
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  try {
+    return execFileSync(cmd, args, {
+      cwd,
+      env: { ...env, ...extra },
+      stdio: ["ignore", "pipe", "inherit"],
+      encoding: "utf8",
+      shell: win && cmd === "pnpm",
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch (err) {
+    console.error((err as { stdout?: string }).stdout);
+    throw err;
+  }
 }
 
 async function download(name: string, url: string): Promise<string> {

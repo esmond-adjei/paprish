@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { canMove, followed } from "./folders";
+import { canMove, followed } from "./folderPaths";
 
 it("a folder moves anywhere but where it is, itself, and its own subfolders", () => {
   expect(canMove("A / B", "")).toBe(true);

@@ -64,12 +64,7 @@ const SYSTEMS: { id: string; name: string; files: Installer[] }[] = [
         end: /-mac-arm64\.dmg$/,
         button: "Download for Apple silicon",
         about:
-          "For M1 and later. If macOS blocks it, open System Settings > Privacy & Security and choose Open Anyway.",
-      },
-      {
-        end: /-mac-x64\.dmg$/,
-        button: "Download for Intel",
-        about: "For Macs with an Intel processor.",
+          "For Macs with an M1 chip or later. Intel Macs are not supported. If macOS blocks it, open System Settings > Privacy & Security and choose Open Anyway.",
       },
     ],
   },

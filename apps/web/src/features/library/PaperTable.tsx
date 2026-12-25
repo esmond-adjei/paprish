@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { Skeleton } from "@/components/ui/Loading";
 import { readTo, useReadTo } from "@/lib/readTo";
 import type { PaperRecord } from "@/types/library";
-import { PAPER_DRAG } from "./folders";
+import { PAPER_DRAG } from "./folderPaths";
 import { kindOf } from "./kinds";
 import { ReadBar } from "./PaperRow";
 import { isReading, MapBadge, mapBadge, Pick } from "./parts";

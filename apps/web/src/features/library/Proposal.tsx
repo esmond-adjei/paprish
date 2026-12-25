@@ -20,7 +20,7 @@ import { api, explain } from "@/lib/api";
 import { useFiling } from "@/stores/filing";
 import { notify } from "@/stores/notices";
 import type { LibraryAnswer, LibraryChange, LibraryProposal, PaperRecord } from "@/types/library";
-import { SEP } from "./folders";
+import { SEP } from "./folderPaths";
 import { kindOf } from "./kinds";
 
 type Action = LibraryChange["action"];

@@ -16,8 +16,6 @@ jobs:
         include:
           - { os: ubuntu-latest, name: linux-x64 }
           - { os: macos-14, name: mac-arm64 }
-          # macos-13 is retired; this is GitHub's last Intel macOS image.
-          - { os: macos-15-intel, name: mac-x64 }
           - { os: windows-latest, name: win-x64 }
     runs-on: ${{ matrix.os }}
     env:
@@ -84,20 +82,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
       - uses: actions/download-artifact@v5
         with:
           path: out
-      - name: One latest-mac.yml for both Mac builds
-        run: |
-          node apps/desktop/scripts/merge-mac.ts out/desktop-mac-arm64/latest-mac.yml out/desktop-mac-x64/latest-mac.yml > latest-mac.yml
-          rm out/desktop-mac-*/latest-mac.yml
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --draft --title "Paprish ${GITHUB_REF_NAME#v}" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" --clobber out/*/* latest-mac.yml
+          gh release upload "$GITHUB_REF_NAME" --clobber out/*/*

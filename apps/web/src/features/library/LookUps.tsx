@@ -11,7 +11,7 @@ import {
 import { type ReactNode, useState } from "react";
 import type { AssistantStep, PaperRecord } from "@/types/library";
 import { kindOf } from "./kinds";
-import { gave, heightOf, type LookUp, type LookUpKind, stopsOf } from "./lookups";
+import { gave, heightOf, type LookUp, type LookUpKind, stopsOf } from "./lookUpText";
 
 type PaperNamed = (title: string) => PaperRecord | undefined;
 

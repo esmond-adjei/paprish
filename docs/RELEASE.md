@@ -23,7 +23,7 @@ The bundled Python's archive is checked against the sha256 pinned in `apps/deskt
 
 1. Set `version` in `apps/desktop/package.json`, commit, and push.
 2. `git tag v1.2.3 && git push origin v1.2.3`.
-3. The **Desktop** workflow builds Linux, macOS (Apple silicon and Intel) and Windows, then puts every installer and the `latest*.yml` update files on a draft GitHub Release.
+3. The **Desktop** workflow builds Linux, macOS (Apple silicon only: `onnxruntime` has no Intel Mac build) and Windows, then puts every installer and the `latest*.yml` update files on a draft GitHub Release.
 4. Check the draft and publish it. Installed apps find the update on their next start (see [Updates](#updates)).
 
 Run the workflow by hand (**Actions > Desktop > Run workflow**) to get installers as build artifacts without a release.

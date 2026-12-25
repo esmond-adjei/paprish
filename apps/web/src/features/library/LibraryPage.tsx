@@ -56,7 +56,7 @@ import {
   SEP,
   TRASH,
   UNFILED,
-} from "./folders";
+} from "./folderPaths";
 import { ItemPane } from "./ItemPane";
 import { NotesView } from "./NotesView";
 import { PaperGallery } from "./PaperGallery";

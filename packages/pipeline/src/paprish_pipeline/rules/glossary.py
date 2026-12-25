@@ -132,15 +132,12 @@ _CLAUSE_END = re.compile(r"(?<!\bal)(?<!\bet)(?<!e\.g)(?<!i\.e)(?<!\bFig)(?<!\bE
 
 
 def clip(text: str, at: int = 0) -> str:
-    """The sentence, or the part of it from the clause holding position `at`, within MEANING_CHARS."""
+    """The sentence; one over MEANING_CHARS starts at the clause holding position `at`."""
     text = " ".join(text.split())
     if len(text) <= MEANING_CHARS:
         return text
     stops = [m.end() for m in _CLAUSE_END.finditer(text, 0, max(at, 0))]
-    start = stops[-1] if stops else 0
-    piece = text[start : start + MEANING_CHARS]
-    cut = piece.rfind(" ")
-    return (piece[:cut] if cut > 0 else piece).rstrip(" ,;:") + "…"
+    return text[stops[-1] if stops else 0 :]
 
 
 @dataclass

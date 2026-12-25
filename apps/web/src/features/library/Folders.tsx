@@ -466,7 +466,7 @@ export function Folders({
       </div>
       <ul className="grid gap-0.5 px-1.5">
         <li>{row(ALL, null, Library, "All papers", papers.length, 0)}</li>
-        {folders.length > 0 && <li>{row(UNFILED, null, Inbox, "Library", count(UNFILED), 0)}</li>}
+        {folders.length > 0 && <li>{row(UNFILED, null, Inbox, "No folder", count(UNFILED), 0)}</li>}
         <li>{view(DAILY, CalendarCheck2, "Daily five")}</li>
         <li>{view(NOTES, NotebookPen, "Notes")}</li>
         <li>{view(DUPLICATES, Layers2, "Duplicates", duplicates)}</li>

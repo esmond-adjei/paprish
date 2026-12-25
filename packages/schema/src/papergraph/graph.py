@@ -91,7 +91,7 @@ class Reference(Strict):
 class Node(Strict):
     id: str
     type: NodeType
-    label: str = Field(min_length=1, max_length=140, description="Short text drawn on the canvas")
+    label: str = Field(min_length=1, max_length=300, description="Short text drawn on the canvas")
     summary: str | None = Field(default=None, description="One or two sentences shown when expanded")
     importance: float = Field(ge=0, le=1)
     synthetic: bool = Field(default=False, description="Grouping node made for the views; has no source")

@@ -93,7 +93,7 @@ export function usePaperActions(onDone: () => void, onDeleted: () => void = onDo
           value={folder}
           onChange={(e) => setFolder(e.target.value)}
         >
-          <option value={NONE}>Library (no folder)</option>
+          <option value={NONE}>No folder</option>
           {folders.map((f) => (
             <option key={f} value={f}>
               {f}

@@ -399,7 +399,7 @@ export function TermCard({
         <p className="text-ui font-medium text-ink">
           <MathText text={term.term} />
         </p>
-        <p className="mt-1 text-ui leading-snug text-body">
+        <p className="mt-1 fade-lines-8 text-ui leading-snug text-body">
           <MathText text={term.meaning} />
         </p>
         {page !== null && (

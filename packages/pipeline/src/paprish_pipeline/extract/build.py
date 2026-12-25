@@ -58,9 +58,9 @@ EDGE_OF_ROLE = {
 }
 
 
-def _clip(text: str, limit: int = 140) -> str:
+def _clip(text: str, limit: int = 300) -> str:
     text = " ".join(text.split()).rstrip(".")
-    return text if len(text) <= limit else text[: limit - 1].rsplit(" ", 1)[0] + "…"
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0]
 
 
 _CID = re.compile(r"^\s*c?0*(\d+)\s*$", re.IGNORECASE)
@@ -474,7 +474,7 @@ class GraphBuilder:
         self.nodes[nid] = Node(
             id=nid,
             type=NodeType.PRIOR_WORK,
-            label=_clip(label, 120),
+            label=_clip(label),
             summary=note or None,
             importance=round(importance, 2),
             spans=spans,

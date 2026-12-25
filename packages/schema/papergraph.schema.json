@@ -208,7 +208,7 @@
         },
         "label": {
           "description": "Short text drawn on the canvas",
-          "maxLength": 140,
+          "maxLength": 300,
           "minLength": 1,
           "title": "Label",
           "type": "string"

@@ -20,8 +20,7 @@ def test_clip_starts_at_the_clause_and_skips_abbreviation_dots() -> None:
     text = "First part ends here. " + "Janner et al. (2022) used a " + "word " * 60 + "end."
     clipped = clip(text, text.find("used"))
     assert clipped.startswith("Janner et al. (2022) used")
-    assert clipped.endswith("…")
-    assert len(clipped) <= 241
+    assert clipped.endswith("word end.")
 
 
 def test_prose_rejects_text_from_tables() -> None:

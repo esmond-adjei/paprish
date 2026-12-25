@@ -411,7 +411,7 @@ test("a Zotero collection imports from settings and can be filtered in the libra
   await folders.getByRole("button", { name: "CSPs", exact: true }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("From Zotero");
-  await folders.getByRole("button", { name: /^Library/ }).click();
+  await folders.getByRole("button", { name: /^No folder/ }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).not.toContainText("From Zotero");
 });
@@ -472,7 +472,7 @@ test("papers can be filed in folders by menu or by dragging, and new papers land
 
   await rows(page)
     .filter({ hasText: "Beta paper" })
-    .dragTo(folders.getByRole("button", { name: /^Library/ }));
+    .dragTo(folders.getByRole("button", { name: /^No folder/ }));
   await expect.poll(() => api.papers.find((p) => p.id === "b")?.collections).toEqual([]);
   await expect(rows(page)).toHaveCount(1);
 
@@ -625,7 +625,7 @@ test("a move that partly fails says how many, and shows the papers that moved", 
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Folders" })
-    .getByRole("button", { name: /^Library/ })
+    .getByRole("button", { name: /^No folder/ })
     .click();
   await page.getByRole("checkbox", { name: "Choose Alpha" }).check({ force: true });
   await page.getByRole("checkbox", { name: "Choose Beta" }).check();

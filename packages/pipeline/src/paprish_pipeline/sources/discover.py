@@ -12,7 +12,6 @@ from paprish_pipeline.sources.arxiv import _ATOM, USER_AGENT, parse_arxiv_id
 
 ARXIV = "https://export.arxiv.org/api/query"
 OPENALEX = "https://api.openalex.org/works"
-ABSTRACT = 600
 _WORD = re.compile(r"[\w-]+", re.UNICODE)
 _ARXIV_DOI = re.compile(r"10\.48550/arxiv\.(?P<id>.+)$", re.IGNORECASE)
 
@@ -34,11 +33,8 @@ class DiscoverError(RuntimeError):
     pass
 
 
-def _short(text: str | None) -> str | None:
-    text = " ".join((text or "").split())
-    if len(text) <= ABSTRACT:
-        return text or None
-    return text[:ABSTRACT].rsplit(" ", 1)[0] + "…"
+def _tidy(text: str | None) -> str | None:
+    return " ".join((text or "").split()) or None
 
 
 def arxiv_query(words: str) -> str:
@@ -69,7 +65,7 @@ def parse_arxiv_feed(xml: bytes) -> list[Found]:
                     for a in entry.findall("a:author", _ATOM)
                 ],
                 year=int(published[:4]) if published[:4].isdigit() else None,
-                abstract=_short(entry.findtext("a:summary", default="", namespaces=_ATOM)),
+                abstract=_tidy(entry.findtext("a:summary", default="", namespaces=_ATOM)),
                 arxiv_id=arxiv_id,
                 url=f"https://arxiv.org/abs/{arxiv_id}",
                 source="arXiv",
@@ -83,7 +79,7 @@ def _abstract(inverted: dict[str, list[int]] | None) -> str | None:
     if not inverted:
         return None
     at = {i: w for w, places in inverted.items() for i in places}
-    return _short(" ".join(at[i] for i in sorted(at)))
+    return _tidy(" ".join(at[i] for i in sorted(at)))
 
 
 def _arxiv_of(work: dict[str, Any]) -> str | None:

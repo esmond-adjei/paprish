@@ -73,7 +73,7 @@ def _supports(src: str, dst: str) -> dict[str, Any]:
         (_with(importance=1.5), "importance"),
         (_with(importance=-0.1), "importance"),
         (_with(label=""), "label"),
-        (_with(label="x" * 141), "label"),
+        (_with(label="x" * 301), "label"),
         ({**graph(), "nodes": [*graph()["nodes"], node("c1")]}, "duplicate node ids"),
         (_with_edge({**_supports("c2", "c1"), "id": "e1"}), "duplicate edge ids"),
         ({**graph(), "root_id": "missing"}, "root_id is not a node"),

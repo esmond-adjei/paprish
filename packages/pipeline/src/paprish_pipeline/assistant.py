@@ -75,6 +75,7 @@ class Done:
 Event = str | Thought | Using | Used | Done
 
 SHOWN = 4000
+ABSTRACT = 600
 _FOR_MODEL = re.compile(r"\[\d+:s\d{4}\] ?|^PAPER \d+: |^\d+\. ", re.MULTILINE)
 
 
@@ -361,7 +362,7 @@ class Shelf:
                 f"already in the library as paper {self.n(held.id)}" if held else "",
             ]
             head = f"C{n}. {f.title}. " + ". ".join(d for d in details if d) + "."
-            lines.append(head + (f"\n   {f.abstract}" if f.abstract else ""))
+            lines.append(head + (f"\n   {f.abstract[:ABSTRACT]}" if f.abstract else ""))
         return Outcome("\n".join(lines), f"{len(found)} paper{'' if len(found) == 1 else 's'} found")
 
     def suggest(self, items: list[Any]) -> Outcome:

@@ -285,7 +285,7 @@ export function LibraryPage({ daily }: { daily: ReactNode }) {
   const paper = shown.find((p) => p.id === selected && !p.id.startsWith(PENDING));
   const title =
     folder === UNFILED
-      ? "Library"
+      ? "No folder"
       : realFolder && known
         ? (realFolder.split(SEP).at(-1) ?? realFolder)
         : "All papers";

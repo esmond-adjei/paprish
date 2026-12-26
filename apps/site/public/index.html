@@ -28,18 +28,23 @@
   </nav>
   <div class="pitch">
     <div class="say">
-    <h1>Read research papers as maps</h1>
+      <h1>Read research papers as maps</h1>
       <p>Paprish draws the argument of a paper: what it claims, how it was tested and what was found. Every point leads back to the sentence it came from.</p>
       <p class="act"><a class="button" href="#download">Download Paprish</a> <span>Free and open source. {{ready}}</span></p>
     </div>
-    <canvas class="art" data-scene="map" aria-hidden="true"></canvas>
+    <picture class="window">
+      <source srcset="/img/map-to-source.webp" media="(prefers-reduced-motion: reduce)">
+      <img id="film" src="/img/map-to-source-moving.webp" width="1000" height="594" alt="Opening a branch of a paper's map, then clicking a result: the PDF scrolls to the sentence behind it">
+    </picture>
   </div>
   <button type="button" id="pause" hidden>Pause animations</button>
+  <canvas class="wall" data-field="terrain" aria-hidden="true"></canvas>
 </header>
 
 <main id="main">
 <section class="band try">
-  <h2>Click a point, see its sentence</h2>
+  <canvas class="wall" data-field="lines" aria-hidden="true"></canvas>
+  <h2>Try it: click a point, see its sentence</h2>
   <div class="demo" id="demo">
     <fieldset class="points" aria-label="Points on the map. Choose one to see its sentence.">
       <button type="button" class="gist" data-to="s-gist" aria-pressed="false">Attention alone beats recurrent and convolutional translators, and trains far faster</button>
@@ -61,24 +66,25 @@
 <section class="band features" id="features">
   <h2>From a PDF to something you understand</h2>
   <figure>
-    <div class="screen"><img src="/img/argument.webp" width="1440" height="900" alt="A map with methods, evidence and claims joined by arrows to the paper's thesis" loading="lazy"><canvas data-scene="argument" aria-hidden="true"></canvas></div>
-    <figcaption><h3>See how the argument holds together</h3><p>Follow the arrows from method to evidence to claim. Switch between five views, from mind map to citations, in 2D or 3D. Points the paper only weakly supports are marked.</p><button type="button" class="swap" hidden>See it in the app</button></figcaption>
+    <div class="stage"><canvas class="wall" data-field="streams" aria-hidden="true"></canvas><img src="/img/argument.webp" width="1440" height="900" alt="A map with methods, evidence and claims joined by arrows to the paper's thesis" loading="lazy"></div>
+    <figcaption><h3>See how the argument holds together</h3><p>Follow the arrows from method to evidence to claim. Switch between five views, from mind map to citations, in 2D or 3D. Points the paper only weakly supports are marked.</p></figcaption>
   </figure>
   <figure>
-    <div class="screen"><img src="/img/chat.webp" width="1240" height="775" alt="An answer beside the PDF, with the sentence it cites highlighted on the page" loading="lazy"><canvas data-scene="chat" aria-hidden="true"></canvas></div>
-    <figcaption><h3>Ask, then check the answer</h3><p>Answers cite the paper's own sentences. Click a number and the PDF scrolls to it.</p><button type="button" class="swap" hidden>See it in the app</button></figcaption>
+    <div class="stage"><canvas class="wall" data-field="rings" aria-hidden="true"></canvas><img src="/img/chat.webp" width="1440" height="900" alt="An answer beside the PDF, with the sentence it cites highlighted on the page" loading="lazy"></div>
+    <figcaption><h3>Ask, then check the answer</h3><p>Answers cite the paper's own sentences. Click a number and the PDF scrolls to it.</p></figcaption>
   </figure>
   <figure>
-    <div class="screen"><img src="/img/cards.webp" width="1240" height="775" alt="A question whose answer has been filled into the paper's own sentence" loading="lazy"><canvas data-scene="cards" aria-hidden="true"></canvas></div>
-    <figcaption><h3>Remember what you read</h3><p>Answer short questions set from the paper. The ones you get right come back less often.</p><button type="button" class="swap" hidden>See it in the app</button></figcaption>
+    <div class="stage"><canvas class="wall" data-field="lines" aria-hidden="true"></canvas><img src="/img/cards.webp" width="1440" height="900" alt="A question whose answer has been filled into the paper's own sentence" loading="lazy"></div>
+    <figcaption><h3>Remember what you read</h3><p>Answer short questions set from the paper. The ones you get right come back less often.</p></figcaption>
   </figure>
   <figure>
-    <div class="screen"><img src="/img/library.webp" width="1200" height="900" alt="A library of papers beside a chat that compares two of them" loading="lazy"><canvas data-scene="library" aria-hidden="true"></canvas></div>
-    <figcaption><h3>Ask your whole library</h3><p>Compare papers, find new ones on arXiv and sort them into folders. Nothing changes until you apply it.</p><p>You can also highlight, take notes, import from Zotero, listen to papers and dictate instead of typing.</p><button type="button" class="swap" hidden>See it in the app</button></figcaption>
+    <div class="stage"><canvas class="wall" data-field="pages" aria-hidden="true"></canvas><img src="/img/library.webp" width="1200" height="900" alt="A library of papers beside a chat that compares two of them" loading="lazy"></div>
+    <figcaption><h3>Ask your whole library</h3><p>Compare papers, find new ones on arXiv and sort them into folders. Nothing changes until you apply it.</p><p>You can also highlight, take notes, import from Zotero, listen to papers and dictate instead of typing.</p></figcaption>
   </figure>
 </section>
 
 <section class="band download" id="download">
+  <canvas class="wall" data-field="pages" aria-hidden="true"></canvas>
   <h2>Download Paprish</h2>
   <p class="lead">Version {{version}}. No account needed, and your papers stay on your computer.</p>
   <div class="systems">
@@ -88,6 +94,7 @@
 </section>
 
 <section class="band start" id="start">
+  <canvas class="wall" data-field="terrain" aria-hidden="true"></canvas>
   <h2>Your first map</h2>
   <ol>
     <li><h3>Add a paper</h3><p>Press the plus button and paste an arXiv link or choose a PDF. The first time, Paprish also downloads its PDF reader (37 MB).</p></li>
@@ -108,6 +115,7 @@
 </main>
 
 <footer class="band">
+  <canvas class="wall" data-field="terrain" aria-hidden="true"></canvas>
   <a class="brand" href="/"><img src="/icon.svg" width="28" height="28" alt="">Paprish</a>
   <a href="https://github.com/esmond-adjei/paprish/issues">Report a problem</a>
   <a href="https://github.com/esmond-adjei/paprish/blob/main/LICENSE">MIT License</a>

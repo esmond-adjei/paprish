@@ -19,21 +19,31 @@ const dist = join(site, "dist");
 const { version } = JSON.parse(readFileSync(resolve(site, "../desktop/package.json"), "utf8"));
 const SETUP = "https://github.com/esmond-adjei/paprish/blob/main/docs/SETUP.md";
 
+/** Platform logos from Simple Icons (CC0), set inline so they take the color of the text. */
+const icon = (name: string) => {
+  const path = readFileSync(join(site, "icons", `${name}.svg`), "utf8").match(
+    /<path d="[^"]+"/,
+  )?.[0];
+  return `<svg class="os" viewBox="0 0 24 24" aria-hidden="true">${path}/></svg>`;
+};
+const distros = `<span class="distros">${["ubuntu", "debian", "linuxmint"].map(icon).join("")}</span>`;
+
 interface Installer {
   end: RegExp;
   button: string;
   about: string;
   run?: (file: string) => string;
 }
-const SYSTEMS: { id: string; name: string; files: Installer[] }[] = [
+const SYSTEMS: { id: string; name: string; logo: string; files: Installer[] }[] = [
   {
     id: "linux",
+    logo: "linux",
     name: "Linux",
     files: [
       {
         end: /-amd64\.deb$/,
         button: "Download .deb",
-        about: "For Ubuntu, Debian and Mint, 64-bit Intel or AMD. Best choice if you can use it.",
+        about: `${distros} For Ubuntu, Debian and Mint, 64-bit Intel or AMD. Best choice if you can use it.`,
         run: (file) => `sudo apt install ./${file}`,
       },
       {
@@ -47,6 +57,7 @@ const SYSTEMS: { id: string; name: string; files: Installer[] }[] = [
   },
   {
     id: "windows",
+    logo: "windows",
     name: "Windows",
     files: [
       {
@@ -58,6 +69,7 @@ const SYSTEMS: { id: string; name: string; files: Installer[] }[] = [
   },
   {
     id: "mac",
+    logo: "apple",
     name: "macOS",
     files: [
       {
@@ -82,7 +94,7 @@ const downloads = join(dist, "downloads");
 mkdirSync(downloads, { recursive: true });
 for (const file of readdirSync(downloads)) if (!built.includes(file)) rmSync(join(downloads, file));
 
-const systems = SYSTEMS.map(({ id, name, files }) => {
+const systems = SYSTEMS.map(({ id, name, logo, files }) => {
   const rows = files.flatMap(({ end, button, about, run }) => {
     const file = built.find((f) => end.test(f));
     if (!file) return [];
@@ -101,8 +113,8 @@ const systems = SYSTEMS.map(({ id, name, files }) => {
   });
   if (rows.length) ready.push(name);
   return rows.length
-    ? `<div class="system" id="${id}"><h3>${name}</h3><div>${rows.join("")}</div></div>`
-    : `<div class="system soon" id="${id}"><h3>${name}</h3><p>There is no installer yet. Until there is, you can <a href="${SETUP}">run Paprish from its source code</a>.</p></div>`;
+    ? `<div class="system" id="${id}"><div class="which"><h3>${icon(logo)}${name}</h3><p class="yours">Your system</p></div><div class="files">${rows.join("")}</div></div>`
+    : `<div class="system soon" id="${id}"><h3>${icon(logo)}${name}</h3><p>There is no installer yet. Until there is, you can <a href="${SETUP}">run Paprish from its source code</a>.</p></div>`;
 });
 if (!ready.length)
   throw new Error(`no Paprish ${version} installers in ${release}; run make desktop-package`);
@@ -110,22 +122,49 @@ if (!ready.length)
 writeFileSync(join(downloads, "SHA256SUMS"), `${sums.join("\n")}\n`);
 const fill: Record<string, string> = {
   version,
-  ready:
-    ready.length < SYSTEMS.length
-      ? `${new Intl.ListFormat("en").format(ready)} only for now.`
-      : "For Windows, macOS and Linux.",
+  "icon-windows": icon("windows"),
+  "icon-apple": icon("apple"),
+  "icon-linux": icon("linux"),
   systems: systems.join("\n    "),
   sums: `<p class="sums"><a href="/downloads/SHA256SUMS">Checksums</a> to check that a download arrived whole.</p>`,
 };
+interface SamplePoint {
+  id: string;
+  type: string;
+  label: string;
+  spans: { quote: string; page: number; section: string }[];
+  verification?: { status: string };
+}
+// The app's own sample map, cut down to what the live view shows.
+const sample = JSON.parse(
+  readFileSync(resolve(site, "../../fixtures/sample-papergraph.v2.json"), "utf8"),
+);
+const parent = new Map(
+  sample.edges
+    .filter((e: { type: string }) => e.type === "contains")
+    .map((e: { source: string; target: string }) => [e.target, e.source]),
+);
+const points = sample.nodes.map((n: SamplePoint) => ({
+  id: n.id,
+  up: parent.get(n.id),
+  type: n.type,
+  label: n.label,
+  quote: n.spans[0]?.quote,
+  page: n.spans[0]?.page,
+  section: n.spans[0]?.section,
+  weak: n.verification?.status === "partial" || undefined,
+}));
+writeFileSync(join(dist, "public", "paper.js"), `const PAPER = ${JSON.stringify(points)};\n`);
+
 // A new address for every changed file, so a cached style sheet never meets a newer page.
 const stamped = (html: string) =>
   html.replace(/"\/([\w-]+\.(?:css|js))"/g, (_, file) => {
-    const hash = createHash("sha256").update(readFileSync(join(site, "public", file)));
+    const hash = createHash("sha256").update(readFileSync(join(dist, "public", file)));
     return `"/${file}?v=${hash.digest("hex").slice(0, 8)}"`;
   });
 for (const file of ["index.html", "404.html"]) {
   const page = join(dist, "public", file);
-  const html = readFileSync(page, "utf8").replace(/\{\{(\w+)\}\}/g, (_, key) => fill[key]);
+  const html = readFileSync(page, "utf8").replace(/\{\{([\w-]+)\}\}/g, (_, key) => fill[key]);
   writeFileSync(page, stamped(html));
 }
 console.log(`site ${version} in ${dist}, for ${ready.join(", ")}`);

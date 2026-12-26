@@ -27,10 +27,10 @@
     <a href="#views">Views</a>
     <a href="#ask">Ask</a>
     <a href="#recall">Recall</a>
-    <a href="#download">Download</a>
+    <a href="#library">Library</a>
     <a href="https://github.com/esmond-adjei/paprish">GitHub</a>
   </nav>
-  <button type="button" class="as-map" id="open-map" hidden aria-haspopup="dialog" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12 17 6M7 12l10 6"/><circle cx="6" cy="12" r="3.4"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/></svg><span>Read this page as a map</span><kbd>M</kbd></button>
+  <a class="button" href="#download" data-get><span>Download</span></a>
 </header>
 
 <section class="hero" id="top" aria-label="Paprish">
@@ -38,9 +38,14 @@
     <h1>Read research papers as maps</h1>
     <div class="pitch">
       <div class="say">
-        <p><span data-point="Draws the argument">Paprish draws the argument of a paper: what it claims, how it was tested and what was found.</span> <span data-point="Every point has a source">Every point leads back to the sentence it came from.</span></p>
-        <a class="button" href="#download" id="get">Download Paprish</a>
-        <p class="small"><span data-point="Free and open source">Free and open source.</span> {{ready}}</p>
+        <p>Paprish draws the argument of a paper: what it claims, how it was tested and what was found. Every point leads back to the sentence it came from.</p>
+        <a class="button" href="#download" data-get><span>Download Paprish</span></a>
+        <p class="small">Free and open source, for</p>
+        <ul class="for">
+          <li><a href="#windows">{{icon-windows}}Windows</a></li>
+          <li><a href="#mac">{{icon-apple}}macOS</a></li>
+          <li><a href="#linux">{{icon-linux}}Linux</a></li>
+        </ul>
       </div>
       <picture class="window">
         <source srcset="/img/map-to-source.webp" media="(prefers-reduced-motion: reduce)">
@@ -58,7 +63,7 @@
     <canvas class="wall" data-field="lines" aria-hidden="true"></canvas>
     <div class="wrap">
       <h2>How a paper becomes a map</h2>
-      <p class="beats"><span data-point="It reads the paper">Paprish reads the paper from start to end.</span> <span data-point="It finds what matters">It finds the sentences that carry the argument.</span> <span data-point="Each becomes a point">Each one becomes a point. Click a point to go back to its words.</span></p>
+      <p class="beats"><span>Paprish reads the paper from start to end.</span> <span>It finds the sentences that carry the argument.</span> <span>Each one becomes a point. Click a point to go back to its words.</span></p>
       <div class="demo" id="demo">
         <fieldset class="points" aria-label="Points on the map. Choose one to see its sentence.">
           <button type="button" class="gist" data-to="s-gist" aria-pressed="false">Attention alone beats recurrent and convolutional translators, and trains far faster</button>
@@ -83,15 +88,15 @@
   <div class="wrap">
     <h2>One paper, five ways to see it</h2>
     <div class="tabs" role="tablist" aria-label="Views of a paper">
-      <button type="button" role="tab" id="tab-mind" aria-controls="view-mind" aria-selected="true"><kbd>1</kbd><span><b>Mind map</b><span class="more" data-point="Mind map">The main claim sits in the middle, with a branch for each part of the argument. Open a branch to go deeper.</span></span></button>
-      <button type="button" role="tab" id="tab-layers" aria-controls="view-layers" aria-selected="false" tabindex="-1"><kbd>2</kbd><span><b>Layers</b><span class="more" data-point="Layers">The same points from the top down, for when you want to read them in order.</span></span></button>
-      <button type="button" role="tab" id="tab-argument" aria-controls="view-argument" aria-selected="false" tabindex="-1"><kbd>3</kbd><span><b>Argument</b><span class="more" data-point="Argument">Methods lead to evidence, evidence to claims, and claims to the thesis. Follow the arrows to see what holds it up.</span></span></button>
-      <button type="button" role="tab" id="tab-citations" aria-controls="view-citations" aria-selected="false" tabindex="-1"><kbd>4</kbd><span><b>Citations</b><span class="more" data-point="Citations">Which earlier papers each point builds on, set out by year.</span></span></button>
-      <button type="button" role="tab" id="tab-depth" aria-controls="view-depth" aria-selected="false" tabindex="-1"><kbd>5</kbd><span><b>Depth stack</b><span class="more" data-point="Depth stack">The map in layers you can tilt, with the main claim on top and the details beneath it.</span></span></button>
+      <button type="button" role="tab" id="tab-mind" aria-controls="view-mind" aria-selected="true"><kbd>1</kbd><span><b>Mind map</b><span class="more">The main claim, with a branch for each part of the argument. This one is live: open a branch, then click a point.</span></span></button>
+      <button type="button" role="tab" id="tab-layers" aria-controls="view-layers" aria-selected="false" tabindex="-1"><kbd>2</kbd><span><b>Layers</b><span class="more">The same points from the top down, for when you want to read them in order.</span></span></button>
+      <button type="button" role="tab" id="tab-argument" aria-controls="view-argument" aria-selected="false" tabindex="-1"><kbd>3</kbd><span><b>Argument</b><span class="more">Methods lead to evidence, evidence to claims, and claims to the thesis. Follow the arrows to see what holds it up.</span></span></button>
+      <button type="button" role="tab" id="tab-citations" aria-controls="view-citations" aria-selected="false" tabindex="-1"><kbd>4</kbd><span><b>Citations</b><span class="more">Which earlier papers each point builds on, set out by year.</span></span></button>
+      <button type="button" role="tab" id="tab-depth" aria-controls="view-depth" aria-selected="false" tabindex="-1"><kbd>5</kbd><span><b>Depth stack</b><span class="more">The map in layers you can tilt, with the main claim on top and the details beneath it.</span></span></button>
     </div>
     <div class="stage">
       <canvas class="wall" data-field="streams" aria-hidden="true"></canvas>
-      <div role="tabpanel" id="view-mind" aria-labelledby="tab-mind" class="on"><picture><source srcset="/img/view-mind-dark.webp" media="(prefers-color-scheme: dark)"><img src="/img/view-mind-light.webp" width="2040" height="1275" alt="Paprish showing the mind map view of a paper" fetchpriority="low" data-loupe></picture></div>
+      <div role="tabpanel" id="view-mind" aria-labelledby="tab-mind" class="on"><div class="live" id="live"><picture><source srcset="/img/view-mind-dark.webp" media="(prefers-color-scheme: dark)"><img src="/img/view-mind-light.webp" width="2040" height="1275" alt="Paprish showing the mind map view of a paper" fetchpriority="low" data-loupe></picture></div></div>
       <div role="tabpanel" id="view-layers" aria-labelledby="tab-layers" inert><picture><source srcset="/img/view-layers-dark.webp" media="(prefers-color-scheme: dark)"><img src="/img/view-layers-light.webp" width="2040" height="1275" alt="Paprish showing the layers view of a paper" loading="lazy" data-loupe></picture></div>
       <div role="tabpanel" id="view-argument" aria-labelledby="tab-argument" inert><picture><source srcset="/img/view-argument-dark.webp" media="(prefers-color-scheme: dark)"><img src="/img/view-argument-light.webp" width="2040" height="1275" alt="Paprish showing the argument view of a paper" loading="lazy" data-loupe></picture></div>
       <div role="tabpanel" id="view-citations" aria-labelledby="tab-citations" inert><picture><source srcset="/img/view-citations-dark.webp" media="(prefers-color-scheme: dark)"><img src="/img/view-citations-light.webp" width="2040" height="1275" alt="Paprish showing the citations view of a paper" loading="lazy" data-loupe></picture></div>
@@ -105,8 +110,8 @@
     <div class="stage"><canvas class="wall" data-field="rings" aria-hidden="true"></canvas><img src="/img/chat.webp" width="1440" height="900" alt="An answer beside the PDF, with the sentence it cites highlighted on the page" loading="lazy" data-loupe></div>
     <div class="words">
       <h2>Ask, then check the answer</h2>
-      <p><span data-point="Answers cite sentences">Answers cite the paper's own sentences.</span> <span data-point="Click to check">Click a number and the PDF scrolls to it.</span></p>
-      <p><span data-point="Weak points are marked">Points the paper only weakly supports are marked on the map.</span> <span data-point="Maps can be wrong">Maps can still be wrong, so read the sentence before you rely on a point.</span></p>
+      <p>Answers cite the paper's own sentences. Click a number and the PDF scrolls to it.</p>
+      <p>Points the paper only weakly supports are marked on the map. Maps can still be wrong, so read the sentence before you rely on a point.</p>
     </div>
   </div>
 </section>
@@ -115,7 +120,7 @@
   <div class="wrap">
     <div class="words">
       <h2>Remember what you read</h2>
-      <p><span data-point="Questions from the paper">Paprish sets short questions from the paper.</span> <span data-point="Spaced out over time">The ones you get right come back less often.</span></p>
+      <p>Paprish sets short questions from the paper. The ones you get right come back less often.</p>
       <p>Try one. The answer is further up this page.</p>
     </div>
     <form class="card" id="card" novalidate>
@@ -131,7 +136,7 @@
   <div class="wrap">
     <div class="words">
       <h2>Ask your whole library</h2>
-      <p><span data-point="Compare papers">Compare papers side by side</span>, <span data-point="Find new ones">find new ones on arXiv</span> and <span data-point="Sort into folders">sort them into folders</span>. <span data-point="You approve changes">Nothing changes until you apply it.</span></p>
+      <p>Compare papers side by side, find new ones on arXiv and sort them into folders. Nothing changes until you apply it.</p>
     </div>
     <div class="stage"><canvas class="wall" data-field="pages" aria-hidden="true"></canvas><img src="/img/library.webp" width="1200" height="900" alt="A library of papers beside a chat that compares two of them" loading="lazy" data-loupe></div>
     <ul class="also" aria-label="Also in Paprish">
@@ -147,7 +152,7 @@
   <canvas class="wall" data-field="pages" aria-hidden="true"></canvas>
   <div class="wrap">
     <h2>Download Paprish</h2>
-    <p class="lead">Version {{version}}. <span data-point="No account">No account needed</span>, and <span data-point="Papers stay with you">your papers stay on your computer.</span></p>
+    <p class="lead">Version {{version}}. No account needed, and your papers stay on your computer.</p>
     <div class="systems">
     {{systems}}
     </div>
@@ -159,9 +164,9 @@
   <div class="wrap">
     <h2>Your first map</h2>
     <ol>
-      <li><h3>Add a paper</h3><p><span data-point="Add a paper">Press the plus button and paste an arXiv link, or choose a PDF.</span> The first time, Paprish also downloads its PDF reader (37 MB).</p></li>
-      <li><h3>Connect a model</h3><p>Reading, highlighting and notes work straight away. <span data-point="Connect a model">Maps, chat and questions need a model: an API key from a provider, a model on your own machine with Ollama, or a coding agent such as Claude Code or Codex.</span></p></li>
-      <li><h3>Build the map</h3><p><span data-point="Build the map">It takes a few minutes, and you can keep reading while it builds.</span> Then click any point to see its sentence.</p></li>
+      <li><h3>Add a paper</h3><p>Press the plus button and paste an arXiv link, or choose a PDF. The first time, Paprish also downloads its PDF reader (37 MB).</p></li>
+      <li><h3>Connect a model</h3><p>Reading, highlighting and notes work straight away. Maps, chat and questions need a model: an API key from a provider, a model on your own machine with Ollama, or a coding agent such as Claude Code or Codex.</p></li>
+      <li><h3>Build the map</h3><p>It takes a few minutes, and you can keep reading while it builds. Then click any point to see its sentence.</p></li>
     </ol>
   </div>
 </section>
@@ -170,10 +175,10 @@
   <div class="wrap">
     <h2>Good to know</h2>
     <dl>
-      <div><dt>Where do my papers go?</dt><dd><span data-point="Where papers go">They are stored on your computer. Their text is sent only to the models and agents you connect.</span> With a model on your own machine, it isn't sent to any provider.</dd></div>
-      <div><dt>What does it cost?</dt><dd><span data-point="What it costs">Paprish is free. If you connect a paid provider, you pay them for what you use.</span></dd></div>
+      <div><dt>Where do my papers go?</dt><dd>They are stored on your computer. Their text is sent only to the models and agents you connect. With a model on your own machine, it isn't sent to any provider.</dd></div>
+      <div><dt>What does it cost?</dt><dd>Paprish is free. If you connect a paid provider, you pay them for what you use.</dd></div>
       <div><dt>Can a map be wrong?</dt><dd>Yes. Paprish marks points the paper only weakly supports, but the check can miss some. Read the source sentence before you rely on a point.</dd></div>
-      <div><dt>Can I change the code?</dt><dd><span data-point="Open source">Yes, it is open source under the MIT License.</span> <a href="https://github.com/esmond-adjei/paprish">See it on GitHub</a>.</dd></div>
+      <div><dt>Can I change the code?</dt><dd>Yes, it is open source under the MIT License. <a href="https://github.com/esmond-adjei/paprish">See it on GitHub</a>.</dd></div>
     </dl>
   </div>
 </section>
@@ -198,15 +203,11 @@
   </div>
 </footer>
 
-<dialog class="map" id="map" aria-label="This page as a map">
-  <div class="map-top"><p>This page, as a map</p><button type="button" class="as-map" id="close-map" aria-keyshortcuts="M Escape"><span>Back to the page</span><kbd>M</kbd></button></div>
-  <div class="map-view" id="map-view"><div class="world" id="world"><svg aria-hidden="true"></svg></div></div>
-  <div class="map-quote" id="quote" aria-live="polite"><p></p><button type="button" class="button">Go to this sentence</button></div>
-</dialog>
 <div class="marker" id="marker" role="toolbar" aria-label="Highlight the selected text" hidden></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="/ascii.js"></script>
 <script src="/page.js"></script>
-<script src="/map.js"></script>
+<script src="/paper.js"></script>
+<script src="/live.js"></script>
 </body>
 </html>

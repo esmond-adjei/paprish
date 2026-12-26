@@ -38,6 +38,7 @@
   --result: light-dark(#2c6b27, #a6dd9e);
   --limitation: light-dark(#a3362c, #ffaca4);
   --definition: light-dark(#8c3a76, #f0b2de);
+  --prior: light-dark(#5c5c5c, #cfcfcf);
   --on-kind: light-dark(#ffffff, #0c0c0c);
   --voice: "Schibsted Grotesk", system-ui, sans-serif;
   --paper: "Source Serif 4", Georgia, serif;
@@ -304,65 +305,53 @@ kbd {
 .bar nav a[aria-current] {
   background-size: 100% 1.5px;
 }
-.as-map {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 2.75rem;
-  border: 1.5px solid;
-  border-radius: 99px;
-  background: none;
-  padding: 0.35rem 0.9rem;
-  font-weight: 600;
-  font-size: 0.9375rem;
-  line-height: 1.1;
-  transition:
-    background-color var(--quick),
-    color var(--quick),
-    border-color var(--quick);
-}
-.as-map svg {
-  width: 1.45rem;
-  flex: none;
-  fill: currentColor;
-  stroke: currentColor;
-  stroke-width: 1.8;
-}
-.as-map svg circle {
-  transition: translate 0.35s var(--spring);
-}
-@media (hover: hover) {
-  .as-map:hover svg circle:nth-of-type(2) {
-    translate: 1px -2px;
-  }
-  .as-map:hover svg circle:nth-of-type(3) {
-    translate: 1px 2px;
-  }
-  .as-map:hover {
-    background: var(--yellow);
-    border-color: var(--yellow);
-    color: #10122b;
-  }
-}
 @media (max-width: 68rem) {
   .bar nav {
     display: none;
   }
 }
-@media (max-width: 30rem) {
-  .as-map kbd {
-    display: none;
-  }
-  .as-map {
-    white-space: nowrap;
-  }
-  .as-map {
-    padding-inline: 0.8rem;
-    font-size: 0.875rem;
-  }
-  .bar {
-    gap: 0.75rem;
-  }
+
+.bar .button {
+  padding: 0.7em 1.1em;
+  font-size: 0.9688rem;
+}
+.bar:not(.past) .button {
+  background: #fff;
+  color: #08129a;
+}
+.bar:not(.past) .button:hover {
+  background: var(--yellow);
+  color: #10122b;
+}
+.os {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+  align-self: center;
+}
+.for {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.15rem;
+}
+.for a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  color: #fff;
+  font-size: 0.9688rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.for a:hover {
+  text-decoration: underline;
+}
+.for .os {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* Hero */
@@ -761,6 +750,7 @@ mark.gist.on {
 }
 .views .stage {
   display: grid;
+  align-items: center;
 }
 .views .stage > div {
   grid-area: 1 / 1;
@@ -804,6 +794,203 @@ mark.gist.on {
     margin-top: 0.3rem;
     font-size: 0.9688rem;
   }
+}
+
+/* A live map of the sample paper */
+.live {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: var(--bg);
+  box-shadow: 0 1.5rem 3.5rem rgb(3 7 70 / 0.35);
+}
+.views .stage > div:not(.on) .live {
+  visibility: hidden;
+}
+.pane {
+  position: relative;
+  aspect-ratio: 1.62;
+  overflow: hidden;
+  cursor: grab;
+  background:
+    radial-gradient(light-dark(#dfe2f5, #1c2255) 1px, transparent 1.4px) 0 0 / 1.5rem 1.5rem;
+}
+.pane.held {
+  cursor: grabbing;
+}
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.held .world {
+  transition: none;
+}
+.world svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  max-width: none;
+  overflow: visible;
+}
+.world path {
+  fill: none;
+  stroke-width: 2.4;
+  animation: appear 0.45s 0.12s backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: 17.5rem;
+  border: 0;
+  border-radius: 0.55rem;
+  padding: 0.6rem 0.85rem;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  background: var(--k);
+  color: var(--on-kind);
+  transition:
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow var(--quick);
+}
+.node.root {
+  max-width: 12.5rem;
+  padding: 1rem 1.2rem;
+  font-size: 1.125rem;
+  line-height: 1.18;
+  text-align: center;
+}
+.node.leaf {
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 0.35rem 0.35rem 0 0;
+  box-shadow: inset 0 -2.5px var(--k);
+  animation: appear 0.4s backwards;
+}
+.node.weak {
+  box-shadow: none;
+  border-bottom: 2.5px dashed var(--k);
+}
+.node[aria-pressed="true"] {
+  border-radius: 0.45rem;
+  box-shadow: 0 0 0 4px var(--yellow);
+}
+@media (hover: hover) {
+  .node:hover {
+    filter: brightness(1.1);
+  }
+}
+.node i {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  margin-left: 0.5em;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  font-size: 0.8125em;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.quote {
+  display: grid;
+  align-content: center;
+  min-height: 8.25rem;
+  border-top: 1px solid var(--line);
+  padding: 0.9rem 1.25rem;
+  color: var(--body);
+}
+.quote q {
+  display: block;
+  color: var(--ink);
+  font: 1.0313rem / 1.45 var(--paper);
+}
+.quote span {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.875rem;
+}
+.zoom {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  overflow: hidden;
+  background: var(--bg);
+}
+.zoom button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.zoom button:hover {
+  background: var(--pale);
+}
+.zoom svg {
+  width: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* In a narrow place the map is a list of branches that open. */
+.list .pane {
+  position: static;
+  aspect-ratio: auto;
+  padding: 1rem;
+  cursor: auto;
+}
+.list .world {
+  position: static;
+  transform: none !important;
+}
+.list .world svg,
+.list .zoom {
+  display: none;
+}
+.list .node {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  min-height: 2.75rem;
+  transform: none !important;
+}
+.list .branch {
+  margin-top: 0.75rem;
+}
+.list .leaf {
+  margin: 0.5rem 0 0 1.75rem;
+  max-width: calc(100% - 1.75rem);
+}
+.list .quote {
+  min-height: 0;
+}
+.list .world .quote {
+  margin: 0.6rem 0 0 1.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--pale);
 }
 
 /* Ask, recall, library */
@@ -972,6 +1159,9 @@ main > .ask {
   align-content: start;
 }
 .system h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
   font-size: 1.6rem;
 }
 .system > div {
@@ -991,13 +1181,27 @@ main > .ask {
   font-size: clamp(2rem, 4vw, 3.25rem);
   letter-spacing: -0.035em;
 }
-.mine h3::after {
-  content: "Your system";
+.mine h3 {
+  align-content: start;
+  align-self: start;
+}
+.system > .which {
+  gap: 0;
+  align-content: start;
+}
+.mine h3 {
+  gap: 0.4em;
+}
+.mine h3 .os {
+  width: 0.92em;
+  height: 0.92em;
+}
+.yours {
+  display: none;
+}
+.mine .yours {
   display: block;
-  font: 500 0.9688rem / 1.4 var(--voice);
-  letter-spacing: 0;
-  color: var(--body);
-  margin-top: 0.4rem;
+  margin-top: 0.5rem;
 }
 .system:not(.mine) .button {
   background: var(--pale);
@@ -1037,6 +1241,16 @@ main > .ask {
   color: var(--cobalt);
   font-weight: 600;
   font-size: 0.875rem;
+}
+.distros {
+  display: inline-flex;
+  gap: 0.5rem;
+  margin-right: 0.35rem;
+  vertical-align: -0.2em;
+}
+.distros .os {
+  width: 1.2rem;
+  height: 1.2rem;
 }
 .sums {
   margin-top: 1.25rem;
@@ -1269,216 +1483,6 @@ footer a {
   }
 }
 
-/* The page as a map */
-dialog.map {
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--body);
-  background:
-    var(--bg) radial-gradient(light-dark(#d9dcf3, #1c2255) 1px, transparent 1.4px) 0 0 / 1.6rem
-    1.6rem;
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-.map-top {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 2;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.7rem max(1rem, env(safe-area-inset-left));
-  color: var(--ink);
-  font-weight: 600;
-  pointer-events: none;
-}
-.map-top button {
-  pointer-events: auto;
-  background: var(--bg);
-}
-.map-view {
-  position: absolute;
-  inset: 0;
-  touch-action: none;
-  cursor: grab;
-}
-.map-view.held {
-  cursor: grabbing;
-}
-.world {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-}
-.world.glide {
-  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.world svg {
-  max-width: none;
-  position: absolute;
-  left: 0;
-  top: 0;
-  overflow: visible;
-  width: 1px;
-  height: 1px;
-}
-.world path {
-  fill: none;
-  stroke-width: 2.4;
-}
-.node {
-  position: absolute;
-  width: max-content;
-  max-width: 14rem;
-  border: 0;
-  border-radius: 0.6rem;
-  padding: 0.55rem 0.85rem;
-  text-align: left;
-  font-weight: 600;
-  font-size: 0.9375rem;
-  line-height: 1.25;
-}
-.node.root {
-  max-width: 19rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  padding: 1.1rem 1.35rem;
-  text-align: center;
-  background: var(--ink);
-  color: var(--bg);
-}
-.node.branch {
-  background: var(--k);
-  color: var(--on-kind);
-  font-size: 1.0625rem;
-}
-.node.leaf {
-  background: var(--bg);
-  color: var(--ink);
-  box-shadow: inset 0 -2.5px var(--k);
-  border-radius: 0.35rem 0.35rem 0 0;
-}
-.node:hover {
-  filter: brightness(1.08);
-}
-.node[aria-pressed="true"] {
-  box-shadow: 0 0 0 4px var(--yellow);
-}
-.map-quote {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  translate: -50% 0;
-  width: min(100% - 2rem, 46rem);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.25rem;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 0.9rem;
-  padding: 0.95rem 1.1rem;
-  box-shadow: 0 1rem 3rem rgb(5 10 80 / 0.2);
-}
-.map-quote p {
-  color: var(--ink);
-}
-.map-quote .button {
-  flex: none;
-  padding: 0.8em 1.1em;
-  font-size: 0.9375rem;
-}
-.map-quote.hint .button {
-  display: none;
-}
-/* On a small screen the map is a tree that scrolls. */
-.map.tree .map-view {
-  overflow-y: auto;
-  touch-action: pan-y;
-  cursor: auto;
-  padding: 4.75rem 1.1rem 11rem;
-  overscroll-behavior: contain;
-}
-.tree .world {
-  position: relative;
-  transform: none !important;
-  display: grid;
-  justify-items: start;
-}
-.tree .world svg {
-  display: none;
-}
-.tree .node {
-  position: relative;
-  left: auto !important;
-  top: auto !important;
-  max-width: 100%;
-  min-height: 2.75rem;
-}
-.tree .node.root {
-  font-size: 1.35rem;
-  text-align: left;
-}
-.tree .node.branch {
-  margin-top: 1.3rem;
-}
-.tree .node.leaf {
-  margin: 0.4rem 0 0 1.9rem;
-  max-width: calc(100% - 1.9rem);
-}
-.tree .node.leaf::before {
-  content: "";
-  position: absolute;
-  left: -1.05rem;
-  top: -0.45rem;
-  width: 1.05rem;
-  height: calc(50% + 0.45rem);
-  border: 2px solid var(--k);
-  border-width: 0 0 2px 2px;
-  border-radius: 0 0 0 0.5rem;
-}
-.tree .node.leaf + .node.leaf::before {
-  top: calc(-50% - 0.45rem);
-  height: calc(100% + 0.45rem);
-}
-.tree .map-top {
-  background: var(--bg);
-  box-shadow: 0 1px var(--line);
-}
-@media (min-width: 40rem) {
-  .tree .world {
-    display: block;
-    columns: 2;
-    column-gap: 2.5rem;
-  }
-  .tree .node {
-    display: block;
-    break-inside: avoid;
-  }
-  .tree .node.root {
-    column-span: all;
-  }
-  .tree .node.branch {
-    break-after: avoid;
-  }
-}
-@media (max-width: 40rem) {
-  .map-quote {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.8rem;
-  }
-}
 .found {
   background: var(--yellow);
   color: #10122b;
@@ -1497,14 +1501,6 @@ dialog.map {
     color: inherit;
     box-shadow: 0 0 0 0.25em transparent;
   }
-}
-::view-transition-group(*) {
-  animation-duration: 0.55s;
-  animation-timing-function: cubic-bezier(0.3, 0.75, 0.2, 1);
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.35s;
 }
 
 /* Highlighting */
@@ -1857,7 +1853,7 @@ dialog.map {
     font-size: 10pt !important;
     letter-spacing: 0;
   }
-  .mine h3::after,
+  .os,
   .start li::before {
     display: none;
   }

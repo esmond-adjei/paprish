@@ -380,11 +380,15 @@
           ? "linux"
           : null;
   const own = mine && $(mine);
+  const gets = all("[data-get]");
   if (own?.querySelector(".file")) {
     own.classList.add("mine");
     own.parentElement.prepend(own);
-    $("get").textContent = `Download for ${own.querySelector("h3").textContent}`;
-  } else if (phone) $("get").textContent = "Get it for your computer";
+    const logo = own.querySelector("h3 svg");
+    for (const g of gets) g.prepend(logo.cloneNode(true));
+    gets.at(-1).lastElementChild.textContent =
+      `Download for ${own.querySelector("h3").textContent.trim()}`;
+  } else if (phone) gets.at(-1).lastElementChild.textContent = "Get it for your computer";
   for (const b of all(".copy")) {
     b.hidden = !navigator.clipboard;
     b.addEventListener("click", async () => {
@@ -479,7 +483,7 @@
       stats();
       getSelection().removeAllRanges();
       marker.hidden = true;
-      if (c && marks.length === 1) say("Highlighted. It is on the map now too.");
+      if (c && marks.length === 1) say("Highlighted. It will still be here next time.");
     };
     for (const [c, color] of Object.entries(COLORS)) {
       const b = document.createElement("button");
@@ -534,10 +538,8 @@
     }
   });
   console.log(
-    "%cYou read the source too.%c\nThis page is plain HTML, CSS and three small scripts: https://github.com/esmond-adjei/paprish/tree/main/apps/site\nPress M to see it as a map, or type the most famous word in machine learning.",
+    "%cYou read the source too.%c\nThis page is plain HTML, CSS and a few small scripts: https://github.com/esmond-adjei/paprish/tree/main/apps/site\nNow type the most famous word in machine learning.",
     "font:700 20px system-ui;color:#1240e0",
     "font:14px/1.6 system-ui",
   );
-
-  window.paprish = { find, keep, still, marks: () => marks };
 }

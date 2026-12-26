@@ -32,11 +32,7 @@ Run the workflow by hand (**Actions > Desktop > Run workflow**) to get installer
 
 https://paprish.esmondadjei.com is `apps/site`: a static page and the installers, served by nginx on the VPS behind Coolify's proxy.
 
-`make site-deploy` builds it and uploads it. The page offers whatever installers of the current version are in `apps/desktop/release`; a system with none is shown as not ready yet. To offer Windows and macOS, download those installers from the release first:
-
-```sh
-gh release download v1.2.3 --dir apps/desktop/release --pattern '*.exe' --pattern '*.dmg'
-```
+`make site-deploy` builds it and publishes it. The page offers the installers of the latest published GitHub release, and a system with none is shown as not ready yet. The server fetches the installers from GitHub, checks them against the release's checksums, and only then does the page change. Run it after publishing a release, and after any change to the site.
 
 `make site` only builds it, into `apps/site/dist`.
 

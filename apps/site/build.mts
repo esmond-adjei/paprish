@@ -1,22 +1,11 @@
-// Builds the website into apps/site/dist, offering the installers found in apps/desktop/release.
+// Builds the website into apps/site/dist, offering the installers of the latest GitHub release.
 import { createHash } from "node:crypto";
-import {
-  cpSync,
-  existsSync,
-  linkSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const site = import.meta.dirname;
-const release = resolve(site, "../desktop/release");
 const dist = join(site, "dist");
-const { version } = JSON.parse(readFileSync(resolve(site, "../desktop/package.json"), "utf8"));
+const RELEASE = "https://api.github.com/repos/esmond-adjei/paprish/releases/latest";
 const SETUP = "https://github.com/esmond-adjei/paprish/blob/main/docs/SETUP.md";
 
 /** Platform logos from Simple Icons (CC0), set inline so they take the color of the text. */
@@ -82,30 +71,30 @@ const SYSTEMS: { id: string; name: string; logo: string; files: Installer[] }[] 
   },
 ];
 
-const built = existsSync(release)
-  ? readdirSync(release).filter((f) => f.startsWith(`Paprish-${version}-`))
-  : [];
+interface Asset {
+  name: string;
+  size: number;
+  digest: string;
+}
+const answer = await fetch(RELEASE);
+if (!answer.ok) throw new Error(`${RELEASE}: ${answer.status}`);
+const { tag_name: tag, assets } = (await answer.json()) as { tag_name: string; assets: Asset[] };
+const version = tag.replace(/^v/, "");
 const sums: string[] = [];
 const ready: string[] = [];
 
-rmSync(join(dist, "public"), { recursive: true, force: true });
+rmSync(dist, { recursive: true, force: true });
 cpSync(join(site, "public"), join(dist, "public"), { recursive: true });
-const downloads = join(dist, "downloads");
-mkdirSync(downloads, { recursive: true });
-for (const file of readdirSync(downloads)) if (!built.includes(file)) rmSync(join(downloads, file));
+mkdirSync(join(dist, "downloads"));
 
 const systems = SYSTEMS.map(({ id, name, logo, files }) => {
   const rows = files.flatMap(({ end, button, about, run }) => {
-    const file = built.find((f) => end.test(f));
-    if (!file) return [];
-    const from = join(release, file);
-    const to = join(downloads, file);
-    if (statSync(to, { throwIfNoEntry: false })?.ino !== statSync(from).ino) {
-      rmSync(to, { force: true });
-      linkSync(from, to);
-    }
-    sums.push(`${createHash("sha256").update(readFileSync(from)).digest("hex")}  ${file}`);
-    const size = Math.round(statSync(from).size / 1e6);
+    const asset = assets.find((a) => end.test(a.name));
+    if (!asset) return [];
+    const { name: file, digest } = asset;
+    if (!digest?.startsWith("sha256:")) throw new Error(`${file} has no checksum`);
+    sums.push(`${digest.slice(7)}  ${file}`);
+    const size = Math.round(asset.size / 1e6);
     const command = run
       ? `<div class="command"><pre tabindex="0">${run(file).replaceAll("&", "&amp;")}</pre><button type="button" class="copy" hidden>Copy</button></div>`
       : "";
@@ -116,10 +105,10 @@ const systems = SYSTEMS.map(({ id, name, logo, files }) => {
     ? `<div class="system" id="${id}"><div class="which"><h3>${icon(logo)}${name}</h3><p class="yours">Your system</p></div><div class="files">${rows.join("")}</div></div>`
     : `<div class="system soon" id="${id}"><h3>${icon(logo)}${name}</h3><p>There is no installer yet. Until there is, you can <a href="${SETUP}">run Paprish from its source code</a>.</p></div>`;
 });
-if (!ready.length)
-  throw new Error(`no Paprish ${version} installers in ${release}; run make desktop-package`);
+if (!ready.length) throw new Error(`release ${tag} has no installers`);
 
-writeFileSync(join(downloads, "SHA256SUMS"), `${sums.join("\n")}\n`);
+writeFileSync(join(dist, "downloads", "SHA256SUMS"), `${sums.join("\n")}\n`);
+writeFileSync(join(dist, "downloads", "TAG"), `${tag}\n`);
 const fill: Record<string, string> = {
   version,
   "icon-windows": icon("windows"),

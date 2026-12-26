@@ -7,7 +7,7 @@
 **Read research papers as maps.**<br>
 Click a point to see the sentence it came from.
 
-[Get started](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md)
+[**Download for Windows, macOS and Linux**](https://paprish.esmondadjei.com/#download) · [Run from source](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md)
 
 <img src="docs/images/map-to-source.gif" width="900" alt="Opening a branch of a paper's map, then clicking a result: the PDF scrolls to the sentence behind it">
 
@@ -32,7 +32,7 @@ Paprish runs on your own computer. Choose the model: one on your machine, a host
 
 ## Start
 
-You need [Docker, uv, Node.js and pnpm](docs/SETUP.md#1-install-the-tools).
+[Download the app](https://paprish.esmondadjei.com/#download), or run it from source. For that you need [Docker, uv, Node.js and pnpm](docs/SETUP.md#1-install-the-tools).
 
 ```sh
 make install && make up && make serve

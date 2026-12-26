@@ -81,13 +81,16 @@ eval-review:
 bench:
 	pnpm --filter @paprish/web bench
 
-# The download page, with the installers now in apps/desktop/release. SITE_HOST is an ssh host running Docker behind Traefik.
+# The website, offering the installers of the latest GitHub release, which the server fetches itself.
+# SITE_HOST is an ssh host running Docker behind Traefik.
 SITE_HOST ?= contabo
 site:
 	node apps/site/build.mts
 
 site-deploy: site
-	ssh $(SITE_HOST) mkdir -p paprish-site
-	rsync -r --times --partial --delete apps/site/dist/downloads apps/site/dist/public $(SITE_HOST):paprish-site/
+	ssh $(SITE_HOST) mkdir -p paprish-site/downloads
 	rsync -r --times --inplace apps/site/deploy/ $(SITE_HOST):paprish-site/
-	ssh $(SITE_HOST) 'cd paprish-site && docker compose up -d --wait && docker compose exec -T web nginx -s reload'
+	rsync -r apps/site/dist/downloads/ $(SITE_HOST):paprish-site/next/
+	ssh $(SITE_HOST) bash paprish-site/pull.sh
+	rsync -r --times --delete apps/site/dist/public $(SITE_HOST):paprish-site/
+	ssh $(SITE_HOST) 'cd paprish-site && bash pull.sh prune && docker compose up -d --wait && docker compose exec -T web nginx -s reload'

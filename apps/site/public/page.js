@@ -59,7 +59,7 @@
       ? `made ${marks.length} highlight${marks.length > 1 ? "s" : ""}`
       : "made no highlights yet";
     $("stats").textContent =
-      `You have read ${Math.round(read * 100)}% of this page in ${time}, and ${made}. Select any sentence to highlight it.`;
+      `You have read ${Math.round(read * 100)}% of this page in ${time}, and ${made}. Select any sentence to highlight it, just as you would in Paprish.`;
   }
   new IntersectionObserver(([e]) => {
     if (!e.isIntersecting) return;

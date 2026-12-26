@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Paprish: read research papers as maps</title>
-<meta name="description" content="Paprish turns a research paper into a map of its argument. Click any point to see the sentence it came from. Free, open source, and on your own computer.">
+<meta name="description" content="Paprish is a free app that helps you read, question, and remember research papers. It turns each paper into a map of its argument, and every point takes you back to the sentence it came from.">
 <meta property="og:title" content="Read research papers as maps">
-<meta property="og:description" content="Click any point to see the sentence it came from. Free, open source, and on your own computer.">
+<meta property="og:description" content="Paprish is a free app that helps you read, question, and remember research papers.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://paprish.esmondadjei.com/">
 <meta property="og:image" content="https://paprish.esmondadjei.com/img/share.png">
@@ -35,9 +35,9 @@
     <h1>Read research papers as maps</h1>
     <div class="pitch">
       <div class="say">
-        <p>Paprish draws the argument of a paper: what it claims, how it was tested and what was found. Every point leads back to the sentence it came from.</p>
+        <p>Paprish is a free app that helps you read, question, and remember research papers. It turns each paper into a map of its argument, and every point on the map takes you back to the sentence it came from.</p>
         <a class="button" href="#download" data-get><span>Download Paprish</span></a>
-        <p class="small">Free and open source, for</p>
+        <p class="small">Available for</p>
         <ul class="for">
           <li><a href="#windows">{{icon-windows}}Windows</a></li>
           <li><a href="#mac">{{icon-apple}}macOS</a></li>
@@ -58,8 +58,8 @@
 <section class="how" id="how">
   <div class="pin">
     <div class="wrap">
-      <h2>How a paper becomes a map</h2>
-      <p class="beats"><span>Paprish reads the paper from start to end.</span> <span>It finds the sentences that carry the argument.</span> <span>Each one becomes a point. Click a point to go back to its words.</span></p>
+      <h2>See the whole argument.</h2>
+      <p class="beats"><span>Paprish reads a paper from the first page to the last.</span> <span>It picks out the sentences that matter most: the claims, the methods, and the results.</span> <span>Then it turns each one into a point on a map. Click a point, and you're back at the words it came from.</span></p>
       <div class="demo" id="demo">
         <fieldset class="points" aria-label="Points on the map. Choose one to see its sentence.">
           <button type="button" class="gist" data-to="s-gist" aria-pressed="false">Attention alone beats recurrent and convolutional translators, and trains far faster</button>
@@ -82,13 +82,14 @@
 
 <section class="views" id="views">
   <div class="wrap">
-    <h2>One paper, five ways to see it</h2>
+    <div class="intro"><h2>Look at it your way.</h2>
+    <p>Some days you want the big picture, and some days you want to know exactly what a claim rests on. Paprish gives you five views of every paper, and you can switch between them at any time. The first one here is live, so go ahead and open a branch.</p></div>
     <div class="tabs" role="tablist" aria-label="Views of a paper">
-      <button type="button" role="tab" id="tab-mind" aria-controls="view-mind" aria-selected="true"><kbd>1</kbd><span><b>Mind map</b><span class="more">The main claim, with a branch for each part of the argument. This one is live: open a branch, then click a point.</span></span></button>
-      <button type="button" role="tab" id="tab-layers" aria-controls="view-layers" aria-selected="false" tabindex="-1"><kbd>2</kbd><span><b>Layers</b><span class="more">The same points from the top down, for when you want to read them in order.</span></span></button>
-      <button type="button" role="tab" id="tab-argument" aria-controls="view-argument" aria-selected="false" tabindex="-1"><kbd>3</kbd><span><b>Argument</b><span class="more">Methods lead to evidence, evidence to claims, and claims to the thesis. Follow the arrows to see what holds it up.</span></span></button>
-      <button type="button" role="tab" id="tab-citations" aria-controls="view-citations" aria-selected="false" tabindex="-1"><kbd>4</kbd><span><b>Citations</b><span class="more">Which earlier papers each point builds on, set out by year.</span></span></button>
-      <button type="button" role="tab" id="tab-depth" aria-controls="view-depth" aria-selected="false" tabindex="-1"><kbd>5</kbd><span><b>Depth stack</b><span class="more">The map in layers you can tilt, with the main claim on top and the details beneath it.</span></span></button>
+      <button type="button" role="tab" id="tab-mind" aria-controls="view-mind" aria-selected="true"><kbd>1</kbd><span><b>Mind map</b><span class="more">Start with the main claim, and open the branches you want to know more about.</span></span></button>
+      <button type="button" role="tab" id="tab-layers" aria-controls="view-layers" aria-selected="false" tabindex="-1"><kbd>2</kbd><span><b>Layers</b><span class="more">Read the same points in order, from top to bottom, like an outline.</span></span></button>
+      <button type="button" role="tab" id="tab-argument" aria-controls="view-argument" aria-selected="false" tabindex="-1"><kbd>3</kbd><span><b>Argument</b><span class="more">Follow the arrows from the methods to the evidence, and from the evidence to the main claim.</span></span></button>
+      <button type="button" role="tab" id="tab-citations" aria-controls="view-citations" aria-selected="false" tabindex="-1"><kbd>4</kbd><span><b>Citations</b><span class="more">See which earlier papers each point builds on, year by year.</span></span></button>
+      <button type="button" role="tab" id="tab-depth" aria-controls="view-depth" aria-selected="false" tabindex="-1"><kbd>5</kbd><span><b>Depth stack</b><span class="more">Tilt the map and look down through it, from the main claim to the smallest details.</span></span></button>
     </div>
     <div class="stage">
       <canvas class="wall" data-field="streams" aria-hidden="true"></canvas>
@@ -105,9 +106,9 @@
   <div class="wrap">
     <div class="stage"><canvas class="wall" data-field="rings" aria-hidden="true"></canvas><img src="/img/chat.webp" width="1440" height="900" alt="An answer beside the PDF, with the sentence it cites highlighted on the page" loading="lazy" data-loupe></div>
     <div class="words">
-      <h2>Ask, then check the answer</h2>
-      <p>Answers cite the paper's own sentences. Click a number and the PDF scrolls to it.</p>
-      <p>Points the paper only weakly supports are marked on the map. Maps can still be wrong, so read the sentence before you rely on a point.</p>
+      <h2>Ask it anything.</h2>
+      <p>Not sure why the authors chose a method, or what a result really means? Ask Paprish, and it answers from the paper itself. Every answer comes with numbers, like footnotes, and you can click one to see the exact sentence highlighted in the PDF.</p>
+      <p>Paprish can get things wrong, as any reader can. That's why it marks the points a paper only partly supports, and keeps the original sentence one click away.</p>
     </div>
   </div>
 </section>
@@ -115,9 +116,9 @@
 <section class="recall" id="recall">
   <div class="wrap">
     <div class="words">
-      <h2>Remember what you read</h2>
-      <p>Paprish sets short questions from the paper. The ones you get right come back less often.</p>
-      <p>Try one. The answer is further up this page.</p>
+      <h2>Remember what you read.</h2>
+      <p>How much do you still remember of the papers you read last month? Paprish writes short questions from each paper and brings them back over the following days and weeks. The better you know an answer, the less often you'll see it.</p>
+      <p>Here's one from the paper above. Do you remember the number?</p>
     </div>
     <form class="card" id="card" novalidate>
       <p class="kind" id="kind">Under the ink</p>
@@ -131,24 +132,46 @@
 <section class="library" id="library">
   <div class="wrap">
     <div class="words">
-      <h2>Ask your whole library</h2>
-      <p>Compare papers side by side, find new ones on arXiv and sort them into folders. Nothing changes until you apply it.</p>
+      <h2>Keep it all together.</h2>
+      <p>Paprish keeps your papers, notes, and highlights in one library, sorted the way you like. Already using Zotero? You can bring your collections with you, PDFs included.</p>
+      <p>And when a question is bigger than one paper, you can ask your whole library at once. Paprish can compare papers, suggest new ones from arXiv, or tidy them into folders, and it always checks with you before it changes anything.</p>
     </div>
     <div class="stage"><canvas class="wall" data-field="pages" aria-hidden="true"></canvas><img src="/img/library.webp" width="1200" height="900" alt="A library of papers beside a chat that compares two of them" loading="lazy" data-loupe></div>
     <ul class="also" aria-label="Also in Paprish">
-      <li><b>Highlight and take notes</b> on the PDF, and find them all in one place.</li>
-      <li><b>Bring your papers from Zotero</b>, with their PDFs and collections.</li>
-      <li><b>Listen to a paper</b> while you walk, with the words followed on the page.</li>
-      <li><b>Dictate</b> questions and notes instead of typing them.</li>
+      <li><h3>Write in the margins.</h3><p>Highlight a sentence, add a comment, or keep longer notes beside the page.</p></li>
+      <li><h3>Rest your eyes.</h3><p>Have a paper read aloud to you, and follow along on the page as it goes.</p></li>
+      <li><h3>Think out loud.</h3><p>Speak your questions and notes, and Paprish will type them for you.</p></li>
     </ul>
+  </div>
+</section>
+
+
+<section class="easy" id="know">
+  <div class="wrap">
+    <h2>Rest easy.</h2>
+    <div class="prose">
+      <p>Paprish runs on your own computer, and that's where your papers stay. There's no account to create, and nobody is watching what you read. When you ask for a map or an answer, Paprish sends the text only to the AI model you've chosen. If that model runs on your computer too, the text never leaves it.</p>
+      <p>Paprish is also free and <a href="https://github.com/esmond-adjei/paprish">open source</a>, so anyone can see how it works, improve it, or build on it. If you choose a paid AI model, you pay its provider directly, and only for what you use.</p>
+    </div>
+  </div>
+</section>
+
+<section class="start" id="start">
+  <div class="wrap">
+    <h2>Start with one paper.</h2>
+    <ol>
+      <li><h3>Add it to your library.</h3><p>Paste a link from arXiv, or drop in a PDF. You can start reading right away, and highlight and take notes as you go.</p></li>
+      <li><h3>Choose an AI model.</h3><p>Maps, answers, and questions come from a model that you pick. You can use one from a provider such as OpenAI or Anthropic, one that runs on your own computer with Ollama, or a coding agent you already have, such as Claude Code or Codex.</p></li>
+      <li><h3>Build your first map.</h3><p>It takes a few minutes, and you can keep reading while Paprish works. Once the map is ready, click any point to see where it came from.</p></li>
+    </ol>
   </div>
 </section>
 
 <section class="download" id="download">
   <canvas class="wall" data-field="pages" aria-hidden="true"></canvas>
   <div class="wrap">
-    <h2>Download Paprish</h2>
-    <p class="lead">Version {{version}}. No account needed, and your papers stay on your computer.</p>
+    <h2>Ready to try Paprish?</h2>
+    <p class="lead">Download it for your computer and open your first paper today. This is version {{version}}.</p>
     <div class="systems">
     {{systems}}
     </div>
@@ -156,28 +179,6 @@
   </div>
 </section>
 
-<section class="start" id="start">
-  <div class="wrap">
-    <h2>Your first map</h2>
-    <ol>
-      <li><h3>Add a paper</h3><p>Press the plus button and paste an arXiv link, or choose a PDF. The first time, Paprish also downloads its PDF reader (37 MB).</p></li>
-      <li><h3>Connect a model</h3><p>Reading, highlighting and notes work straight away. Maps, chat and questions need a model: an API key from a provider, a model on your own machine with Ollama, or a coding agent such as Claude Code or Codex.</p></li>
-      <li><h3>Build the map</h3><p>It takes a few minutes, and you can keep reading while it builds. Then click any point to see its sentence.</p></li>
-    </ol>
-  </div>
-</section>
-
-<section class="know" id="know">
-  <div class="wrap">
-    <h2>Good to know</h2>
-    <dl>
-      <div><dt>Where do my papers go?</dt><dd>They are stored on your computer. Their text is sent only to the models and agents you connect. With a model on your own machine, it isn't sent to any provider.</dd></div>
-      <div><dt>What does it cost?</dt><dd>Paprish is free. If you connect a paid provider, you pay them for what you use.</dd></div>
-      <div><dt>Can a map be wrong?</dt><dd>Yes. Paprish marks points the paper only weakly supports, but the check can miss some. Read the source sentence before you rely on a point.</dd></div>
-      <div><dt>Can I change the code?</dt><dd>Yes, it is open source under the MIT License. <a href="https://github.com/esmond-adjei/paprish">See it on GitHub</a>.</dd></div>
-    </dl>
-  </div>
-</section>
 </main>
 
 <footer id="end">
@@ -186,15 +187,15 @@
     <section class="refs" aria-labelledby="refs-title">
       <h2 id="refs-title">References</h2>
       <ol>
-        <li id="ref-1">A. Vaswani and others. <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a>. 2017. The paper used on this page.</li>
-        <li>The typefaces: Schibsted Grotesk speaks for us, Source Serif 4 for papers, and IBM Plex Mono draws the background.</li>
+        <li id="ref-1">A. Vaswani and others. <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a>. 2017. This is the paper used throughout this page.</li>
+        <li>This page is set in Schibsted Grotesk, with Source Serif 4 for anything a paper says and IBM Plex Mono for the drawings behind it.</li>
         <li>Paprish. <a href="https://github.com/esmond-adjei/paprish">Source code</a>, <a href="https://github.com/esmond-adjei/paprish/blob/main/LICENSE">MIT License</a>. <a href="https://github.com/esmond-adjei/paprish/issues">Report a problem</a>.</li>
       </ol>
     </section>
     <section class="you" aria-labelledby="you-title">
       <h2 id="you-title">Your reading</h2>
       <p id="stats">This page works like the app. Select any sentence to highlight it.</p>
-      <p class="small">Counted and kept in your browser only. Print this page for the two-column version.</p>
+      <p class="small">This stays in your browser, and nobody else can see it. If you print the page, it comes out as a two-column paper.</p>
     </section>
   </div>
 </footer>

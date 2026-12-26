@@ -1451,6 +1451,27 @@ dialog.map {
   top: calc(-50% - 0.45rem);
   height: calc(100% + 0.45rem);
 }
+.tree .map-top {
+  background: var(--bg);
+  box-shadow: 0 1px var(--line);
+}
+@media (min-width: 40rem) {
+  .tree .world {
+    display: block;
+    columns: 2;
+    column-gap: 2.5rem;
+  }
+  .tree .node {
+    display: block;
+    break-inside: avoid;
+  }
+  .tree .node.root {
+    column-span: all;
+  }
+  .tree .node.branch {
+    break-after: avoid;
+  }
+}
 @media (max-width: 40rem) {
   .map-quote {
     flex-direction: column;

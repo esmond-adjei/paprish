@@ -89,5 +89,5 @@ site:
 site-deploy: site
 	ssh $(SITE_HOST) mkdir -p paprish-site
 	rsync -r --times --partial --delete apps/site/dist/downloads apps/site/dist/public $(SITE_HOST):paprish-site/
-	rsync -r --times apps/site/deploy/ $(SITE_HOST):paprish-site/
+	rsync -r --times --inplace apps/site/deploy/ $(SITE_HOST):paprish-site/
 	ssh $(SITE_HOST) 'cd paprish-site && docker compose up -d --wait && docker compose exec -T web nginx -s reload'

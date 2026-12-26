@@ -94,7 +94,10 @@ const systems = SYSTEMS.map(({ id, name, files }) => {
     }
     sums.push(`${createHash("sha256").update(readFileSync(from)).digest("hex")}  ${file}`);
     const size = Math.round(statSync(from).size / 1e6);
-    return `<div class="file"><a class="button" href="/downloads/${file}" download>${button}</a><p>${about} ${size} MB.</p>${run ? `<pre>${run(file).replaceAll("&", "&amp;")}</pre>` : ""}</div>`;
+    const command = run
+      ? `<div class="command"><pre tabindex="0">${run(file).replaceAll("&", "&amp;")}</pre><button type="button" class="copy" hidden>Copy</button></div>`
+      : "";
+    return `<div class="file"><a class="button" href="/downloads/${file}" download>${button}<small>${size} MB</small></a><p>${about}</p>${command}</div>`;
   });
   if (rows.length) ready.push(name);
   return rows.length
@@ -110,13 +113,19 @@ const fill: Record<string, string> = {
   ready:
     ready.length < SYSTEMS.length
       ? `${new Intl.ListFormat("en").format(ready)} only for now.`
-      : "For Linux, Windows and macOS.",
+      : "For Windows, macOS and Linux.",
   systems: systems.join("\n    "),
   sums: `<p class="sums"><a href="/downloads/SHA256SUMS">Checksums</a> to check that a download arrived whole.</p>`,
 };
-const page = join(dist, "public", "index.html");
-writeFileSync(
-  page,
-  readFileSync(page, "utf8").replace(/\{\{(\w+)\}\}/g, (_, key) => fill[key]),
-);
+// A new address for every changed file, so a cached style sheet never meets a newer page.
+const stamped = (html: string) =>
+  html.replace(/"\/([\w-]+\.(?:css|js))"/g, (_, file) => {
+    const hash = createHash("sha256").update(readFileSync(join(site, "public", file)));
+    return `"/${file}?v=${hash.digest("hex").slice(0, 8)}"`;
+  });
+for (const file of ["index.html", "404.html"]) {
+  const page = join(dist, "public", file);
+  const html = readFileSync(page, "utf8").replace(/\{\{(\w+)\}\}/g, (_, key) => fill[key]);
+  writeFileSync(page, stamped(html));
+}
 console.log(`site ${version} in ${dist}, for ${ready.join(", ")}`);

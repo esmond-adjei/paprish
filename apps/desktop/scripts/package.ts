@@ -45,6 +45,9 @@ const stage = join(desktop, ".stage");
 const cache = resolve(process.env.PAPRISH_DESKTOP_CACHE ?? join(desktop, ".cache", "downloads"));
 const win = process.platform === "win32";
 const env = process.env;
+// CI passes absent secrets as empty strings, which electron-builder reads as a certificate path.
+for (const key of Object.keys(env))
+  if (/^(CSC|APPLE|AZURE)_/.test(key) && !env[key]) delete env[key];
 
 function run(cmd: string, args: string[], cwd = root, extra: Record<string, string> = {}): string {
   try {

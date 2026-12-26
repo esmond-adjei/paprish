@@ -1,5 +1,5 @@
 {
-  // Wallpaper drawn in characters: map contours, lines of text, ripples and pages, spelt with a paper's abstract.
+  // Wallpaper drawn in characters: map contours, streams, ripples and pages, spelt with a paper's abstract.
   const WORDS =
     "the dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder we propose a new simple network architecture the transformer based solely on attention mechanisms dispensing with recurrence and convolutions entirely ".replaceAll(
       " ",
@@ -73,20 +73,6 @@
         most = Math.max(most, clamp(1.25 - near / 7) * Math.exp(-away / (w * 0.5)));
       }
       return most;
-    },
-
-    // Paragraphs, with a reader's highlight passing along a line here and there.
-    lines(x, y, t) {
-      const row = Math.floor(y / 27);
-      const across = x / 330;
-      const column = Math.floor(across);
-      if (y - row * 27 > 9 || across - column > 0.88 || row % 7 === 6) return 0;
-      const end = row % 7 === 5 ? 0.3 + dice(row, column) * 0.4 : 0.82 + dice(row, column) * 0.06;
-      if (across - column > end) return 0;
-      const turn = t * 0.12 + dice(row, column + 9) * 6;
-      const read = (turn - Math.floor(turn)) * 3;
-      const lit = Math.floor(turn) % 3 === 0 && across - column < read ? clamp(2.6 - read) : 0;
-      return 0.36 + 0.64 * lit;
     },
 
     // The name, drawn large, with the reader's pointer passing through it like wind.

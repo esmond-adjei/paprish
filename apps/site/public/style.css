@@ -482,9 +482,6 @@ kbd {
 main > .how {
   padding: 0;
 }
-.how .wall {
-  color: light-dark(#aab0f0, #2c3580);
-}
 .pin {
   padding-block: var(--gap);
   overflow: clip;
@@ -538,13 +535,12 @@ main > .how {
   box-shadow: 0 0 0 4px var(--yellow);
 }
 .sheet {
-  color-scheme: light;
-  background: #fff;
-  color: #1b1c26;
+  background: light-dark(#fff, #121212);
+  color: light-dark(#1b1c26, #dedede);
   font: 1.0625rem / 1.6 var(--paper);
   padding: clamp(1.75rem, 4vh, 3.25rem) clamp(1.35rem, 4.2vw, 3.75rem);
   border-radius: 0.35rem;
-  box-shadow: 0 1rem 3rem rgb(16 24 120 / 0.14);
+  box-shadow: 0 1rem 3rem light-dark(rgb(16 24 120 / 0.14), transparent);
   hyphens: auto;
 }
 .sheet h2 {
@@ -562,7 +558,7 @@ main > .how {
 .by {
   text-align: center;
   margin-top: 0.45rem;
-  color: #5a5d70;
+  color: light-dark(#5a5d70, #a0a0a0);
   font-size: 0.9688rem;
 }
 .cite {
@@ -572,8 +568,8 @@ main > .how {
   min-width: 1.5rem;
   min-height: 1.5rem;
   border-radius: 99px;
-  background: #e4e8ff;
-  color: #1240e0;
+  background: light-dark(#e4e8ff, #2a2a2a);
+  color: light-dark(#1240e0, #c3ceff);
   text-decoration: none;
   vertical-align: 0.12em;
 }
@@ -592,14 +588,15 @@ mark {
 }
 mark.lit {
   cursor: pointer;
-  background: #eef4ec;
+  background: light-dark(#eef4ec, #1d2a1b);
 }
 mark.gist.lit {
-  background: #edeffb;
+  background: light-dark(#edeffb, #262626);
 }
 mark.on,
 mark.gist.on {
-  background: #ffe694;
+  background: light-dark(#ffe694, #ffd34d);
+  color: #1b1c26;
 }
 .thread {
   position: absolute;

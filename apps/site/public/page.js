@@ -38,33 +38,15 @@
     setTimeout(() => el.classList.remove("found"), 3300);
   }
 
-  /* Bar, trail and reading stats */
+  /* Bar and reading stats */
   const bar = $("bar");
-  const branches = all("[data-branch]");
-  const trail = document.createElement("nav");
-  trail.className = "trail";
-  trail.ariaLabel = "Sections";
-  for (const b of branches) {
-    const a = document.createElement("a");
-    a.href = `#${b.id}`;
-    a.append(document.createElement("i"), document.createElement("span"));
-    a.lastChild.textContent = b.dataset.branch;
-    a.style.setProperty("--k", `var(--${b.dataset.kind})`);
-    trail.append(a);
-  }
-  document.body.append(trail);
-
   const began = Date.now();
   let read = 0;
   function where() {
     const past = scrollY > document.querySelector(".hero").offsetHeight - 80;
     bar.classList.toggle("past", past);
     const foot = $("end").getBoundingClientRect().top;
-    trail.classList.toggle("show", past && foot > innerHeight * 0.7);
     if (foot < 60) bar.classList.remove("past");
-    const here = branches.findLast((b) => b.getBoundingClientRect().top < innerHeight * 0.45);
-    for (const a of all("a", trail).concat(all("nav a", bar)))
-      a.toggleAttribute("aria-current", !!here && a.getAttribute("href") === `#${here.id}`);
     read = Math.max(read, clamp((scrollY + innerHeight) / document.documentElement.scrollHeight));
   }
 
@@ -523,12 +505,7 @@
   addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea")) return;
     const seen = $("views").getBoundingClientRect();
-    if (
-      /^[1-5]$/.test(e.key) &&
-      !$("map").open &&
-      seen.top < innerHeight * 0.7 &&
-      seen.bottom > innerHeight * 0.3
-    )
+    if (/^[1-5]$/.test(e.key) && seen.top < innerHeight * 0.7 && seen.bottom > innerHeight * 0.3)
       view(Number(e.key) - 1);
     if (e.key.length === 1) typed = (typed + e.key.toLowerCase()).slice(-9);
     if (typed === "attention") {

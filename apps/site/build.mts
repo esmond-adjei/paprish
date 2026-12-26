@@ -111,6 +111,7 @@ writeFileSync(join(dist, "downloads", "SHA256SUMS"), `${sums.join("\n")}\n`);
 writeFileSync(join(dist, "downloads", "TAG"), `${tag}\n`);
 const fill: Record<string, string> = {
   version,
+  "icon-github": icon("github"),
   "icon-windows": icon("windows"),
   "icon-apple": icon("apple"),
   "icon-linux": icon("linux"),

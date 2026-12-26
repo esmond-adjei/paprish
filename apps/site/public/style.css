@@ -256,7 +256,7 @@ kbd {
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 1.75rem;
+  gap: 0.9rem;
   padding: 0.7rem max(var(--gut), (100vw - 77.5rem) / 2);
   color: #fff;
   transition: color 0.25s;
@@ -300,28 +300,23 @@ kbd {
 .brand:hover img {
   rotate: -8deg;
 }
-.bar nav {
-  display: flex;
-  gap: 1.5rem;
-  font-size: 0.9688rem;
-}
-.bar nav a {
+.github {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
   color: inherit;
-  text-decoration: none;
-  padding: 0.65rem 0;
-  background:
-    linear-gradient(currentColor, currentColor) 0 calc(100% - 0.45rem) / 0 1.5px no-repeat;
-  transition: background-size 0.22s;
 }
-.bar nav a:hover {
-  background-size: 100% 1.5px;
+.github .os {
+  width: 1.5rem;
+  height: 1.5rem;
 }
-@media (max-width: 24rem) {
-  .bar nav {
-    display: none;
+@media (hover: hover) {
+  .github:hover {
+    background: color-mix(in oklab, currentColor 12%, transparent);
   }
 }
-
 .bar .button {
   padding: 0.7em 1.1em;
   font-size: 0.9688rem;

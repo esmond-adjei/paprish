@@ -277,7 +277,8 @@
   function setPaused(value) {
     paused = value;
     if (!stop) return;
-    stop.textContent = paused ? "Play animations" : "Pause animations";
+    stop.ariaLabel = stop.title = paused ? "Play animations" : "Pause animations";
+    stop.classList.toggle("paused", paused);
     const src = paused ? "/img/map-to-source.webp" : "/img/map-to-source-moving.webp";
     film.parentElement.querySelector("source")?.remove();
     if (film.getAttribute("src") !== src) film.src = src;

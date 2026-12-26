@@ -172,10 +172,6 @@ footer,
   position: relative;
   isolation: isolate;
 }
-main > section,
-footer {
-  border-top: 1px solid light-dark(transparent, #1f1f1f);
-}
 main > section {
   padding-block: var(--gap);
 }
@@ -1690,6 +1686,13 @@ footer a {
   .card,
   .system {
     border: 1px solid;
+  }
+}
+
+/* Every section is black here, so none needs the room a change of color takes. */
+@media screen and (prefers-color-scheme: dark) {
+  main > section:not(.how) {
+    padding-block: calc(var(--gap) * 0.55);
   }
 }
 

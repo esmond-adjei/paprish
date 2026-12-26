@@ -42,11 +42,25 @@
   const bar = $("bar");
   const began = Date.now();
   let read = 0;
+  const hero = document.querySelector(".hero");
+  const offer = hero.querySelector("[data-get]");
+  const give = bar.querySelector(".button");
+  /** The room the hidden button leaves, which the icon beside it takes up. */
+  const room = () =>
+    bar.style.setProperty(
+      "--room",
+      `${give.offsetWidth + Number.parseFloat(getComputedStyle(bar).columnGap)}px`,
+    );
+  new ResizeObserver(room).observe(give);
   function where() {
-    const past = scrollY > document.querySelector(".hero").offsetHeight - 80;
-    bar.classList.toggle("past", past);
+    const past = scrollY > hero.offsetHeight - 80;
     const foot = $("end").getBoundingClientRect().top;
-    if (foot < 60) bar.classList.remove("past");
+    // Comes on fast, then settles, over the first stretch of scrolling.
+    const frost = 1 - (1 - clamp(scrollY / 320)) ** 2.4;
+    bar.style.setProperty("--frost", frost.toFixed(3));
+    bar.classList.toggle("past", past && foot > 60);
+    bar.classList.toggle("tucked", past && foot > innerHeight * 0.75);
+    bar.classList.toggle("offer", offer.getBoundingClientRect().bottom < 40);
     read = Math.max(read, clamp((scrollY + innerHeight) / document.documentElement.scrollHeight));
   }
 

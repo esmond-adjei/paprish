@@ -78,6 +78,7 @@
   const points = all("button", demo);
   const source = (b) => $(b.dataset.to);
   const beats = all(".beats span", how);
+  const titles = [how.querySelector("h2"), ...beats];
   const [thread, dot, links] = [">path", ">circle", ">g"].map((q) =>
     demo.querySelector(`.thread ${q}`),
   );
@@ -121,6 +122,7 @@
 
   function rest() {
     sheet.style.transform = "";
+    for (const t of titles) t.style.transform = "";
     for (const b of points) b.style.cssText = "";
     for (const part of [thread, dot, links]) part.style.opacity = "";
     for (const b of points) source(b).classList.add("lit");
@@ -138,6 +140,8 @@
         const box = demo.getBoundingClientRect();
         const s = sheet.getBoundingClientRect();
         scene = {
+          // How far each title sits from the middle, where it starts above the paper.
+          titles: titles.map((t) => (box.width - t.offsetWidth) / 2),
           shift: box.left + (box.width - s.width) / 2 - s.left,
           from: points.map((b) => {
             const at = b.getBoundingClientRect();
@@ -166,6 +170,8 @@
     const p = clamp(-box.top / (box.height - innerHeight));
     const move = span(p, 0.4, 0.7);
     sheet.style.transform = `translateX(${scene.shift * (1 - move)}px)`;
+    for (const [i, t] of titles.entries())
+      t.style.transform = `translateX(${scene.titles[i] * (1 - move)}px)`;
     for (const [i, b] of points.entries()) {
       source(b).classList.toggle("lit", p > 0.1 + i * 0.05);
       const k = span(p, 0.42 + i * 0.035, 0.68 + i * 0.035);

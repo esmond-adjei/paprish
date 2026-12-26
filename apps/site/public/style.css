@@ -636,6 +636,7 @@ mark.gist.on {
   align-content: center;
 }
 .pinned h2 {
+  width: max-content;
   font-size: clamp(1.75rem, min(4.1vw, 6vh), 3.5rem);
 }
 .pinned .beats {
@@ -665,6 +666,7 @@ mark.gist.on {
   padding: clamp(0.9rem, 3.6vh, 3.25rem) clamp(1.35rem, 4.2vw, 3.75rem);
 }
 .pinned .sheet h2 {
+  width: auto;
   font-size: clamp(1.25rem, 3.2vh, 1.85rem);
 }
 .pinned .sheet h3 {
